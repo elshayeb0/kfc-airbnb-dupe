@@ -1,0 +1,129 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { JwtService } from '@nestjs/jwt';
+import { plainToInstance } from 'class-transformer';
+import { isEmail, validateSync } from 'class-validator';
+import { randomBytes } from 'node:crypto';
+import { Connection, Model, Types } from 'mongoose';
+import { ApiException } from '../../platform/http';
+import { Actor } from './actor';
+import { RegisterDto } from './accounts.dto';
+import { IssuedCredentials } from './cookies';
+import { hashCredential, hashPassword, verifyPassword } from './passwords';
+import { UserRecord } from './persistence/user.schema';
+import { SessionRecord } from './persistence/session.schema';
+interface AccessClaims { sub: string; sid: string }
+export interface SessionResult { actor: Actor; credentials: IssuedCredentials }
+const IDLE_MS: number = 30 * 60 * 1000;
+function actorOf(user: UserRecord): Actor {
+  return { id: user._id.toHexString(), name: user.name, role: user.role, status: user.status, preferredCurrency: user.preferredCurrency,
+    moderatorAssignment: user.moderatorAssignment ? { kind: user.moderatorAssignment.kind, providerId: user.moderatorAssignment.providerId.toHexString() } : null, mustChangePassword: user.mustChangePassword };
+}
+function requireActive(user: UserRecord | null): UserRecord {
+  if (user?.status === 'Suspended') throw new ApiException(403, 'ACCOUNT_SUSPENDED', 'Account suspended');
+  if (!user || user.status !== 'Active') throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+  return user;
+}
+function refreshIdentity(token: string): Types.ObjectId {
+  const [id, secret, extra] = token.split('.');
+  if (!id || !Types.ObjectId.isValid(id) || !secret || secret.length !== 43 || extra !== undefined) throw new ApiException(401, 'INVALID_SESSION', 'A valid refresh session is required');
+  return new Types.ObjectId(id);
+}
+@Injectable()
+export class AccountsService {
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService) {}
+
+  /** ACC-01/GEN-13: owning registration operation ignores no privilege fields and never accepts roles. */
+  async register(input: RegisterDto): Promise<Actor> {
+    const candidate: RegisterDto = plainToInstance(RegisterDto, input);
+    const errors = validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true });
+    if (errors.length) throw new BadRequestException('Registration violates the required fields or password/consent rules');
+    const user = await this.users.create({ name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
+      preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null,
+      registrationConsent: { acceptedAt: new Date(), termsVersion: '2026-11-10', privacyVersion: '2026-11-10' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
+    return actorOf(user);
+  }
+
+  /** ACC-04/05: atomic failure increments cannot be lost under concurrent attempts. */
+  async login(email: string, password: string): Promise<SessionResult> {
+    if (!isEmail(email.trim()) || password.length < 1 || password.length > 128) throw new BadRequestException('Email/password input is invalid');
+    const now: Date = new Date();
+    const found = await this.users.findOne({ emailNormalized: email.trim().toLowerCase() }).select('+passwordHash').exec();
+    if (!found) { await hashPassword(password); throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password'); }
+    const user = requireActive(found);
+    if (user.lockedUntil && user.lockedUntil > now) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
+    if (!await verifyPassword(password, user.passwordHash)) {
+      const count = { $add: [{ $cond: [{ $and: [{ $ne: ['$lockedUntil', null] }, { $lte: ['$lockedUntil', now] }] }, 0, '$failedLoginCount'] }, 1] };
+      const updated = await this.users.findOneAndUpdate({ _id: user._id, status: 'Active', $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] }, [{ $set: { failedLoginCount: count, lockedUntil: { $cond: [{ $gte: [count, 5] }, new Date(now.getTime() + 15 * 60 * 1000), null] }, revision: { $add: ['$revision', 1] } } }], { returnDocument: 'after', updatePipeline: true }).exec();
+      if (!updated || updated.failedLoginCount >= 5) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
+      throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+    }
+    const sid = new Types.ObjectId();
+    const refresh: string = `${sid.toHexString()}.${randomBytes(32).toString('base64url')}`;
+    await this.connection.transaction(async (session): Promise<void> => {
+      const guard = await this.users.updateOne({ _id: user._id, revision: user.revision, status: 'Active' }, { $set: { failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session }).exec();
+      if (guard.modifiedCount !== 1) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account changed during sign-in; retry');
+      await this.sessions.create([{ _id: sid, userId: user._id, refreshTokenHash: hashCredential(refresh), lastAuthenticatedAt: now, expiresAt: new Date(now.getTime() + IDLE_MS), revokedAt: null, revision: 0 }], { session });
+    });
+    return { actor: actorOf(user), credentials: { access: await this.signAccess(user._id, sid), refresh } };
+  }
+
+  /** ACC-19: signed access still checks current account/session and slides only a live session. */
+  async authenticate(access: string): Promise<Actor> {
+    if (!access) throw new ApiException(401, 'AUTH_REQUIRED', 'Sign in to continue');
+    let claims: AccessClaims;
+    try { claims = await this.jwt.verifyAsync<AccessClaims>(access); }
+    catch (error: unknown) {
+      if (error instanceof Error && error.name === 'TokenExpiredError') throw new ApiException(401, 'ACCESS_EXPIRED', 'Access credential expired');
+      if (error instanceof Error && ['JsonWebTokenError', 'NotBeforeError'].includes(error.name)) throw new ApiException(401, 'INVALID_SESSION', 'Session is invalid');
+      throw error;
+    }
+    if (!Types.ObjectId.isValid(claims.sid) || !Types.ObjectId.isValid(claims.sub)) throw new ApiException(401, 'INVALID_SESSION', 'Session is invalid');
+    const now: Date = new Date();
+    const session = await this.sessions.findOne({ _id: claims.sid, userId: claims.sub, revokedAt: null, expiresAt: { $gt: now } }).exec();
+    if (!session) throw new ApiException(401, 'SESSION_EXPIRED', 'Session expired; sign in again');
+    const user = requireActive(await this.users.findById(session.userId).exec());
+    const touched = await this.sessions.updateOne({ _id: session._id, revokedAt: null, expiresAt: { $gt: now } }, { $max: { lastAuthenticatedAt: now, expiresAt: new Date(now.getTime() + IDLE_MS) } }).exec();
+    if (touched.matchedCount !== 1) throw new ApiException(401, 'SESSION_EXPIRED', 'Session expired; sign in again');
+    return actorOf(user);
+  }
+
+  /** ACC-06/19: a stale concurrent refresh cannot rotate or revoke the winning credential. */
+  async refresh(token: string): Promise<SessionResult> {
+    const id = refreshIdentity(token);
+    const now: Date = new Date();
+    const found = await this.sessions.findOne({ _id: id, refreshTokenHash: hashCredential(token), revokedAt: null, expiresAt: { $gt: now } }).exec();
+    if (!found) throw new ApiException(401, 'INVALID_SESSION', 'Refresh session is expired or already rotated');
+    const user = requireActive(await this.users.findById(found.userId).exec());
+    const next: string = `${id.toHexString()}.${randomBytes(32).toString('base64url')}`;
+    const result = await this.sessions.updateOne({ _id: id, refreshTokenHash: hashCredential(token), revokedAt: null, expiresAt: { $gt: now } }, { $set: { refreshTokenHash: hashCredential(next) }, $max: { lastAuthenticatedAt: now, expiresAt: new Date(now.getTime() + IDLE_MS) }, $inc: { revision: 1 } }).exec();
+    if (result.modifiedCount !== 1) throw new ApiException(401, 'INVALID_SESSION', 'Refresh session is expired or already rotated');
+    return { actor: actorOf(user), credentials: { access: await this.signAccess(user._id, id), refresh: next } };
+  }
+
+  /** ACC-06: revoke by verified opaque credential; do not require an unexpired access JWT to log out. */
+  async logout(token: string): Promise<void> {
+    if (!token) return;
+    const id = refreshIdentity(token);
+    const session = await this.sessions.findOne({ _id: id, refreshTokenHash: hashCredential(token) }).exec();
+    if (!session) throw new ApiException(401, 'INVALID_SESSION', 'Refresh session is invalid');
+    await this.sessions.updateOne({ _id: id, revokedAt: null }, { $set: { revokedAt: new Date() }, $inc: { revision: 1 } }).exec();
+  }
+
+  /** ACC-18: explicit idempotent admin setup never resets existing credentials or elevates a traveller. */
+  async seedAdministrator(email: string, password: string): Promise<Actor> {
+    if (!isEmail(email.trim())) throw new Error('ADMIN_EMAIL must be a valid email address');
+    if (!/^(?=.*[A-Za-z])(?=.*\d)[\s\S]{8,128}$/.test(password)) throw new Error('ADMIN_PASSWORD must satisfy the course password rules');
+    const emailNormalized: string = email.trim().toLowerCase();
+    const existing = await this.users.findOne({ emailNormalized }).exec();
+    if (existing) {
+      if (existing.role !== 'Administrator') throw new ApiException(409, 'ACCOUNT_ROLE_CONFLICT', 'Admin seed email belongs to another account role');
+      return actorOf(existing);
+    }
+    const user = await this.users.create({ name: 'Administrator', email: email.trim(), emailNormalized, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role: 'Administrator', status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
+    return actorOf(user);
+  }
+  private signAccess(userId: Types.ObjectId, sessionId: Types.ObjectId): Promise<string> {
+    return this.jwt.signAsync({ sub: userId.toHexString(), sid: sessionId.toHexString() });
+  }
+}

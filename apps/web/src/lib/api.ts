@@ -1,0 +1,124 @@
+export interface Actor {
+  id: string;
+  name: string;
+  role: 'RegisteredUser' | 'Administrator' | 'AirlineModerator' | 'HotelModerator';
+  status: 'Active' | 'Suspended' | 'Deactivated';
+  preferredCurrency: string;
+  moderatorAssignment: { kind: 'Airline' | 'Hotel'; providerId: string } | null;
+  mustChangePassword: boolean;
+}
+
+export type ReferenceKind = 'countries' | 'cities' | 'airports' | 'attractions' | 'currencies';
+
+export interface ReferenceItem {
+  id: string;
+  name: string;
+  countryCode?: string;
+  cityId?: string;
+  timeZone?: string;
+  currencyCode?: string;
+}
+
+export interface ReferencePage {
+  items: ReferenceItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+
+interface ApiErrorBody {
+  code: string;
+  message: string;
+  requestId: string;
+  details?: string[];
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly requestId: string;
+  readonly details: string[];
+
+  constructor(status: number, body: ApiErrorBody) {
+    super(body.message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = body.code;
+    this.requestId = body.requestId;
+    this.details = body.details ?? [];
+  }
+}
+
+const SESSION_LOCK: string = 'giu-airbnb-session-refresh';
+function sessionLocks(): LockManager {
+  if (!navigator.locks) throw new Error('Session operations require a browser with Web Locks support on localhost or HTTPS.');
+  return navigator.locks;
+}
+
+async function readResponse(response: Response): Promise<unknown> {
+  if (!response.ok) {
+    const contentType: string | null = response.headers.get('content-type');
+    if (!contentType?.includes('application/json')) {
+      throw new Error(`API request failed (HTTP ${response.status}). Check that the API is running and API_INTERNAL_URL is configured.`);
+    }
+    const body: ApiErrorBody = await response.json() as ApiErrorBody;
+    throw new ApiError(response.status, body);
+  }
+  if (response.status === 204) return null;
+  return response.json() as Promise<unknown>;
+}
+
+async function post(path: string, payload: object): Promise<unknown> {
+  const response: Response = await fetch(`/api${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    cache: 'no-store',
+  });
+  return readResponse(response);
+}
+
+/** ACC-01: registration creates an account; signing in remains a separate action. */
+export async function register(name: string, email: string, password: string, consent: true): Promise<Actor> {
+  return await post('/auth/register', { name, email, password, consent }) as Actor;
+}
+
+/** ACC-04: credentials travel only to the same-origin API; cookies remain HttpOnly. */
+export async function signIn(email: string, password: string): Promise<Actor> {
+  return sessionLocks().request(SESSION_LOCK, async (): Promise<Actor> => await post('/auth/login', { email, password }) as Actor);
+}
+
+/** ACC-06: logout revokes the server session before the UI clears its actor. */
+export async function signOut(): Promise<void> {
+  await sessionLocks().request(SESSION_LOCK, async (): Promise<void> => { await post('/auth/logout', {}); });
+}
+
+async function requestActor(): Promise<Actor> {
+  const response: Response = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+  return await readResponse(response) as Actor;
+}
+
+/** ACC-19: retry once after an explicitly expired access credential, never loop. */
+export async function currentActor(): Promise<Actor> {
+  try {
+    return await requestActor();
+  } catch (error: unknown) {
+    if (!(error instanceof ApiError) || error.code !== 'ACCESS_EXPIRED') throw error;
+    return sessionLocks().request(SESSION_LOCK, async (): Promise<Actor> => {
+      // Another tab or StrictMode effect may already have renewed the shared cookies.
+      try { return await requestActor(); }
+      catch (cause: unknown) {
+        if (!(cause instanceof ApiError) || cause.code !== 'ACCESS_EXPIRED') throw cause;
+      }
+      await post('/auth/refresh', {});
+      return requestActor();
+    });
+  }
+}
+
+/** GEN-01: public reference data comes from the owning API, without local substitute data. */
+export async function listReference(kind: ReferenceKind, page: number, signal: AbortSignal): Promise<ReferencePage> {
+  const response: Response = await fetch(`/api/reference/${kind}?page=${page}`, { signal, cache: 'no-store', credentials: 'same-origin' });
+  return await readResponse(response) as ReferencePage;
+}

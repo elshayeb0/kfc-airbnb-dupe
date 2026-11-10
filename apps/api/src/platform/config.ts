@@ -1,0 +1,55 @@
+export class ConfigurationError extends Error {
+  constructor(message: string) { super(message); this.name = 'ConfigurationError'; }
+}
+export const APP_CONFIG = Symbol('APP_CONFIG');
+export interface DatabaseConfig {
+  readonly uri: string; readonly name: string; readonly applicationName: string;
+  readonly expectedTestName: string | null;
+}
+export interface AppConfig {
+  readonly environment: 'development' | 'test' | 'production';
+  readonly port: number; readonly apiOrigin: string; readonly webOrigin: string;
+  readonly database: DatabaseConfig | null; readonly authSecret: string | null;
+}
+function required(env: NodeJS.ProcessEnv, key: string): string {
+  const value: string | undefined = env[key];
+  if (!value?.trim()) throw new ConfigurationError(`Configuration requires ${key}; see apps/api/.env.example`);
+  return value;
+}
+function origin(value: string, key: string, production: boolean): string {
+  let parsed: URL;
+  try { parsed = new URL(value); } catch { throw new ConfigurationError(`${key} must be a valid HTTP(S) origin`); }
+  if (parsed.origin !== value || !['http:', 'https:'].includes(parsed.protocol)) throw new ConfigurationError(`${key} must contain only an HTTP(S) origin`);
+  if (production && parsed.protocol !== 'https:') throw new ConfigurationError(`${key} requires HTTPS in production`);
+  if (!production && parsed.protocol === 'http:' && parsed.hostname !== 'localhost') throw new ConfigurationError(`${key}: native HTTP development requires localhost for Secure cookies`);
+  return value;
+}
+/** Validate explicit configuration without logging credential values. */
+export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
+  const environment: string = required(env, 'NODE_ENV');
+  if (environment !== 'development' && environment !== 'test' && environment !== 'production') throw new ConfigurationError('NODE_ENV must be development, test or production');
+  const rawPort: string = required(env, 'API_PORT');
+  const port: number = Number(rawPort);
+  if (!/^\d+$/.test(rawPort) || !Number.isInteger(port) || port < (environment === 'test' ? 0 : 1) || port > 65535) throw new ConfigurationError('API_PORT must be an integer from 1 to 65535 (0 allowed in tests)');
+  const apiOrigin: string = origin(required(env, 'API_ORIGIN'), 'API_ORIGIN', environment === 'production');
+  const webOrigin: string = origin(required(env, 'WEB_ORIGIN'), 'WEB_ORIGIN', environment === 'production');
+  const enabled: string = required(env, 'DATABASE_ENABLED');
+  if (enabled !== 'true' && enabled !== 'false') throw new ConfigurationError('DATABASE_ENABLED must be true or false');
+  if (environment === 'production' && enabled !== 'true') throw new ConfigurationError('Production requires DATABASE_ENABLED=true');
+  let database: DatabaseConfig | null = null;
+  let authSecret: string | null = null;
+  if (enabled === 'true') {
+    const uri: string = required(env, 'MONGODB_URI');
+    if (!/^mongodb(?:\+srv)?:\/\//.test(uri)) throw new ConfigurationError('MONGODB_URI must use mongodb:// or mongodb+srv://');
+    const name: string = required(env, 'DATABASE_NAME');
+    const applicationName: string = required(env, 'APP_DATABASE_NAME');
+    for (const entry of [name, applicationName]) if (!/^[A-Za-z0-9_-]{1,63}$/.test(entry)) throw new ConfigurationError('Database names must contain only letters, digits, underscores and hyphens');
+    if (applicationName.startsWith('giu_airbnb_test_') || (environment !== 'test' && name.startsWith('giu_airbnb_test_'))) throw new ConfigurationError('Application databases cannot use the reserved giu_airbnb_test_ namespace');
+    const expectedTestName: string | null = environment === 'test' ? required(env, 'TEST_DATABASE_NAME') : null;
+    if (environment === 'test' && (name !== expectedTestName || name === applicationName || !name.startsWith('giu_airbnb_test_'))) throw new ConfigurationError('Test database must match TEST_DATABASE_NAME and differ from APP_DATABASE_NAME');
+    authSecret = required(env, 'AUTH_SECRET');
+    if (authSecret.length < 32) throw new ConfigurationError('AUTH_SECRET must contain at least 32 characters');
+    database = { uri, name, applicationName, expectedTestName };
+  }
+  return { environment, port, apiOrigin, webOrigin, database, authSecret };
+}

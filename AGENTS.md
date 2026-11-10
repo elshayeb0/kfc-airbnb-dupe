@@ -7,7 +7,7 @@
 3. Read the relevant requirement records in `docs/requirements/requirements.json`. The original workbook remains authoritative.
 4. Inspect current code, manifests, and changes before editing. Reuse existing logic.
 
-Current stage: owner-led repository bootstrap and domain design. The documentation baseline is published; field-level schemas remain proposals where not explicitly approved. No backend/frontend scaffolding, Atlas database, Stripe integration or FX service has been configured. Do not report planned behavior as implemented or tested.
+Current stage: owner-led application foundation and domain design. NestJS/Next.js entry points, domain persistence, reference seeding/APIs and starter authentication exist. Read docs/SETUP.md and owning schema coverage sections for implemented scope. Broader field-level contracts remain proposals where not approved. Atlas, Stripe and FX services are not configured; local isolated database tests are not Atlas verification. Do not report planned business workflows as implemented or tested.
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 

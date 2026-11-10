@@ -2,6 +2,13 @@
 
 **Status:** Proposed. Read [conventions](CONVENTIONS.md). Requirements: ITN-01..26 mandatory, ACC-09/11/12, GEN-08/12/13. Booking linking and itinerary PDF export remain deferred bonuses.
 
+## Implemented persistence coverage
+
+Private `Itinerary`, `Activity`, `BudgetEntry`, `TransportCost`, `ExchangeRateSnapshot`, and `FxRefreshClaim` schemas are registered with explicit collections and the indexes below. Validation covers unique supplied day IDs, the 60-day bound, required cities, country-list uniqueness, title/photo limits, valid dates/times, closed categories, and finite non-negative Decimal128 budget amounts without converting them to binary floating point. FX rates use a typed Decimal128 map with positive values, uppercase currency-code keys and a USD base rate of one. Clone attribution captures `originalItineraryId`, `originalAuthorId`, and `authorName`.
+
+Reference membership, supported-currency completeness, child/parent association, privacy, cloning, day mutations, conversions and FX fetch/lease operations remain unimplemented. Explicit setup generates MongoDB type/required/enum and metadata-bound validators. Domain server checks enforce at most 60 unique day IDs and non-empty unique country choices; Decimal128 metadata supplies non-negative amounts and positive FX rates, bounded to finite values. Raw-driver negative/nonfinite amount and day-bound rejection is integration-tested. Guarded parent/child transactions remain necessary. No FX service or fabricated cache data is provided.
+
+
 ## Itinerary and embedded day
 
 | Field | Type | Meaning / invariant |

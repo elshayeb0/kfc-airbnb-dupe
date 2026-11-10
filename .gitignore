@@ -12,3 +12,7 @@ coverage/
 secrets/
 docs/private/
 tmp/
+
+*.tsbuildinfo
+playwright-report/
+test-results/

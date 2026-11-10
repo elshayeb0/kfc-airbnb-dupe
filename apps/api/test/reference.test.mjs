@@ -1,0 +1,137 @@
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import mongoose from 'mongoose';
+import { Module, ValidationPipe } from '@nestjs/common';
+import { NestFactory } from '@nestjs/core';
+import { MongooseModule } from '@nestjs/mongoose';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { ReferenceModule } from '../dist/modules/reference/reference.module.js';
+import { ReferenceService } from '../dist/modules/reference/reference.service.js';
+import { referenceDefinitions } from '../dist/modules/reference/reference.schemas.js';
+import { seedReferenceData } from '../dist/setup/reference-seed.js';
+import { startTestDatabase } from './helpers.mjs';
+
+const sourcePath = new URL('../../../docs/requirements/reference-data.json', import.meta.url).pathname;
+
+test('reference seed preserves source records, reruns safely and exposes stable pages', async () => {
+  const database = await startTestDatabase();
+  const connection = await mongoose.createConnection(database.uri, {
+    dbName: database.databaseName, autoIndex: false, autoCreate: false,
+  }).asPromise();
+  try {
+    for (const definition of referenceDefinitions) {
+      const model = connection.model(definition.name, definition.schema, definition.collection);
+      await model.createCollection();
+      await model.createIndexes();
+    }
+    await seedReferenceData(connection, sourcePath);
+    await seedReferenceData(connection, sourcePath);
+    const source = JSON.parse(await readFile(sourcePath, 'utf8'));
+    const names = ['Country', 'City', 'Airport', 'Attraction', 'SupportedCurrency'];
+    const service = new ReferenceService(...names.map((name) => connection.model(name)));
+    for (const [kind, rows, key] of [
+      ['countries', source.countries, 'code'], ['cities', source.cities, 'city_id'],
+      ['airports', source.airports, 'iata_code'], ['attractions', source.attractions, 'attraction_id'],
+    ]) {
+      const result = await service.list(kind, 1);
+      assert.equal(result.total, 8);
+      assert.equal(result.pageSize, 10);
+      assert.deepEqual(result.items.map((item) => item.id), rows.map((row) => row[key]).sort());
+      for (const row of rows) {
+        const item = result.items.find((value) => value.id === row[key]);
+        assert.equal(item.name, row.name);
+        if (row.country_code) assert.equal(item.countryCode, row.country_code);
+        if (row.city_id && kind !== 'cities') assert.equal(item.cityId, row.city_id);
+        if (row.time_zone) assert.equal(item.timeZone, row.time_zone);
+        if (row.currency) assert.equal(item.currencyCode, row.currency);
+        assert.equal('_id' in item, false);
+        assert.equal('__v' in item, false);
+      }
+    }
+    const currencies = await service.list('currencies', 1);
+    assert.equal(currencies.total, 7);
+    assert.deepEqual(currencies.items.map((item) => item.id), ['AED', 'EGP', 'EUR', 'GBP', 'JPY', 'SAR', 'USD']);
+    await connection.model('City').insertMany(Array.from({ length: 7 }, (_, index) => ({ _id: `extra-${index}`, name: `Extra ${index}`, countryCode: 'EG' })));
+    const first = await service.list('cities', 1);
+    const second = await service.list('cities', 2);
+    assert.equal(first.items.length, 10);
+    assert.equal(second.items.length, 5);
+    assert.equal(second.total, 15);
+    assert.equal(new Set([...first.items, ...second.items].map((item) => item.id)).size, 15);
+    assert.deepEqual(await service.list('airports', 2), { items: [], page: 2, pageSize: 10, total: 8 });
+    for (const page of [0, -1, 1.5, NaN, Number.MAX_SAFE_INTEGER]) {
+      await assert.rejects(service.list('cities', page), /page/i);
+    }
+    await assert.rejects(service.list('unknown', 1), /kind/i);
+  } finally {
+    await connection.close();
+    await database.server.stop();
+  }
+});
+
+test('invalid reference snapshots reject before any upsert', async () => {
+  const database = await startTestDatabase();
+  const connection = await mongoose.createConnection(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }).asPromise();
+  const directory = await mkdtemp(join(tmpdir(), 'giu-reference-'));
+  const snapshotPath = join(directory, 'invalid.json');
+  try {
+    const source = JSON.parse(await readFile(sourcePath, 'utf8'));
+    const invalid = [
+      { ...source, cities: source.cities.map((row, index) => index === 0 ? { ...row, country_code: 'XX' } : row) },
+      { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, time_zone: 'Invalid/Zone' } : row) },
+      { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, country_code: 'US' } : row) },
+      { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, time_zone: '+01:00' } : row) },
+      { ...source, attractions: [...source.attractions, source.attractions[0]] },
+      { ...source, countries: [{ code: 'EG' }] },
+      { ...source, cities: source.cities.map((row, index) => index === 0 ? { ...row, surprise: true } : row) },
+    ];
+    for (const snapshot of invalid) {
+      await writeFile(snapshotPath, JSON.stringify(snapshot));
+      await assert.rejects(seedReferenceData(connection, snapshotPath));
+      assert.deepEqual(await connection.db.listCollections().toArray(), []);
+    }
+  } finally {
+    await connection.close();
+    await database.server.stop();
+    await rm(directory, { recursive: true });
+  }
+});
+
+
+test('public reference HTTP reads validate kind/page, reject extra query fields and document DTOs', async () => {
+  const database = await startTestDatabase();
+  class ReferenceTestModule {}
+  Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoCreate: false, autoIndex: false }), ReferenceModule] })(ReferenceTestModule);
+  const app = await NestFactory.create(ReferenceTestModule, { logger: false });
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));
+  try {
+    const connection = app.get('DatabaseConnection');
+    await seedReferenceData(connection, sourcePath);
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl();
+    const response = await fetch(`${base}/api/reference/countries`);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.total, 8);
+    assert.equal(result.page, 1);
+    assert.equal(result.pageSize, 10);
+    for (const path of ['unknown', 'cities?page=0', 'cities?page=-1', 'cities?page=1.2', 'cities?page=NaN', 'cities?page=214748365', 'cities?page=1&page=2', 'cities?unexpected=yes']) {
+      const invalidResponse = await fetch(`${base}/api/reference/${path}`);
+      assert.equal(invalidResponse.status, 400, path);
+    }
+    const document = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Reference test').setVersion('1').build());
+    const operation = document.paths['/api/reference/{kind}'].get;
+    assert.deepEqual(operation.responses['200'].content['application/json'].schema, { $ref: '#/components/schemas/ReferencePage' });
+    assert.equal(document.components.schemas.ReferencePage.properties.items.items.$ref, '#/components/schemas/ReferenceItem');
+    assert.deepEqual(operation.parameters.find((parameter) => parameter.name === 'kind').schema.enum, ['countries', 'cities', 'airports', 'attractions', 'currencies']);
+    assert.equal(operation.parameters.find((parameter) => parameter.name === 'page').schema.minimum, 1);
+  } finally {
+    await app.close();
+    await database.server.stop();
+  }
+});

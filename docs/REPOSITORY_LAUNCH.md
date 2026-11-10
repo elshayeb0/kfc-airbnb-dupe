@@ -1,6 +1,6 @@
 # Repository launch and first delivery batch
 
-**State:** Documentation published to [kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe). Main/develop, the universal CRAFT task form, CI, 18 labels and both course milestones exist. The active branch ruleset preserves Ziad's Always allow bypass. Foundation issues [#1](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/1) and [#2](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/2) are assigned to Ziad with the Backend milestone and foundation/setup labels. Ziad manages the existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4); their Project membership and status still need his confirmation. The [project plan](PROJECT_PLAN.md) owns scope, responsibilities, the active owner-bootstrap exception and milestone deadlines. No application code or cloud application environment exists yet.
+**State:** Documentation published to [kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe). Main/develop, the universal CRAFT task form, CI, 18 labels and both course milestones exist. The active branch ruleset preserves Ziad's Always allow bypass. Foundation issues [#1](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/1) and [#2](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/2) are assigned to Ziad with the Backend milestone and foundation/setup labels. Ziad manages the existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4); Ziad reports the Project setup finalized; subsequent statuses are maintained manually. The [project plan](PROJECT_PLAN.md) owns scope, responsibilities, the active owner-bootstrap exception and milestone deadlines. The application foundation now exists; see [setup](SETUP.md). The cloud application environment remains unconfigured.
 
 ## Start now
 
@@ -114,4 +114,4 @@ Repository readiness means teammates can find the rules, pick assigned Ready iss
 
 ## Inputs for publication
 
-The repository name is settled: `elshayeb0/kfc-airbnb-dupe`. Actual teammate GitHub handles are needed for invitations/assignees/CODEOWNERS, but their absence does not block owner bootstrap or preparing named issue bodies. Service credentials and exact package versions are foundation work; never put credentials in issues or documentation.
+The repository name is settled: `elshayeb0/kfc-airbnb-dupe`. Actual teammate GitHub handles are needed for invitations/assignees/CODEOWNERS, but their absence does not block owner bootstrap or preparing named issue bodies. Package versions are pinned in committed manifests. Service credentials remain operational setup; never put credentials in issues or documentation.

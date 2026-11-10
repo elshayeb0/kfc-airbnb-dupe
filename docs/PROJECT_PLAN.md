@@ -1,8 +1,8 @@
 # Current project plan and setup rules
 
 **Project:** Software Project I travel planning and booking platform, Winter 2026.
-**State:** Owner-led repository bootstrap and domain design. The documentation baseline is published to [elshayeb0/kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe), with main/develop, issue/PR templates, CI, labels and the two course milestones. The existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4) is being tailored by Ziad. No application, Atlas database, Stripe configuration or FXRatesAPI configuration has been set up.
-**Planning baseline saved and checked:** 10 November 2026. Field-level design remains proposed; checks below concern documents and source fidelity, not application behavior.
+**State:** Owner-led repository bootstrap and domain design. The documentation baseline is published to [elshayeb0/kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe), with main/develop, issue/PR templates, CI, labels and the two course milestones. The existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4) is being tailored by Ziad. The NestJS/Next.js foundation, private domain models, explicit setup/seeds and starter reference/authentication flows now exist; see [setup](SETUP.md). Atlas, Stripe and FXRatesAPI remain unconfigured.
+**Planning baseline saved and checked:** 10 November 2026. Broader field-level business design remains proposed where not approved. Runtime checks concern the implemented foundation only; mandatory domain workflows require their own acceptance evidence.
 **Decision authority:** The course sources define mandatory behavior. Explicit user decisions below define the agreed project conventions. Field-level design documents identify additional engineering proposals separately.
 
 ## Sources and precedence
@@ -106,11 +106,11 @@ Do not convert the workbook's dependency column directly into blocking edges. It
 
 ## Environment and setup rules
 
-- Native Node/npm is the shared development path. Verify compatible stable versions during bootstrap, pin them, commit the lockfile, and use `npm ci` once manifests exist.
+- Native Node/npm is the shared development path. Use the pinned compatible versions in package.json/.nvmrc and the committed lockfile; install with `npm ci`.
 - Use primary documentation for the installed versions. Dependency upgrades are deliberate reviewed changes, not automatic switches to `latest`.
 - Keep tools/dependencies local to the project. Avoid mandatory global CLI installations and teammate-specific shell assumptions.
 - Target onboarding: clone, configure credentials, install, check configuration, start the app, and open Swagger without application-code edits.
-- The future configuration check must identify missing settings/version mismatches without printing secrets.
+- The configuration check must identify missing settings/version mismatches without printing secrets.
 - Ziad configures the shared Atlas application database and securely distributes its connection information; the required application variable is `MONGODB_URI`.
 - All local backends use that shared application database. Tests use isolated namespaces/databases and must refuse cleanup against the application database.
 - Seed reference identifiers and admin accounts explicitly and idempotently. No admin self-registration, database resets, automatic collection drops, or destructive index synchronization.
@@ -121,18 +121,18 @@ Do not convert the workbook's dependency column directly into blocking edges. It
 
 ## Execution sequence and current status
 
-The [team foundation design](superpowers/specs/2026-11-10-team-foundation-design.md) proposes the expanded starter outcome: two runnable applications, reviewed persistence, reference setup, identity and an example slice. It is awaiting Ziad's design review; existing schema proposals and course gates retain their own approval status.
+The [team foundation design](superpowers/specs/2026-11-10-team-foundation-design.md) defines the approved starter outcome: two runnable applications, reviewed persistence, reference setup, identity and an example slice. Ziad approved this foundation design for implementation; existing schema proposals and course gates retain their own approval status.
 
 | Stage | Deliverable | State |
 | --- | --- | --- |
 | Source baseline | Source inventory, readable requirement/API/reference snapshots, current agreed decisions | Saved; source hashes, identifiers, links, and exact workbook values checked |
 | Data and contracts | Field-level schemas, indexes, domain public operations, transaction rules, review scenarios | Proposed; independent builder check completed, open contract blockers recorded |
 | Repository foundation | Publish baseline, branches/templates/CI, labels/milestones and a usable board | Baseline and universal CRAFT form published; branch checks passed. Labels and owner-bypass ruleset configured; issues #1/#2 created. Ziad is completing Project membership/view setup. Status definitions and metadata rules live in the repository launch plan |
-| Runtime foundation | Verified pinned manifests, native startup, configuration checks, Atlas connection, reference/admin seeding, Swagger, test isolation | Not started |
-| Reference slice | One working backend slice demonstrating DTO, operation, persistence, controller, docs, verification, AI logging | Not started |
+| Runtime foundation | Pinned manifests, native startup, configuration checks, Mongoose connection, explicit setup/seeds, Swagger and test isolation | Implemented; isolated local MongoDB verification available. Atlas provisioning/verification remains open in #2 |
+| Reference slice | Working DTO, operation, persistence, controller, Swagger, integration tests and browser consumer | Implemented; reference/authentication examples are available for teammates |
 | Parallel domains | Small feature-owned slices against approved contracts, with early integration | Not started |
 | Backend readiness | Mandatory API/business-rule traceability, real transaction/failure scenarios, Swagger walkthrough, contribution/AI records | Not started |
-| Frontend integration | Required Next.js experiences and public community feed | Not started |
+| Frontend integration | Required Next.js experiences and public community feed | Foundation shell and reference/auth screens exist; course product experiences remain unimplemented |
 
 Publish the documentation baseline and prepare the issue backlog now. Repository setup, runtime foundation and bounded domain-contract work can progress alongside remaining schema review. Full-project schema approval and a complete API catalog are not prerequisites for publishing clearly labelled proposals or assigning design/setup work. Each implementation issue needs only its own reviewed contracts, resolved business rules and merged blocking predecessors.
 

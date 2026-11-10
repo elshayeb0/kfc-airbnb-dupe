@@ -2,6 +2,13 @@
 
 **Status:** Proposed. Read [conventions](CONVENTIONS.md). Requirements: BLG-01..12 mandatory, GEN-05/08/09/10, ACC-10/11/12/16. DMs, follows, personalized recommendations and blog-itinerary attachment are outside this backend scope.
 
+## Implemented persistence coverage
+
+Private `Post`, `Comment`, `Like`, and `Report` schemas are registered with explicit collections and the listed indexes. Local validation supplies publication/moderation/report enums, non-empty content, comment limits, five unique lowercase trimmed tags of at most 30 characters, and five-image bounds. Real unique indexes back one like per user/post and one report per reporter/typed target.
+
+No content routes, ownership checks, public visibility filtering, safe rendering, parent/author-status checks, rankings or report-resolution operations are implemented. Explicit setup generates MongoDB type/required/enum and string/numeric metadata bounds, including comment length. Custom tag/image-array constraints currently remain Mongoose/owning-operation checks; server validation does not complete concurrent mutation behavior. Future content APIs must define and safely render their text representation.
+
+
 ## Post
 
 | Field | Type | Meaning / invariant |

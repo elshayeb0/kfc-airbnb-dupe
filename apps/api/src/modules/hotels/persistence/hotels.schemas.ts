@@ -1,0 +1,161 @@
+import { ModelDefinition } from '@nestjs/mongoose';
+import { InferSchemaType, Schema, Types } from 'mongoose';
+const integer = {
+    type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
+} as const;
+const positiveInteger = { ...integer, min: 1 } as const;
+const text = {
+    type: String, required: true, trim: true
+} as const;
+const objectId = { type: Schema.Types.ObjectId, required: true } as const;
+const status = { ...text, enum: ['Active', 'Deactivated'] } as const;
+const localDate = { ...text, validate: (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value } as const;
+const localTime = { ...text, match: /^([01]\d|2[0-3]):[0-5]\d$/ } as const;
+const tierSchema = new Schema({ daysBeforeCheckIn: integer, refundPercentage: {
+        type: Number, required: true, min: 0, max: 100
+    } }, { _id: false, strict: 'throw' });
+const policySchema = new Schema({ version: integer, tiers: {
+        type: [tierSchema], required: true, default: undefined, validate: (tiers: {
+            daysBeforeCheckIn: number;
+        }[]): boolean => new Set(tiers.map(tier => tier.daysBeforeCheckIn)).size === tiers.length
+    } }, { _id: false, strict: 'throw' });
+const hotelSchema = new Schema({
+    name: text, address: text, description: text, cityId: text, countryCode: text,
+    timeZone: { ...text, validate: (value: string): boolean => {
+            try {
+                new Intl.DateTimeFormat('en', { timeZone: value });
+                return true;
+            }
+            catch (error: unknown) {
+                if (error instanceof RangeError)
+                    return false;
+                throw error;
+            }
+        } },
+    starClass: { ...positiveInteger, max: 5 }, amenities: {
+        type: [String], required: true, default: undefined
+    },
+    photoAssetIds: {
+        type: [Schema.Types.ObjectId], required: true, default: undefined, validate: (ids: Types.ObjectId[]): boolean => ids.length <= 5
+    },
+    status, checkInTime: localTime, checkOutTime: localTime, cancellationPolicy: { type: policySchema, required: true }, revision: integer
+}, {
+    collection: 'hotels', timestamps: true, strict: 'throw'
+});
+const roomSchema = new Schema({
+    hotelId: objectId, roomNumber: text, type: text, bedCount: positiveInteger, maxOccupancy: positiveInteger, nightlyPriceUsdMinor: positiveInteger, status, priceVersion: integer, hasReservationHistory: { type: Boolean, required: true }, revision: integer
+}, {
+    collection: 'rooms', timestamps: true, strict: 'throw'
+});
+roomSchema.index({ hotelId: 1, roomNumber: 1 }, { unique: true });
+roomSchema.index({
+    hotelId: 1, status: 1, nightlyPriceUsdMinor: 1, _id: 1
+});
+const rangeSchema = new Schema({
+    roomId: objectId, kind: { ...text, enum: ['Bookable', 'Blocked'] }, startDate: localDate, endDate: { ...localDate, validate: [{ validator: localDate.validate }, { validator: function (this: {
+                    startDate: string;
+                }, value: string): boolean { return value > this.startDate; } }] }, revision: integer
+}, {
+    collection: 'roomAvailabilityRanges', timestamps: true, strict: 'throw'
+});
+rangeSchema.index({
+    roomId: 1, kind: 1, startDate: 1, endDate: 1
+});
+const inventorySchema = new Schema({
+    roomId: objectId, bookingId: objectId, stayDate: localDate, state: { ...text, enum: ['Held', 'Booked'] }, holdExpiresAt: {
+        type: Date, default: undefined, validate: function (this: {
+            state: string;
+        }, value: Date | null): boolean { return this.state === 'Held' ? value instanceof Date : value === null; }, required: function (this: {
+            state: string;
+        }): boolean { return this.state === 'Held'; }
+    }
+}, {
+    collection: 'roomNightInventory', timestamps: true, strict: 'throw'
+});
+inventorySchema.pre('validate', function (): void {
+    if (this.holdExpiresAt === undefined)
+        this.invalidate('holdExpiresAt', 'Held claims require a deadline; Booked claims require an explicit null deadline.');
+});
+inventorySchema.index({ roomId: 1, stayDate: 1 }, { unique: true });
+inventorySchema.index({ bookingId: 1, _id: 1 });
+const reviewSchema = new Schema({
+    hotelBookingId: objectId, hotelId: objectId, authorId: objectId, rating: { ...positiveInteger, max: 5 }, body: {
+        type: String, maxlength: 1000, default: undefined
+    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }
+}, {
+    collection: 'reviews', timestamps: true, strict: 'throw'
+});
+reviewSchema.index({ hotelBookingId: 1 }, { unique: true });
+reviewSchema.index({
+    hotelId: 1, moderationState: 1, createdAt: -1, _id: -1
+});
+const roomSnapshotSchema = new Schema({
+    roomId: objectId, roomNumber: text, type: text, bedCount: positiveInteger, maxOccupancy: positiveInteger, adultCount: integer, childrenAges: {
+        type: [{
+                type: Number, min: 0, max: 17, validate: Number.isSafeInteger
+            }], required: true, default: undefined
+    }, nightlyPriceUsdMinor: positiveInteger, priceVersion: integer, stayTotalUsdMinor: positiveInteger
+}, { _id: false, strict: 'throw' });
+type RoomSnapshot = InferSchemaType<typeof roomSnapshotSchema>;
+const acceptedPolicySchema = new Schema({
+    version: integer, timeZone: hotelSchema.obj.timeZone, checkInTime: localTime, checkOutTime: localTime, tiers: policySchema.obj.tiers
+}, { _id: false, strict: 'throw' });
+const cancellationSnapshotSchema = new Schema({
+    actorId: objectId, cause: text, refundUsdMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
+}, { _id: false, strict: 'throw' });
+const bookingSchema = new Schema({
+    ownerId: objectId, hotelId: objectId, reference: {
+        type: String, match: /^HTL-\S+$/, default: undefined
+    }, status: { ...text, enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }, checkInDate: { ...localDate, immutable: true }, checkOutDate: {
+        ...localDate, immutable: true, validate: [{ validator: localDate.validate }, { validator: function (this: {
+                    checkInDate: string;
+                }, value: string): boolean { return value > this.checkInDate; } }]
+    }, rooms: {
+        type: [roomSnapshotSchema], required: true, default: undefined, immutable: true, validate: (rooms: RoomSnapshot[]): boolean => rooms.length > 0 && new Set(rooms.map(room => room.roomId.toString())).size === rooms.length && rooms.reduce((sum, room) => sum + room.adultCount, 0) >= 1 && rooms.every(room => room.adultCount + room.childrenAges.length <= room.maxOccupancy)
+    }, nightCount: { ...positiveInteger, immutable: true }, totalUsdMinor: { ...positiveInteger, immutable: true }, policySnapshot: {
+        type: acceptedPolicySchema, required: true, immutable: true
+    }, policyAcceptedAt: { type: Date, default: undefined }, holdExpiresAt: {
+        type: Date, required: true, immutable: true
+    }, effectiveCheckInAt: {
+        type: Date, required: true, immutable: true
+    }, effectiveCompletionAt: {
+        type: Date, required: true, immutable: true
+    }, clientRequestKey: text, requestFingerprint: text, confirmedAt: { type: Date, default: undefined }, completedAt: { type: Date, default: undefined }, expiredAt: { type: Date, default: undefined }, cancelledAt: { type: Date, default: undefined }, cancellation: { type: cancellationSnapshotSchema, default: undefined }, revision: integer
+}, {
+    collection: 'hotelBookings', timestamps: true, strict: 'throw'
+});
+bookingSchema.pre('validate', function (): void {
+    if (this.checkInDate && this.checkOutDate && this.rooms) {
+        const expectedNights = (Date.parse(`${this.checkOutDate}T00:00:00Z`) - Date.parse(`${this.checkInDate}T00:00:00Z`)) / 86400000;
+        if (this.nightCount !== expectedNights) this.invalidate('nightCount', 'Night count must equal the half-open local-date stay duration.');
+        if (!this.rooms.every(room => room.stayTotalUsdMinor === room.nightlyPriceUsdMinor * this.nightCount)) this.invalidate('rooms', 'Each captured room total must equal nightly price multiplied by night count.');
+        if (this.totalUsdMinor !== this.rooms.reduce((sum, room) => sum + room.stayTotalUsdMinor, 0)) this.invalidate('totalUsdMinor', 'Booking total must equal the sum of captured room totals.');
+    }
+    if (this.effectiveCheckInAt && this.effectiveCompletionAt && this.effectiveCompletionAt <= this.effectiveCheckInAt) this.invalidate('effectiveCompletionAt', 'Completion instant must be after check-in.');
+});
+bookingSchema.index({ ownerId: 1, clientRequestKey: 1 }, { unique: true });
+bookingSchema.index({ reference: 1 }, { unique: true, partialFilterExpression: { reference: { $type: 'string' } } });
+bookingSchema.index({
+    ownerId: 1, status: 1, checkInDate: 1, _id: 1
+});
+bookingSchema.index({
+    hotelId: 1, status: 1, checkInDate: 1, _id: 1
+});
+bookingSchema.index({
+    status: 1, holdExpiresAt: 1, _id: 1
+});
+/** HTL-01/03/04/18/23: local structures and uniqueness only; availability and review eligibility require future owning operations. */
+export const hotelDefinitions: ModelDefinition[] = [{ name: 'Hotel', schema: hotelSchema }, { name: 'Room', schema: roomSchema }, { name: 'RoomAvailabilityRange', schema: rangeSchema }, { name: 'RoomNightInventory', schema: inventorySchema }, { name: 'Review', schema: reviewSchema }, { name: 'HotelBooking', schema: bookingSchema }];
+
+/** HTL-04/18: local date ordering and claim-state deadlines are server-enforced; overlap needs guarded operations. */
+export const hotelCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
+    RoomAvailabilityRange: { $expr: { $gt: ['$endDate', '$startDate'] } },
+    HotelBooking: { $expr: { $and: [
+        { $gt: ['$checkOutDate', '$checkInDate'] },
+        { $gt: ['$effectiveCompletionAt', '$effectiveCheckInAt'] },
+    ] } },
+    RoomNightInventory: { $expr: { $or: [
+        { $and: [{ $eq: ['$state', 'Held'] }, { $eq: [{ $type: '$holdExpiresAt' }, 'date'] }] },
+        { $and: [{ $eq: ['$state', 'Booked'] }, { $eq: [{ $type: '$holdExpiresAt' }, 'null'] }] },
+    ] } },
+};

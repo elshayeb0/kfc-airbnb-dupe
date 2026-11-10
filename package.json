@@ -1,0 +1,50 @@
+{
+  "name": "giu-airbnb",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": "24.15.0",
+    "npm": "11.12.1"
+  },
+  "packageManager": "npm@11.12.1",
+  "scripts": {
+    "setup:env": "node tools/setup-env.mjs",
+    "check:env": "node tools/check-environment.mjs",
+    "dev": "concurrently --kill-others --names api,web \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev --workspace @giu/api",
+    "dev:web": "npm run dev --workspace @giu/web",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces",
+    "build": "npm run build --workspaces",
+    "test": "npm run build --workspace @giu/api && npm run test --workspace @giu/api",
+    "test:browser": "npm run build --workspace @giu/api && node tools/test-browser.mjs",
+    "db:setup": "npm run db:setup --workspace @giu/api",
+    "seed:reference": "npm run seed:reference --workspace @giu/api",
+    "seed:admin": "npm run seed:admin --workspace @giu/api",
+    "check:boundaries": "node tools/check-boundaries.mjs",
+    "check:repo": "node tools/check-project-plan.mjs && node tools/check-repository-hygiene.mjs",
+    "check": "npm run check:env && npm run check:repo && npm run check:boundaries && npm run typecheck && npm run lint && npm run build && npm test",
+    "check:config": "npm run build --workspace @giu/api && npm run check:config --workspace @giu/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.0",
+    "@types/node": "24.19.2",
+    "concurrently": "10.0.7",
+    "eslint": "9.39.5",
+    "globals": "17.14.0",
+    "mongodb-memory-server": "11.3.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.2"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.1"
+    }
+  }
+}

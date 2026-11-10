@@ -4,6 +4,13 @@
 
 These are focused capabilities, not a single module containing every domain's rules. Financial calculations belong with the financial contract, FX behavior with Itineraries, and resource-specific attachment/access rules with the target owner.
 
+## Implemented persistence coverage
+
+The focused shared module registers private `MediaAsset`, `Notification`, and `AuditRecord` schemas. References are owned by the separate reference module. Media has an immutable target/storage identity, JPEG/PNG and 5 MiB metadata limits, and a unique storage key. Notifications have a unique recipient/event index, closed subject/kind sets, and strict embedded message discriminators for booking confirmation/cancellation, refund, flight schedule and account/provider status. Top-level `kind` must match `messageData.kind`; each discriminator has its own named safe fields. Audit context contains a reason and optional previous/next status, with a closed administrative action/target set and chronological index.
+
+These structural shapes do not implement upload-byte inspection, file storage/serving, target access, attachment limits, delivery, administrative atomicity, or audit authorization. Message/subject eligibility remains the responsibility of future owning operations. `IntegrationTask` remains deferred until its handler/selection contracts are reviewed. Payment operational metadata remains absent under C-03. Explicit setup generates MongoDB type/required/enum and string/numeric metadata bounds, including media byte limits. Embedded notification discriminators are expanded from the registered Mongoose schemas into exact-kind MongoDB variants, retaining their required payload fields and numeric/string bounds. A server expression also requires top-level kind to equal messageData.kind. Real raw-driver tests reject missing payloads, mismatched kinds and negative refunds while accepting valid booking/refund messages. These local backstops do not establish delivery, access or administrative atomicity.
+
+
 ## Reference records
 
 | Record | Fields | Relationship |

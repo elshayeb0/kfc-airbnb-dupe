@@ -1,6 +1,6 @@
 # Schema review and proposed baseline
 
-**Reviewed:** 10 November 2026. **Status:** Concrete proposal for Ziad's review; no models, validators, indexes or transaction tests have been implemented. Ziad approved embedding cabins; approval of the complete schema is still separate. The [project plan](../PROJECT_PLAN.md) owns agreed business decisions and human responsibilities. The [design register](../superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register) owns unresolved questions.
+**Reviewed:** 10 November 2026. **Status:** The approved foundation includes real domain-local Mongoose models, explicit collection validators/indexes, and isolated persistence/auth/reference tests. Owning documents distinguish implemented persistence from proposed business operations. Payment recovery collections and integration work records remain deferred. Ziad approved embedding cabins; approval of the complete schema is still separate. The [project plan](../PROJECT_PLAN.md) owns agreed business decisions and human responsibilities. The [design register](../superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register) owns unresolved questions.
 
 An independent builder reviewed the complete proposal and mandatory descriptions. Its follow-up confirmed the media-attachment, payment-retry and hotel guest-allocation corrections with no new important contradiction. Source-interpretation gates remain explicit; review does not replace runtime verification.
 
@@ -120,6 +120,6 @@ All 104 mandatory descriptions were reread during this review. Domain documents 
 
 The ownership boundaries, embedded cabin choice, identifier/money/time representations, collection layout, historical snapshots, sparse room-night claims and enforcement responsibilities are concrete enough to review as the core baseline.
 
-The [contract register](../superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register) remains authoritative for unresolved business/course inputs. In particular, C-02 and C-03 cannot be presented as solved by a schema diagram. Read-path/filter semantics, final resource bounds, local cookie transport and detailed handler/HTTP types are required before their dependent implementation issues become ready.
+The [contract register](../superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register) remains authoritative for unresolved business/course inputs. In particular, C-02 and C-03 cannot be presented as solved by a schema diagram. Read-path/filter semantics, final resource bounds, remaining handler/HTTP types are required before their dependent implementation issues become ready.
 
-After Ziad reviews this proposal, the next artifact is the precise public operation/API contract with a cycle-free implementation dependency plan. Product scaffolding and service configuration remain separate authorized work.
+After Ziad reviews this proposal, the next artifact is the precise public operation/API contract with a cycle-free implementation dependency plan. Product scaffolding is implemented under the approved foundation design; cloud service configuration remains operational work. See [setup](../SETUP.md) and [authentication contract](../api/ACCOUNTS.md).

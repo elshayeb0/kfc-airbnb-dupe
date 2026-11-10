@@ -1,0 +1,134 @@
+'use client';
+
+import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
+import { ApiError, currentActor, register, signIn, signOut, type Actor } from '../../lib/api';
+import { ErrorMessage, errorMessage } from './error-message';
+
+interface SignInFormProps {
+  onSignedIn: (actor: Actor) => void;
+}
+
+function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
+  const [pending, setPending] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const form: HTMLFormElement = event.currentTarget;
+    const fields: FormData = new FormData(form);
+    setPending(true);
+    setError('');
+    try {
+      const actor: Actor = await signIn(String(fields.get('email')), String(fields.get('password')));
+      form.reset();
+      onSignedIn(actor);
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <form onSubmit={submit} aria-labelledby="sign-in-title">
+    <h3 id="sign-in-title">Welcome back</h3>
+    <fieldset disabled={pending}>
+      <legend className="sr-only">Sign in details</legend>
+      <label htmlFor="login-email">Email</label><input id="login-email" name="email" type="email" maxLength={254} autoComplete="username" required />
+      <label htmlFor="login-password">Password</label><input id="login-password" name="password" type="password" maxLength={128} autoComplete="current-password" required />
+      <ErrorMessage message={error} />
+      <button type="submit">{pending ? 'Signing in…' : 'Sign in'}</button>
+    </fieldset>
+  </form>;
+}
+
+function RegistrationForm(): ReactElement {
+  const [pending, setPending] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [message, setMessage] = useState<string>('');
+
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const form: HTMLFormElement = event.currentTarget;
+    const fields: FormData = new FormData(form);
+    setPending(true);
+    setError('');
+    setMessage('');
+    try {
+      if (fields.get('consent') !== 'on') throw new Error('Accept the terms and privacy consent to register.');
+      const actor: Actor = await register(String(fields.get('name')), String(fields.get('email')), String(fields.get('password')), true);
+      form.reset();
+      setMessage(`Account created for ${actor.name}. Sign in above to start your session.`);
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <form className="registration-form" onSubmit={submit} aria-labelledby="register-title">
+    <h3 id="register-title">New here?</h3><p className="muted">Create your traveler account.</p>
+    <fieldset disabled={pending}>
+      <legend className="sr-only">Registration details</legend>
+      <label htmlFor="register-name">Name</label><input id="register-name" name="name" autoComplete="name" maxLength={100} required />
+      <label htmlFor="register-email">Email</label><input id="register-email" name="email" type="email" maxLength={254} autoComplete="email" required />
+      <label htmlFor="register-password">Password</label><input id="register-password" name="password" type="password" maxLength={128} autoComplete="new-password" minLength={8} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" aria-describedby="password-hint" required />
+      <p id="password-hint" className="hint">At least 8 characters, including a letter and a number.</p>
+      <label className="consent" htmlFor="register-consent"><input id="register-consent" name="consent" type="checkbox" required /><span>I accept the terms and privacy policy.</span></label>
+      <ErrorMessage message={error} />
+      {message && <p className="notice success" role="status">{message}</p>}
+      <button type="submit" className="secondary">{pending ? 'Creating account…' : 'Register'}</button>
+    </fieldset>
+  </form>;
+}
+
+export function AccountPanel(): ReactElement {
+  const [actor, setActor] = useState<Actor | null>(null);
+  const [checking, setChecking] = useState<boolean>(true);
+  const [pending, setPending] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+
+  useEffect((): (() => void) => {
+    let active: boolean = true;
+    async function load(): Promise<void> {
+      try {
+        const account: Actor = await currentActor();
+        if (active) setActor(account);
+      } catch (cause: unknown) {
+        if (active && !(cause instanceof ApiError && cause.status === 401)) setError(errorMessage(cause));
+      } finally {
+        if (active) setChecking(false);
+      }
+    }
+    void load();
+    return (): void => { active = false; };
+  }, []);
+
+  function acceptActor(account: Actor): void {
+    setActor(account);
+    setError('');
+  }
+
+  async function logout(): Promise<void> {
+    setPending(true);
+    setError('');
+    try {
+      await signOut();
+      setActor(null);
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return <section className="panel account-panel" aria-labelledby="account-title">
+    <p className="eyebrow">Your next chapter</p><h2 id="account-title">Travel starts with you.</h2>
+    <ErrorMessage message={error} />
+    {checking ? <p role="status">Checking your session…</p> : actor ? <div className="account-summary">
+      <p className="session-indicator" role="status">Signed in as <strong>{actor.name}</strong></p>
+      <dl><div><dt>Role</dt><dd>{actor.role}</dd></div><div><dt>Status</dt><dd>{actor.status}</dd></div><div><dt>Preferred currency</dt><dd>{actor.preferredCurrency}</dd></div></dl>
+      {actor.mustChangePassword && <p className="notice">Your account requires a password change. That workflow is not part of this starter.</p>}
+      <button onClick={logout} disabled={pending}>{pending ? 'Signing out…' : 'Sign out'}</button>
+    </div> : <><p className="session-indicator" role="status">Not signed in</p><SignInForm onSignedIn={acceptActor} /><RegistrationForm /></>}
+  </section>;
+}

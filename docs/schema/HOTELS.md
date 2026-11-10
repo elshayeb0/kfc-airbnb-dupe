@@ -2,6 +2,15 @@
 
 **Status:** Proposed. Follow [common conventions](CONVENTIONS.md) and [the design](../superpowers/specs/2026-11-09-backend-data-design.md). Relevant requirements: HTL-01..24, PAY-02/03, GEN-01/08/11/12/13, ACC-11/15.
 
+## Implemented persistence coverage
+
+The foundation registers private `Hotel`, `Room`, `RoomAvailabilityRange`, `RoomNightInventory`, `HotelBooking`, and `Review` schemas and the listed indexes. Validation covers safe integer prices/capacities, half-open date ordering, held/booked claim deadlines, captured guest occupancy and reservation-wide adults, unique selected rooms, captured room/stay totals, rating/body bounds and bounded hotel photos. Physical room-night uniqueness and one review per reservation are real unique indexes applied only by explicit setup.
+
+Cancellation evidence uses `actorId`, `cause`, `refundUsdMinor`, `policyVersion`, and `occurredAt`. Historical room and policy fields are immutable after booking creation. These persistence shapes do not settle future public mutation contracts.
+
+No booking/calendar transactions, range-overlap enforcement, ownership/eligibility, reference relationships, review eligibility, payments, expiry or lifecycle operations are implemented. Explicit setup generates MongoDB type/required/enum and metadata-bound validators, with domain server checks for range/stay/instant ordering and Held/date versus Booked/null room-night deadlines. Isolated raw-driver rejection tests verify these local backstops. Guest/price snapshot arithmetic and cross-record eligibility still require owning operations; index uniqueness alone does not prove complete booking concurrency.
+
+
 ## Hotel
 
 | Field | Type | Meaning / invariant |

@@ -2,6 +2,15 @@
 
 **Status:** Proposed. Follow [common conventions](CONVENTIONS.md) and [the design](../superpowers/specs/2026-11-09-backend-data-design.md). Requirement families: FLT-01..30, PAY-02, GEN-01/06/11/12/13, ACC-11/15. Human ownership is in [the project plan](../PROJECT_PLAN.md).
 
+## Implemented persistence coverage
+
+The foundation registers private `Airline`, `Flight`, and `FlightBooking` Mongoose schemas with explicit collections and the indexes listed below. Local validation covers the four unique embedded cabin classes, safe integer prices/counters, capacity sums, distinct airports, UTC schedule ordering, valid calendar dates, unique passenger IDs, bounded segments, captured charge/seat totals, and booking totals. No cabin collection is created. Captured financial/policy fields are immutable after creation.
+
+Airline baggage policy uses `version`, `extraBagUnitPriceUsdMinor`, and `maxExtraBagCount`. Cancellation evidence uses `actorId`, `cause`, `refundUsdMinor`, `policyVersion`, and `occurredAt`. These are typed persistence shapes; public input contracts remain separate.
+
+Booking creation, capacity guards/transactions, age classification, current-reference checks, round-trip eligibility, holds/expiry, payments, schedule changes and notifications remain unimplemented. C-02 still gates the affected cancellation behavior. Explicit setup generates MongoDB type/required/enum validators from the Mongoose schemas, enriches numeric and string bounds from their metadata, and adds domain-owned server checks for cabin uniqueness/count/capacity, distinct airports and arrival ordering. Raw-driver mutation rejection is covered by the isolated integration test. Booking arithmetic/eligibility, guarded writes and cross-record transactions still require owning operations; server validation does not complete those workflows.
+
+
 ## Airline
 
 | Field | Type | Meaning / invariant |

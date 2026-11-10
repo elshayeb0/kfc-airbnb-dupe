@@ -12,17 +12,36 @@ permissions:
 jobs:
   repository-checks:
     name: Repository checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Set up documentation-check runtime
+      - name: Set up pinned Node runtime
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24.15.0'
+          node-version-file: '.nvmrc'
+          cache: npm
+      - name: Install pinned workspace dependencies
+        run: npx --yes npm@11.12.1 ci
+      - name: Configure standalone development examples
+        run: npx --yes npm@11.12.1 run setup:env
+      - name: Verify runtime, boundaries and both applications
+        run: |
+          npx --yes npm@11.12.1 run check:env
+          npx --yes npm@11.12.1 run check:boundaries
+          npx --yes npm@11.12.1 run typecheck
+          npx --yes npm@11.12.1 run lint
+          npx --yes npm@11.12.1 run build
+          npx --yes npm@11.12.1 run check:config
+      - name: Verify real isolated MongoDB behavior
+        run: npx --yes npm@11.12.1 test
+      - name: Install pinned test browser
+        run: npx playwright install --with-deps chromium
+      - name: Verify browser cookies and full application flow
+        run: npx --yes npm@11.12.1 run test:browser
       - name: Validate planning sources and links
         run: node tools/check-project-plan.mjs
       - name: Check tracked-file hygiene

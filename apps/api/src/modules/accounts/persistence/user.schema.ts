@@ -1,0 +1,32 @@
+import { HydratedDocument, Schema, Types } from 'mongoose';
+import { AccountStatus, Role, roles } from '../actor';
+export interface UserRecord {
+  _id: Types.ObjectId; name: string; email: string; emailNormalized: string; passwordHash: string;
+  phone: string | null; preferredCurrency: string; role: Role; status: AccountStatus;
+  moderatorAssignment: { kind: 'Airline' | 'Hotel'; providerId: Types.ObjectId } | null;
+  registrationConsent: { acceptedAt: Date; termsVersion: string; privacyVersion: string } | null;
+  mustChangePassword: boolean; failedLoginCount: number; lockedUntil: Date | null;
+  revision: number; createdAt: Date; updatedAt: Date;
+}
+const assignment = new Schema({ kind: { type: String, enum: ['Airline', 'Hotel'], required: true }, providerId: { type: Schema.Types.ObjectId, required: true } }, { _id: false, strict: 'throw' });
+const consent = new Schema({ acceptedAt: { type: Date, required: true }, termsVersion: { type: String, required: true }, privacyVersion: { type: String, required: true } }, { _id: false, strict: 'throw' });
+/** ACC-01/11/13/18/19: identity is private; privilege fields never come from registration DTOs. */
+export const UserSchema: Schema<UserRecord> = new Schema<UserRecord>({
+  name: { type: String, required: true, maxlength: 100 }, email: { type: String, required: true, maxlength: 254 },
+  emailNormalized: { type: String, required: true }, passwordHash: { type: String, required: true, select: false },
+  phone: { type: String, default: null }, preferredCurrency: { type: String, required: true, enum: ['USD', 'EGP', 'AED', 'GBP', 'EUR', 'JPY', 'SAR'] },
+  role: { type: String, enum: roles, required: true }, status: { type: String, enum: ['Active', 'Suspended', 'Deactivated'], required: true },
+  moderatorAssignment: { type: assignment, default: null },
+  registrationConsent: { type: consent, default: null },
+  mustChangePassword: { type: Boolean, required: true }, failedLoginCount: { type: Number, min: 0, required: true, validate: Number.isInteger },
+  lockedUntil: { type: Date, default: null }, revision: { type: Number, min: 0, required: true, validate: Number.isInteger },
+}, { collection: 'users', timestamps: true, strict: 'throw', autoIndex: false, autoCreate: false, versionKey: false });
+UserSchema.index({ emailNormalized: 1 }, { unique: true });
+UserSchema.index({ role: 1, status: 1, createdAt: -1 });
+
+UserSchema.pre('validate', function(this: HydratedDocument<UserRecord>): void {
+  const assignment = this.moderatorAssignment;
+  const validAssignment: boolean = this.role === 'AirlineModerator' ? assignment?.kind === 'Airline' : this.role === 'HotelModerator' ? assignment?.kind === 'Hotel' : assignment === null;
+  if (!validAssignment) this.invalidate('moderatorAssignment', 'Assignment must match the moderator role');
+  if (this.role === 'RegisteredUser' ? this.registrationConsent === null : this.registrationConsent !== null) this.invalidate('registrationConsent', 'Traveller consent is required only for registered users');
+});

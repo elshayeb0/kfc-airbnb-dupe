@@ -43,7 +43,7 @@ Access tokens identify the current session; authenticated requests check current
 
 Login failure/lockout updates are atomic; two simultaneous failures cannot lose an increment. Credential changes coordinate with refresh issuance and revoke sessions in the same local transaction, so an old credential cannot race into a new session. Use monotonic activity updates; refreshing an already idle-expired session does not revive it. Current account checks remain required even if a signed access token has not expired.
 
-Verify the local browser/cookie behavior during native bootstrap; do not silently weaken Secure cookies to make an unverified setup appear working. Exact token lifetimes/rotation and local transport configuration belong to the authentication contract task.
+The implemented starter transport, token lifetimes/rotation and local browser requirements are specified in the [authentication contract](../api/ACCOUNTS.md). Secure cookies remain enabled. Broader account administration and lifecycle effects remain subsequent domain work.
 
 ## Administration boundary
 
@@ -69,3 +69,7 @@ Separate transaction-critical eligibility from client-supplied assertions. The m
 - TTL AuthSession `expiresAt` for cleanup only; runtime authorization compares the deadline independently.
 
 Verify lockout boundary/reset, idle expiry, refresh replay/logout revocation, suspended/deactivated account behavior, temporary-password restrictions, role/provider ownership, no privilege fields in registration, and self-deactivation versus booking eligibility.
+
+## Implemented persistence and starter operations
+
+`apps/api/src/modules/accounts` owns User/AuthSession schemas, registration, login, refresh, logout, current-actor reads, administrator bootstrap and an admin-only proof route. Real isolated MongoDB tests cover these operations, unique email, lockout, refresh replay, provider-scope predicates and session expiry. Private models remain inside Accounts. Suspension/deactivation administration, password changes/resets and booking-status coordination are not implemented by this starter.

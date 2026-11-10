@@ -100,4 +100,4 @@ Keep financial and booking records, accepted policies, processing receipts neede
 
 ## Deliberate limits of this proposal
 
-The field tables are a persistence proposal, not a declaration of implemented code or finalized HTTP DTOs. Source ambiguities, resource-limit choices, public route adjustments, package versions, and setup inputs remain visible in the design's open items. Do not silently convert them into undocumented business restrictions.
+The field tables describe the broader design. Each domain coverage section identifies implemented persistence; these tables alone do not declare complete business operations or finalized HTTP DTOs. Package versions come from committed manifests/lockfile. Source ambiguities, resource-limit choices, public route adjustments, and setup inputs remain visible in the design's open items. Do not silently convert them into undocumented business restrictions.

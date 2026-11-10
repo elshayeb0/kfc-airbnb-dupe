@@ -1,6 +1,6 @@
 # Team development foundation design
 
-**Status:** Proposed for Ziad's review. No application code or dependency installation is included in this document change.
+**Status:** Approved by Ziad on 10 November 2026 for implementation. Runtime verification and individual schema/course gates remain explicit below.
 **Purpose:** Give all seven contributors a reproducible, running application foundation with real persistence, identity, module boundaries and one demonstrated implementation pattern.
 **Authority:** [Project plan](../../PROJECT_PLAN.md), original course requirements and [schema review](../../schema/README.md). This design does not approve unresolved field-level proposals or course interpretations automatically.
 

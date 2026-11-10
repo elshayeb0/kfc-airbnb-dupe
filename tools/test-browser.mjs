@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import mongoose from 'mongoose';
+import { chromium } from '@playwright/test';
+import { JwtService } from '@nestjs/jwt';
+import { startTestDatabase, testEnvironment } from '../apps/api/test/helpers.mjs';
+import { setupCollections } from '../apps/api/dist/setup/model-registry.js';
+import { seedReferenceData } from '../apps/api/dist/setup/reference-seed.js';
+
+async function freePort() {
+  const server = createServer();
+  server.listen(0, 'localhost'); await once(server, 'listening');
+  const address = server.address(); assert.ok(address && typeof address === 'object');
+  const port = address.port; await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); return port;
+}
+async function waitFor(url, child) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if ((child.exitCode !== null || child.signalCode !== null)) throw new Error(`Development process exited with code ${child.exitCode}`);
+    try { const response = await fetch(url); if (response.ok) return; } catch (error) { if (!(error instanceof TypeError)) throw error; }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  throw new Error(`Development process did not become ready at ${url}`);
+}
+async function stop(child) {
+  if (!child || (child.exitCode !== null || child.signalCode !== null)) return;
+  child.kill('SIGTERM');
+  await Promise.race([once(child, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);
+  if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'exit'); }
+}
+const runtimeDirectory = await mkdtemp(join(tmpdir(), 'giu-airbnb-browser-'));
+const database = await startTestDatabase();
+let connection, api, web, browser;
+const logs = [];
+function capture(child) { for (const stream of [child.stdout, child.stderr]) stream?.on('data', data => { logs.push(data.toString()); if (logs.length > 40) logs.shift(); }); }
+try {
+  connection = await mongoose.createConnection(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }).asPromise();
+  await setupCollections(connection);
+  await seedReferenceData(connection, resolve('docs/requirements/reference-data.json'));
+  const apiPort = await freePort(), webPort = await freePort();
+  const apiOrigin = `http://localhost:${apiPort}`, webOrigin = `http://localhost:${webPort}`;
+  const env = { ...process.env, ...testEnvironment(database), API_PORT: String(apiPort), API_ORIGIN: apiOrigin, WEB_ORIGIN: webOrigin };
+  api = spawn(process.execPath, [resolve('apps/api/dist/main.js')], { cwd: runtimeDirectory, env, stdio: ['ignore', 'pipe', 'pipe'] }); capture(api);
+  await waitFor(`${apiOrigin}/api/health/ready`, api);
+  web = spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), 'dev', '--hostname', 'localhost', '--port', String(webPort)], { cwd: resolve('apps/web'), env: { ...process.env, NODE_ENV: 'development', API_INTERNAL_URL: apiOrigin }, stdio: ['ignore', 'pipe', 'pipe'] }); capture(web);
+  await waitFor(webOrigin, web);
+  browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext(); const page = await context.newPage();
+  await page.goto(webOrigin);
+  await page.getByText('Egypt', { exact: true }).waitFor();
+  console.log('Browser smoke: reference data loaded');
+  await page.locator('#register-name').fill('Browser Traveller');
+  await page.locator('#register-email').fill('browser@example.com');
+  await page.locator('#register-password').fill('Browser12345');
+  await page.locator('#register-consent').check();
+  await page.getByRole('button', { name: 'Register', exact: true }).click();
+  await page.getByText('Account created for Browser Traveller.', { exact: false }).waitFor();
+  console.log('Browser smoke: registration passed');
+  await page.locator('#login-email').fill('browser@example.com');
+  await page.locator('#login-password').fill('Browser12345');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByText('Signed in as', { exact: false }).waitFor();
+  console.log('Browser smoke: sign-in passed');
+  const credentials = (await context.cookies()).filter(cookie => cookie.name.startsWith('__Host-travel_'));
+  assert.equal(credentials.length, 2);
+  assert.ok(credentials.every(cookie => cookie.expires - Date.now() / 1000 > 3500));
+  assert.ok(credentials.every(cookie => cookie.httpOnly && cookie.secure && cookie.sameSite === 'Strict' && cookie.path === '/'));
+  assert.equal(await page.evaluate(() => document.cookie.includes('travel_')), false);
+  assert.deepEqual(await page.evaluate(() => ({ local: Object.keys(localStorage), session: Object.keys(sessionStorage) })), { local: [], session: [] });
+  // Exercise the real frontend's refresh path using a legitimately signed, expired test access token.
+  const storedSession = await connection.collection('authSessions').findOne({ revokedAt: null }); assert.ok(storedSession);
+  const jwt = new JwtService({ secret: env.AUTH_SECRET });
+  const expired = await jwt.signAsync({ sub: storedSession.userId.toString(), sid: storedSession._id.toString() }, { algorithm: 'HS256', expiresIn: -1, issuer: 'giu-airbnb', audience: 'giu-airbnb-web' });
+  const accessCookie = credentials.find(cookie => cookie.name === '__Host-travel_access'); assert.ok(accessCookie);
+  await context.addCookies([{ ...accessCookie, value: expired }]);
+  await page.reload(); await page.getByText('Signed in as', { exact: false }).waitFor();
+  console.log('Browser smoke: expired-access refresh passed under StrictMode');
+  const hostile = await fetch(`${apiOrigin}/api/auth/logout`, { method: 'POST', headers: { Origin: 'https://hostile.example', 'Content-Type': 'application/json' }, body: '{}' }); assert.equal(hostile.status, 403);
+  const second = await context.newPage(); await second.goto(webOrigin); await second.getByText('Signed in as', { exact: false }).waitFor();
+  const activeCookies = await context.cookies();
+  const activeAccess = activeCookies.find(cookie => cookie.name === '__Host-travel_access'); assert.ok(activeAccess);
+  await context.addCookies([{ ...activeAccess, value: expired }]);
+  await Promise.all([page.reload(), second.getByRole('button', { name: 'Sign out', exact: true }).click()]);
+  await second.getByText('Not signed in', { exact: true }).waitFor();
+  assert.equal((await context.request.get(`${webOrigin}/api/auth/me`)).status(), 401);
+  await page.reload(); await page.getByText('Not signed in', { exact: true }).waitFor();
+  console.log('Browser smoke: concurrent refresh/logout passed');
+  // A stale signed-out tab can sign in as another user while the current tab refreshes.
+  await second.locator('#register-name').fill('Second Traveller');
+  await second.locator('#register-email').fill('second@example.com');
+  await second.locator('#register-password').fill('Second12345');
+  await second.locator('#register-consent').check();
+  await second.getByRole('button', { name: 'Register', exact: true }).click();
+  await second.getByText('Account created for Second Traveller.', { exact: false }).waitFor();
+  await second.locator('#login-email').fill('second@example.com'); await second.locator('#login-password').fill('Second12345');
+  await page.locator('#login-email').fill('browser@example.com'); await page.locator('#login-password').fill('Browser12345');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click(); await page.getByText('Signed in as', { exact: false }).waitFor();
+  const latest = await context.cookies(); const currentAccess = latest.find(cookie => cookie.name === '__Host-travel_access'); assert.ok(currentAccess);
+  const latestSession = await connection.collection('authSessions').findOne({ userId: storedSession.userId, revokedAt: null }); assert.ok(latestSession);
+  const expiredCurrent = await jwt.signAsync({ sub: latestSession.userId.toString(), sid: latestSession._id.toString() }, { algorithm: 'HS256', expiresIn: -1, issuer: 'giu-airbnb', audience: 'giu-airbnb-web' });
+  await context.addCookies([{ ...currentAccess, value: expiredCurrent }]);
+  await Promise.all([page.reload(), second.getByRole('button', { name: 'Sign in', exact: true }).click()]);
+  await second.getByText('Signed in as', { exact: false }).waitFor();
+  assert.equal((await (await context.request.get(`${webOrigin}/api/auth/me`)).json()).name, 'Second Traveller');
+  await page.reload(); await page.getByText('Second Traveller', { exact: true }).waitFor();
+  await second.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await second.getByText('Not signed in', { exact: true }).waitFor();
+  await page.reload(); await page.getByText('Not signed in', { exact: true }).waitFor();
+  console.log('Browser smoke: concurrent refresh/sign-in passed');
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
+} catch (error) {
+  console.error(logs.join('').slice(-7000)); throw error;
+} finally {
+  if (browser) await browser.close(); await stop(web); await stop(api);
+  if (connection) await connection.close(); await database.server.stop();
+  await rm(runtimeDirectory, { recursive: true, force: true });
+}

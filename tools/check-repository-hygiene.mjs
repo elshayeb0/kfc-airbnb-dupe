@@ -29,6 +29,7 @@ for (const file of trackedFiles) {
   const isEnvironmentExample = /^\.env(?:\.[A-Za-z0-9_-]+)*\.example$/.test(filename);
   assert.ok(!/^\.env(?:\.|$)/.test(filename) || isEnvironmentExample, `Forbidden tracked environment file: ${file}`);
   assert.ok(!/^(?:docs\/private|Course Slides|secrets|node_modules|tmp)\//.test(file), `Forbidden tracked local directory: ${file}`);
+  assert.ok(!/(?:^|\/)(?:node_modules|dist|\.next|coverage|playwright-report|test-results)\//.test(file), `Forbidden tracked generated directory: ${file}`);
   if (!/\.(?:md|txt|json|ya?ml|[cm]?[jt]sx?|example)$/.test(file)) continue;
   const content = await readFile(path.join(root, file), 'utf8');
   for (const item of secretPatterns) assert.ok(!item.pattern.test(content), `Possible ${item.name} in ${file}; remove and investigate without logging its value`);
