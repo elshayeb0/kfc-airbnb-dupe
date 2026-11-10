@@ -1,7 +1,7 @@
 # Current project plan and setup rules
 
 **Project:** Software Project I travel planning and booking platform, Winter 2026.
-**State:** Owner-led repository bootstrap and domain design. The documentation baseline is published to [elshayeb0/kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe), with main/develop, issue/PR templates, CI, labels and the two course milestones. The existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4) is being tailored by Ziad. The NestJS/Next.js foundation, private domain models, explicit setup/seeds and starter reference/authentication flows now exist; see [setup](SETUP.md). Atlas, Stripe and FXRatesAPI remain unconfigured.
+**State:** Owner-led repository bootstrap and domain design. The documentation baseline is published to [elshayeb0/kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe), with main/develop, issue/PR templates, CI, labels and the two course milestones. The existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4) has been configured by Ziad. The NestJS/Next.js foundation, private domain models, explicit setup/seeds and starter reference/authentication flows now exist; see [setup](SETUP.md). Atlas, Stripe and FXRatesAPI remain unconfigured.
 **Planning baseline saved and checked:** 10 November 2026. Broader field-level business design remains proposed where not approved. Runtime checks concern the implemented foundation only; mandatory domain workflows require their own acceptance evidence.
 **Decision authority:** The course sources define mandatory behavior. Explicit user decisions below define the agreed project conventions. Field-level design documents identify additional engineering proposals separately.
 
@@ -127,7 +127,7 @@ The [team foundation design](superpowers/specs/2026-11-10-team-foundation-design
 | --- | --- | --- |
 | Source baseline | Source inventory, readable requirement/API/reference snapshots, current agreed decisions | Saved; source hashes, identifiers, links, and exact workbook values checked |
 | Data and contracts | Field-level schemas, indexes, domain public operations, transaction rules, review scenarios | Proposed; independent builder check completed, open contract blockers recorded |
-| Repository foundation | Publish baseline, branches/templates/CI, labels/milestones and a usable board | Baseline and universal CRAFT form published; branch checks passed. Labels and owner-bypass ruleset configured; issues #1/#2 created. Ziad is completing Project membership/view setup. Status definitions and metadata rules live in the repository launch plan |
+| Repository foundation | Publish baseline, branches/templates/CI, labels/milestones and a usable board | Baseline and universal CRAFT form published; branch checks passed. Labels and owner-bypass ruleset configured; issues #1/#2 created. Ziad reports Project setup finalized. Status definitions and metadata rules live in the repository launch plan |
 | Runtime foundation | Pinned manifests, native startup, configuration checks, Mongoose connection, explicit setup/seeds, Swagger and test isolation | Implemented; isolated local MongoDB verification available. Atlas provisioning/verification remains open in #2 |
 | Reference slice | Working DTO, operation, persistence, controller, Swagger, integration tests and browser consumer | Implemented; reference/authentication examples are available for teammates |
 | Parallel domains | Small feature-owned slices against approved contracts, with early integration | Not started |
@@ -148,9 +148,9 @@ Prefer meaningful integration/smoke checks and real MongoDB/Stripe test behavior
 
 ## Decisions still needing design or operational input
 
-- Business and source-interpretation blockers are maintained in the [data design's contract-review register](superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register). Resolve the relevant entry before marking a dependent issue ready. These include schedule changes, pending holds, PAY-01 metadata, and search semantics.
+- Business and source-interpretation blockers are maintained in the [data design's contract-review register](superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register). Resolve the relevant entry before marking a dependent issue ready. These include pending holds, PAY-01 metadata, resource bounds and search semantics; the schedule-edit rejection convention is already agreed.
 - Exact public request/response contracts and supported auxiliary endpoints, including the preview/hold boundary, are the next design deliverable.
-- Contributor handles/invitations, compatible dependency versions, test-isolation strategy, local secure-cookie behavior, and service configuration. Repository publication and owner bootstrap do not wait for reviewer invitations.
+- Contributor invitation acceptance and cloud service configuration remain operational inputs. Dependency versions, isolated native test strategy and the Chromium localhost cookie path are implemented; see [setup](SETUP.md). Other browsers/production hosting need their own verification. Repository publication and owner bootstrap do not wait for reviewer invitations.
 - Exact course submission times and Spec Kit artifact submission mechanics.
 
 These are visible work items, not permission to fill gaps silently. Make engineering recommendations and distinguish them from user/course decisions.
