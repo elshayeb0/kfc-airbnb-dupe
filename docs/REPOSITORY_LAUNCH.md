@@ -1,25 +1,26 @@
 # Repository launch and first delivery batch
 
-**State:** Prepared locally on 10 November 2026; nothing in this document means GitHub resources or application code already exist. The [project plan](PROJECT_PLAN.md) owns scope, responsibilities, merge rules and milestone deadlines. This page defines the immediate work release sequence.
+**State:** Documentation published to [kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe). Main/develop, templates, CI, 13 labels and both course milestones exist. Ziad has simplified the existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4); issues and rulesets have not been created. The [project plan](PROJECT_PLAN.md) owns scope, responsibilities, the active owner-bootstrap exception and milestone deadlines. No application code or cloud application environment exists yet.
 
 ## Start now
 
-1. Publish the current documentation baseline into the agreed public repository. Preserve the approved/proposed/open status of each decision. Exclude ignored private coordination material, credentials and generated local files.
-2. Establish main/develop, the existing issue/PR templates, a linked GitHub Project, milestone dates, minimal labels and review protections. Ziad remains the sole merger. Verify actual protection behavior rather than assuming a setting or CODEOWNERS guarantees it.
+1. Keep the published baseline current, preserving approved/proposed/open decision status and excluding ignored private material, credentials and generated files. Ziad may update it directly under the current bootstrap policy.
+2. Use the existing branches, templates, CI, labels and milestones. Keep the Project usable with its current three views. Mandatory PR rules and reviewer invitations do not block owner setup or issue preparation; any future rules must respect the active bootstrap exception.
 3. Create the first bounded setup/contract issues below. Use real issues for assignable work and explicit dependencies; keep the remaining mandatory feature backlog visible without pretending every item is Ready.
 4. Merge the native runtime foundation and reference slice, then release domain implementation slices as their own contracts/prerequisites are ready. Continue integration throughout the milestone.
 
 Repository publication does not depend on completing every contract. Implementation still depends on the particular issue's prerequisites. Course questions stay attached to affected work; they do not block unrelated domains.
 
-## Minimal project configuration
+## Current project configuration
 
-- Status: Backlog, Ready, In Progress, In Review, Blocked, Done.
-- Assignee: one accountable owner; coordinate reviews with the domain owner under the existing rules.
-- Milestone: Backend — 20 November 2026; Frontend — 11 December 2026.
-- Iteration: the proposed delivery windows below; these are planning targets, not teammate-hour commitments.
-- Priority: Critical, High, Normal; use a Project field rather than duplicate priority labels.
-- Domain labels: accounts, flights, hotels, payments, itineraries, community, shared, foundation. Task kind can use a small docs/feature/fix/setup label set.
-- Views: current iteration board; full backlog table with dependencies; owner-focused view.
+Ziad retained the name `GIU Airbnb | Engineering Board`, removed inherited custom fields and milestone-filtered views, and disabled all inherited workflows.
+
+- Current fields: GitHub's Status and Sub-issues progress. Status values: Backlog, Ready, In Progress, In Review, Done, Blocked.
+- Current views: All Work | Board; All Work | Table; PR Review | Queue.
+- All Project workflows are off. Update statuses manually for now.
+- Keep assignees, domain labels and the two course milestones on repository issues; adding custom Project fields is not a prerequisite for assigning work.
+- Priority can be stated in the issue body as Critical, High or Normal until a field is useful.
+- **Deferred side note:** the Iteration field and richer views can be added later. The delivery windows below remain planning targets, not mandatory Project configuration or teammate-hour commitments.
 
 Use native issue dependencies where available and retain explicit prerequisite links in the issue body. A submitted PR moves work to In Review; Done means merged with the issue's acceptance evidence. Avoid treating issue closure or a green documentation check as proof of application completeness.
 
@@ -31,8 +32,8 @@ These keys are local planning references, not course requirement IDs or assigned
 
 | Key | Proposed issue / owner | Immediate output and acceptance | Blocking prerequisites |
 | --- | --- | --- | --- |
-| R1 | Publish baseline and configure repository/Project — Ziad | Published approved/proposed documents; linked board; milestones/labels; main/develop; short templates; reviewed merge protections; clean clone contains no private coordination files or secrets | Chosen repository name; permission to create/configure under the intended account |
-| R2 | Bootstrap compatible native backend environment — Ziad | Verified pinned Node/npm/NestJS/Mongoose/TypeScript versions and lockfile; local scripts; strict types; lint/build; configuration check; Nest startup and Swagger; no global CLI or Docker prerequisite | R1; bounded bootstrap brief and native layout decisions settled in this issue |
+| R1 | Verify published baseline and usable repository/Project — Ziad | Current approved/proposed documents; board/repository association checked; existing milestones/labels, branches and templates usable; clean clone/check evidence; documented owner direct-update authority. Stricter rules/workflows may follow later | Publication exists; remaining board association and current-state cleanup are bounded follow-ups |
+| R2 | Bootstrap compatible native backend environment — Ziad | Verified pinned Node/npm/NestJS/Mongoose/TypeScript versions and lockfile; local scripts; strict types; lint/build; configuration check; Nest startup and Swagger; no global CLI or Docker prerequisite | Published baseline; bounded bootstrap brief and native layout decisions. Reviewer invitations, rulesets, iteration fields and full R1 administrative completion are not blockers |
 | R3 | Configure Atlas development/test isolation — Ziad | Atlas application connection and isolated real test database; backend-only credentials; explicit cleanup guard; no shared application reset | Atlas access/credentials; R2 for runtime integration. Provisioning can begin alongside R2 |
 | R4 | Reference data and reviewed setup operations — Yaseen | Idempotent source-ID seed; seven currencies; timezone/reference validation; explicit index/validator setup approach; isolated database smoke evidence; no destructive shared reset | R2; Atlas/test portion of R3. Contract/fixture review can begin earlier |
 | R5 | Demonstrate one reference backend slice — Ziad with Yaseen | Reference lookup through DTO, domain operation, persistence, controller and Swagger; actual integration check; standard errors; clear CRAFT example and AI-log entry | R2, R4; agreed narrow endpoint contract |
@@ -80,4 +81,4 @@ Repository readiness means teammates can find the rules, pick assigned Ready iss
 
 ## Inputs for publication
 
-Choose the repository name under the intended owner account. Actual teammate GitHub handles are needed for invitations/assignees/CODEOWNERS, but their absence does not block preparing named issue bodies or publishing the baseline. Service credentials and exact package versions are foundation work; never put credentials in issues or documentation.
+The repository name is settled: `elshayeb0/kfc-airbnb-dupe`. Actual teammate GitHub handles are needed for invitations/assignees/CODEOWNERS, but their absence does not block owner bootstrap or preparing named issue bodies. Service credentials and exact package versions are foundation work; never put credentials in issues or documentation.

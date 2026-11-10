@@ -1,7 +1,7 @@
 # Current project plan and setup rules
 
 **Project:** Software Project I travel planning and booking platform, Winter 2026.
-**State:** Greenfield planning and design documentation. No application, Git repository, GitHub repository/Project, Atlas database, Stripe configuration, or FXRatesAPI configuration has been set up.
+**State:** Owner-led repository bootstrap and domain design. The documentation baseline is published to [elshayeb0/kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe), with main/develop, issue/PR templates, CI, labels and the two course milestones. The existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4) is being tailored by Ziad. No application, Atlas database, Stripe configuration or FXRatesAPI configuration has been set up.
 **Planning baseline saved and checked:** 10 November 2026. Field-level design remains proposed; checks below concern documents and source fidelity, not application behavior.
 **Decision authority:** The course sources define mandatory behavior. Explicit user decisions below define the agreed project conventions. Field-level design documents identify additional engineering proposals separately.
 
@@ -78,12 +78,14 @@ Booking states remain Pending Payment, Confirmed, Completed, Expired, and Cancel
 
 ## GitHub and contribution rules
 
-- The repository will be public from the start. Repository name, actual contributor handles, and Project identity are not yet supplied/created.
+- The repository is public: `elshayeb0/kfc-airbnb-dupe`. The Project retains the name `GIU Airbnb | Engineering Board`. Actual contributor handles/invitations remain pending.
 - Long-lived branches: `main` for stable milestone releases; `develop` for integration.
 - Short-lived feature/fix/refactor/docs branches originate from current `develop`. Follow the course's requirement-ID naming convention.
 - Ziad approves teammates' PRs and is the only merger into `develop` and `main`.
-- Ziad's own PRs need independent human review, normally Saadallah. Review authority does not transfer merge authority.
-- Use code-owner review routing, required checks, protected branch rules, and no routine direct pushes/force pushes. Exact repository rules must be verified against the actual account and configured without a self-review deadlock.
+- **Active owner-bootstrap exception:** Ziad can edit and push directly to develop or main without opening a PR or obtaining independent approval. Reviewer invitations and mandatory PR rules are not prerequisites for his current setup work. This exception stays active until Ziad explicitly changes it; no date, issue closure or assistant automatically ends it.
+- Teammates continue to use feature branches and PRs reviewed/merged by Ziad. Independent review of Ziad's changes is welcome during bootstrap, but is not a gate. Revisit the normal owner-PR policy when Ziad decides bootstrap has ended.
+- CI, source/secret hygiene, focused commits and preservation of unrelated work still apply. Prefer develop for routine integration and keep main's state deliberate; the bootstrap exception permits owner updates to either branch.
+- Branch rules are currently unconfigured. Any protection introduced during bootstrap must preserve Ziad's direct-update authority. PR/check rules need an owner/admin **Always allow** bypass where they would otherwise block him; **For pull requests only** does not permit direct pushes. Do not introduce protections or broader collaborator bypasses without the requested configuration work.
 - CODEOWNERS alone does not require every listed owner to approve. Any domain-owner signoff beyond GitHub's built-in rule must be an explicit review policy/check.
 - PRs are short: issue/requirements, resulting behavior, meaningful decisions/contracts, actual verification, AI contribution.
 - Use conventional commits with relevant requirement IDs. Preserve meaningful individual contributions and pair-work attribution.
@@ -123,7 +125,7 @@ Do not convert the workbook's dependency column directly into blocking edges. It
 | --- | --- | --- |
 | Source baseline | Source inventory, readable requirement/API/reference snapshots, current agreed decisions | Saved; source hashes, identifiers, links, and exact workbook values checked |
 | Data and contracts | Field-level schemas, indexes, domain public operations, transaction rules, review scenarios | Proposed; independent builder check completed, open contract blockers recorded |
-| Repository foundation | Initialize/publish approved contents, configure branches/Project/labels/owners/PR rules and checks | Not started |
+| Repository foundation | Publish baseline, branches/templates/CI, labels/milestones and a usable board | Baseline published; both branches passed checks. Project simplified by Ziad; no rulesets or issues yet. Owner direct updates are permitted |
 | Runtime foundation | Verified pinned manifests, native startup, configuration checks, Atlas connection, reference/admin seeding, Swagger, test isolation | Not started |
 | Reference slice | One working backend slice demonstrating DTO, operation, persistence, controller, docs, verification, AI logging | Not started |
 | Parallel domains | Small feature-owned slices against approved contracts, with early integration | Not started |
@@ -146,7 +148,7 @@ Prefer meaningful integration/smoke checks and real MongoDB/Stripe test behavior
 
 - Business and source-interpretation blockers are maintained in the [data design's contract-review register](superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register). Resolve the relevant entry before marking a dependent issue ready. These include schedule changes, pending holds, PAY-01 metadata, and search semantics.
 - Exact public request/response contracts and supported auxiliary endpoints, including the preview/hold boundary, are the next design deliverable.
-- Actual GitHub repository/Project name and contributor handles, compatible dependency versions, test-isolation strategy, local secure-cookie behavior, and service configuration.
+- Contributor handles/invitations, compatible dependency versions, test-isolation strategy, local secure-cookie behavior, and service configuration. Repository publication and owner bootstrap do not wait for reviewer invitations.
 - Exact course submission times and Spec Kit artifact submission mechanics.
 
 These are visible work items, not permission to fill gaps silently. Make engineering recommendations and distinguish them from user/course decisions.

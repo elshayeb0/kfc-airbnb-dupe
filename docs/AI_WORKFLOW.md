@@ -53,7 +53,7 @@ The issue should supply the values; teammates should not need to reconstruct the
 - Keep business calculations in pure functions and explain their inputs and assumptions.
 - Use current primary framework/provider documentation for the installed versions when researching behavior.
 - Review the result against the requirement, MVC boundaries, ownership, security, and existing code. Run the checks rather than relying on an assistant's completion claim.
-- Log important accepted and rejected AI suggestions. The developer reviews the diff and understands the code before opening a PR.
+- Log important accepted and rejected AI suggestions. The developer reviews the diff and understands the code before sharing a change by PR or an authorized direct owner update under the current workflow policy.
 
 ## AI_PROMPTS.txt
 

@@ -7,7 +7,7 @@
 3. Read the relevant requirement records in `docs/requirements/requirements.json`. The original workbook remains authoritative.
 4. Inspect current code, manifests, and changes before editing. Reuse existing logic.
 
-Current stage: design documentation. Field-level schemas are proposals until reviewed; no backend/frontend scaffolding or external services have been created. Do not report planned behavior as implemented or tested.
+Current stage: owner-led repository bootstrap and domain design. The documentation baseline is published; field-level schemas remain proposals where not explicitly approved. No backend/frontend scaffolding, Atlas database, Stripe integration or FX service has been configured. Do not report planned behavior as implemented or tested.
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 
@@ -35,11 +35,12 @@ User instructions take precedence over this file. Carry out work already authori
 
 ## Workflow
 
-- Work on short-lived `feature/<REQ-ID>-<description>`, `fix/<REQ-ID>-<description>`, `refactor/<description>`, or `docs/<description>` branches from current `develop`.
-- Ziad alone merges into `develop` and promotes `develop` into `main`. Ziad approves teammates' PRs; Ziad's own PRs receive independent review, normally from Ahmed Saadallah.
+- Teammates use short-lived `feature/<REQ-ID>-<description>`, `fix/<REQ-ID>-<description>`, `refactor/<description>`, or `docs/<description>` branches from current `develop` and submit PRs to Ziad.
+- Follow the active owner-bootstrap exception in `docs/PROJECT_PLAN.md`: Ziad may edit and push directly to develop/main without a PR or independent approval during this phase. Do not require a reviewer invitation, completed rulesets or a PR before his setup work can proceed. The exception ends only when Ziad explicitly changes it.
+- Ziad alone merges teammates' work into `develop` and promotes releases into `main`. Checks, secret hygiene, focused changes and preservation of unrelated work still apply to direct owner updates.
 - Use focused conventional commits with requirement IDs where relevant. Do not rewrite or discard teammates' unrelated changes.
 - Check actual blockers, agreed contracts, integration dependencies, and shared-file coordination before marking an issue ready. Workbook references are not automatically blocking task edges.
-- Changes to shared contracts, schemas, dependency manifests, application wiring, or index/seed operations require coordination and Ziad's review. Critical transaction changes also receive Saadallah's technical review.
+- Changes to shared contracts, schemas, dependency manifests, application wiring, or index/seed operations require coordination and Ziad's review. Seek Saadallah's technical review for critical transaction changes; apply the active bootstrap exception rather than making his availability an owner-setup gate.
 - Use the CRAFT workflow in `docs/AI_WORKFLOW.md`; update `AI_PROMPTS.txt` for material AI assistance.
 - Optional tools are personal choices. Do not make teammates install a particular AI client, skill collection, MCP server, Docker, or multi-agent orchestrator.
 

@@ -161,3 +161,40 @@ node tools/check-project-plan.mjs passed for sources, identifiers, API entries
 and local documentation targets. This is documentation/launch planning only;
 no application build, service configuration or transaction behavior was tested.
 ================================================
+
+Date: 2026-11-10 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop; exact model identifier not recorded
+Related task: Repository publication and owner-bootstrap policy correction
+Prompt summary:
+Use the public repository name kfc-airbnb-dupe. Ziad subsequently requested
+self-service setup instructions, simplified the copied Project, deferred
+iterations and clarified that PRs/independent approvals must not restrict his
+own direct edits during the current setup phase.
+
+Material assistance and observed state:
+- Created elshayeb0/kfc-airbnb-dupe, 13 labels and the two course milestones.
+  Initialized local Git and prepared pinned-action documentation CI plus a
+  tracked-file/limited credential-pattern check. Excluded local course slides,
+  including a 108 MB PDF, along with private coordination and temporary files.
+- GitHub Projects API access lacked the required scope. Inspected the existing
+  copied GIU Airbnb board through the signed-in browser; did not create a new
+  Project or modify its fields. Stopped automation when Ziad requested DIY
+  instructions. No issues, rulesets or collaborator invitations were created.
+- Ziad published baseline commit eb16590 to main/develop. Verified both branch
+  checks succeeded and no protections were active. Ziad reported retaining
+  three views, only Status/Sub-issues progress, and all workflows disabled.
+- Corrected the earlier recommendation that a reviewer invitation or PR
+  approval must precede owner setup. Owner-led bootstrap explicitly permits
+  Ziad's direct edits/pushes to develop/main; teammates still use PRs and Ziad
+  remains the merger. The exception ends only by Ziad's explicit decision.
+- Updated local canonical instructions, plan, launch guidance and review
+  routing to reflect that policy and the published baseline. Kept iterations
+  deferred. Prepared these documentation changes for Ziad to publish himself;
+  did not commit/push them or change GitHub protections in this correction.
+
+Verification scope:
+Fresh read-only GitHub checks confirmed unprotected main/develop and no
+rulesets. Local planning and hygiene checks passed; git diff --check passed.
+No application build, database/service setup or transaction behavior was tested.
+================================================

@@ -40,11 +40,11 @@ Approve/revise the core model separately from the unresolved source interpretati
 
 ## Ownership enforcement
 
-1. The domain owner authors or reviews rule/schema changes. Ziad authorizes merges; Saadallah reviews critical transaction interactions and Ziad's own PRs.
+1. The domain owner authors or reviews rule/schema changes. Ziad authorizes merges; review and direct-update rules follow the active phase in PROJECT_PLAN.md. Saadallah supports critical transaction review; his approval is not a gate on owner bootstrap.
 2. Nest modules export only narrow operations/read types. Keep schemas, Mongoose models, and persistence helpers internal. Static import checks reject cross-domain model imports and dependency cycles.
 3. A domain operation rechecks business invariants for HTTP, job, and Stripe callers. Controllers are not the only enforcement point.
 4. Administration uses the relevant owner's operations. Accounts own identity/status; Flights/Hotels own their providers and bookings; Community owns reports; each content owner applies moderation to its own resources.
-5. CODEOWNERS supplies review routing, not runtime authorization or an automatic requirement for every listed owner to approve. Branch governance must preserve Ziad-only merging without preventing peer review of Ziad-authored work.
+5. CODEOWNERS supplies review routing, not runtime authorization or an automatic requirement for every listed owner to approve. Branch governance follows the current owner-bootstrap exception while preserving Ziad's merge authority and permitting peer review.
 6. One shared database credential does not create per-module database access isolation. Application boundaries, review, validation, and database constraints jointly prevent accidental bypasses.
 
 ## Integration without circular dependencies
