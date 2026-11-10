@@ -121,6 +121,8 @@ Do not convert the workbook's dependency column directly into blocking edges. It
 
 ## Execution sequence and current status
 
+The [team foundation design](superpowers/specs/2026-11-10-team-foundation-design.md) proposes the expanded starter outcome: two runnable applications, reviewed persistence, reference setup, identity and an example slice. It is awaiting Ziad's design review; existing schema proposals and course gates retain their own approval status.
+
 | Stage | Deliverable | State |
 | --- | --- | --- |
 | Source baseline | Source inventory, readable requirement/API/reference snapshots, current agreed decisions | Saved; source hashes, identifiers, links, and exact workbook values checked |
