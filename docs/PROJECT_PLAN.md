@@ -150,7 +150,7 @@ Prefer meaningful integration/smoke checks and real MongoDB/Stripe test behavior
 
 - Business and source-interpretation blockers are maintained in the [data design's contract-review register](superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register). Resolve the relevant entry before marking a dependent issue ready. These include pending holds, PAY-01 metadata, resource bounds and search semantics; the schedule-edit rejection convention is already agreed.
 - Exact public request/response contracts and supported auxiliary endpoints, including the preview/hold boundary, are the next design deliverable.
-- Contributor invitation acceptance and cloud service configuration remain operational inputs. Dependency versions, isolated native test strategy and the Chromium localhost cookie path are implemented; see [setup](SETUP.md). Other browsers/production hosting need their own verification. Repository publication and owner bootstrap do not wait for reviewer invitations.
+- Contributor invitation acceptance and cloud service configuration remain operational inputs. Ziad verified the updated dependency pins through installation, full checks and browser smoke. The isolated native test strategy and Chromium localhost cookie path are implemented; see [setup](SETUP.md). Other browsers/production hosting need their own verification. Repository publication and owner bootstrap do not wait for reviewer invitations.
 - Exact course submission times and Spec Kit artifact submission mechanics.
 
 These are visible work items, not permission to fill gaps silently. Make engineering recommendations and distinguish them from user/course decisions.

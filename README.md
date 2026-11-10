@@ -4,7 +4,7 @@ Software Project I, Winter 2026. A feature-based NestJS backend and Next.js fron
 
 ## Run locally
 
-Use Node **24.15.0** and npm **11.12.1**. From the repository root:
+Use Node **24.22.2** and npm **11.21.2**. If Node bundles another npm version, invoke commands with `npx --yes npm@11.21.2` in place of `npm`; no global npm installation is required. From the repository root:
 
 ```sh
 npm ci
@@ -14,6 +14,8 @@ npm run dev
 ```
 
 Open [the web app](http://localhost:3000) and [Swagger](http://localhost:4000/api/docs). Initial configuration deliberately starts the API without a database: liveness and Swagger work; readiness returns 503 and account/reference features require the database setup below. There is no substitute data or fake login.
+
+Ziad verified the pinned toolchain with a clean dependency installation, the complete check command (including 12 integration scenarios), and the Chromium browser smoke. Atlas verification remains separate.
 
 Follow [SETUP.md](docs/SETUP.md) to enable MongoDB Atlas, apply collection validators/indexes, seed references/admin and run verification. Credentials stay in ignored local files. Atlas has not yet been provisioned or verified for this project.
 

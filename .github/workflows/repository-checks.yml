@@ -25,23 +25,23 @@ jobs:
           node-version-file: '.nvmrc'
           cache: npm
       - name: Install pinned workspace dependencies
-        run: npx --yes npm@11.12.1 ci
+        run: npx --yes npm@11.21.2 ci
       - name: Configure standalone development examples
-        run: npx --yes npm@11.12.1 run setup:env
+        run: npx --yes npm@11.21.2 run setup:env
       - name: Verify runtime, boundaries and both applications
         run: |
-          npx --yes npm@11.12.1 run check:env
-          npx --yes npm@11.12.1 run check:boundaries
-          npx --yes npm@11.12.1 run typecheck
-          npx --yes npm@11.12.1 run lint
-          npx --yes npm@11.12.1 run build
-          npx --yes npm@11.12.1 run check:config
+          npx --yes npm@11.21.2 run check:env
+          npx --yes npm@11.21.2 run check:boundaries
+          npx --yes npm@11.21.2 run typecheck
+          npx --yes npm@11.21.2 run lint
+          npx --yes npm@11.21.2 run build
+          npx --yes npm@11.21.2 run check:config
       - name: Verify real isolated MongoDB behavior
-        run: npx --yes npm@11.12.1 test
+        run: npx --yes npm@11.21.2 test
       - name: Install pinned test browser
         run: npx playwright install --with-deps chromium
       - name: Verify browser cookies and full application flow
-        run: npx --yes npm@11.12.1 run test:browser
+        run: npx --yes npm@11.21.2 run test:browser
       - name: Validate planning sources and links
         run: node tools/check-project-plan.mjs
       - name: Check tracked-file hygiene

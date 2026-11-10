@@ -1,6 +1,6 @@
 # Development setup
 
-Use the repository root for all commands. Node **24.15.0** and npm **11.12.1** are required; `.nvmrc`, package engines and the environment check enforce this. Install the matching runtime with your preferred version manager. Framework CLIs and Docker are not required.
+Use the repository root for all commands. Node **24.22.2** and npm **11.21.2** are required; `.nvmrc`, package engines and the environment check enforce this. Install the matching runtime with your preferred version manager. Framework CLIs and Docker are not required. The official Node 24.22.2 distribution bundles npm 11.19.1, so selecting Node alone does not select the required npm version. If your npm differs, use `npx --yes npm@11.21.2 <command>` instead of `npm <command>` for every command below, including installation and `run check`; this avoids a global npm installation.
 
 ## First clone
 
@@ -72,7 +72,7 @@ Record real Atlas connection, seed and isolated-test evidence in issue #2 before
 | `npm run check` | Run runtime/repository/boundary/type/lint/build/integration checks |
 | `npm run test:browser` | Start isolated MongoDB, API and Next; verify the actual Chromium reference/auth flow |
 
-Tests start disposable real MongoDB **7.0.32 replica sets** using the pinned test dependency. The first run may download a platform binary. They generate reserved `giu_airbnb_test_` database names, with exact-name and application-name cleanup guards. They do not read the application's Atlas URI. If that native binary is already installed locally, select it explicitly:
+Tests start disposable real MongoDB **8.0.38 replica sets** using the pinned test dependency. The first run may download a platform binary. They generate reserved `giu_airbnb_test_` database names, with exact-name and application-name cleanup guards. They do not read the application's Atlas URI. If a matching MongoDB 8.0.38 native binary is already installed locally, select it explicitly. Do not point this configuration at the previously installed 7.0 binary:
 
 ```sh
 MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm test
@@ -82,6 +82,10 @@ MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm run test:browser
 
 Without a system binary selection, use `npm test` / `npm run test:browser` normally. Chromium is a local development dependency; CI installs its required operating-system libraries. The browser scenario verifies registration, login, reference reads, refresh, concurrent tab credential operations, logout, cookie flags, empty JS credential storage and mobile overflow. It is a starter smoke, not the final UI or complete mandatory backend evaluation.
 
+## Dependency install-script policy
+
+The root `allowScripts` policy explicitly denies `@scarf/scarf` installation analytics and `mongodb-memory-server` install-time binary downloads. Tests request the pinned MongoDB binary when executed; the first test run may therefore download it. These decisions do not disable the project's explicit npm run/test commands. Review any new install-script warning individually rather than approving all scripts.
+
 ## Authentication transport and limits
 
 The browser calls the Next origin's `/api`; Next proxies to Nest using server-only `API_INTERNAL_URL`. No backend secrets use `NEXT_PUBLIC_` variables. Cookies remain Secure/HttpOnly/SameSite=Strict. Native HTTP setup uses the localhost Secure-cookie exception and Web Locks; the automated browser evidence covers Chromium. Safari requires trusted HTTPS for this transport and is not verified here. Do not disable Secure cookies to bypass configuration errors. Production TLS hosting/reverse proxy is separate deployment work.
@@ -90,7 +94,13 @@ See the [authentication contract](api/ACCOUNTS.md) before adding protected opera
 
 ## Dependency decisions
 
-Exact versions and the lockfile are the source of truth. TypeScript 5.9.3 satisfies the current Swagger/typescript-eslint compatibility graph; TypeScript 7 is not adopted. ESLint 9 satisfies the installed Next lint plugins' peer ranges. A scoped minimatch override fixes the tooling dependency advisory without overriding framework peer compatibility. Upgrades require reviewing compatibility and rerunning the application checks.
+Exact versions and the lockfile are the source of truth. TypeScript 6.0.3 fits the current Swagger/typescript-eslint peer ranges; TypeScript 7 is not adopted. The API uses module Node20 with moduleResolution Node16 and explicit Node types, preserving its CommonJS package and Nest decorator metadata. Node20 module mode models synchronous require(ESM), supported by the pinned Node 24 runtime and needed for the installed ESM NestJS packages. It does not select a different Node runtime.
+
+ESLint 10 uses JavaScript/TypeScript recommended rules plus direct Next Core Web Vitals and React Hooks plugins. The aggregate `eslint-config-next` preset is removed because bundled React/import/JSX-accessibility plugins do not declare ESLint 10 support. Their former React/JSX-accessibility preset rules are not included in this configuration; this is a coverage difference, not a claim that all previous lint rules were preserved. Review compatible replacements before relying on automated React/accessibility coverage. No peer-forcing flags are required. Scoped overrides pin minimatch 11.0.6 for the TypeScript parser, ESLint and its configuration array. The ESLint overrides cross the upstream minimatch major range to address GHSA-g3hv-75wg-m249; Ziad's supplied verification includes a passing lint run with these overrides. Do not use audit fix --force to downgrade the linter.
+
+MongoDB 8.0 is the intended supported application major where the Atlas tier permits selecting it. Disposable tests pin 8.0.38. Atlas-managed patches are not controlled by the test pin; confirm the actual cluster version before claiming parity.
+
+**Local verification:** Ziad supplied successful clean-install output with zero audit vulnerabilities, a complete passing check run (runtime/repository/boundaries, both type checks/lints/builds and 12 MongoDB 8.0.38 integration scenarios), and a passing Chromium browser smoke including concurrent session operations. The assistant did not rerun those application checks. CI verifies the published branch independently; Atlas/Stripe/FX and production deployment remain outside this evidence.
 
 ## Remaining application work
 

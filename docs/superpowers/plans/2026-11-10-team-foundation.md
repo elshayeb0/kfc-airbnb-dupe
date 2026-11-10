@@ -4,7 +4,7 @@
 
 **Goal:** A reproducible NestJS/Next.js code foundation with reviewed persistence, real reference/auth flows and isolated real-database verification.
 **Architecture:** Plain npm workspaces, apps/api and apps/web, one lockfile. Nest feature modules encapsulate persistence. Next proxies /api requests to Nest so browser authentication is same-origin.
-**Tech Stack:** Node 24.15.0, npm 11.12.1; Nest core/common/platform 12.4.2, Swagger 12.1.1, Mongoose integration 12.0.1 with Mongoose 9.12.1; Next 16.4.6 and React 19.3.1; TypeScript 5.9.3, ESLint 9.39.5/typescript-eslint 8.72.2. Versions verified against official npm metadata. TypeScript 7 is excluded because Swagger/typescript-eslint peers do not support it.
+**Tech Stack:** Node 24.22.2, npm 11.21.2; Nest core/common/platform 12.4.2, Swagger 12.1.1, Mongoose integration 12.0.1 with Mongoose 9.12.1; Next 16.4.6 and React 19.3.1; TypeScript 6.0.3, ESLint 10.14.0/typescript-eslint 8.72.2. Versions verified against official npm metadata. TypeScript 7 is excluded because Swagger/typescript-eslint peers do not support it. The approved supported-toolchain migration changes the current pins; Ziad supplied successful full-check and browser-smoke verification.
 **Spec:** ../specs/2026-11-10-team-foundation-design.md (approved by Ziad).
 
 ## Global constraints
@@ -30,7 +30,7 @@
 **Files:** root package.json/package-lock.json/.nvmrc/.npmrc/tsconfig.base.json/eslint.config.mjs; apps/api/package.json, tsconfig.json; apps/web/package.json and tsconfig.json; tools/check-environment.mjs.
 **Interfaces:** root npm ci; npm run dev (both apps), dev:api, dev:web, typecheck, lint, build, test, test:browser, check:env.
 - [x] Commit exact manifests/lockfile and supported tool versions; npm workspaces apps/*.
-- [x] Node 24.15.0/npm11.12.1 version checks; strict TS including noUncheckedIndexedAccess; framework decorators only API; local tooling.
+- [x] Node 24.22.2/npm11.21.2 version checks; strict TS including noUncheckedIndexedAccess; framework decorators only API; local tooling.
 - [x] Install with no peer compatibility overrides and run npm ls to verify graph. Preserve existing tools/check-project-plan.mjs and hygiene checks.
 
 ## Task 2: API bootstrap and HTTP contract
@@ -85,7 +85,7 @@
 - [x] Clean-clone install/start smoke using committed files; deliberate missing config and DB guard failures included.
 - [x] Fresh whole-foundation code review; address important findings, rerun affected checks, then commit/publish under owner bootstrap rules. Report exactly which scopes are verified and Atlas/payment/course gates still open.
 
-All implementation tasks above have local verification. Publication/CI evidence is recorded with the foundation commit and setup issues; Atlas acceptance remains outstanding below.
+Ziad supplied verification of the supported-toolchain migration: clean install with zero audit findings, full checks with 12 passing real MongoDB 8.0.38 scenarios, and passing Chromium browser smoke. This evidence covers the replacement pins and existing foundation scope; it does not certify unimplemented domain workflows. Publication/CI evidence is recorded with the foundation commit and setup issues; Atlas acceptance remains outstanding below.
 
 ## Operational limitation
 

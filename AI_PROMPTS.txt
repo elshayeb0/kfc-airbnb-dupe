@@ -243,3 +243,39 @@ Prompt summary: Implement the approved shared base so collaborators can develop 
 Output and review: Added pinned npm workspaces for NestJS and Next.js, strict types, native scripts, HTTP/configuration/error boundaries, explicit Mongoose collection setup, idempotent reference/admin seeds, private domain persistence and the reference/account browser examples. Kept payment metadata/integration-work proposals gated and broader domain transactions unimplemented. Recorded implemented coverage in owning schema documents and added setup/authentication contracts. An independent review found browser credential races and a cookie/inactivity mismatch; shared Web Locks and longer browser retention address them while preserving server-enforced inactivity. First-run browser verification exposed Mongoose compilation metadata affecting validator setup; explicit setup and readiness now compile models before generating validators, including in a fresh reference-seed process.
 Verification: Both applications passed type checking, lint and production builds. Twelve real isolated MongoDB replica-set integration scenarios passed, including first-run/repeat setup, validator/index drift, cleanup-target rejection, source seed fidelity, authorization, lockout and refresh replay. Chromium smoke passed reference/register/login/me/refresh/logout, concurrent-tab refresh/login/logout, secure HttpOnly cookie retention, hostile Origin rejection, absent JS credential storage and mobile overflow. Dependency audit reported zero vulnerabilities at verification time. A clean staged-file export passed npm ci, environment generation, configuration validation, both type checks/builds and real API liveness/Swagger startup. Publication/CI evidence belongs to the setup issues. No Atlas, Stripe, FX-provider, booking transaction, production deployment or full mandatory-backend completion is claimed.
 ================================================
+
+Date: 10 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; GPT-6.1 Sol
+Related task: Approved supported-toolchain version migration
+Prompt summary: Apply the agreed compatible supported versions. Ziad then explicitly instructed: leave testing to him and make the version changes only.
+Output: Updated Node/npm/compiler/linter/watch-tool pins, direct Next/Hooks lint configuration, Node16 API module resolution, MongoDB test binary, CI npm commands and current setup references. Generated the lockfile with isolated official tools without global installation or peer-forcing flags. Documented the React/JSX-accessibility rule coverage difference when removing the aggregate Next ESLint preset.
+Verification: No lint, type checking, builds, integration tests, browser checks or application startup were run for this migration, per Ziad's instruction. Installation/lockfile generation is not runtime verification. Changes remain uncommitted and unpublished for his testing. Atlas remains unconfigured.
+================================================
+
+Date: 10 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; GPT-6.1 Sol
+Related task: Dependency audit remediation and explicit installation policy
+Prompt summary: Ziad approved narrowly scoped minimatch remediation and denial of Scarf/MongoDB installation scripts, retaining application testing himself.
+Output: Added minimatch 11.0.6 overrides for ESLint and @eslint/config-array alongside the existing parser override. Recorded root allowScripts denials for @scarf/scarf and mongodb-memory-server, regenerated the lockfile without lifecycle scripts and documented the upstream-major override and runtime binary download behavior.
+Verification: npm audit --package-lock-only --json reported zero vulnerabilities. No lint, builds, application startup, integration tests or browser checks ran. Existing installed dependencies need npm ci against the corrected lockfile. Changes remain local, uncommitted and unpublished; no business logic or database data was changed.
+================================================
+
+Date: 10 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; GPT-6.1 Sol
+Related task: Correct TypeScript module interoperability after user verification
+Prompt summary: Ziad supplied successful installation/audit output followed by 52 TS1479/TS1541 API typecheck errors and reserved further verification for himself.
+Diagnosis and output: Installed NestJS 12 packages declare type module, while API compilation uses CommonJS package semantics. The migration's module Node16 setting rejected require(ESM), despite the pinned Node 24 runtime supporting it. Changed only the compiler module mode to Node20, retained moduleResolution Node16 and explicit Node types, and corrected the owning setup/plan explanations. Official TypeScript documentation and installed compiler source confirm the differing interoperability rules.
+Verification: The failing typecheck evidence was supplied by Ziad. No compiler, lint, build, application or test command was rerun by the assistant. The configuration correction remains unverified by execution and local/uncommitted for Ziad to check.
+================================================
+
+Date: 10 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; GPT-6.1 Sol
+Related task: Accept user-verified supported toolchain
+Prompt summary: Ziad supplied successful full-check and browser-smoke terminal output after performing the dependency upgrade verification himself.
+Output: Updated current setup/plan status to reflect user-supplied evidence and prepared the verified migration for publication under the owner-bootstrap policy. Preserved the pre-existing generated next-env.d.ts worktree change outside the migration commit.
+Verification evidence supplied by Ziad: npm ci completed with zero audit findings; runtime/source/hygiene/boundary checks passed; both apps passed type checking, lint and builds; all 12 real MongoDB 8.0.38 scenarios passed; Chromium smoke passed reference, registration/login/current actor, expired access refresh, concurrent refresh/logout and refresh/login, cookie/storage/origin checks and mobile layout. The assistant did not rerun application checks. Atlas, Stripe and FX are not verified by these results.
+================================================

@@ -3,8 +3,8 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 
 export async function startTestDatabase() {
   const binary = process.env.MONGOMS_SYSTEM_BINARY
-    ? { version: '7.0.32', systemBinary: process.env.MONGOMS_SYSTEM_BINARY }
-    : { version: '7.0.32' };
+    ? { version: '8.0.38', systemBinary: process.env.MONGOMS_SYSTEM_BINARY }
+    : { version: '8.0.38' };
   const server = await MongoMemoryReplSet.create({ binary, replSet: { count: 1 } });
   return { server, uri: server.getUri(), databaseName: `giu_airbnb_test_${randomUUID().replaceAll('-', '')}` };
 }
