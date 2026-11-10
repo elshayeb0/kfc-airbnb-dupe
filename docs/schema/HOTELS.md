@@ -1,0 +1,141 @@
+# Hotels, room inventory, reservation, and review fields
+
+**Status:** Proposed. Follow [common conventions](CONVENTIONS.md) and [the design](../superpowers/specs/2026-11-09-backend-data-design.md). Relevant requirements: HTL-01..24, PAY-02/03, GEN-01/08/11/12/13, ACC-11/15.
+
+## Hotel
+
+| Field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `_id` | ObjectId | Stable provider identity |
+| `name`, `address`, `description` | strings | Required profile values validated by the provider contract |
+| `cityId`, `countryCode` | ReferenceId | City/country relationship validated from reference data |
+| `timeZone` | TimeZone | Explicit validated hotel time zone; derive current seed-city mapping from airport zones and reject ambiguous/missing mappings |
+| `starClass`, `amenities` | validated class / string[] | Profile search/display data |
+| `photoAssetIds` | ObjectId[0..5] | Target-owned media associations |
+| `status` | Active / Deactivated | Independent of moderator account state |
+| `checkInTime`, `checkOutTime` | LocalTime | Required provider policy |
+| `cancellationPolicy` | embedded policy | Version and unique day-threshold/refund-percentage tiers |
+| `revision` | non-negative integer | Guard where provider changes affect new reservations |
+
+Hotel rating/count are derived from eligible current reviews. If later materialized for performance, updates/rebuilds need explicit owning-domain consistency checks; a cache is not the only copy of a review.
+
+## Room
+
+| Field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `_id`, `hotelId` | ObjectId | Individually bookable unit and its provider |
+| `roomNumber` | normalized string | Unique within hotel |
+| `type` | validated string | Room category; not a pool of interchangeable rooms |
+| `bedCount`, `maxOccupancy` | positive integers | Room capacity |
+| `nightlyPriceUsdMinor` | positive UsdMinor | Current price, not historical reservation price |
+| `status` | Active / Deactivated | Search eligibility |
+| `priceVersion` | non-negative integer | Preview freshness |
+| `hasReservationHistory` | boolean | Server-maintained, permanently true after first reservation/hold; supports the never-reserved deletion rule |
+| `revision` | non-negative integer | Shared guard for reservation and calendar/room mutations |
+
+Room deletion is allowed only when it has never been reserved. Deactivation/blocking must reject conflicting Confirmed or unexpired PendingPayment reservations. Preserve the different HTL-05 and HTL-06 restrictions when editing availability versus blocking/removing a room.
+
+## RoomAvailabilityRange
+
+| Field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `_id`, `roomId` | ObjectId | Stable calendar-range identity and parent |
+| `kind` | Bookable / Blocked | Explicit calendar intent |
+| `startDate`, `endDate` | LocalDate | Half-open interval; end after start |
+| `revision` | non-negative integer | Conditional range edits |
+
+Keep ranges separate so history/editing does not grow a room document without bound. Bookable ranges for a room cannot overlap; blocked-range changes must respect current reservations. These overlap rules require a room-guarded transaction, not an ordinary unique index on two dates.
+
+## RoomNightInventory
+
+| Field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `_id`, `roomId`, `bookingId` | ObjectId | Claim identity, physical unit, current reservation owner |
+| `stayDate` | LocalDate | One occupied night; checkout date is excluded |
+| `state` | Held / Booked | Inventory state, not booking lifecycle |
+| `holdExpiresAt` | Instant or null | Required for Held; null for Booked |
+
+Unique `(roomId, stayDate)` supplies one winning claim per physical room/night. Confirmation and release must condition on `bookingId`. A stale expiry job cannot delete claims now owned by another booking. There is no TTL index on these business claims.
+
+Create claims only for accepted reservations, not for every possible room/date. For example, check-in 2026-11-20 and checkout 2026-11-23 claims the 20th, 21st and 22nd. Booked past claims may remain as history; they are not a separate editable calendar. Release deletes only the cancelled/expired reservation's claims, while HotelBooking preserves its history. A new hold may reconcile a stale claim through the old booking's expiry operation before attempting its own unique insert.
+
+## HotelBooking
+
+| Field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `_id`, `ownerId`, `hotelId` | ObjectId | Reservation identity, traveler and single provider |
+| `reference` | string or null | Unique HTL-prefixed reference after confirmation |
+| `status` | booking state | GEN-11 transitions |
+| `checkInDate`, `checkOutDate` | LocalDate | Shared stay dates for every selected room |
+| `rooms` | RoomReservationSnapshot[] | Distinct room IDs, agreed nightly price, occupancy and assigned adults/children |
+| `nightCount`, `totalUsdMinor` | positive integer / UsdMinor | Derived stay duration and server-calculated total |
+| `policySnapshot` | immutable object | Cancellation tiers, accepted check-in/out times and IANA zone, policy version |
+| `policyAcceptedAt` | Instant or null | Required before payment |
+| `holdExpiresAt` | Instant | Ten-minute all-room hold |
+| `effectiveCheckInAt`, `effectiveCompletionAt` | Instant | Derived using accepted dates/time-zone/time policy; cancellation eligibility still uses check-in local date |
+| `clientRequestKey`, `requestFingerprint` | strings | Owner-scoped idempotency and input comparison |
+| `confirmedAt`, `completedAt`, `expiredAt`, `cancelledAt` | Instant or null | Transition evidence |
+| `cancellation` | embedded object or null | Whole-reservation cancellation and immutable refund basis |
+| `revision` | non-negative integer | Conditional transition guard |
+
+Enforce at least one adult per reservation, each room's maximum occupancy, children's ages 0..17, one hotel/date range, and the total as the sum of room nights at captured prices. The source does not require an adult in every individual room. Partial reservation cancellation is not supported.
+
+### Embedded room and policy fields
+
+| Embedded value | Fields and validation |
+| --- | --- |
+| RoomReservationSnapshot identity | `roomId: ObjectId`, `roomNumber`, `type: string`; each selected room appears once |
+| RoomReservationSnapshot capacity | `bedCount`, `maxOccupancy: positive integer`; accepted room facts, not a live Room document |
+| RoomReservationSnapshot guests | `adultCount: non-negative integer`, `childrenAges: integer[]` with each age 0..17; guests do not exceed accepted occupancy; reservation-wide adult total is at least one. Do not invent an adult or positive-guest minimum for every individual room |
+| RoomReservationSnapshot pricing | `nightlyPriceUsdMinor: positive UsdMinor`, `priceVersion: integer`, `stayTotalUsdMinor: positive UsdMinor`; stay total equals captured nightly price multiplied by shared night count |
+| Accepted hotel policy | `version: integer`, `timeZone: TimeZone`, `checkInTime`, `checkOutTime: LocalTime`, `tiers: CancellationTier[]`; each tier has unique `daysBeforeCheckIn: non-negative integer` and `refundPercentage: number in 0..100` |
+
+Do not add guest names or identity documents merely to mirror flight passengers: HTL-16 requires per-room adult/child allocation and ages. Review any extra personal-data requirement separately.
+
+## Review
+
+| Field | Type | Meaning / invariant |
+| --- | --- | --- |
+| `_id`, `hotelBookingId`, `hotelId`, `authorId` | ObjectId | Server-validated completed reservation, provider and traveler |
+| `rating` | integer 1..5 | One rating per reservation, regardless of room count |
+| `body` | string or null | Optional, at most 1000 characters |
+| `moderationState` | Visible / Hidden | Enforce author/admin exception for hidden content |
+
+Only the reservation owner may create/edit/delete its review, after completion at the accepted local checkout time. The hotel and author IDs derive from the booking, not trusted client claims. Moderator replies are deferred bonus scope.
+
+All edits/deletes/moderation affecting a review recalculate public rating/count from eligible visible Review records. Hidden reviews are excluded from public rating/count under this proposed visibility convention; author/admin detail access does not make them public again. A deleted user's visible review still contributes and displays the required author label. No separate editable rating totals are stored initially.
+
+## Public operation proposal
+
+- `previewHotelBooking`: actor + hotel/rooms/dates/guest allocation + server time -> validated priced summary/fingerprint, without a claim.
+- `createHotelHold`: actor + selection + expected fingerprint + request key + server time/transaction scope -> one PendingPayment reservation and all night claims, or no effects.
+- `acceptHotelPolicies`: owner + booking/snapshot version + server time -> acceptance record.
+- `confirmHotelBooking`: verified trusted payment facts + booking + time/scope -> whole-reservation confirmation or explicit compensation outcome.
+- `cancelHotelBooking`: authorized owner + booking + time/scope -> whole-reservation cancellation and immutable positive refund instruction when applicable.
+- `expireHotelBooking`: expected hold + booking + time/scope -> idempotent release of only its claims.
+- Calendar mutations and room deactivation/deletion use the same room guard as reservation operations.
+
+## Index proposal
+
+| Collection | Keys in order | Purpose / constraint |
+| --- | --- | --- |
+| rooms | `(hotelId, roomNumber)` unique | Room identifier within one hotel |
+| rooms | `(hotelId, status, nightlyPriceUsdMinor, _id)` | Candidate rooms; calendar/occupancy still need validation |
+| roomAvailabilityRanges | `(roomId, kind, startDate, endDate)` | Coverage/blocked overlap candidates; not an overlap constraint |
+| roomNightInventory | `(roomId, stayDate)` unique | One accepted claim per physical room/night |
+| roomNightInventory | `(bookingId, _id)` | Claim conversion/release |
+| hotelBookings | `(ownerId, clientRequestKey)` unique | Retry-safe reservation creation |
+| hotelBookings | `reference` partial unique where its BSON type is string | Confirmation references |
+| hotelBookings | `(ownerId, status, checkInDate, _id)` | Owner grouped reservation lists |
+| hotelBookings | `(hotelId, status, checkInDate, _id)` | Own-provider reservation lists |
+| hotelBookings | `(status, holdExpiresAt, _id)` | Expiry candidates |
+| hotelBookings | `(status, effectiveCompletionAt, _id)` | Completion candidates |
+| reviews | `hotelBookingId` unique | One review per completed reservation |
+| reviews | `(hotelId, moderationState, createdAt descending, _id descending)` | Public newest-first reviews |
+| hotels | `(cityId, status, _id)` and `(countryCode, status, _id)` | Alternative location searches |
+
+Search must find enough free rooms for the whole stay and a feasible combined occupancy. A location index does not solve that calculation. Do not treat room type as pooled quantity or check only the first night's availability.
+
+Bookability requires complete coverage of `[checkInDate, checkOutDate)` by the union of Bookable ranges, no Blocked overlap, no current claim, and an active room/hotel. Adjacent Bookable ranges may cover one stay without overlapping each other. Use the same eligibility calculation in search, preview and hold; the hold rechecks under the room guard. HTL-12's price filter uses the cheapest qualifying room's nightly price, not the sum of the selected rooms.
+
+Verify adjacent stays, all-night/all-room rollback, reservation-vs-calendar races, room deletion history, expired-claim replacement, partial-cancellation rejection, and one review per completed reservation.

@@ -1,0 +1,163 @@
+================================================
+Date: 2026-11-08 to 2026-11-09 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop; exact model identifier not recorded
+Related requirements: Project-wide planning, ACC, FLT, HTL, PAY, ITN, BLG, GEN
+Entry type: Chronological summary of material planning assistance
+
+Prompt summary:
+Inspect Project Description.pdf, Mock Data.xlsx, the reviewed requirements
+workbook, and six course labs. Help plan a complete semester travel platform,
+backend first, with understandable architecture, ownership, GitHub workflow,
+CRAFT briefs, AI transparency, schema design, concurrency, and verification.
+
+Material assistance and review:
+- Read the supplied sources and distinguished 104 mandatory requirements,
+  11 bonus requirements, expected API coverage, and reference identifiers.
+- Compared modular architecture, layering, DDD, and microservices. Ziad chose
+  domain-driven feature boundaries, simple internal layers, and one NestJS
+  backend, consistent with the prescribed stack.
+- Discussed native onboarding versus Docker development. Ziad chose native
+  pinned Node/npm; Docker and extra AI tooling remain optional.
+- Clarified that bookings use one currency while itinerary budgets support
+  conversion. Ziad selected USD for booking prices/payments/refunds.
+- Proposed late-payment recovery after an expired hold released inventory.
+  Ziad accepted one full refund with no revival of the expired booking.
+- Proposed ownership allocations; Ziad revised them. The final mapping is
+  recorded once in docs/PROJECT_PLAN.md and is the current authority.
+- Kept automatic booking/budget linking outside mandatory backend delivery.
+  DMs, follows and personalized recommendations became a separate future
+  Ziad-owned extension; the mandatory blog can have a public feed in M2.
+- Inspected GIU Nexus issues as workflow references and rejected copying its
+  long PR template. Recommended short PRs, explicit prerequisites, contracts,
+  integration dependencies, and shared-file coordination.
+- Found circular functional dependency references in the workbook; these
+  must not become literal blocking-issue cycles.
+- Proposed domain-private models, typed public operations, schema/index
+  ownership, historical booking snapshots and transactional inventory.
+- An independent planning reviewer identified three material time/age gaps.
+  Ziad chose: complete 24-hour flight cancellation periods/local hotel dates;
+  age at each segment departure; completion after final flight arrival or
+  the configured local hotel checkout time.
+
+How output was used:
+Created the current project plan, setup/agent instructions, AI workflow,
+source snapshots, and proposed field-level schema/contract design. These
+are planning artifacts. Proposed engineering fields and unresolved course
+interpretations are distinguished from agreed behavior.
+
+Verification scope:
+Source documents were inspected; source counts, identifiers, references and
+API rows were checked. Documentation/source-snapshot validation is recorded
+by the current task. No application, Atlas/Stripe integration or booking
+concurrency behavior has been implemented or tested by this entry.
+================================================
+
+Date: 2026-11-09 to 2026-11-10 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Preserve project decisions and draft field-level design
+Prompt:
+"Star working on the next design implementation and preserve everything we
+said up until now as cutrent project plan of execution and setup rules. Give
+me your field level schema design idea next and work on the corresponding
+next correct task"
+How output was used:
+Saved current-state planning and portable agent instructions, recorded source
+provenance, and drafted schemas and booking operation contracts for review.
+Material proposals remain labelled as proposals. No credentials were supplied
+or included. New review findings belong in the owning design document.
+
+Review and decisions:
+A fresh independent builder check read the persisted plan, schema documents,
+and mandatory source descriptions. It identified schedule-edit invalidation,
+FLT-06 versus GEN-11 pending-hold state wording, and PAY-01's literal payment
+storage limit. These are recorded in the design's contract-review register.
+Ziad approved rejecting incompatible flight schedule edits, preserving valid
+bookings and allowing compatible time changes with required notifications.
+Course interpretation is still needed for the lifecycle and storage wording.
+A follow-up independent review checked the updated snapshots and findings;
+it found no newly introduced important contradiction.
+
+Verification:
+- node tools/check-project-plan.mjs passed: source hashes, 104 mandatory and
+  11 bonus identifiers/dependencies, 119 listed API operations and local links.
+- Independent workbook comparison matched every value and row provenance for
+  all 115 requirement records and every value for 32 reference records.
+- PDF comparison located all 119 method/path pairs and their requirement IDs
+  on the source pages recorded in the API inventory.
+- Ruby's YAML parser validated the issue form and its five required fields.
+- Git ignore behavior passed 11 cases in a disposable temporary repository;
+  the project itself has not been initialized as a Git repository.
+- No application build, database transaction, Stripe integration, runtime,
+  concurrency or performance behavior has been tested.
+================================================
+
+Date: 2026-11-10 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop; exact model identifier not recorded
+Related task: Review and settle the schema proposal
+Prompt:
+"Let's start working on the reviewing and settling the schema proposal and
+do the required best practice systemized schema and give me your schema proposal"
+Additional direction: "continue"
+
+Material assistance and decisions:
+- Reread all 104 mandatory requirement descriptions, current plan and schemas.
+- Consulted primary MongoDB, Mongoose and Stripe documentation for modeling,
+  collection/update validation, transaction guards, webhooks and retries.
+- Compared embedded versus separate cabin inventory. Ziad explicitly chose
+  "Embed cabins in Flight (Recommended)". Recorded that agreed choice in the
+  project plan and removed stale cabin-inventory field/index definitions.
+- Recommended deriving current flight timing from Flight while preserving
+  accepted schedule, price and policy snapshots. Refined explicit indexes,
+  database validation, exact monetary representations and concurrency guards.
+- Added a schema overview with collection layout and three logical ERDs;
+  made FX refresh claims and narrowly typed durable integration tasks concrete.
+- Clarified consistent clone reads, parent update timestamps, public aggregate
+  visibility, non-fabricated FX availability, and per-entry rounded budget sums.
+- A fresh independent builder review found missing attachment authority and
+  an overly strict one-Stripe-intent-per-hold rule. Recommended target-bound
+  media association with a narrow authorized clone exception. Split logical
+  Payment from retained provider-intent generations, replacing only a verified
+  terminally cancelled intent while the original hold remains valid.
+- Removed an unintended positive-guest minimum per room; HTL-16 requires one
+  adult per reservation and per-room maximum occupancy, not per-room minima.
+- A follow-up independent check found those design gaps resolved and no new
+  important contradiction. C-02/C-03 remain course gates; C-04..06 remain
+  contract inputs. New engineering recommendations are still proposals.
+
+Verification scope:
+node tools/check-project-plan.mjs passed for source provenance, 104 mandatory
+and 11 bonus identifiers/dependencies, 119 API entries, and local file links.
+Three ERD blocks were structurally checked; no rendered-diagram validation
+was performed. No application, database transaction, provider integration or
+performance behavior has been implemented or tested by this task. No Git
+repository, GitHub resources, dependencies or service configuration were created.
+================================================
+
+Date: 2026-11-10 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop; exact model identifier not recorded
+Related task: Prioritize repository publication and team work release
+Prompt summary:
+Start handing out work and operating GitHub/Projects now; postpone design
+details that need not block repository management or unrelated development.
+Explain the best immediate execution order and preserve the current plan.
+
+How output was used:
+Updated PROJECT_PLAN.md to release repository setup, runtime foundation and
+domain-contract work incrementally. Saved REPOSITORY_LAUNCH.md with a bounded
+initial assignment package, dependency/readiness rules, minimal board setup,
+proposed November delivery windows and separate service setup prerequisites.
+Verified the connected GitHub owner is elshayeb0; actual repository name and
+teammate handles remain publication/assignment inputs, not guessed identities.
+Consulted official GitHub Projects/iteration documentation. No repository,
+Project, invitations or issues have been created by this task. Full schema
+approval remains separate from publishing documents labelled as proposals.
+
+Verification:
+node tools/check-project-plan.mjs passed for sources, identifiers, API entries
+and local documentation targets. This is documentation/launch planning only;
+no application build, service configuration or transaction behavior was tested.
+================================================

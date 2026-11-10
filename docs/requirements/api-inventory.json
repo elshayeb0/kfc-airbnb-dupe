@@ -1,0 +1,1338 @@
+{
+  "schemaVersion": 1,
+  "sourceFile": "Project Description.pdf",
+  "sourceSha256": "6cca660697d777bd9639d4eb62808ef336b5809d20ac4f5168e4148de2320f6a",
+  "operations": [
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "POST",
+      "path": "/api/auth/register",
+      "requirementIds": [
+        "ACC-01"
+      ],
+      "optional": false,
+      "sourcePage": 6
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "GET",
+      "path": "/api/auth/verify-email",
+      "requirementIds": [
+        "ACC-02"
+      ],
+      "optional": true,
+      "sourcePage": 6
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "POST",
+      "path": "/api/auth/login",
+      "requirementIds": [
+        "ACC-04",
+        "ACC-05"
+      ],
+      "optional": false,
+      "sourcePage": 6
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "requirementIds": [
+        "ACC-06"
+      ],
+      "optional": false,
+      "sourcePage": 6
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "POST",
+      "path": "/api/auth/forgot-password",
+      "requirementIds": [
+        "ACC-07"
+      ],
+      "optional": true,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "POST",
+      "path": "/api/auth/reset-password",
+      "requirementIds": [
+        "ACC-07"
+      ],
+      "optional": true,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "POST",
+      "path": "/api/admin/users/:id/reset-password",
+      "requirementIds": [
+        "ACC-07a"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "PATCH",
+      "path": "/api/auth/change-password",
+      "requirementIds": [
+        "ACC-08"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "requirementIds": [
+        "ACC-04",
+        "ACC-19"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "GET",
+      "path": "/api/users/me",
+      "requirementIds": [
+        "ACC-11"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "PATCH",
+      "path": "/api/users/me",
+      "requirementIds": [
+        "ACC-09"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.1",
+      "sectionTitle": "Authentication and Accounts",
+      "method": "DELETE",
+      "path": "/api/users/me",
+      "requirementIds": [
+        "ACC-12"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "POST",
+      "path": "/api/admin/moderators",
+      "requirementIds": [
+        "ACC-13"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "GET",
+      "path": "/api/admin/accounts",
+      "requirementIds": [
+        "ACC-14"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "PATCH",
+      "path": "/api/admin/accounts/:id/suspend",
+      "requirementIds": [
+        "ACC-15",
+        "ACC-16"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "PATCH",
+      "path": "/api/admin/accounts/:id/reactivate",
+      "requirementIds": [
+        "ACC-15",
+        "ACC-16"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "PATCH",
+      "path": "/api/admin/providers/:type/:id/deactivate",
+      "requirementIds": [
+        "ACC-15"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "PATCH",
+      "path": "/api/admin/providers/:type/:id/reactivate",
+      "requirementIds": [
+        "ACC-15"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "GET",
+      "path": "/api/admin/bookings",
+      "requirementIds": [
+        "ACC-17"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "GET",
+      "path": "/api/admin/reports",
+      "requirementIds": [
+        "GEN-09",
+        "GEN-10"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "PATCH",
+      "path": "/api/admin/reports/:id",
+      "requirementIds": [
+        "GEN-10"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "DELETE",
+      "path": "/api/admin/content/:type/:id",
+      "requirementIds": [
+        "GEN-10"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.2",
+      "sectionTitle": "Administration",
+      "method": "GET",
+      "path": "/api/admin/audit-logs",
+      "requirementIds": [
+        "GEN-07"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "POST",
+      "path": "/api/airlines",
+      "requirementIds": [
+        "FLT-01"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "GET",
+      "path": "/api/airlines/:id",
+      "requirementIds": [
+        "FLT-01"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "PATCH",
+      "path": "/api/airlines/:id",
+      "requirementIds": [
+        "FLT-01"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "GET",
+      "path": "/api/airports",
+      "requirementIds": [
+        "FLT-02"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "POST",
+      "path": "/api/flights",
+      "requirementIds": [
+        "FLT-03"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "GET",
+      "path": "/api/flights/search",
+      "requirementIds": [
+        "FLT-11",
+        "FLT-12",
+        "FLT-15"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "GET",
+      "path": "/api/flights/:id",
+      "requirementIds": [
+        "FLT-17"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "PATCH",
+      "path": "/api/flights/:id",
+      "requirementIds": [
+        "FLT-05"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "POST",
+      "path": "/api/flights/:id/cancel",
+      "requirementIds": [
+        "FLT-06"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "POST",
+      "path": "/api/flights/:id/cabins",
+      "requirementIds": [
+        "FLT-04"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "PATCH",
+      "path": "/api/flights/:id/cabins/:cabinId",
+      "requirementIds": [
+        "FLT-04",
+        "FLT-05"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "PUT",
+      "path": "/api/airlines/:id/baggage-policy",
+      "requirementIds": [
+        "FLT-04",
+        "FLT-08"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "PUT",
+      "path": "/api/airlines/:id/cancellation-policy",
+      "requirementIds": [
+        "FLT-09"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "GET",
+      "path": "/api/flights/:id/bookings",
+      "requirementIds": [
+        "FLT-29"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.3",
+      "sectionTitle": "Airlines, Flights, and Flight Inventory",
+      "method": "GET",
+      "path": "/api/flights/:id/passengers/export",
+      "requirementIds": [
+        "FLT-29"
+      ],
+      "optional": false,
+      "sourcePage": 7
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "POST",
+      "path": "/api/flight-bookings/hold",
+      "requirementIds": [
+        "FLT-22"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "POST",
+      "path": "/api/flight-bookings",
+      "requirementIds": [
+        "FLT-19",
+        "FLT-21"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "GET",
+      "path": "/api/flight-bookings",
+      "requirementIds": [
+        "FLT-25"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "GET",
+      "path": "/api/flight-bookings/:id",
+      "requirementIds": [
+        "FLT-25"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/cancel",
+      "requirementIds": [
+        "FLT-26"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "PATCH",
+      "path": "/api/flight-bookings/:id/change-flight",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "optional": true,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "GET",
+      "path": "/api/flight-bookings/:id/e-ticket",
+      "requirementIds": [
+        "FLT-23"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.4",
+      "sectionTitle": "Flight Booking",
+      "method": "PATCH",
+      "path": "/api/flight-bookings/:id/seat",
+      "requirementIds": [
+        "FLT-28"
+      ],
+      "optional": true,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "POST",
+      "path": "/api/hotels",
+      "requirementIds": [
+        "HTL-01"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "GET",
+      "path": "/api/hotels/search",
+      "requirementIds": [
+        "HTL-11",
+        "HTL-12"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "GET",
+      "path": "/api/hotels/:id",
+      "requirementIds": [
+        "HTL-02"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "PATCH",
+      "path": "/api/hotels/:id",
+      "requirementIds": [
+        "HTL-01"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "POST",
+      "path": "/api/hotels/:id/rooms",
+      "requirementIds": [
+        "HTL-03"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "PATCH",
+      "path": "/api/hotels/:id/rooms/:roomId",
+      "requirementIds": [
+        "HTL-05"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "DELETE",
+      "path": "/api/hotels/:id/rooms/:roomId",
+      "requirementIds": [
+        "HTL-06"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "GET",
+      "path": "/api/hotels/:id/rooms/available",
+      "requirementIds": [
+        "HTL-15"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "POST",
+      "path": "/api/hotels/:id/rooms/:roomId/availability",
+      "requirementIds": [
+        "HTL-04"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "PATCH",
+      "path": "/api/hotels/:id/rooms/:roomId/availability",
+      "requirementIds": [
+        "HTL-05",
+        "HTL-06"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "GET",
+      "path": "/api/hotels/:id/availability",
+      "requirementIds": [
+        "HTL-08"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "PUT",
+      "path": "/api/hotels/:id/policies",
+      "requirementIds": [
+        "HTL-09",
+        "HTL-10"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.5",
+      "sectionTitle": "Hotels and Rooms",
+      "method": "GET",
+      "path": "/api/hotels/:id/reservations",
+      "requirementIds": [
+        "HTL-22"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "POST",
+      "path": "/api/hotel-bookings",
+      "requirementIds": [
+        "HTL-16",
+        "HTL-18"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "GET",
+      "path": "/api/hotel-bookings",
+      "requirementIds": [
+        "HTL-20"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "GET",
+      "path": "/api/hotel-bookings/:id",
+      "requirementIds": [
+        "HTL-20"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "POST",
+      "path": "/api/hotel-bookings/:id/cancel",
+      "requirementIds": [
+        "HTL-21"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "POST",
+      "path": "/api/hotel-bookings/:id/review",
+      "requirementIds": [
+        "HTL-23"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "PATCH",
+      "path": "/api/reviews/:id",
+      "requirementIds": [
+        "HTL-23"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "DELETE",
+      "path": "/api/reviews/:id",
+      "requirementIds": [
+        "HTL-23"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "GET",
+      "path": "/api/hotels/:id/reviews",
+      "requirementIds": [
+        "HTL-24"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.6",
+      "sectionTitle": "Hotel Booking and Reviews",
+      "method": "POST",
+      "path": "/api/reviews/:id/reply",
+      "requirementIds": [
+        "HTL-26"
+      ],
+      "optional": true,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "GET",
+      "path": "/api/bookings/:type/:id/policies",
+      "requirementIds": [
+        "PAY-02"
+      ],
+      "optional": false,
+      "sourcePage": 8
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "POST",
+      "path": "/api/bookings/:type/:id/accept-policies",
+      "requirementIds": [
+        "PAY-02"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "POST",
+      "path": "/api/payments",
+      "requirementIds": [
+        "PAY-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "POST",
+      "path": "/api/payments/:id/retry",
+      "requirementIds": [
+        "PAY-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "GET",
+      "path": "/api/payments/:id",
+      "requirementIds": [
+        "PAY-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "POST",
+      "path": "/api/payments/webhook",
+      "requirementIds": [
+        "PAY-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.7",
+      "sectionTitle": "Payments and Refunds",
+      "method": "GET",
+      "path": "/api/refunds/:id",
+      "requirementIds": [
+        "PAY-03"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries",
+      "requirementIds": [
+        "ITN-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries",
+      "requirementIds": [
+        "ITN-03"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/:id",
+      "requirementIds": [
+        "ITN-03"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "PATCH",
+      "path": "/api/itineraries/:id",
+      "requirementIds": [
+        "ITN-01",
+        "ITN-20"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "DELETE",
+      "path": "/api/itineraries/:id",
+      "requirementIds": [
+        "ITN-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries/:id/days",
+      "requirementIds": [
+        "ITN-05"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "PATCH",
+      "path": "/api/itineraries/:id/days/:dayId",
+      "requirementIds": [
+        "ITN-05"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "DELETE",
+      "path": "/api/itineraries/:id/days/:dayId",
+      "requirementIds": [
+        "ITN-07"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "PATCH",
+      "path": "/api/itineraries/:id/days/reorder",
+      "requirementIds": [
+        "ITN-08"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries/:id/days/:dayId/activities",
+      "requirementIds": [
+        "ITN-10"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "PATCH",
+      "path": "/api/activities/:id",
+      "requirementIds": [
+        "ITN-10"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "DELETE",
+      "path": "/api/activities/:id",
+      "requirementIds": [
+        "ITN-10"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/activities/:id/images",
+      "requirementIds": [
+        "ITN-12",
+        "GEN-08"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "DELETE",
+      "path": "/api/activities/:id/images/:imageId",
+      "requirementIds": [
+        "ITN-12"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries/:id/days/:dayId/budgets",
+      "requirementIds": [
+        "ITN-14"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "PATCH",
+      "path": "/api/budgets/:id",
+      "requirementIds": [
+        "ITN-14"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "DELETE",
+      "path": "/api/budgets/:id",
+      "requirementIds": [
+        "ITN-14"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries/:id/transport-costs",
+      "requirementIds": [
+        "ITN-16"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "PATCH",
+      "path": "/api/transport-costs/:id",
+      "requirementIds": [
+        "ITN-16"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "DELETE",
+      "path": "/api/transport-costs/:id",
+      "requirementIds": [
+        "ITN-16"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/:id/budget-summary",
+      "requirementIds": [
+        "ITN-14",
+        "ITN-18"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/public/search",
+      "requirementIds": [
+        "ITN-20",
+        "ITN-21"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/public/:id",
+      "requirementIds": [
+        "ITN-21"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries/:id/clone",
+      "requirementIds": [
+        "ITN-21"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/:id/hotels",
+      "requirementIds": [
+        "ITN-25"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/:id/flights",
+      "requirementIds": [
+        "ITN-26"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "POST",
+      "path": "/api/itineraries/:id/bookings",
+      "requirementIds": [
+        "ITN-27"
+      ],
+      "optional": true,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.8",
+      "sectionTitle": "Itineraries",
+      "method": "GET",
+      "path": "/api/itineraries/:id/pdf",
+      "requirementIds": [
+        "ITN-28"
+      ],
+      "optional": true,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "POST",
+      "path": "/api/posts",
+      "requirementIds": [
+        "BLG-01"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "GET",
+      "path": "/api/posts",
+      "requirementIds": [
+        "BLG-02",
+        "BLG-09"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "GET",
+      "path": "/api/posts/:id",
+      "requirementIds": [
+        "BLG-02"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "GET",
+      "path": "/api/posts/mine",
+      "requirementIds": [
+        "BLG-03"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "PATCH",
+      "path": "/api/posts/:id",
+      "requirementIds": [
+        "BLG-04",
+        "BLG-08"
+      ],
+      "optional": false,
+      "sourcePage": 9
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "DELETE",
+      "path": "/api/posts/:id",
+      "requirementIds": [
+        "BLG-04"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "POST",
+      "path": "/api/posts/:id/comments",
+      "requirementIds": [
+        "BLG-05"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "PATCH",
+      "path": "/api/comments/:id",
+      "requirementIds": [
+        "BLG-07"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "DELETE",
+      "path": "/api/comments/:id",
+      "requirementIds": [
+        "BLG-07"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "POST",
+      "path": "/api/posts/:id/like",
+      "requirementIds": [
+        "BLG-06"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "DELETE",
+      "path": "/api/posts/:id/like",
+      "requirementIds": [
+        "BLG-06"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "POST",
+      "path": "/api/posts/:id/images",
+      "requirementIds": [
+        "BLG-10",
+        "GEN-08"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "DELETE",
+      "path": "/api/posts/:id/images/:imageId",
+      "requirementIds": [
+        "BLG-10"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "GET",
+      "path": "/api/tags/:tag/posts",
+      "requirementIds": [
+        "BLG-08"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "GET",
+      "path": "/api/authors/:id",
+      "requirementIds": [
+        "BLG-12"
+      ],
+      "optional": false,
+      "sourcePage": 10
+    },
+    {
+      "section": "8.9",
+      "sectionTitle": "Blog",
+      "method": "PATCH",
+      "path": "/api/posts/:id/itinerary",
+      "requirementIds": [
+        "BLG-13"
+      ],
+      "optional": true,
+      "sourcePage": 10
+    }
+  ],
+  "scopeNote": "Expected endpoint coverage from PDF sections 8.1-8.9; supporting operations are not fully enumerated. Approved RESTful route adjustments need explicit traceability."
+}

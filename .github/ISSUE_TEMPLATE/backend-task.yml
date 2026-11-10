@@ -1,0 +1,44 @@
+name: Backend implementation task
+description: A bounded backend task with CRAFT context, explicit prerequisites, and observable completion.
+title: "[REQ-ID] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use AGENTS.md and the current project plan. Assign one accountable teammate through GitHub Assignees. This form supplies a CRAFT brief: Context, Role, Ask, Format, and Thresholds.
+        Role: work as a NestJS/TypeScript engineer within the assigned domain and explain meaningful decisions. Format: focused changes, contract notes, actual verification results, and an AI-log reference.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context - requirements and contracts
+      description: List requirement IDs, owning domain, current schema/API contract links, and useful existing examples.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Prerequisites and coordination
+      description: State blocking predecessor issues, approved contract prerequisites, integration dependencies, and shared-file coordination. Write None explicitly for an empty category.
+    validations:
+      required: true
+  - type: textarea
+    id: ask
+    attributes:
+      label: Ask - behavior and allowed scope
+      description: Describe one reviewable behavior and the permitted module/files. Explain resulting behavior rather than just naming endpoints.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Thresholds - acceptance criteria
+      description: State observable success and important rejection/failure cases, ownership, state/transaction invariants, and anything excluded.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Name the integration/smoke scenarios, exact project commands, and evidence expected. Do not invent commands before bootstrap defines them.
+    validations:
+      required: true
