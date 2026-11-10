@@ -1,3 +1,3 @@
 @AGENTS.md
 
-Use `docs/PROJECT_PLAN.md` to recover current decisions, then read only the schema, requirements, and task context needed for the assigned work. `AGENTS.md` is the shared instruction source.
+Read the assigned issue and relevant docs/domains reference. Scope/open gates live in docs/DECISIONS.md, boundaries/ownership in docs/ARCHITECTURE.md and CRAFT/contribution rules in docs/CONTRIBUTING.md. AGENTS.md is the shared instruction source; the archive is optional historical context.

@@ -2,19 +2,19 @@
 
 ## Read before work
 
-1. Read `docs/PROJECT_PLAN.md` for agreed scope, ownership, decision status, and execution order.
-2. Read the assigned issue or task brief, its prerequisites, and the affected module's schema/contract document.
+1. Consult the relevant sections of `docs/ARCHITECTURE.md` (boundaries/ownership), `docs/DECISIONS.md` (scope/open gates), and `docs/CONTRIBUTING.md` (workflow). Load only what the task needs; archives and legacy compatibility pointers are not current authority.
+2. Read the assigned issue or task brief, its prerequisites, and the affected module's `docs/domains/<domain>.md` reference.
 3. Read the relevant requirement records in `docs/requirements/requirements.json`. The original workbook remains authoritative.
 4. Inspect current code, manifests, and changes before editing. Reuse existing logic.
 
-Current stage: owner-led application foundation and domain design. NestJS/Next.js entry points, domain persistence, reference seeding/APIs and starter authentication exist. Read docs/SETUP.md and owning schema coverage sections for implemented scope. Broader field-level contracts remain proposals where not approved. Atlas, Stripe and FX services are not configured; local isolated database tests are not Atlas verification. Do not report planned business workflows as implemented or tested.
+Current stage: owner-led application foundation and domain design. NestJS/Next.js entry points, domain persistence, reference seeding/APIs and starter authentication exist. Read docs/SETUP.md and owning domain coverage sections for implemented scope. Broader field-level contracts remain proposals where not approved. Atlas, Stripe and FX services are not configured; local isolated database tests are not Atlas verification. Do not report planned business workflows as implemented or tested.
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 
 ## Architecture and ownership
 
 - Use the agreed feature-based modular monolith: one NestJS backend, simple internal layers, domain-driven business boundaries, one shared Atlas application database, and Next.js for the view.
-- The owner table in `docs/PROJECT_PLAN.md` is the human responsibility source. Ownership means authorship/review accountability, not a prohibition on coordinated contributions.
+- The owner table in `docs/ARCHITECTURE.md` is the human responsibility source. Ownership means authorship/review accountability, not a prohibition on coordinated contributions.
 - Keep models, persistence details, and business rules private to their domain. Export narrow typed operations and read DTOs; never export Mongoose models/documents for other domains to mutate.
 - Administration and payment integration call owning-domain operations. They do not update foreign collections directly.
 - Avoid circular dependencies. Keep common financial calculations small and pure; use no universal booking engine or generic base repository.
@@ -36,12 +36,12 @@ User instructions take precedence over this file. Carry out work already authori
 ## Workflow
 
 - Teammates use short-lived `feature/<REQ-ID>-<description>`, `fix/<REQ-ID>-<description>`, `refactor/<description>`, or `docs/<description>` branches from current `develop` and submit PRs to Ziad.
-- Follow the active owner-bootstrap exception in `docs/PROJECT_PLAN.md`: Ziad may edit and push directly to develop/main without a PR or independent approval during this phase. Do not require a reviewer invitation, completed rulesets or a PR before his setup work can proceed. The exception ends only when Ziad explicitly changes it.
+- Follow the active owner-bootstrap exception in `docs/CONTRIBUTING.md`: Ziad may edit and push directly to develop/main without a PR or independent approval during this phase. Do not require a reviewer invitation, completed rulesets or a PR before his setup work can proceed. The exception ends only when Ziad explicitly changes it.
 - Ziad alone merges teammates' work into `develop` and promotes releases into `main`. Checks, secret hygiene, focused changes and preservation of unrelated work still apply to direct owner updates.
 - Use focused conventional commits with requirement IDs where relevant. Do not rewrite or discard teammates' unrelated changes.
 - Check actual blockers, agreed contracts, integration dependencies, and shared-file coordination before marking an issue ready. Workbook references are not automatically blocking task edges.
 - Changes to shared contracts, schemas, dependency manifests, application wiring, or index/seed operations require coordination and Ziad's review. Seek Saadallah's technical review for critical transaction changes; apply the active bootstrap exception rather than making his availability an owner-setup gate.
-- Use the CRAFT workflow in `docs/AI_WORKFLOW.md`; update `AI_PROMPTS.txt` for material AI assistance.
+- Use the CRAFT workflow in `docs/CONTRIBUTING.md`; update `AI_PROMPTS.txt` for material AI assistance.
 - Optional tools are personal choices. Do not make teammates install a particular AI client, skill collection, MCP server, Docker, or multi-agent orchestrator.
 
 ## Validation and shared data

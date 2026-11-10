@@ -90,7 +90,7 @@ The root `allowScripts` policy explicitly denies `@scarf/scarf` installation ana
 
 The browser calls the Next origin's `/api`; Next proxies to Nest using server-only `API_INTERNAL_URL`. No backend secrets use `NEXT_PUBLIC_` variables. Cookies remain Secure/HttpOnly/SameSite=Strict. Native HTTP setup uses the localhost Secure-cookie exception and Web Locks; the automated browser evidence covers Chromium. Safari requires trusted HTTPS for this transport and is not verified here. Do not disable Secure cookies to bypass configuration errors. Production TLS hosting/reverse proxy is separate deployment work.
 
-See the [authentication contract](api/ACCOUNTS.md) before adding protected operations. Guards are transport helpers; each business operation still validates actor scope and business invariants for non-HTTP callers too.
+See the [authentication contract](domains/accounts.md) before adding protected operations. Guards are transport helpers; each business operation still validates actor scope and business invariants for non-HTTP callers too.
 
 ## Dependency decisions
 
@@ -104,4 +104,4 @@ MongoDB 8.0 is the intended supported application major where the Atlas tier per
 
 ## Remaining application work
 
-Schemas, validators and indexes do not implement booking holds, inventory release, round-trip/multi-room transactions or Stripe settlement. Those operations, itinerary budgeting/FX, community moderation, media delivery and full administration remain feature issues. Payment recovery collections and durable integration handlers await the relevant approved contracts and course answers. Follow the [project plan](PROJECT_PLAN.md) and owning schema coverage sections; do not mark whole requirements complete from persistence tests alone.
+Schemas, validators and indexes do not implement booking holds, inventory release, round-trip/multi-room transactions or Stripe settlement. Those operations, itinerary budgeting/FX, community moderation, media delivery and full administration remain feature issues. Payment recovery collections and durable integration handlers await the relevant approved contracts and course answers. Follow the [project plan](ARCHITECTURE.md) and owning domain coverage sections; do not mark whole requirements complete from persistence tests alone.

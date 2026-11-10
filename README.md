@@ -19,14 +19,17 @@ Ziad verified the pinned toolchain with a clean dependency installation, the com
 
 Follow [SETUP.md](docs/SETUP.md) to enable MongoDB Atlas, apply collection validators/indexes, seed references/admin and run verification. Credentials stay in ignored local files. Atlas has not yet been provisioned or verified for this project.
 
-## Team references
+## Team reading path
 
-- [Current plan, ownership and decisions](docs/PROJECT_PLAN.md)
-- [Repository workflow and issue metadata](docs/REPOSITORY_LAUNCH.md)
-- [Schema implementation coverage and remaining proposals](docs/schema/README.md)
-- [Authentication API contract](docs/api/ACCOUNTS.md)
-- [Approved foundation design](docs/superpowers/specs/2026-11-10-team-foundation-design.md)
-- [CRAFT workflow](docs/AI_WORKFLOW.md), [agent instructions](AGENTS.md) and [AI contribution log](AI_PROMPTS.txt)
+README → [SETUP](docs/SETUP.md) → assigned GitHub issue → owning domain reference → code/tests. AI tools also read [AGENTS.md](AGENTS.md).
+
+- [Architecture and ownership](docs/ARCHITECTURE.md)
+- [Scope, decisions and unresolved questions](docs/DECISIONS.md)
+- [Contribution, issues, PRs and CRAFT](docs/CONTRIBUTING.md)
+- Domains: [Accounts](docs/domains/accounts.md), [Flights](docs/domains/flights.md), [Hotels](docs/domains/hotels.md), [Payments](docs/domains/payments.md), [Itineraries](docs/domains/itineraries.md), [Community](docs/domains/community.md), [Shared/reference](docs/domains/shared.md)
+- [Requirement provenance](docs/requirements/README.md) and [AI contribution log](AI_PROMPTS.txt)
+
+GitHub Issues/Projects own assignments and progress. [Historical foundation documents](docs/archive/README.md) are optional background. Old document paths contain compatibility pointers so existing issue links continue to lead to current references.
 
 The authoritative functional source is `Final_ SP1_Reviewed_Requirements.xlsx`, read with `Project Description.pdf`. `Mock Data.xlsx` supplies evaluation reference identifiers. Derived source snapshots live in `docs/requirements/`. `Course Slides/` stays local; teammates use their course copies.
 
@@ -47,4 +50,4 @@ Integration and browser checks use isolated real MongoDB replica sets, never the
 - Backend and Swagger evaluation: **20 November 2026**.
 - Frontend and integration: **11 December 2026**.
 
-Exact submission times remain unconfirmed. Booking holds, inventory transactions, payments/refunds, itinerary/FX operations, moderation and full product screens remain subsequent work. C-02/C-03 course clarification gates remain explicit in the [design register](docs/superpowers/specs/2026-11-09-backend-data-design.md#contract-review-register).
+Exact submission times remain unconfirmed. Booking holds, inventory transactions, payments/refunds, itinerary/FX operations, moderation and full product screens remain subsequent work. C-02/C-03 course clarification gates remain explicit in the [design register](docs/DECISIONS.md#contract-review-register).

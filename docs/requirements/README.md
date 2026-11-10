@@ -6,6 +6,6 @@
 
 Each file names its original source and SHA-256 hash. The workbook/PDF remain authoritative. These are generated reading aids for task-focused AI/human lookup; do not edit descriptions or records here to change requirements. When an original source changes, regenerate its snapshot, review the difference, and update affected contracts/issues.
 
-The requirement dependency column describes functional relationships and contains cycles. It is not an executable blocking-issue graph. See [the project dependency rules](../PROJECT_PLAN.md#issue-readiness-and-dependency-rules).
+The requirement dependency column describes functional relationships and contains cycles. It is not an executable blocking-issue graph. See [the project dependency rules](../CONTRIBUTING.md#issue-readiness-and-dependency-rules).
 
 Run `node tools/check-project-plan.mjs` from the repository root to detect source drift, inconsistent identifiers, invalid API references, and broken local documentation targets.
