@@ -1,6 +1,6 @@
 # Repository launch and first delivery batch
 
-**State:** Documentation published to [kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe). Main/develop, templates, CI, 13 labels and both course milestones exist. Ziad has simplified the existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4); issues and rulesets have not been created. The [project plan](PROJECT_PLAN.md) owns scope, responsibilities, the active owner-bootstrap exception and milestone deadlines. No application code or cloud application environment exists yet.
+**State:** Documentation published to [kfc-airbnb-dupe](https://github.com/elshayeb0/kfc-airbnb-dupe). Main/develop, the universal CRAFT task form, CI, 18 labels and both course milestones exist. The active branch ruleset preserves Ziad's Always allow bypass. Foundation issues [#1](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/1) and [#2](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/2) are assigned to Ziad with the Backend milestone and foundation/setup labels. Ziad manages the existing [GIU Airbnb | Engineering Board](https://github.com/users/elshayeb0/projects/4); their Project membership and status still need his confirmation. The [project plan](PROJECT_PLAN.md) owns scope, responsibilities, the active owner-bootstrap exception and milestone deadlines. No application code or cloud application environment exists yet.
 
 ## Start now
 
@@ -22,7 +22,40 @@ Ziad retained the name `GIU Airbnb | Engineering Board`, removed inherited custo
 - Priority can be stated in the issue body as Critical, High or Normal until a field is useful.
 - **Deferred side note:** the Iteration field and richer views can be added later. The delivery windows below remain planning targets, not mandatory Project configuration or teammate-hour commitments.
 
-Use native issue dependencies where available and retain explicit prerequisite links in the issue body. A submitted PR moves work to In Review; Done means merged with the issue's acceptance evidence. Avoid treating issue closure or a green documentation check as proof of application completeness.
+### Status meanings
+
+| Status | Meaning |
+| --- | --- |
+| Backlog | Captured work awaiting scope, contract, prerequisite, or scheduling review. |
+| Ready | One accountable owner, clear scope and acceptance criteria, relevant requirement/contract references, and no unresolved blocker preventing the next work step. |
+| In Progress | The owner has started the task. |
+| In Review | A PR or design deliverable is awaiting Ziad's review. |
+| Done | Acceptance evidence is checked and the result is accepted; code/document changes are on the intended branch. Owner direct updates follow the bootstrap exception and do not require a PR. |
+| Blocked | An explicit external input or predecessor prevents progress; record the reason and linked blocker, then return to the appropriate status when cleared. |
+
+Use native issue dependencies where available and retain explicit prerequisite links in the issue body. Coordination alone is not a blocker. Parent/sub-issue links describe a work breakdown; they do not establish execution order. Avoid treating issue closure or a green documentation check as proof of application completeness.
+
+### View setup for Ziad to apply
+
+Project settings below are the agreed target; the signed-in Project UI has not been independently verified. Save each view after changing it.
+
+| View | Layout and filter | Display |
+| --- | --- | --- |
+| All Work \| Board | Board, grouped by Status; filter `repo:elshayeb0/kfc-airbnb-dupe is:issue` | Cards show assignees, labels and milestone. Keep Done visible initially. |
+| All Work \| Table | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:issue` | Title, Status, Assignees, Labels, Milestone; Sub-issues progress when useful. |
+| PR Review \| Queue | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:pr is:open` | Title, Status, Assignees and Reviewers where available. An empty queue is expected until PR items are added. |
+
+Add existing repository issues #1 and #2 manually and initially set both to Backlog. Adding an item does not start implementation. PRs also need manual addition while auto-add workflows are off. Their issue remains the accountable work item; adding its PR to the queue does not create another task. Area labels serve as components; no extra Component or Iteration field is required.
+
+### Label and issue metadata rules
+
+- Areas: accounts, flights, hotels, payments, itineraries, community, shared, foundation.
+- Work kinds: setup, feature, bug, docs, tracking. Reserve tracking for parent/tracking issues.
+- Additional qualifiers: accessibility; triage labels duplicate, invalid, question, wontfix.
+- Normally select one area and one work kind, one accountable assignee, and the relevant course milestone. Cross-domain contributors coordinate through the issue and review; the owning domain remains accountable.
+- Use the Project task (CRAFT) form with `[AREA]` titles and exact course requirement IDs in Context. Setup work without direct course IDs says so explicitly. The form does not automatically populate sidebar metadata or Project status.
+- Milestones represent the two course delivery dates. Their exact submission times remain unconfirmed. Proposed sprint windows are planning guidance, not additional milestones.
+
 
 Basis: [GitHub Projects guidance](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/best-practices-for-projects) and [iteration fields](https://docs.github.com/en/issues/planning-and-tracking-with-projects/understanding-fields/about-iteration-fields). Exact settings/permissions need verification on the created repository/Project.
 
@@ -30,11 +63,11 @@ Basis: [GitHub Projects guidance](https://docs.github.com/en/issues/planning-and
 
 These keys are local planning references, not course requirement IDs or assigned GitHub issue numbers. Replace dependencies with actual issue links after creation. Named owners are the agreed people; GitHub handles/invitations are required only for actual GitHub assignment.
 
-| Key | Proposed issue / owner | Immediate output and acceptance | Blocking prerequisites |
+| Key | Issue / owner | Immediate output and acceptance | Blocking prerequisites |
 | --- | --- | --- | --- |
 | R1 | Verify published baseline and usable repository/Project — Ziad | Current approved/proposed documents; board/repository association checked; existing milestones/labels, branches and templates usable; clean clone/check evidence; documented owner direct-update authority. Stricter rules/workflows may follow later | Publication exists; remaining board association and current-state cleanup are bounded follow-ups |
-| R2 | Bootstrap compatible native backend environment — Ziad | Verified pinned Node/npm/NestJS/Mongoose/TypeScript versions and lockfile; local scripts; strict types; lint/build; configuration check; Nest startup and Swagger; no global CLI or Docker prerequisite | Published baseline; bounded bootstrap brief and native layout decisions. Reviewer invitations, rulesets, iteration fields and full R1 administrative completion are not blockers |
-| R3 | Configure Atlas development/test isolation — Ziad | Atlas application connection and isolated real test database; backend-only credentials; explicit cleanup guard; no shared application reset | Atlas access/credentials; R2 for runtime integration. Provisioning can begin alongside R2 |
+| R2 | [#1 — Bootstrap compatible native backend environment](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/1) — Ziad | Verified pinned Node/npm/NestJS/Mongoose/TypeScript versions and lockfile; local scripts; strict types; lint/build; configuration check; Nest startup and Swagger; no global CLI or Docker prerequisite | Published baseline; bounded bootstrap brief and native layout decisions. Reviewer invitations, rulesets, iteration fields and full R1 administrative completion are not blockers |
+| R3 | [#2 — Configure Atlas development/test isolation](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/2) — Ziad | Atlas application connection and isolated real test database; backend-only credentials; explicit cleanup guard; no shared application reset | Atlas access/credentials; R2 for runtime integration. Provisioning can begin alongside R2 |
 | R4 | Reference data and reviewed setup operations — Yaseen | Idempotent source-ID seed; seven currencies; timezone/reference validation; explicit index/validator setup approach; isolated database smoke evidence; no destructive shared reset | R2; Atlas/test portion of R3. Contract/fixture review can begin earlier |
 | R5 | Demonstrate one reference backend slice — Ziad with Yaseen | Reference lookup through DTO, domain operation, persistence, controller and Swagger; actual integration check; standard errors; clear CRAFT example and AI-log entry | R2, R4; agreed narrow endpoint contract |
 | R6 | Configure Stripe test mode and signed webhook development — Saadallah with Ziad | Backend-only credential configuration, verified signature/raw-body path, safe local forwarding and documented real test setup; no invented financial persistence exception | Stripe access/credentials; R2 for runtime integration; affected persistence still gated by Q1 |

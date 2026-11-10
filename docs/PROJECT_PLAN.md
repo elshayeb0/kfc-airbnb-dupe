@@ -78,14 +78,14 @@ Booking states remain Pending Payment, Confirmed, Completed, Expired, and Cancel
 
 ## GitHub and contribution rules
 
-- The repository is public: `elshayeb0/kfc-airbnb-dupe`. The Project retains the name `GIU Airbnb | Engineering Board`. Actual contributor handles/invitations remain pending.
+- The repository is public: `elshayeb0/kfc-airbnb-dupe`. The Project retains the name `GIU Airbnb | Engineering Board`. Contributor invitations have been sent; verify acceptance before assigning teammate issues.
 - Long-lived branches: `main` for stable milestone releases; `develop` for integration.
 - Short-lived feature/fix/refactor/docs branches originate from current `develop`. Follow the course's requirement-ID naming convention.
 - Ziad approves teammates' PRs and is the only merger into `develop` and `main`.
 - **Active owner-bootstrap exception:** Ziad can edit and push directly to develop or main without opening a PR or obtaining independent approval. Reviewer invitations and mandatory PR rules are not prerequisites for his current setup work. This exception stays active until Ziad explicitly changes it; no date, issue closure or assistant automatically ends it.
 - Teammates continue to use feature branches and PRs reviewed/merged by Ziad. Independent review of Ziad's changes is welcome during bootstrap, but is not a gate. Revisit the normal owner-PR policy when Ziad decides bootstrap has ended.
 - CI, source/secret hygiene, focused commits and preservation of unrelated work still apply. Prefer develop for routine integration and keep main's state deliberate; the bootstrap exception permits owner updates to either branch.
-- Branch rules are currently unconfigured. Any protection introduced during bootstrap must preserve Ziad's direct-update authority. PR/check rules need an owner/admin **Always allow** bypass where they would otherwise block him; **For pull requests only** does not permit direct pushes. Do not introduce protections or broader collaborator bypasses without the requested configuration work.
+- The active branch ruleset targets main/develop: PRs with one Code Owner approval, dismissal of stale approvals, Repository checks, deletion protection and force-push protection. Ziad has an **Always allow** bypass preserving direct owner updates. Conversation resolution and strict up-to-date checks are off. Preserve this bypass during bootstrap; broader collaborator bypasses require explicit configuration work.
 - CODEOWNERS alone does not require every listed owner to approve. Any domain-owner signoff beyond GitHub's built-in rule must be an explicit review policy/check.
 - PRs are short: issue/requirements, resulting behavior, meaningful decisions/contracts, actual verification, AI contribution.
 - Use conventional commits with relevant requirement IDs. Preserve meaningful individual contributions and pair-work attribution.
@@ -125,7 +125,7 @@ Do not convert the workbook's dependency column directly into blocking edges. It
 | --- | --- | --- |
 | Source baseline | Source inventory, readable requirement/API/reference snapshots, current agreed decisions | Saved; source hashes, identifiers, links, and exact workbook values checked |
 | Data and contracts | Field-level schemas, indexes, domain public operations, transaction rules, review scenarios | Proposed; independent builder check completed, open contract blockers recorded |
-| Repository foundation | Publish baseline, branches/templates/CI, labels/milestones and a usable board | Baseline published; both branches passed checks. Project simplified by Ziad; no rulesets or issues yet. Owner direct updates are permitted |
+| Repository foundation | Publish baseline, branches/templates/CI, labels/milestones and a usable board | Baseline and universal CRAFT form published; branch checks passed. Labels and owner-bypass ruleset configured; issues #1/#2 created. Ziad is completing Project membership/view setup. Status definitions and metadata rules live in the repository launch plan |
 | Runtime foundation | Verified pinned manifests, native startup, configuration checks, Atlas connection, reference/admin seeding, Swagger, test isolation | Not started |
 | Reference slice | One working backend slice demonstrating DTO, operation, persistence, controller, docs, verification, AI logging | Not started |
 | Parallel domains | Small feature-owned slices against approved contracts, with early integration | Not started |
