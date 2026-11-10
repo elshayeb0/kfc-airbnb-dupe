@@ -216,3 +216,12 @@ Prompt summary: Finalize status meanings and add the two setup issues; Ziad then
 Output and review: Documented six status meanings, manual item placement, three view configurations, actual 18-label vocabulary and issue metadata rules in docs/REPOSITORY_LAUNCH.md. Linked real issues #1/#2 and corrected stale repository/ruleset state in docs/PROJECT_PLAN.md. Owner direct-update authority remains active. Project view settings and issue placement are instructions for Ziad, not claims of completed remote changes.
 Verification: GitHub REST reads confirmed the 18 label names and both issues' owner, labels and Backend milestone. Project CLI access lacks read:project scope and browser access was not approved; no Project changes were made. Planning/link checks, repository hygiene and diff whitespace checks passed. No application behavior was tested.
 ================================================
+
+Date: 10 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; GPT-6.1 Sol, medium reasoning
+Related task: Final review of setup issues #1 and #2
+Prompt summary: After Project setup was completed by Ziad, review the real foundation issues and identify the next actionable step.
+Output and review: Updated both GitHub issues to the universal CRAFT section names and explicit completion checklists. Issue #1 delivers the backend starter, configuration, Swagger, onboarding and CI without requiring external service credentials. Issue #2 delivers the Mongoose/Atlas connection, implemented test-cleanup guard and real isolated smoke evidence. Atlas provisioning can run alongside #1; runtime verification requires its foundation. Assignees, labels and milestones were preserved. No application code or Project status was changed.
+Verification: Re-read both issues through the GitHub connector and confirmed their updated contents and metadata. Planning and repository-hygiene checks and diff whitespace validation passed. No runtime or Atlas behavior has been implemented or tested.
+================================================
