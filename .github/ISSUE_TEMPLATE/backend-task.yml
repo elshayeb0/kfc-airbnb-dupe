@@ -1,44 +1,69 @@
-name: Backend implementation task
-description: A bounded backend task with CRAFT context, explicit prerequisites, and observable completion.
-title: "[REQ-ID] "
+name: Project task (CRAFT)
+description: A focused setup, design, backend, or frontend task with clear scope and acceptance criteria.
+title: "[AREA] "
 body:
   - type: markdown
     attributes:
       value: |
-        Use AGENTS.md and the current project plan. Assign one accountable teammate through GitHub Assignees. This form supplies a CRAFT brief: Context, Role, Ask, Format, and Thresholds.
-        Role: work as a NestJS/TypeScript engineer within the assigned domain and explain meaningful decisions. Format: focused changes, contract notes, actual verification results, and an AI-log reference.
+        Read AGENTS.md and docs/PROJECT_PLAN.md before starting.
+
+        **Role:** Work as the contributor responsible for this task and its domain. Explain meaningful design decisions and coordinate changes to shared files or contracts.
+
+        **Format:** Deliver focused code or documentation, relevant contract updates, actual verification evidence, and an AI_PROMPTS.txt reference when AI materially assists the work.
+
+        Set one accountable assignee, the relevant area and work-type labels, and the course milestone. Add the issue to the Engineering Board.
+
   - type: textarea
     id: context
     attributes:
       label: Context - requirements and contracts
-      description: List requirement IDs, owning domain, current schema/API contract links, and useful existing examples.
+      description: |
+        Explain the current situation and intended outcome. List exact requirement IDs and link relevant schemas, contracts, or existing code.
+        For setup work without a direct course requirement, state that explicitly.
+        Distinguish approved rules, proposed decisions, and unresolved questions.
     validations:
       required: true
+
   - type: textarea
     id: dependencies
     attributes:
       label: Prerequisites and coordination
-      description: State blocking predecessor issues, approved contract prerequisites, integration dependencies, and shared-file coordination. Write None explicitly for an empty category.
+      description: |
+        List actual blocking issues, required contracts, integration coordination, and shared files.
+        Use issue links where available. Write None for an empty category.
+        Coordination does not automatically make another issue a blocker.
     validations:
       required: true
+
   - type: textarea
     id: ask
     attributes:
-      label: Ask - behavior and allowed scope
-      description: Describe one reviewable behavior and the permitted module/files. Explain resulting behavior rather than just naming endpoints.
+      label: Ask - deliverable and allowed scope
+      description: |
+        Describe the concrete result, affected area or files, and scope boundaries.
+        For design work, name the contract or decision artifact to deliver.
+        Keep the task small enough to review as one focused change.
     validations:
       required: true
+
   - type: textarea
     id: acceptance
     attributes:
       label: Thresholds - acceptance criteria
-      description: State observable success and important rejection/failure cases, ownership, state/transaction invariants, and anything excluded.
+      description: |
+        Use a checklist of observable completion criteria and important rejection or failure cases.
+        Cover the listed requirements and relevant ownership, privacy, or transaction rules.
+        Keep unresolved decisions visible; do not present proposals as approved behavior.
     validations:
       required: true
+
   - type: textarea
     id: verification
     attributes:
-      label: Verification
-      description: Name the integration/smoke scenarios, exact project commands, and evidence expected. Do not invent commands before bootstrap defines them.
+      label: Verification - scenarios and evidence
+      description: |
+        State the meaningful checks and evidence needed to demonstrate completion.
+        Use project-defined commands where they exist; do not invent commands or passing results.
+        For design-only work, describe the review and traceability checks instead of runtime tests.
     validations:
       required: true

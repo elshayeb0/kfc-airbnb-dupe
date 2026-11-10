@@ -198,3 +198,12 @@ Fresh read-only GitHub checks confirmed unprotected main/develop and no
 rulesets. Local planning and hygiene checks passed; git diff --check passed.
 No application build, database/service setup or transaction behavior was tested.
 ================================================
+
+Date: 10 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; GPT-6.1 Sol, medium reasoning
+Related task: Universal CRAFT project task issue form
+Prompt summary: Standardize one issue form for setup, design, backend and frontend work, and complete validation and publication.
+Output and review: Preserved Ziad's pasted form edit. Generalized the displayed form name, role and output guidance; used [AREA] titles; retained five required sections covering context, coordination, scope, acceptance and verification. Proposed and unresolved behavior must remain labelled. Existing issues are not changed by the form.
+Verification: YAML parsed successfully with five unique required textarea fields. Planning source/link checks, tracked-file hygiene checks and git diff whitespace checks passed. GitHub-rendered form appearance and application behavior were not tested.
+================================================
