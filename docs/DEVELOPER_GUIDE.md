@@ -47,14 +47,50 @@ Open http://localhost:3000 and http://localhost:4000/api/docs. Use `localhost` c
 
 Think of the cluster as the building, `giu_airbnb_dev` as the shared project room, collections as its labeled drawers, and each personal login as a key. A URI tells Nest where the building is and supplies your key; `DATABASE_NAME` selects the room. Everyone sees the same development records. Application users (travelers/admins/moderators) are separate records inside the `users` collection, not Atlas database logins. Optional personal sandboxes are for experiments; shared integration uses the common database.
 
-PDF §8.11 shared database is the approved default. Atlas network access must cover each developer's actual address; Ziad coordinates cluster/network/user setup. Scope each login to `giu_airbnb_dev`.
+PDF §8.11 shared database is the approved default. The selected shared-development network rule is **`0.0.0.0/0` (access from anywhere over IPv4)**. Teammates do not need individual IP entries while it is active. A valid personal database login is still required; this rule removes the extra network barrier if credentials leak. Ziad owns this policy and any later restriction. It is a development choice, not a production access policy. Scope every login's actions to `giu_airbnb_dev`.
 
 | Login | Scoped privileges | Use |
 | --- | --- | --- |
-| Each teammate personal runtime login | Custom database role: `find`, `insert`, `update`, `remove`, `listCollections`, `listIndexes` on the application database | Daily application behavior/readiness; cannot create collections, alter validators or create/drop indexes |
+| Each teammate personal runtime login | Custom database role: `find`, `insert`, `update`, `remove`, `listCollections`, `listIndexes` on the application database | Daily application behavior/readiness; no validator/index administration; startup reads metadata only |
 | Ziad personal owner login | Runtime rights plus database-scoped `readWrite` and `dbAdmin` | Explicit reviewed setup, preflight, adoption/migration, indexes and seeds |
 
 These rights are account-level safeguards, not per-domain database isolation. Architecture/private models still enforce module boundaries. Never put owner setup credentials into another teammate's app or any committed file. Production privileges/network/TLS require separate deployment work.
+
+### Creating teammate runtime logins
+
+Create the reusable custom role `giu_airbnb_runtime` with `find`, `insert`, `update`, `remove`, `listCollections` and `listIndexes`, each scoped to database `giu_airbnb_dev`. In the Atlas form, explicitly select **Apply to any collection** for the database-scoped rows; leave **Apply to any database** unchecked. Blank collection fields alone were rejected by the setup UI. Do not inherit extra built-in roles.
+
+Assign this one role to **six distinct personal database users**, each with its own password. Atlas displays the custom role as `giu_airbnb_runtime@admin`; `admin` is its definition/authentication namespace, not an administrator privilege grant. Your owner login remains separate with its reviewed setup permissions.
+
+### Teammate handoff and first-clone verification
+
+Ziad privately supplies each teammate's exact Atlas username/password, new cluster driver URI and the shared development `AUTH_SECRET`. Verify the exact username in Atlas: hyphens and underscores are different. Use the corresponding password, URL-encoded exactly once inside the URI, without stray spaces or literal placeholder brackets. Authenticate against `admin`; `DATABASE_NAME=giu_airbnb_dev` independently selects the application database.
+
+A URI template is:
+
+```text
+mongodb+srv://<personal-username>:<URL-encoded-password>@<cluster-host>/?retryWrites=true&w=majority&authSource=admin
+```
+
+Keep real credentials in ignored local configuration or a private password manager, never in issues/chats/commits. Teammates receive neither Ziad's owner URI nor his application Administrator password. `setup:env` initially generates a local authentication secret; replace it with the privately supplied shared value for shared development.
+
+After cloning current published `develop`, installing pinned dependencies and configuring the ignored environment as above, the teammate runs:
+
+```sh
+npm run check:config
+npm run dev
+```
+
+In another terminal, verify:
+
+```sh
+curl -i http://localhost:4000/api/health/ready
+curl -sS http://localhost:4000/api/reference/countries
+```
+
+Acceptance: readiness 200, countries total 8/page size 10, Swagger at `http://localhost:4000/api/docs`, and the web reference view at `http://localhost:3000` loads. Existing API processes must be stopped/restarted when changing the connection URI so a previous owner connection cannot be mistaken for a runtime check. Teammates run no shared initialization or seed commands; the shared database is already initialized by Ziad.
+
+Record actual machine/setup/results in the onboarding issue. One teammate's successful clean-clone check is the initial handoff gate; each person still follows the same local setup. Test cleanup always stays on isolated local test databases.
 
 ## Owner-only initialization and migration
 
@@ -70,7 +106,7 @@ npm run db:init
 
 `db:migrate` repeats preflight and refuses unresolved issues. Compatible adoption adds explicit nullable fields and initial eligibility metadata, using conditional transactional writes. It preserves credential hashes/IDs and history; no collection drops, destructive index synchronization or removal of unrelated records. Records needing a transition incompatible with their current validator require separately reviewed repair. After adoption, apply reviewed additive validators/indexes. A rerun is safe; writer conflicts stop visibly rather than silently overwriting changes.
 
-`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The five new financial collections plus integrationTasks/mediaFiles expand the structural foundation from 29 to 36 collections. Prior29-collection Atlas evidence cannot establish the expanded live schema.
+`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The reviewed foundation contains 36 collections, including financial recovery, integration tasks and media files. Current live verification is recorded in the evidence section below.
 
 Reference seed validates the full source snapshot, preserves exact country/city/airport/attraction IDs, and upserts eight each plus seven currencies. It does not delete unrelated records. `db:setup` remains the lower-level reviewed schema/index setup compatibility command; prefer safe migration/init for existing shared data.
 
@@ -126,9 +162,28 @@ MongoDB 8.0 is the intended supported application major where the Atlas tier per
 
 ## Evidence boundary and remaining work
 
-Prior verified baseline: supported toolchain/full checks and 12 local MongoDB 8.0.38 scenarios; earlier Chromium starter smoke and linked CI passed. Prior live **read-only** Atlas inspection used 8.0.37, found 29 reviewed collections/validators/indexes, returned readiness/reference/Swagger 200, counted 8 countries/cities/airports/attractions and 7 currencies and closed its connection cleanly. It performed no schema/data mutation. These results do not validate the expanded 36-collection live foundation, new provider integration or complete travel workflows.
+Foundation verification on 11 November 2026 passed `npm run check`: environment/repository/boundary checks, both application type checks/lint/production builds and **28 API scenarios** using isolated MongoDB 8.0.38. Chromium starter smoke passed authentication/session/origin/mobile behavior and inline-error/input retention. These checks establish their stated scenarios, not completed travel workflows.
 
-Current foundation verification (11 November 2026): `npm run check` passed both applications' type checks, lint and production builds, source/boundary checks and all **28 API tests** on isolated MongoDB 8.0.38. `npm run test:browser` passed Chromium reference/auth/session/origin/mobile checks and duplicate-email field errors with input retention. Migration tests include the actual previous Atlas user validator, compatible credential-preserving adoption, repeatability and incompatible transitions blocked without mutation. Live `npm run db:preflight` inspected **41 records**, planned **one** compatible adoption and reported **zero issues**, with **zero mutations**. The expanded live schema has not been applied; Ziad will manage Atlas database users manually. A clean source export without ignored files passed `npm ci --offline --no-audit --no-fund`, `npm run setup:env` and `npm run check:config` (database-disabled mode); repository/hygiene checks covered all 157 candidate source files. This confirms installation/configuration, not a clean-clone connection to the expanded shared schema. Structural checks are not feature acceptance. No Stripe/FX-provider business outcome or production deployment is established by local DB tests. Read [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff) and [coverage](requirements/foundation-coverage.json) for remaining backend/frontend tasks and full acceptance scenarios. Payment/recovery persistence now exists under the approved C-03 interpretation; business adapters, workers, holds/settlement, budgeting/FX, content/media delivery and full admin workflows remain assigned implementation work.
+**Live Atlas setup and checks performed and reported by Ziad on 11 November 2026:**
+
+| Check | Reported result |
+| --- | --- |
+| Fresh environment | New project/cluster initialized with the 36-collection foundation; `db:init` and reference seed completed |
+| Reference seed | Eight countries/cities/airports/attractions and seven currencies; post-seed preflight scanned 39 records with no issues |
+| Owner access | Personal database-scoped `readWrite` + `dbAdmin` login works; autogenerated broad-access login removed |
+| Owner preflight after account setup | 41 records scanned, zero planned/applied updates, zero issues, no mutations |
+| Application Administrator | Explicit seed completed, bootstrap password cleared from local environment, web sign-in displayed Administrator role |
+| Teammate credentials | All six personal runtime logins passed the owner's direct authentication/effective-permission checks |
+| Runtime role | Exactly `find`, `insert`, `update`, `remove`, `listCollections`, `listIndexes` on all collections of `giu_airbnb_dev` |
+| API using a runtime login | Saadallah's login started the backend; readiness returned 200 and countries returned eight records with page size 10 |
+| Swagger | Loaded successfully with the implemented foundation routes |
+| Network access | Ziad enabled `0.0.0.0/0` for shared development; this allows public IPv4 connection attempts while authentication/roles remain enforced |
+
+These live results are **user-supplied evidence**, not assistant-executed tests. Runtime permission inspection confirms granted actions; no runtime CRUD write/rollback test was performed during guided setup. The earlier assistant read-only preflight concerned a superseded environment and does not identify this replacement cluster's MongoDB patch version.
+
+A prior clean source export passed installation, environment generation and configuration validation in database-disabled mode. A **teammate-machine fresh-clone onboarding check remains outstanding**; verify it after publishing current `develop`. Individual credential checks were performed from Ziad's computer. Do not treat those as six separate workstation tests.
+
+Stripe/FX business outcomes, full booking/payment/content/admin workflows and complete milestone-two screens remain assigned sprint work. Use the [sprint handoff](#sprint-handoff) and [coverage matrix](requirements/foundation-coverage.json) for exact feature acceptance. C-03 operational metadata remains a user-approved interpretation awaiting course confirmation.
 
 ## GitHub and contribution rules
 
@@ -196,7 +251,7 @@ Ziad reports the Project setup finalized. These are the agreed view definitions;
 | All Work \| Table | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:issue` | Title, Status, Assignees, Labels, Milestone; Sub-issues progress when useful. |
 | PR Review \| Queue | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:pr is:open` | Title, Status, Assignees and Reviewers where available. An empty queue is expected until PR items are added. |
 
-Keep existing cards and update status from actual issue acceptance; do not reset completed work to Backlog. Issue #1's backend starter exists. Prior Atlas read-only verification covered29 collections; expanded 36-collection migration and issue acceptance need their own evidence. Add new issues and PRs manually while workflows are off. The issue remains the accountable work item. Area labels serve as components; no extra Component or Iteration field is required.
+Keep existing cards and update status from actual issue acceptance; do not reset completed work to Backlog. Issue #1's backend starter exists. Replacement Atlas initialization and owner/runtime checks have user-reported evidence below; teammate-machine onboarding and issue acceptance remain separate checks. Add new issues and PRs manually while workflows are off. The issue remains the accountable work item. Area labels serve as components; no extra Component or Iteration field is required.
 
 ### Label and issue metadata rules
 

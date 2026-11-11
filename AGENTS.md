@@ -7,7 +7,7 @@
 3. Read the relevant requirement records in `docs/requirements/requirements.json`. The original workbook remains authoritative.
 4. Inspect current code, manifests, and changes before editing. Reuse existing logic.
 
-Current stage: owner-led foundation and mandatory backend sprint handoff. NestJS/Next.js, private domain persistence, reference/authentication starter and approved field-level handoff contracts exist. Read docs/DEVELOPER_GUIDE.md for setup, verification evidence and sprint handoff. Prior Atlas read-only evidence covered 29 collections, not the expanded 36-collection foundation. Stripe/FX business integration remains unverified. Labs add no project obligations. Do not report schemas, contracts or planned workflows as implemented business behavior.
+Current stage: owner-led foundation and mandatory backend sprint handoff. NestJS/Next.js, private domain persistence, reference/authentication starter and approved field-level handoff contracts exist. Read docs/DEVELOPER_GUIDE.md for setup, verification evidence and sprint handoff. Ziad reports replacement Atlas initialization and owner/runtime checks complete; the evidence section distinguishes those results from unverified teammate-machine onboarding. Stripe/FX business integration remains unverified. Labs add no project obligations. Do not report schemas, contracts or planned workflows as implemented business behavior.
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 

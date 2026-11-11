@@ -351,7 +351,7 @@ The PDF's 119 illustrative method/path pairs (110 mandatory, nine optional) are 
 
 ### Remaining external inputs
 
-Stripe test credentials and FXRatesAPI access still require secure setup and live evidence. The prior read-only Atlas verification covered 29 collections on 8.0.37, readiness/reference/Swagger 200 and reference counts 8/8/8/8/7 with clean close; it does **not** verify the expanded 36-collection schema or new migration. Current implementation/check evidence belongs to [setup](DEVELOPER_GUIDE.md#first-clone-and-daily-development). Contributor acceptance and exact submission times remain operational inputs, not reasons to duplicate completed starter tasks.
+Stripe test credentials and FXRatesAPI access still require secure setup and live evidence. The replacement Atlas environment has user-reported initialization and owner/runtime verification; [the developer guide](DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) owns those results and the outstanding teammate-machine clean-clone check. Its [access policy](DEVELOPER_GUIDE.md#atlas-privileges-and-ownership) records the chosen shared-development network rule. Contributor acceptance and exact submission times remain operational inputs, not reasons to duplicate completed starter tasks.
 
 Update this owning register, domain contracts and affected task when course clarification changes a convention. GitHub remains the live assignment/progress authority; local sprint briefs have not created or edited issues.
 

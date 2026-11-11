@@ -342,3 +342,12 @@ Related task: Exclude local lab material from pending publication
 Prompt summary: Ensure labs are excluded from being pushed.
 Output and review: Added ignore rules for both current and legacy lab folders and a repository-hygiene prohibition. Removed six lab slide files from Git tracking while preserving local copies. Updated the developer/file guides to describe them as local-only study material. Amended the one unpublished foundation commit to prevent the slides from entering its history. Authoritative project PDF/workbooks remain tracked.
 Verification: Check the amended commit and its parent contain no lab paths, local slide files remain present, Git ignore rules match them, and repository checks pass.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Record user-verified Atlas setup and complete teammate handoff documentation
+Prompt summary: Perform the necessary documentation work and commit after the owner manually initialized the replacement Atlas environment, verified the Administrator/runtime logins and enabled access from anywhere.
+Output and review: Updated developer setup with the selected development IPv4 rule, exact role scope and Atlas collection checkbox behavior, distinct personal logins, URI/authSource/username handling, private credential delivery and a concrete fresh-clone acceptance procedure. Replaced superseded live Atlas status with explicitly user-reported initialization, owner/Admin/runtime evidence; retained limitations for runtime writes, teammate machines and unimplemented business workflows. Updated BACKEND/AGENTS to link to the single evidence section. Preserved the pre-existing toolchain work separately; no credentials or live database operations were accessed/performed for this task.
+Verification: Environment checker matched committed pins. Repository source/contract/link/hygiene and whitespace checks were run for this documentation change. No live Atlas calls or application tests were performed by the assistant; the live outcomes recorded here were supplied by Ziad in chat.
