@@ -11,6 +11,14 @@ Current stage: owner-led foundation and mandatory backend sprint handoff. NestJS
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 
+## Node/npm toolchain
+
+- At the start of work in this repository, before running npm commands or installing dependencies, run `node tools/check-environment.mjs`. The expected Node and npm versions come from `.nvmrc` and the root `package.json`.
+- If the check reports `[TOOLCHAIN_VERSION_MISMATCH]`, inspect `node --version`, `npm --version`, their resolved paths, and the active Node version manager. Explain the expected and detected versions. A global npm update affects the active Node installation, not the project lockfile.
+- If Node matches but npm does not, offer to run `npm install --global npm@<expected-version>` only after explaining the machine-level change and receiving the user's approval. Do not use `sudo`, change shell startup/PATH settings, install a version manager, or change Node without separate approval.
+- If Node itself does not match, do not update npm yet. Explain that the pinned Node version must be selected first. After the user selects it, recheck npm and offer the npm update only if it still mismatches.
+- After approval, update npm only in the identified active Node installation, then verify both versions and rerun `node tools/check-environment.mjs`. If the target installation or global npm location is unclear or requires elevated permissions, stop and explain the issue.
+
 ## Architecture and ownership
 
 - Use the agreed feature-based modular monolith: one NestJS backend, simple internal layers, domain-driven business boundaries, one shared Atlas application database, and Next.js for the view.

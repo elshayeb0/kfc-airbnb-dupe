@@ -347,6 +347,15 @@ Verification: Check the amended commit and its parent contain no lab paths, loca
 Date: 11 November 2026
 Student: Ziad
 Tool: OpenAI Codex desktop
+Related task: Make Node/npm mismatch onboarding actionable for coding AIs
+Prompt summary: Have repo-aware AI assistants check the pinned Node/npm versions at task start, diagnose mismatches, and offer a global npm update only after user approval.
+Output and review: Added a stable `[TOOLCHAIN_VERSION_MISMATCH]` check result and documented the AI recovery protocol in AGENTS.md and docs/DEVELOPER_GUIDE.md. The onboarding check now runs before dependency installation in the README and developer guide. No version-manager dependency or automatic machine-level mutation was introduced.
+Verification: The environment checker passes with Node 24.22.2/npm 11.21.2. A simulated mismatch prints the stable marker and exits with status 2. The project plan/link checks and diff whitespace check pass. No dependency installation, global npm update, or application tests ran.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
 Related task: Record user-verified Atlas setup and complete teammate handoff documentation
 Prompt summary: Perform the necessary documentation work and commit after the owner manually initialized the replacement Atlas environment, verified the Administrator/runtime logins and enabled access from anywhere.
 Output and review: Updated developer setup with the selected development IPv4 rule, exact role scope and Atlas collection checkbox behavior, distinct personal logins, URI/authSource/username handling, private credential delivery and a concrete fresh-clone acceptance procedure. Replaced superseded live Atlas status with explicitly user-reported initialization, owner/Admin/runtime evidence; retained limitations for runtime writes, teammate machines and unimplemented business workflows. Updated BACKEND/AGENTS to link to the single evidence section. Preserved the pre-existing toolchain work separately; no credentials or live database operations were accessed/performed for this task.

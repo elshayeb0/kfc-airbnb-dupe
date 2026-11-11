@@ -13,6 +13,7 @@ The foundation includes private domain persistence, reference-data APIs, registr
 Use Node **24.22.2** and npm **11.21.2**. From the repository root:
 
 ```sh
+node tools/check-environment.mjs
 npm ci
 npm run setup:env
 npm run check:config

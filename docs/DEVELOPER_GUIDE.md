@@ -11,7 +11,7 @@ This is the team handbook for local setup, Atlas, development workflow, verifica
 - [Sprint handoff](#sprint-handoff)
 - [Reference and contract files](#reference-and-contract-files)
 
-Commands run from repository root. Use committed Node **24.22.2** and npm **11.21.2** (`.nvmrc`, engines and environment checker). Node distribution may bundle another npm: use `npx --yes npm@11.21.2 <command>` in place of every `npm <command>` below when needed. Install in project environments; no global framework CLI or Docker requirement. Do not upgrade pins independently.
+Commands run from repository root. Use committed Node **24.22.2** and npm **11.21.2** (`.nvmrc`, engines and environment checker). Before installing dependencies or running npm commands, check the active versions with `node tools/check-environment.mjs`. If it reports `[TOOLCHAIN_VERSION_MISMATCH]`, ask your coding AI to inspect the active Node/npm paths and explain the mismatch. If Node matches but npm does not, the AI should explain the global npm update and offer to run it, then wait for your approval. The update affects the npm installed for your active Node setup; it does not change project dependencies. If Node itself does not match, select the pinned Node version first and check npm again. Do not upgrade pins independently.
 
 ## First clone and daily development
 
@@ -19,10 +19,13 @@ Commands run from repository root. Use committed Node **24.22.2** and npm **11.2
 git clone https://github.com/elshayeb0/kfc-airbnb-dupe.git
 cd kfc-airbnb-dupe
 git switch develop
+node tools/check-environment.mjs
 npm ci
 npm run setup:env
 npm run check:env
 ```
+
+If the version check fails, resolve the toolchain mismatch before `npm ci`. The check prints the stable marker `[TOOLCHAIN_VERSION_MISMATCH]` and exits with status `2`; repo-aware coding AIs are instructed to diagnose first and request approval before changing global npm.
 
 `setup:env` creates ignored API/web environment files and a random local authentication secret, preserving existing files. Commit only examples. Do not expose secrets in issues/chats/logs. Pull shared changes and run `npm ci` after lockfile updates. Each teammate gets a **personal** Atlas database login from Ziad, securely, for the same shared application database; do not reuse someone else's URI. Existing credentials are preserved until explicitly rotated.
 
