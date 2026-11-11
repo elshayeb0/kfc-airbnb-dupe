@@ -1,0 +1,377 @@
+# Developer guide
+
+[Project overview](../README.md) · [Backend design](BACKEND.md) · [Repository map](REPOSITORY_STRUCTURE.md)
+
+This is the team handbook for local setup, Atlas, development workflow, verification and sprint work. Commands run from the repository root.
+
+- [Install and run](#first-clone-and-daily-development)
+- [Atlas permissions](#atlas-privileges-and-ownership) and [owner initialization](#owner-only-initialization-and-migration)
+- [Commands and verification](#commands-and-isolated-verification)
+- [Team workflow](#github-and-contribution-rules) and [CRAFT](#craft-brief)
+- [Sprint handoff](#sprint-handoff)
+- [Reference and contract files](#reference-and-contract-files)
+
+Commands run from repository root. Use committed Node **24.22.2** and npm **11.21.2** (`.nvmrc`, engines and environment checker). Node distribution may bundle another npm: use `npx --yes npm@11.21.2 <command>` in place of every `npm <command>` below when needed. Install in project environments; no global framework CLI or Docker requirement. Do not upgrade pins independently.
+
+## First clone and daily development
+
+```sh
+git clone https://github.com/elshayeb0/kfc-airbnb-dupe.git
+cd kfc-airbnb-dupe
+git switch develop
+npm ci
+npm run setup:env
+npm run check:env
+```
+
+`setup:env` creates ignored API/web environment files and a random local authentication secret, preserving existing files. Commit only examples. Do not expose secrets in issues/chats/logs. Pull shared changes and run `npm ci` after lockfile updates. Each teammate gets a **personal** Atlas database login from Ziad, securely, for the same shared application database; do not reuse someone else's URI. Existing credentials are preserved until explicitly rotated.
+
+Edit only ignored `apps/api/.env`:
+
+```dotenv
+DATABASE_ENABLED=true
+DATABASE_NAME=giu_airbnb_dev
+MONGODB_URI=<your personal Atlas driver URI>
+```
+
+This is **one URI plus one target database name** for application development. `DATABASE_NAME` selects the database even if the URI has another/default path. `APP_DATABASE_NAME` and `TEST_DATABASE_NAME` are test-isolation configuration only, not required teammate development variables. Use the privately supplied shared development `AUTH_SECRET` so sessions work across local instances; preserve explicit origins/ports. The generated local secret must be replaced for shared development. Server-only web `API_INTERNAL_URL` points to Nest. No secrets belong in `NEXT_PUBLIC_` variables.
+
+```sh
+npm run check:config
+npm run dev
+```
+
+Open http://localhost:3000 and http://localhost:4000/api/docs. Use `localhost` consistently. Disabled database mode (`DATABASE_ENABLED=false`) intentionally exposes liveness/Swagger only; readiness503 and account/reference errors are visible. It is an explicit setup mode, not substitute data. Enabled runtime verifies reviewed collection validators/correctness indexes and instructs owner setup on drift; application startup never changes schemas or deletes data.
+
+## Atlas privileges and ownership
+
+Think of the cluster as the building, `giu_airbnb_dev` as the shared project room, collections as its labeled drawers, and each personal login as a key. A URI tells Nest where the building is and supplies your key; `DATABASE_NAME` selects the room. Everyone sees the same development records. Application users (travelers/admins/moderators) are separate records inside the `users` collection, not Atlas database logins. Optional personal sandboxes are for experiments; shared integration uses the common database.
+
+PDF §8.11 shared database is the approved default. Atlas network access must cover each developer's actual address; Ziad coordinates cluster/network/user setup. Scope each login to `giu_airbnb_dev`.
+
+| Login | Scoped privileges | Use |
+| --- | --- | --- |
+| Each teammate personal runtime login | Custom database role: `find`, `insert`, `update`, `remove`, `listCollections`, `listIndexes` on the application database | Daily application behavior/readiness; cannot create collections, alter validators or create/drop indexes |
+| Ziad personal owner login | Runtime rights plus database-scoped `readWrite` and `dbAdmin` | Explicit reviewed setup, preflight, adoption/migration, indexes and seeds |
+
+These rights are account-level safeguards, not per-domain database isolation. Architecture/private models still enforce module boundaries. Never put owner setup credentials into another teammate's app or any committed file. Production privileges/network/TLS require separate deployment work.
+
+## Owner-only initialization and migration
+
+Only Ziad runs `db:preflight`, `db:migrate`, `db:init`, legacy `db:setup` or seed commands on shared development. Teammates request schema changes through review and use runtime privileges. Pause local application writers during a shared migration; preserve all existing data and credentials. Never run disposable-test cleanup against this database.
+
+```sh
+npm run db:preflight
+npm run db:migrate
+npm run db:init
+```
+
+`db:preflight` is read-only: inspect existing records against reviewed schema/index definitions, report collection/record IDs, field names, duplicate unique keys and incompatible validators/indexes without dumping document contents. It returns failure when deliberate repair is needed. Missing historical facts, image bytes or credentials are never invented.
+
+`db:migrate` repeats preflight and refuses unresolved issues. Compatible adoption adds explicit nullable fields and initial eligibility metadata, using conditional transactional writes. It preserves credential hashes/IDs and history; no collection drops, destructive index synchronization or removal of unrelated records. Records needing a transition incompatible with their current validator require separately reviewed repair. After adoption, apply reviewed additive validators/indexes. A rerun is safe; writer conflicts stop visibly rather than silently overwriting changes.
+
+`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The five new financial collections plus integrationTasks/mediaFiles expand the structural foundation from 29 to 36 collections. Prior29-collection Atlas evidence cannot establish the expanded live schema.
+
+Reference seed validates the full source snapshot, preserves exact country/city/airport/attraction IDs, and upserts eight each plus seven currencies. It does not delete unrelated records. `db:setup` remains the lower-level reviewed schema/index setup compatibility command; prefer safe migration/init for existing shared data.
+
+For explicit administrator provisioning only, privately set `ADMIN_EMAIL`/`ADMIN_PASSWORD`, then:
+
+```sh
+npm run seed:admin
+```
+
+Seed refuses to elevate an existing non-admin, never resets an existing administrator password and never prints credentials. Remove bootstrap password settings after provisioning. Registration creates travelers only. Record actual live preflight/migration/metadata/readiness evidence before treating shared schema or issue acceptance as complete.
+
+## Commands and isolated verification
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev`, `dev:api`, `dev:web` | Both apps or one application |
+| `npm run check:config` | Compile API and validate explicit config without secrets |
+| `npm run db:preflight`, `db:migrate`, `db:init` | Owner-only read-only inspection, safe adoption/setup, and setup+reference seed |
+| `npm run typecheck`, `lint`, `build` | Both applications |
+| `npm run check:boundaries` | Foreign-persistence/server-view import checks |
+| `npm run check:repo` | Source provenance, handoff contracts/coverage, local links and tracked-file hygiene |
+| `npm test` | Real isolated MongoDB integration/smoke scenarios |
+| `npm run check` | Runtime/repository/boundary/type/lint/build/integration checks |
+| `npm run test:browser` | Isolated MongoDB/API/Next Chromium reference/auth smoke |
+
+Tests use disposable real MongoDB **8.0.38 replica sets**, reserved `giu_airbnb_test_` names, exact-name/application-name cleanup guards and isolated configuration; they never read the application Atlas URI. A first run may download the pinned binary. A matching native binary can be selected explicitly:
+
+```sh
+MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm test
+npx playwright install chromium
+MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm run test:browser
+```
+
+Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow. It is not full mandatory feature acceptance.
+
+## Dependency install-script policy
+
+The root `allowScripts` policy explicitly denies `@scarf/scarf` installation analytics and `mongodb-memory-server` install-time binary downloads. Tests request the pinned MongoDB binary when executed; the first test run may therefore download it. These decisions do not disable the project's explicit npm run/test commands. Review any new install-script warning individually rather than approving all scripts.
+
+## Authentication transport and limits
+
+The browser calls the Next origin's `/api`; Next proxies to Nest using server-only `API_INTERNAL_URL`. No backend secrets use `NEXT_PUBLIC_` variables. Cookies remain Secure/HttpOnly/SameSite=Strict. Native HTTP setup uses the localhost Secure-cookie exception and Web Locks; the automated browser evidence covers Chromium. Safari requires trusted HTTPS for this transport and is not verified here. Do not disable Secure cookies to bypass configuration errors. Production TLS hosting/reverse proxy is separate deployment work.
+
+See the [authentication contract](BACKEND.md#accounts) before adding protected operations. Guards are transport helpers; each business operation still validates actor scope and business invariants for non-HTTP callers too.
+
+## Dependency decisions
+
+Exact versions and the lockfile are the source of truth. TypeScript 6.0.3 fits the current Swagger/typescript-eslint peer ranges; TypeScript 7 is not adopted. The API uses module Node20 with moduleResolution Node16 and explicit Node types, preserving its CommonJS package and Nest decorator metadata. Node20 module mode models synchronous require(ESM), supported by the pinned Node 24 runtime and needed for the installed ESM NestJS packages. It does not select a different Node runtime.
+
+ESLint 10 uses JavaScript/TypeScript recommended rules plus direct Next Core Web Vitals and React Hooks plugins. The aggregate `eslint-config-next` preset is removed because bundled React/import/JSX-accessibility plugins do not declare ESLint 10 support. Their former React/JSX-accessibility preset rules are not included in this configuration; this is a coverage difference, not a claim that all previous lint rules were preserved. Review compatible replacements before relying on automated React/accessibility coverage. No peer-forcing flags are required. Scoped overrides pin minimatch 11.0.6 for the TypeScript parser, ESLint and its configuration array. The ESLint overrides cross the upstream minimatch major range to address GHSA-g3hv-75wg-m249; Ziad's supplied verification includes a passing lint run with these overrides. Do not use audit fix --force to downgrade the linter.
+
+MongoDB 8.0 is the intended supported application major where the Atlas tier permits selecting it. Disposable tests pin 8.0.38. Atlas-managed patches are not controlled by the test pin; confirm the actual cluster version before claiming parity.
+
+## Evidence boundary and remaining work
+
+Prior verified baseline: supported toolchain/full checks and 12 local MongoDB 8.0.38 scenarios; earlier Chromium starter smoke and linked CI passed. Prior live **read-only** Atlas inspection used 8.0.37, found 29 reviewed collections/validators/indexes, returned readiness/reference/Swagger 200, counted 8 countries/cities/airports/attractions and 7 currencies and closed its connection cleanly. It performed no schema/data mutation. These results do not validate the expanded 36-collection live foundation, new provider integration or complete travel workflows.
+
+Current foundation verification (11 November 2026): `npm run check` passed both applications' type checks, lint and production builds, source/boundary checks and all **28 API tests** on isolated MongoDB 8.0.38. `npm run test:browser` passed Chromium reference/auth/session/origin/mobile checks and duplicate-email field errors with input retention. Migration tests include the actual previous Atlas user validator, compatible credential-preserving adoption, repeatability and incompatible transitions blocked without mutation. Live `npm run db:preflight` inspected **41 records**, planned **one** compatible adoption and reported **zero issues**, with **zero mutations**. The expanded live schema has not been applied; Ziad will manage Atlas database users manually. A clean source export without ignored files passed `npm ci --offline --no-audit --no-fund`, `npm run setup:env` and `npm run check:config` (database-disabled mode); repository/hygiene checks covered all 157 candidate source files. This confirms installation/configuration, not a clean-clone connection to the expanded shared schema. Structural checks are not feature acceptance. No Stripe/FX-provider business outcome or production deployment is established by local DB tests. Read [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff) and [coverage](requirements/foundation-coverage.json) for remaining backend/frontend tasks and full acceptance scenarios. Payment/recovery persistence now exists under the approved C-03 interpretation; business adapters, workers, holds/settlement, budgeting/FX, content/media delivery and full admin workflows remain assigned implementation work.
+
+## GitHub and contribution rules
+
+- The repository is public: `elshayeb0/kfc-airbnb-dupe`. The Project retains the name `GIU Airbnb | Engineering Board`. Contributor invitations have been sent; verify acceptance before assigning teammate issues.
+- Long-lived branches: `main` for stable milestone releases; `develop` for integration.
+- Short-lived feature/fix/refactor/docs branches originate from current `develop`. Follow the course's requirement-ID naming convention.
+- Ziad approves teammates' PRs and is the only merger into `develop` and `main`.
+- **Active owner-bootstrap exception:** Ziad can edit and push directly to develop or main without opening a PR or obtaining independent approval. Reviewer invitations and mandatory PR rules are not prerequisites for his current setup work. This exception stays active until Ziad explicitly changes it; no date, issue closure or assistant automatically ends it.
+- Teammates continue to use feature branches and PRs reviewed/merged by Ziad. Independent review of Ziad's changes is welcome during bootstrap, but is not a gate. Revisit the normal owner-PR policy when Ziad decides bootstrap has ended.
+- CI, source/secret hygiene, focused commits and preservation of unrelated work still apply. Prefer develop for routine integration and keep main's state deliberate; the bootstrap exception permits owner updates to either branch.
+- The active branch ruleset targets main/develop: PRs with one Code Owner approval, dismissal of stale approvals, Repository checks, deletion protection and force-push protection. Ziad has an **Always allow** bypass preserving direct owner updates. Conversation resolution and strict up-to-date checks are off. Preserve this bypass during bootstrap; broader collaborator bypasses require explicit configuration work.
+- CODEOWNERS alone does not require every listed owner to approve. Any domain-owner signoff beyond GitHub's built-in rule must be an explicit review policy/check.
+- PRs are short: issue/requirements, resulting behavior, meaningful decisions/contracts, actual verification, AI contribution.
+- Use conventional commits with relevant requirement IDs. Preserve meaningful individual contributions and pair-work attribution.
+- Secrets protection combines ignored local files, scanning where available, checks, and review. Neither `.gitignore` nor hooks can guarantee that no secret is ever committed. A CI failure after a public push does not undo exposure.
+
+## Branch naming
+
+Branch from current develop using `feature/<REQ-ID>-<description>`, `fix/<REQ-ID>-<description>`, `refactor/<description>` or `docs/<description>`. Teammates submit PRs to develop. Only Ziad merges and promotes develop into main; his active bootstrap direct-update exception above remains in force.
+
+## Issue readiness and dependency rules
+
+Each implementation issue must state its requirement IDs, one accountable owner, allowed scope, contract references, prerequisites, acceptance scenarios, verification, and CRAFT briefing.
+
+Distinguish:
+
+1. **Blocking predecessors:** implementation that must be merged first.
+2. **Contract prerequisites:** agreed types, states, schemas, and operation behavior that permit parallel work.
+3. **Integration dependencies:** another feature with which the completed slice must work.
+4. **Shared-file coordination:** package/lockfiles, application wiring, shared types, index setup, or cross-domain contracts.
+
+Do not convert the workbook's dependency column directly into blocking edges. It contains functional cycles, including FLT-11/FLT-22 and relationships involving GEN-11. Resolve these into foundational contracts and a cycle-free implementation sequence. Dependencies reduce conflicts; focused branches, synchronization, and coordinated shared-file edits remain necessary.
+
+## Project board and metadata
+
+Ziad retained the name `GIU Airbnb | Engineering Board`, removed inherited custom fields and milestone-filtered views, and disabled all inherited workflows.
+
+- Current fields: GitHub's Status and Sub-issues progress. Status values: Backlog, Ready, In Progress, In Review, Done, Blocked.
+- Current views: All Work | Board; All Work | Table; PR Review | Queue.
+- All Project workflows are off. Update statuses manually for now.
+- Keep assignees, domain labels and the two course milestones on repository issues; adding custom Project fields is not a prerequisite for assigning work.
+- Priority can be stated in the issue body as Critical, High or Normal until a field is useful.
+- **Deferred side note:** the Iteration field and richer views can be added later. The delivery windows below remain planning targets, not mandatory Project configuration or teammate-hour commitments.
+
+### Status meanings
+
+| Status | Meaning |
+| --- | --- |
+| Backlog | Captured work awaiting scope, contract, prerequisite, or scheduling review. |
+| Ready | One accountable owner, clear scope and acceptance criteria, relevant requirement/contract references, and no unresolved blocker preventing the next work step. |
+| In Progress | The owner has started the task. |
+| In Review | A PR or design deliverable is awaiting Ziad's review. |
+| Done | Acceptance evidence is checked and the result is accepted; code/document changes are on the intended branch. Owner direct updates follow the bootstrap exception and do not require a PR. |
+| Blocked | An explicit external input or predecessor prevents progress; record the reason and linked blocker, then return to the appropriate status when cleared. |
+
+Use native issue dependencies where available and retain explicit prerequisite links in the issue body. Coordination alone is not a blocker. Parent/sub-issue links describe a work breakdown; they do not establish execution order. Avoid treating issue closure or a green documentation check as proof of application completeness.
+
+### View definitions
+
+Ziad reports the Project setup finalized. These are the agreed view definitions; current membership/status remains manual and has not been independently inspected through the UI.
+
+| View | Layout and filter | Display |
+| --- | --- | --- |
+| All Work \| Board | Board, grouped by Status; filter `repo:elshayeb0/kfc-airbnb-dupe is:issue` | Cards show assignees, labels and milestone. Keep Done visible initially. |
+| All Work \| Table | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:issue` | Title, Status, Assignees, Labels, Milestone; Sub-issues progress when useful. |
+| PR Review \| Queue | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:pr is:open` | Title, Status, Assignees and Reviewers where available. An empty queue is expected until PR items are added. |
+
+Keep existing cards and update status from actual issue acceptance; do not reset completed work to Backlog. Issue #1's backend starter exists. Prior Atlas read-only verification covered29 collections; expanded 36-collection migration and issue acceptance need their own evidence. Add new issues and PRs manually while workflows are off. The issue remains the accountable work item. Area labels serve as components; no extra Component or Iteration field is required.
+
+### Label and issue metadata rules
+
+- Areas: accounts, flights, hotels, payments, itineraries, community, shared, foundation.
+- Work kinds: setup, feature, bug, docs, tracking. Reserve tracking for parent/tracking issues.
+- Additional qualifiers: accessibility; triage labels duplicate, invalid, question, wontfix.
+- Normally select one area and one work kind, one accountable assignee, and the relevant course milestone. Cross-domain contributors coordinate through the issue and review; the owning domain remains accountable.
+- Use the Project task (CRAFT) form with `[AREA]` titles and exact course requirement IDs in Context. Setup work without direct course IDs says so explicitly. The form does not automatically populate sidebar metadata or Project status.
+- Milestones represent the two course delivery dates. Their exact submission times remain unconfirmed. Proposed sprint windows are planning guidance, not additional milestones.
+
+
+Basis: [GitHub Projects guidance](https://docs.github.com/en/issues/planning-and-tracking-with-projects/learning-about-projects/best-practices-for-projects) and [iteration fields](https://docs.github.com/en/issues/planning-and-tracking-with-projects/understanding-fields/about-iteration-fields). Exact settings/permissions need verification on the created repository/Project.
+
+## AI-assisted work and CRAFT
+
+
+Give each teammate a reusable task briefing and a reliable way to resume work. The project requires understanding and review of submitted code; using an AI tool does not transfer responsibility for it.
+
+
+### Begin a task
+
+1. Read `AGENTS.md`, the architecture and decisions, the assigned issue, relevant requirement IDs, and the owning module's contract.
+2. Inspect the current branch, working changes, implementation, and dependency versions. A chat summary does not establish current code behavior.
+3. Confirm actual prerequisites. Coordinate changes to shared files and contracts before parallel implementation.
+4. Give the assistant the CRAFT brief below. Ask it to identify assumptions and cite the relevant project sources before changing business behavior.
+
+### CRAFT brief
+
+```text
+Context:
+Read AGENTS.md and issue <number> / task <identifier>.
+Relevant requirements: <IDs>.
+Read <domain contract>, <existing implementation>, and current manifests.
+Prerequisites already merged: <references or None>.
+Approved contract dependencies: <references or None>.
+Shared files requiring coordination: <paths or None>.
+
+Role:
+Act as a NestJS/TypeScript engineer working within <domain>.
+Explain decisions and unfamiliar concepts clearly; the developer must be able
+to explain and modify the result.
+
+Ask:
+Implement <one bounded behavior> within <allowed scope>.
+
+Format:
+State the intended behavior and important assumptions.
+Implement the focused change and explain meaningful design decisions.
+Report changed contracts, exact checks run, actual outcomes, and unverified work.
+Provide the material AI-log entry.
+
+Thresholds:
+Done when <observable success and failure criteria>.
+Respect ownership, authorization, transaction, privacy, and version rules.
+No unrelated refactors, invented requirements, new dependencies, or service
+setup outside this issue's authorized scope.
+Surface unresolved business rules before implementing dependent behavior.
+```
+
+The issue should supply the values; teammates should not need to reconstruct the system from a large chat transcript. Root instructions hold universal rules. Domain contracts hold module-specific decisions. The task supplies only its own scope and acceptance criteria.
+
+### Build and verify
+
+- Work in a small reviewable slice. Define a meaningful failing integration/smoke scenario first where it is needed, then implement and verify it.
+- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. Frontend pages join their feature in milestone two.
+- Keep business calculations in pure functions and explain their inputs and assumptions.
+- Use current primary framework/provider documentation for the installed versions when researching behavior.
+- Review the result against the requirement, MVC boundaries, ownership, security, and existing code. Run the checks rather than relying on an assistant's completion claim.
+- Log important accepted and rejected AI suggestions. The developer reviews the diff and understands the code before sharing a change by PR or an authorized direct owner update under the current workflow policy.
+
+### AI_PROMPTS.txt
+
+Record material assistance throughout development: date, student, tool, requirement/task IDs, important prompt text or a clearly labelled summary, how output was used, review decisions, and actual verification.
+
+For a long conversation, a chronological account of material contributions is acceptable under the course description. Do not copy secrets or entire irrelevant conversations. Distinguish proposals from approved decisions and completed implementation.
+
+The root log is the submission artifact. Until a validated consolidation mechanism is chosen, contributors append their own clearly delimited entries and coordinate nearby edits; no assumption that every tool records prompts automatically. If merge conflicts arise, preserve both contributions in chronological order.
+
+### Context and optional tools
+
+Use a fresh task-focused session when old context becomes misleading. Restore it from current canonical project files, not from an unverified memory summary. Keep useful explanations; token optimization should remove repeated context, not the reasoning students need to learn.
+
+Skills are reusable task playbooks; MCP servers connect assistants to tools or documentation; hooks automate local checks; subagents provide bounded investigation or review. These are optional personal tools. CI and repository rules provide the shared executable checks.
+
+The user explicitly excludes all lab-derived project requirements. Spec Kit and constitution/spec/plan/task artifacts impose no project submission obligation. Optional tools may support an individual workflow; the official workbook, project PDF and reference data define this project scope.
+
+## Verification and delivery
+
+Trace each required backend behavior through requirement -> issue -> contract/API operation -> verification scenario -> PR -> evidence. Keep frontend-only obligations visible for milestone two rather than marking all 104 workbook rows complete after backend delivery.
+
+Verify permission/ownership rejection, validation, search/pagination, capacity and room overlap races, round-trip/multi-room rollback, expiry, duplicate webhooks/refunds, provider cancellation, price/policy preservation, review eligibility, private/hidden/draft visibility, budget recalculation, and clone independence.
+
+Prefer meaningful integration/smoke checks and real MongoDB/Stripe test behavior. Use focused unit tests for stable datasets and pure calculations when needed. Do not invent passing results, production guarantees, or performance claims. Define measurable workload checks before claiming performance readiness.
+
+Release small coherent workflows, not one ticket per PDF route. Finish mandatory backend work before bonuses; integrate early. A contract task can start before Atlas or unrelated course answers; a coding issue needs its own approved behavior and merged blockers. Do not assign completed reference/authentication starter work again. The original launch package and delivery-window estimates are [historical planning](DEVELOPER_GUIDE.md#historical-records), not a second backlog.
+
+## Sprint handoff
+
+The foundation supplies domain-owned persistence, shared types and approved operation contracts. **Business workflows still require implementation.** Use the owning source/Swagger for implemented field behavior; use the [API catalog](api/foundation-contracts.json) for approved planned fields, authorization, errors, idempotence and time boundaries. The catalog is a contract, not executable controllers or a claim that routes exist.
+
+### Start a bounded slice
+
+Read `AGENTS.md`, the relevant [domain](BACKEND.md#final-responsibility-map), [decisions](BACKEND.md#scope-and-decisions), assigned task and its source requirement records. Inspect code, changes and manifests. Copy the full named brief from [sprint-tasks.json](sprint-tasks.json): it includes CRAFT Context/Role/Ask/Format/Thresholds, exact IDs, one owner, allowed scope, verification, blocking predecessors, contract prerequisites, integration dependencies and shared-file coordination. Replace a blocker with a merged reference when it is actually satisfied; do not infer issue closure or implementation from this file.
+
+The [coverage matrix](requirements/foundation-coverage.json) has one record for each of the 104 mandatory requirements, all 11 workbook bonuses and the separate PDF deployment bonus. Each record provides accountable owner, source pointer, contract/operation references, backend/frontend status, observable acceptance, evidence scope and task IDs. Original full descriptions remain only in source snapshots. Existing test links identify starter coverage; every complete requirement acceptance remains unverified until its task records actual results.
+
+### Parallel first slices
+
+| Owner | Start from approved contracts | Follow with |
+| --- | --- | --- |
+| Ziad | ACC-CORE profile/password/moderator admin | ACC-LIFECYCLE integration, REL-01 acceptance, WEB-01 coordination |
+| Ahmed Dakroury | FLT-CATALOG provider/catalog/search | FLT-HOLD then FLT-SERVICE |
+| Youssef Koury | HTL-CATALOG rooms/calendar/search | HTL-HOLD then HTL-SERVICE |
+| Ahmed Saadallah | PAY-INTENT provider adapter/acceptance/recovery | PAY-SETTLE after flight/hotel holds |
+| Renad Osama | ITN-EDITOR private editor/budgets | ITN-FX and ITN-PUBLIC/context search |
+| Hana Ahmed | BLG-CONTENT posts/search | BLG-INTERACT and BLG-MODERATE |
+| Yaseen Zaki | SHR-MEDIA, SHR-NOTIFY, SHR-AUDIT | Integrate approved owner capabilities with the feature slices |
+
+All roles use the same shared development database with personal credentials. Shared config/manifests/wiring/schema/index edits coordinate with Ziad. The initial slices can proceed from approved public contracts; integration obligations are **not** copied into blocking edges. For example notification/audit integration does not block independent domain implementation, and workbook FLT search/hold cycles do not create issue cycles. The checker rejects cycles in actual blocking predecessors.
+
+### Delivery and evidence
+
+Backend/Swagger target 20 November 2026; frontend/integration target 11 December 2026. Exact submission times are unconfirmed. Each domain owner delivers corresponding milestone-two screens; Ziad coordinates visual/navigation/session acceptance. Starter auth/reference flows are regression checks, not new feature assignments. REL-01 requires all mandatory vertical slices and meaningful concurrency, expiry, rollback, visibility, authorization and Stripe test outcomes. WEB-01 requires role workflows, loading/empty/errors, confirmations and consistent desktop/tablet/mobile presentation.
+
+Run `node tools/check-project-plan.mjs` (includes foundation contract checking), then relevant app checks from the task. Structural/source checks prove coverage and references only. Do not replace feature scenarios with model existence or generic unit coverage. Real Stripe/FX/Atlas/browser evidence is recorded separately with exact environment and scope. No test cleanup touches shared development data.
+
+### Deferred optional work
+
+| Brief | Owner | Scope |
+| --- | --- | --- |
+| BON-IDENTITY | Ziad; Yaseen coordinates delivery | ACC-02 email verification, ACC-07 recovery, GEN-01-B SMTP |
+| BON-FLIGHT | Ahmed Dakroury | FLT-27 changes, FLT-28 seat choice |
+| BON-HOTEL | Youssef Koury | HTL-26 review replies |
+| BON-ITINERARY | Renad Osama | ITN-27 booking-budget links, ITN-28 PDF |
+| BON-COMMUNITY | Hana Ahmed | BLG-13 attached itinerary |
+| BON-ANALYTICS | Ziad | BON-01 provider bookings/revenue dashboard |
+| BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries |
+| BON-DEPLOY | Ziad | PDF deployment bonus and its evaluation conditions |
+
+Every bonus depends on accepted mandatory backend first and a focused optional design review. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
+
+## Reference and contract files
+
+The original sources are in `docs/course-material/sources/`:
+
+- [Reviewed requirements workbook](course-material/sources/Final_%20SP1_Reviewed_Requirements.xlsx): authoritative mandatory and bonus requirement wording.
+- [Project Description.pdf](course-material/sources/Project%20Description.pdf): architecture, evaluation, milestones and illustrative API operations; read with the workbook.
+- [Mock Data.xlsx](course-material/sources/Mock%20Data.xlsx): exact evaluation reference records and identifiers.
+
+`docs/course-material/labs/` is ignored local study material and is excluded from Git and pushes. Local copies may exist on the owner's computer; teammates do not need them. The user explicitly excludes all lab-derived project obligations; slides add no requirement or mandatory tool/artifact.
+
+### Requirement and reference records
+
+- `requirements.json`: 104 mandatory and 11 bonus requirement records, retaining worksheet/row provenance, actor text, dependency IDs, and official complexity.
+- `api-inventory.json`: the 119 method/path entries in PDF sections 8.1-8.9; 110 mandatory and nine optional. This is expected coverage, not a finalized route contract or a complete list of supporting endpoints.
+- `reference-data.json`: original field names and values for the eight airports, attractions, cities, and countries.
+
+Each file names its original source and SHA-256 hash. The workbook/PDF remain authoritative. These are generated reading aids for task-focused AI/human lookup; do not edit descriptions or records here to change requirements. When an original source changes, regenerate its snapshot, review the difference, and update affected contracts/issues.
+
+The requirement dependency column describes functional relationships and contains cycles. It is not an executable blocking-issue graph. See [the project dependency rules](DEVELOPER_GUIDE.md#issue-readiness-and-dependency-rules).
+
+Run `node tools/check-project-plan.mjs` from the repository root to detect source drift, inconsistent identifiers, invalid API references, and broken local documentation targets.
+
+The reviewed handoff adds [foundation-coverage.json](requirements/foundation-coverage.json) with exactly 104 mandatory, 11 bonus and one PDF deployment record, [operation contracts](api/foundation-contracts.json) with 119 exact PDF pairs plus supporting routes, and [sprint tasks](sprint-tasks.json). These authored indexes reference source IDs without replacing course wording. Status/evidence is separate for backend and frontend; a source/model/contract link never means full requirement acceptance. `check-project-plan` also runs [contract checking](../tools/check-foundation-contracts.mjs) for exact coverage, field-shape/local references, consistent deferred/implemented status and cycle-free blockers.
+
+### HTTP contract catalog
+
+[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pair and 27 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Optional bonus interfaces remain deferred design.
+
+Use the [coverage matrix](requirements/foundation-coverage.json) to trace requirement→task→contract→observable scenario and [sprint briefs](sprint-tasks.json) to implement a coherent vertical slice. The full course wording stays in the original sources/derived snapshots. Live Swagger/DTO source owns actual implemented wire behavior; a planned contract does not make a controller exist.
+
+Implemented catalog entries cover auth registration/login/me/refresh/logout and the current `/reference/:kind` route. PDF `/airports` is a planned compatibility route over the same reference capability. Existing starter responses stay compatible. Error `fieldErrors` is additive to code/message/requestId/details. Planned mutations use explicit allowlists and owning-operation invariants for HTTP, jobs and provider handlers.
+
+`node tools/check-foundation-contracts.mjs` verifies exact IDs/pairs, closed shape references, local files, statuses and cycle-free sprint blockers. It validates the handoff index rather than running business workflows or proving deployed OpenAPI coverage.
+
+## Historical records
+
+[Superseded documentation archive](archive/superseded-docs.zip) preserves exact copies of the removed Markdown, including earlier designs, plans, redirects and the pre-consolidation README. It is optional background; current instructions are in this developer guide and the backend guide. Old paths in historical AI-log entries refer to those preserved records. GitHub links to deleted paths may need updating to the current guide.

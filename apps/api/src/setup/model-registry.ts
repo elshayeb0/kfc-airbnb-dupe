@@ -8,9 +8,10 @@ import { hotelDefinitions } from '../modules/hotels/persistence/hotels.schemas';
 import { itineraryDefinitions } from '../modules/itineraries/persistence/itineraries.schemas';
 import { communityDefinitions } from '../modules/community/persistence/community.schemas';
 import { sharedDefinitions } from '../modules/shared/persistence/shared.schemas';
+import { paymentDefinitions } from '../modules/payments/persistence/payments.schemas';
 import { buildCollectionValidator } from './collection-validator';
 /** Setup tooling only: application domains must not use this registry to mutate foreign data. */
-export const modelDefinitions: ModelDefinition[] = [...accountDefinitions, ...referenceDefinitions, ...flightDefinitions, ...hotelDefinitions, ...itineraryDefinitions, ...communityDefinitions, ...sharedDefinitions];
+export const modelDefinitions: ModelDefinition[] = [...accountDefinitions, ...referenceDefinitions, ...flightDefinitions, ...hotelDefinitions, ...itineraryDefinitions, ...communityDefinitions, ...sharedDefinitions, ...paymentDefinitions];
 /** Apply reviewed validators and additive indexes explicitly. Never synchronize/drop indexes. */
 export async function setupCollections(connection: Connection): Promise<void> {
   const database = connection.db;

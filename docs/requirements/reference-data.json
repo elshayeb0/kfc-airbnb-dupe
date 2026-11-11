@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sourceFile": "Mock Data.xlsx",
+  "sourceFile": "docs/course-material/sources/Mock Data.xlsx",
   "sourceSha256": "6113627fac42e26b815243008f5942717b99ef49ada3bc1a20c8a0090bb16ac7",
   "airports": [
     {
@@ -98,7 +98,7 @@
     },
     {
       "attraction_id": "att-8",
-      "name": "Römerberg",
+      "name": "R\u00f6merberg",
       "city_id": "frankfurt"
     }
   ],

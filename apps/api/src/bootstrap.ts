@@ -1,19 +1,22 @@
 import 'reflect-metadata';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AppConfig } from './platform/config';
-import { correlate, HttpErrorFilter, verifyOrigin } from './platform/http';
+import { correlate, createRequestValidationPipe, HttpErrorFilter, verifyOrigin } from './platform/http';
 export async function createApplication(config: AppConfig): Promise<INestApplication> {
-  const app: INestApplication = await NestFactory.create(AppModule.register(config), { logger: ['error', 'warn'], abortOnError: false });
+  const app: NestExpressApplication = await NestFactory.create<NestExpressApplication>(AppModule.register(config), { logger: ['error', 'warn'], abortOnError: false, rawBody: true, bodyParser: false });
   app.setGlobalPrefix('api');
   app.use(correlate);
+  app.useBodyParser('json', { limit: '100kb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '100kb' });
   app.use(cookieParser());
-  app.use(verifyOrigin([config.webOrigin, config.apiOrigin]));
+  app.use(verifyOrigin([config.webOrigin, config.apiOrigin], config.stripeWebhookSecret));
   app.enableCors({ origin: [config.webOrigin, config.apiOrigin], credentials: true });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: false } }));
+  app.useGlobalPipes(createRequestValidationPipe());
   app.useGlobalFilters(new HttpErrorFilter());
   app.enableShutdownHooks();
   const swagger = new DocumentBuilder().setTitle('GIU Airbnb API').setDescription('Foundation contracts; unfinished domain workflows are not exposed.').setVersion('0.1.0').addCookieAuth('__Host-travel_access').build();

@@ -1,0 +1,4124 @@
+{
+  "schemaVersion": 1,
+  "statusMeaning": "Coverage is an executable handoff index, not course acceptance. Existing test references identify starter scope only; every full requirement scenario remains unverified until owning task supplies actual evidence.",
+  "records": [
+    {
+      "id": "ACC-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 2
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/auth/register"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "partial-starter",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Register valid consenting traveler; reject invalid/duplicate email, weak password, missing consent and injected role with matching inline field paths."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Register valid consenting traveler; reject invalid/duplicate email, weak password, missing consent and injected role with matching inline field paths.",
+        "taskIds": [
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01"
+      ]
+    },
+    {
+      "id": "ACC-04",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 3
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/auth/login",
+        "GET /api/auth/me"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "partial-starter",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Each role signs in to its own home; invalid credentials remain generic, suspended login is rejected and forced-password actor cannot enter feature routes."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Each role signs in to its own home; invalid credentials remain generic, suspended login is rejected and forced-password actor cannot enter feature routes.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "ACC-05",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 4
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/auth/login"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Five concurrent-safe consecutive failures lock exactly15min; just-before deadline rejects, at-deadline eligible login and success reset are observed."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Five concurrent-safe consecutive failures lock exactly15min; just-before deadline rejects, at-deadline eligible login and success reset are observed.",
+        "taskIds": [
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01"
+      ]
+    },
+    {
+      "id": "ACC-06",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 5
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/auth/logout",
+        "POST /api/auth/refresh"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "partial-starter",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Logout clears both cookies and revokes current session; authenticated inactivity at30min rejects access/refresh even if browser still retains cookies."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Logout clears both cookies and revokes current session; authenticated inactivity at30min rejects access/refresh even if browser still retains cookies.",
+        "taskIds": [
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01"
+      ]
+    },
+    {
+      "id": "ACC-07a",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 6
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/admin/users/:id/reset-password"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin reset yields temporary credential, revokes every prior session and blocks ordinary actions until valid password replacement and fresh login."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin reset yields temporary credential, revokes every prior session and blocks ordinary actions until valid password replacement and fresh login.",
+        "taskIds": [
+          "ACC-CORE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-CORE"
+      ]
+    },
+    {
+      "id": "ACC-08",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 7
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/auth/change-password"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Wrong current password fails; valid replacement revokes all sessions including caller and requires fresh login."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Wrong current password fails; valid replacement revokes all sessions including caller and requires fresh login.",
+        "taskIds": [
+          "ACC-CORE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-CORE"
+      ]
+    },
+    {
+      "id": "ACC-09",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 8
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/users/me"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "All roles save validated name/phone/supported currency atomically; invalid input leaves profile unchanged and USD booking prices unchanged."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "All roles save validated name/phone/supported currency atomically; invalid input leaves profile unchanged and USD booking prices unchanged.",
+        "taskIds": [
+          "ACC-CORE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-CORE"
+      ]
+    },
+    {
+      "id": "ACC-10",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 9
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Guest booking/review/post attempts go to login and return to the selected safe internal action after authentication; prevent external return-URL redirects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Guest booking/review/post attempts go to login and return to the selected safe internal action after authentication; prevent external return-URL redirects.",
+        "taskIds": [
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "ACC-11",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 10
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/users/me"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Foreign owner reads/mutations reject; own provider moderators see only own bookings; admin sees all bookings but cannot browse ordinary private itineraries."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Foreign owner reads/mutations reject; own provider moderators see only own bookings; admin sees all bookings but cannot browse ordinary private itineraries.",
+        "taskIds": [
+          "ACC-LIFECYCLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-LIFECYCLE"
+      ]
+    },
+    {
+      "id": "ACC-12",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 11
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "DELETE /api/users/me"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Confirmed upcoming OR ongoing trip blocks self-deactivation until final completion; allowed deactivation revokes login, hides public owned content, preserves Deleted user comments/reviews and invalidates pending claims."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Confirmed upcoming OR ongoing trip blocks self-deactivation until final completion; allowed deactivation revokes login, hides public owned content, preserves Deleted user comments/reviews and invalidates pending claims.",
+        "taskIds": [
+          "ACC-LIFECYCLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-LIFECYCLE"
+      ]
+    },
+    {
+      "id": "ACC-13",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 12
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/admin/moderators"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin creates each moderator kind with exactly one existing matching provider and forced temporary password; invalid assignment or duplicate email rejects atomically."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin creates each moderator kind with exactly one existing matching provider and forced temporary password; invalid assignment or duplicate email rejects atomically.",
+        "taskIds": [
+          "ACC-CORE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-CORE"
+      ]
+    },
+    {
+      "id": "ACC-14",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 13
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/admin/accounts"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Name/email search and role/status filters apply before total/page10; unauthorized account listing rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Name/email search and role/status filters apply before total/page10; unauthorized account listing rejects.",
+        "taskIds": [
+          "ACC-CORE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-CORE"
+      ]
+    },
+    {
+      "id": "ACC-15",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 14
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/admin/accounts/:id/suspend",
+        "PATCH /api/admin/accounts/:id/reactivate",
+        "PATCH /api/admin/providers/:type/:id/deactivate",
+        "PATCH /api/admin/providers/:type/:id/reactivate"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Moderator suspension leaves provider independently active; provider deactivation hides search and prevents pending confirmation while confirmed bookings remain valid; both notify/audit."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Moderator suspension leaves provider independently active; provider deactivation hides search and prevents pending confirmation while confirmed bookings remain valid; both notify/audit.",
+        "taskIds": [
+          "ACC-LIFECYCLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-LIFECYCLE"
+      ]
+    },
+    {
+      "id": "ACC-16",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 15
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/admin/accounts/:id/suspend",
+        "PATCH /api/admin/accounts/:id/reactivate"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Suspended traveler cannot authenticate; existing bookings stay valid and visible content stays visible unless explicitly moderated."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Suspended traveler cannot authenticate; existing bookings stay valid and visible content stays visible unless explicitly moderated.",
+        "taskIds": [
+          "ACC-LIFECYCLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-LIFECYCLE"
+      ]
+    },
+    {
+      "id": "ACC-17",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 16
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/admin/bookings"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin read-only combined booking list filters type/status and inclusive effective travel-start dates; no foreign persistence writes."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin read-only combined booking list filters type/status and inclusive effective travel-start dates; no foreign persistence writes.",
+        "taskIds": [
+          "ACC-LIFECYCLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "ACC-LIFECYCLE"
+      ]
+    },
+    {
+      "id": "FLT-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 17
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/airlines",
+        "GET /api/airlines/:id",
+        "PATCH /api/airlines/:id",
+        "POST /api/airlines/:id/images",
+        "DELETE /api/airlines/:id/images/:imageId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin creates airline with explicit unconfigured policies; assigned moderator edits own profile/logo; other provider rejects and unconfigured airline is not bookable."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin creates airline with explicit unconfigured policies; assigned moderator edits own profile/logo; other provider rejects and unconfigured airline is not bookable.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-02",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 18
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/airports",
+        "GET /api/reference/:kind"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Airport listing preserves all8 source IDs/zones, page10, read-only; creation/search reject invented airports."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/reference/reference.service.ts",
+            "apps/api/test/reference.test.mjs"
+          ],
+          "scope": "Reference starter operations only; /airports compatibility alias and final UI remain planned."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Airport listing preserves all8 source IDs/zones, page10, read-only; creation/search reject invented airports.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-03",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 19
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flights"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Resolve each airport-local date/time to UTC; reject same airports, nonpositive duration, past departure, duplicate airline-number-localdate, DST gap or ambiguous time without valid offset."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Resolve each airport-local date/time to UTC; reject same airports, nonpositive duration, past departure, duplicate airline-number-localdate, DST gap or ambiguous time without valid offset.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-04",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 20
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flights/:id/cabins",
+        "PATCH /api/flights/:id/cabins/:cabinId",
+        "PUT /api/airlines/:id/baggage-policy"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Each flight has<=4 unique fixed cabins; positive integer capacity/fare and valid baggage fields; duplicate class/fractional cents/zero seats reject."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Each flight has<=4 unique fixed cabins; positive integer capacity/fare and valid baggage fields; duplicate class/fractional cents/zero seats reject.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-05",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 21
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/flights/:id",
+        "PATCH /api/flights/:id/cabins/:cabinId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Own Scheduled edits preserve accepted prices; capacity cannot go below booked+valid held; airports lock after ANY booking; any existing booking eligibility constrains schedule changes, including cancelled/expired history and confirmed travelers receive one event."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Own Scheduled edits preserve accepted prices; capacity cannot go below booked+valid held; airports lock after ANY booking; any existing booking eligibility constrains schedule changes, including cancelled/expired history and confirmed travelers receive one event.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-06",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 22
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flights/:id/cancel"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Flight cancellation immediately removes search/new claims; confirmed whole booking fully refunds once, even return cancellation after outbound flown; pending claims release but expire at original deadline; racing charge compensates once."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Flight cancellation immediately removes search/new claims; confirmed whole booking fully refunds once, even return cancellation after outbound flown; pending claims release but expire at original deadline; racing charge compensates once.",
+        "taskIds": [
+          "FLT-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-SERVICE"
+      ]
+    },
+    {
+      "id": "FLT-08",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 23
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PUT /api/airlines/:id/baggage-policy"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Configure positive extra-bag unit price and nonnegative whole max; preview rejects over-limit bags/weight and charges each accepted bag exactly once per segment."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Configure positive extra-bag unit price and nonnegative whole max; preview rejects over-limit bags/weight and charges each accepted bag exactly once per segment.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-09",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 24
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PUT /api/airlines/:id/cancellation-policy"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Unique nonnegative whole-day thresholds select highest<=complete24h remaining; none yields zero; stored snapshot survives policy edits."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Unique nonnegative whole-day thresholds select highest<=complete24h remaining; none yields zero; stored snapshot survives policy edits.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-11",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 25
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flights/search"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Search local departure date and valid airports returns only active Scheduled sufficient-capacity flights; exhausted availability gives empty200 page."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Search local departure date and valid airports returns only active Scheduled sufficient-capacity flights; exhausted availability gives empty200 page.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-12",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 26
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flights/search"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Round trip holds both legs or neither and has one reference/payment; per-local-segment DOB correctly changes adult/child/infant seats/fare and enforces adult>=1 and infants<=adults; cabin filter preserved."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Round trip holds both legs or neither and has one reference/payment; per-local-segment DOB correctly changes adult/child/infant seats/fare and enforces adult>=1 and infants<=adults; cabin filter preserved.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-15",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 27
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flights/search"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Inclusive per-leg eligible adult fare min/max rejects inverted ranges; price/duration/departure order is stable and preserves route/date/cabin filters."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Inclusive per-leg eligible adult fare min/max rejects inverted ranges; price/duration/departure order is stable and preserves route/date/cabin filters.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-17",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 28
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flights/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Detail exposes local times with zones, duration, reconciled seats, fare/baggage and cancellation policy without exposing private passenger records."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Detail exposes local times with zones, duration, reconciled seats, fare/baggage and cancellation policy without exposing private passenger records.",
+        "taskIds": [
+          "FLT-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-CATALOG"
+      ]
+    },
+    {
+      "id": "FLT-19",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 29
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flight-bookings"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Preview validates every passenger DOB/name/document and segment-specific baggage; no raw documents in logs; impossible ages or excess baggage reject."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Preview validates every passenger DOB/name/document and segment-specific baggage; no raw documents in logs; impossible ages or excess baggage reject.",
+        "taskIds": [
+          "FLT-HOLD"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-HOLD"
+      ]
+    },
+    {
+      "id": "FLT-21",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 30
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flight-bookings"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Non-reserving summary shows selected legs/passenger charges/bags/USD total; changed fingerprint rejects hold and requires refreshed preview."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Non-reserving summary shows selected legs/passenger charges/bags/USD total; changed fingerprint rejects hold and requires refreshed preview.",
+        "taskIds": [
+          "FLT-HOLD"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-HOLD"
+      ]
+    },
+    {
+      "id": "FLT-22",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 31
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flight-bookings/hold"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Two competing holds for last seat yield one winner; both-leg failure rolls back all claims; exact10min expiry releases once; same request key does not restart clock."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Two competing holds for last seat yield one winner; both-leg failure rolls back all claims; exact10min expiry releases once; same request key does not restart clock.",
+        "taskIds": [
+          "FLT-HOLD"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-HOLD"
+      ]
+    },
+    {
+      "id": "FLT-23",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 32
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flight-bookings/:id/e-ticket"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Only verified timely succeeded outcome with owned claims confirms once, assigns unique FLT-reference, books seats, durably notifies and serves owner-only PDF."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Only verified timely succeeded outcome with owned claims confirms once, assigns unique FLT-reference, books seats, durably notifies and serves owner-only PDF.",
+        "taskIds": [
+          "FLT-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-SERVICE"
+      ]
+    },
+    {
+      "id": "FLT-25",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 33
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flight-bookings",
+        "GET /api/flight-bookings/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner lists Upcoming/Past/Cancelled with separate PendingPayment/Expired; full details reconcile current source schedules/status and hide foreign bookings."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner lists Upcoming/Past/Cancelled with separate PendingPayment/Expired; full details reconcile current source schedules/status and hide foreign bookings.",
+        "taskIds": [
+          "FLT-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-SERVICE"
+      ]
+    },
+    {
+      "id": "FLT-26",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 34
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/flight-bookings/:id/cancel",
+        "GET /api/flight-bookings/:id/cancellation-quote"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Before outbound departure quote then confirm full-booking cancellation with accepted tier, one release/refund; equality/after departure rejects and stale quote refreshes."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Before outbound departure quote then confirm full-booking cancellation with accepted tier, one release/refund; equality/after departure rejects and stale quote refreshes.",
+        "taskIds": [
+          "FLT-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-SERVICE"
+      ]
+    },
+    {
+      "id": "FLT-29",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 35
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/flights/:id/bookings",
+        "GET /api/flights/:id/passengers/export"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Assigned moderator sees own flight Confirmed/Cancelled passengers/seats only; CSV authorized and formula-safe; foreign-provider access rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Assigned moderator sees own flight Confirmed/Cancelled passengers/seats only; CSV authorized and formula-safe; foreign-provider access rejects.",
+        "taskIds": [
+          "FLT-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-SERVICE"
+      ]
+    },
+    {
+      "id": "HTL-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 36
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotels",
+        "PATCH /api/hotels/:id",
+        "POST /api/hotels/:id/images",
+        "DELETE /api/hotels/:id/images/:imageId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin creates reference-consistent hotel with explicit missing policies/times; own moderator edits fields/photos; incomplete provider not bookable."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin creates reference-consistent hotel with explicit missing policies/times; own moderator edits fields/photos; incomplete provider not bookable.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-02",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 37
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Detail shows safe profile/media/local times/policy/visible rating aggregates; dates optionally request qualifying rooms; no private review leakage."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Detail shows safe profile/media/local times/policy/visible rating aggregates; dates optionally request qualifying rooms; no private review leakage.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-03",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 38
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotels/:id/rooms"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Unique room label per hotel with positive beds, occupancy>=1 and positive integer USD nightly price; other provider rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Unique room label per hotel with positive beds, occupancy>=1 and positive integer USD nightly price; other provider rejects.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-04",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 39
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotels/:id/rooms/:roomId/availability"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Accept valid nonoverlapping room bookable date ranges; reject inverted/overlapping intervals and serialize against new reservations."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Accept valid nonoverlapping room bookable date ranges; reject inverted/overlapping intervals and serialize against new reservations.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-05",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 40
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/hotels/:id/rooms/:roomId",
+        "PATCH /api/hotels/:id/rooms/:roomId/availability"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "New price/occupancy applies only to new reservations; confirmed dates cannot be removed; earlier valid accepted holds survive bookability removal."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "New price/occupancy applies only to new reservations; confirmed dates cannot be removed; earlier valid accepted holds survive bookability removal.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-06",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 41
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "DELETE /api/hotels/:id/rooms/:roomId",
+        "PATCH /api/hotels/:id/rooms/:roomId/availability"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Blocking/deactivate/delete rejects Confirmed or live PendingPayment overlap; delete only never-reserved room; deactivated room absent from search."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Blocking/deactivate/delete rejects Confirmed or live PendingPayment overlap; delete only never-reserved room; deactivated room absent from search.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-08",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 42
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/:id/availability"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Calendar distinguishes Available/Booked/Blocked/Held/Unavailable, displays true reference only for Booked and fixed expiry for Held."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Calendar distinguishes Available/Booked/Blocked/Held/Unavailable, displays true reference only for Booked and fixed expiry for Held.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-09",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 43
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PUT /api/hotels/:id/policies"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Own moderator sets validated local times/derived zone; detail and booking preview display same values and accepted snapshots survive edits."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Own moderator sets validated local times/derived zone; detail and booking preview display same values and accepted snapshots survive edits.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-10",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 44
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PUT /api/hotels/:id/policies"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Unique hotel thresholds use local calendar days; highest eligible tier applies and snapshot persists; cancellation closes at local check-in-day start."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Unique hotel thresholds use local calendar days; highest eligible tier applies and snapshot persists; cancellation closes at local check-in-day start.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-11",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 45
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/search"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Valid local dates/location/guest count and normalized room count1 return enough distinct whole-stay rooms with combined occupancy; past/inverted dates reject."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Valid local dates/location/guest count and normalized room count1 return enough distinct whole-stay rooms with combined occupancy; past/inverted dates reject.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-12",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 46
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/search"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Inclusive cheapest qualifying nightly room price and optional rating filter apply before page; unrated excluded only when rating filter set; inverted prices reject."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Inclusive cheapest qualifying nightly room price and optional rating filter apply before page; unrated excluded only when rating filter set; inverted prices reject.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-15",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 47
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/:id/rooms/available"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Every free whole-stay room shows beds/capacity/nightly and full-stay total; page10 does not truncate selectable room IDs or acceptance."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Every free whole-stay room shows beds/capacity/nightly and full-stay total; page10 does not truncate selectable room IDs or acceptance.",
+        "taskIds": [
+          "HTL-CATALOG"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-CATALOG"
+      ]
+    },
+    {
+      "id": "HTL-16",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 48
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotel-bookings",
+        "POST /api/hotel-bookings/preview"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Selected distinct rooms in one hotel/stay, per-room occupancy, one adult overall; server sums nights*accepted rates; duplicate/foreign/overcapacity fails all."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Selected distinct rooms in one hotel/stay, per-room occupancy, one adult overall; server sums nights*accepted rates; duplicate/foreign/overcapacity fails all.",
+        "taskIds": [
+          "HTL-HOLD"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-HOLD"
+      ]
+    },
+    {
+      "id": "HTL-17",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 49
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Timely verified payment confirms all rooms once with HTL-reference and durable owner notification; duplicate receipt never duplicates effects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Timely verified payment confirms all rooms once with HTL-reference and durable owner notification; duplicate receipt never duplicates effects.",
+        "taskIds": [
+          "HTL-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-SERVICE"
+      ]
+    },
+    {
+      "id": "HTL-18",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 50
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotel-bookings"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Concurrent overlapping multi-room claims have one winner and no partial writes; blocked/unexpired-held/booked night rejects all; exact10min timeout releases owned claims once."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Concurrent overlapping multi-room claims have one winner and no partial writes; blocked/unexpired-held/booked night rejects all; exact10min timeout releases owned claims once.",
+        "taskIds": [
+          "HTL-HOLD"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-HOLD"
+      ]
+    },
+    {
+      "id": "HTL-20",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 51
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotel-bookings",
+        "GET /api/hotel-bookings/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner-only grouped list/details with dates/guests/rooms/USD/refund status; PendingPayment/Expired separate; no foreign user exposure."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner-only grouped list/details with dates/guests/rooms/USD/refund status; PendingPayment/Expired separate; no foreign user exposure.",
+        "taskIds": [
+          "HTL-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-SERVICE"
+      ]
+    },
+    {
+      "id": "HTL-21",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 52
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotel-bookings/:id/cancel",
+        "GET /api/hotel-bookings/:id/cancellation-quote"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Before hotel-local check-in date quote then confirm whole reservation; full accepted total determines tier refund; all room claims released once, partial cancel rejected."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Before hotel-local check-in date quote then confirm whole reservation; full accepted total determines tier refund; all room claims released once, partial cancel rejected.",
+        "taskIds": [
+          "HTL-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-SERVICE"
+      ]
+    },
+    {
+      "id": "HTL-22",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 53
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/:id/reservations"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Hotel moderator sees only own provider reservations with guest/dates/status and page10; unrelated provider403/404."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Hotel moderator sees only own provider reservations with guest/dates/status and page10; unrelated provider403/404.",
+        "taskIds": [
+          "HTL-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-SERVICE"
+      ]
+    },
+    {
+      "id": "HTL-23",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 54
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/hotel-bookings/:id/review",
+        "PATCH /api/reviews/:id",
+        "DELETE /api/reviews/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "At accepted local checkout instant booking completes; owner may rate1..5 with <=1000 text once per lifetime booking identity; edit/delete recomputes visible aggregate and deleted review cannot be recreated."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "At accepted local checkout instant booking completes; owner may rate1..5 with <=1000 text once per lifetime booking identity; edit/delete recomputes visible aggregate and deleted review cannot be recreated.",
+        "taskIds": [
+          "HTL-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-SERVICE"
+      ]
+    },
+    {
+      "id": "HTL-24",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 55
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/hotels/:id/reviews"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Public review page newest-first page10 and mean/count include only visible ratings; Deleted user reviews remain and hidden reviews do not count."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Public review page newest-first page10 and mean/count include only visible ratings; Deleted user reviews remain and hidden reviews do not count.",
+        "taskIds": [
+          "HTL-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "HTL-SERVICE"
+      ]
+    },
+    {
+      "id": "PAY-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 56
+      },
+      "owner": "Ahmed Saadallah",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/payments",
+        "POST /api/payments/:id/retry",
+        "GET /api/payments/:id",
+        "POST /api/payments/webhook"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Stripe test Elements keeps card bytes outside backend; accepted valid hold creates/retries idempotent intent; signed timely outcome confirms only still-owned claims; expiry cancels and late captured charge refunds once."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Stripe test Elements keeps card bytes outside backend; accepted valid hold creates/retries idempotent intent; signed timely outcome confirms only still-owned claims; expiry cancels and late captured charge refunds once.",
+        "taskIds": [
+          "PAY-INTENT",
+          "PAY-SETTLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "PAY-INTENT",
+        "PAY-SETTLE"
+      ]
+    },
+    {
+      "id": "PAY-02",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 57
+      },
+      "owner": "Ahmed Saadallah",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/bookings/:type/:id/policies",
+        "POST /api/bookings/:type/:id/accept-policies",
+        "POST /api/hotel-bookings/preview"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Read held immutable provider policy snapshots, require true checkbox with current snapshot fingerprint and store server timestamp; payment before acceptance rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Read held immutable provider policy snapshots, require true checkbox with current snapshot fingerprint and store server timestamp; payment before acceptance rejects.",
+        "taskIds": [
+          "PAY-INTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "PAY-INTENT"
+      ]
+    },
+    {
+      "id": "PAY-03",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 58
+      },
+      "owner": "Ahmed Saadallah",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/refunds/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Positive cancellation amount creates one durable Stripe refund action; booking Pending/Refunded/Failed follows verified provider result; notify verified final results and distinct corrections."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Positive cancellation amount creates one durable Stripe refund action; booking Pending/Refunded/Failed follows verified provider result; notify verified final results and distinct corrections.",
+        "taskIds": [
+          "PAY-SETTLE"
+        ]
+      },
+      "sprintTaskIds": [
+        "PAY-SETTLE"
+      ]
+    },
+    {
+      "id": "ITN-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 59
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/itineraries",
+        "PATCH /api/itineraries/:id",
+        "DELETE /api/itineraries/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner creates private itinerary title<=100 and selected countries/calendar start; removing country used by a day rejects; delete hides immediately without changing clones."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner creates private itinerary title<=100 and selected countries/calendar start; removing country used by a day rejects; delete hides immediately without changing clones.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-03",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 60
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/itineraries",
+        "GET /api/itineraries/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Own itinerary summaries newest-updated first page10; full detail checks owner and returns independent child routes."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Own itinerary summaries newest-updated first page10; full detail checks owner and returns independent child routes.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-05",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 61
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/itineraries/:id/days",
+        "PATCH /api/itineraries/:id/days/:dayId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Add<=60 stable-ID ordered days with city belonging selected country; dates derive from start+position, invalid/foreign city rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Add<=60 stable-ID ordered days with city belonging selected country; dates derive from start+position, invalid/foreign city rejects.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-07",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 62
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "DELETE /api/itineraries/:id/days/:dayId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Confirmed day removal atomically removes children/associations, renumbers dates/groups and recalculates budget; other-user mutation rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Confirmed day removal atomically removes children/associations, renumbers dates/groups and recalculates budget; other-user mutation rejects.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-08",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 63
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/itineraries/:id/days/reorder"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Exact day-ID permutation moves days without losing child identity; reject missing/duplicate/foreign IDs and recompute derived group/date totals."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Exact day-ID permutation moves days without losing child identity; reject missing/duplicate/foreign IDs and recompute derived group/date totals.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-09",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 64
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Consecutive equal-city days group together with count and subtotal; nonconsecutive equal cities form separate groups; every day retains valid city."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Consecutive equal-city days group together with count and subtotal; nonconsecutive equal cities form separate groups; every day retains valid city.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-10",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 65
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/itineraries/:id/days/:dayId/activities",
+        "PATCH /api/activities/:id",
+        "DELETE /api/activities/:id",
+        "GET /api/itineraries/:id/days/:dayId/activities"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner CRUD plain-text activity with optional local time/nonnegative exact cost; invalid time/currency rejects and budgets count cost once."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner CRUD plain-text activity with optional local time/nonnegative exact cost; invalid time/currency rejects and budgets count cost once.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-12",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 66
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/activities/:id/images",
+        "DELETE /api/activities/:id/images/:imageId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner activity JPEG/PNG upload enforces byte/size/count limits and authorized URL; detach leaves independent clone association usable."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner activity JPEG/PNG upload enforces byte/size/count limits and authorized URL; detach leaves independent clone association usable.",
+        "taskIds": [
+          "SHR-MEDIA"
+        ]
+      },
+      "sprintTaskIds": [
+        "SHR-MEDIA"
+      ]
+    },
+    {
+      "id": "ITN-14",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 67
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/itineraries/:id/days/:dayId/budgets",
+        "PATCH /api/budgets/:id",
+        "DELETE /api/budgets/:id",
+        "GET /api/itineraries/:id/budget-summary",
+        "GET /api/itineraries/:id/days/:dayId/budgets"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Budget entries+activity costs+transport sum once by category/day and total; preserve original currency, reject negative/nonfinite decimal and unsupported currency."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Budget entries+activity costs+transport sum once by category/day and total; preserve original currency, reject negative/nonfinite decimal and unsupported currency.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-16",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 68
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/itineraries/:id/transport-costs",
+        "PATCH /api/transport-costs/:id",
+        "DELETE /api/transport-costs/:id",
+        "GET /api/itineraries/:id/transport-costs"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner CRUD transport entry validates parent/day/from-to cities and original amount/currency; removal immediately affects totals."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner CRUD transport entry validates parent/day/from-to cities and original amount/currency; removal immediately affects totals.",
+        "taskIds": [
+          "ITN-EDITOR"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-EDITOR"
+      ]
+    },
+    {
+      "id": "ITN-18",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 69
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/itineraries/:id/budget-summary",
+        "GET /api/fx/rates"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Two local API processes share one UTC-day FX claim; complete supported snapshot only, provider outage uses dated last cache; no cache503; half-up each converted entry then sum."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Two local API processes share one UTC-day FX claim; complete supported snapshot only, provider outage uses dated last cache; no cache503; half-up each converted entry then sum.",
+        "taskIds": [
+          "ITN-FX"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-FX"
+      ]
+    },
+    {
+      "id": "ITN-20",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 70
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/itineraries/:id",
+        "GET /api/itineraries/public/search"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner visibility flip instantly changes search/detail/clone eligibility; hidden stays hidden after edits; foreign users cannot mutate."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner visibility flip instantly changes search/detail/clone eligibility; hidden stays hidden after edits; foreign users cannot mutate.",
+        "taskIds": [
+          "ITN-PUBLIC"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-PUBLIC"
+      ]
+    },
+    {
+      "id": "ITN-21",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 71
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/itineraries/public/search",
+        "GET /api/itineraries/public/:id",
+        "POST /api/itineraries/:id/clone",
+        "GET /api/itineraries/:id/clones"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Public active-author literal keyword/country/city/duration search page10; coherent clone is private with independent children/media associations, root creator+immediate source; race to private yields no clone."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Public active-author literal keyword/country/city/duration search page10; coherent clone is private with independent children/media associations, root creator+immediate source; race to private yields no clone.",
+        "taskIds": [
+          "ITN-PUBLIC"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-PUBLIC"
+      ]
+    },
+    {
+      "id": "ITN-25",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 72
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/itineraries/:id/hotels"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner selected consecutive city-group resolves exact checkin and day-after-last checkout and reuses hotel availability search with supplied guest/room count."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner selected consecutive city-group resolves exact checkin and day-after-last checkout and reuses hotel availability search with supplied guest/room count.",
+        "taskIds": [
+          "ITN-PUBLIC"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-PUBLIC"
+      ]
+    },
+    {
+      "id": "ITN-26",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 73
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/itineraries/:id/flights"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Owner first-day destination city maps supplied airports and origin; one-way/roundtrip search uses start/last-day normalized dates and same Flights rules."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Owner first-day destination city maps supplied airports and origin; one-way/roundtrip search uses start/last-day normalized dates and same Flights rules.",
+        "taskIds": [
+          "ITN-PUBLIC"
+        ]
+      },
+      "sprintTaskIds": [
+        "ITN-PUBLIC"
+      ]
+    },
+    {
+      "id": "BLG-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 74
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/posts"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Create explicit Draft/Published plain-text post with required title/body and bounded normalized tags; only published eligible content reaches feed."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Create explicit Draft/Published plain-text post with required title/body and bounded normalized tags; only published eligible content reaches feed.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "BLG-02",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 75
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/posts",
+        "GET /api/posts/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Public paged feed/detail filters visibility/status/author before totals; comments/likes/report controls require login and empty feed is friendly."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Public paged feed/detail filters visibility/status/author before totals; comments/likes/report controls require login and empty feed is friendly.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "BLG-03",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 76
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/posts/mine"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Own drafts/published/hidden page shows date/status and visible like/comment counts; another author cannot list private drafts."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Own drafts/published/hidden page shows date/status and visible like/comment counts; another author cannot list private drafts.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "BLG-04",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 77
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/posts/:id",
+        "DELETE /api/posts/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Author edit/delete only; unpublish preserves private interactions and first publication date; hidden edits remain hidden."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Author edit/delete only; unpublish preserves private interactions and first publication date; hidden edits remain hidden.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "BLG-05",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 78
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/posts/:id/comments",
+        "GET /api/posts/:id/comments"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Authenticated eligible public-parent comment nonempty<=500; visible comments ordered chronologically page10; private/hidden parent disallows new comments."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Authenticated eligible public-parent comment nonempty<=500; visible comments ordered chronologically page10; private/hidden parent disallows new comments.",
+        "taskIds": [
+          "BLG-INTERACT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-INTERACT"
+      ]
+    },
+    {
+      "id": "BLG-06",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 79
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/posts/:id/like",
+        "DELETE /api/posts/:id/like"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Concurrent same-user likes create one row/count; repeat like/unlike idempotent; hidden/ineligible parent cannot receive new like."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Concurrent same-user likes create one row/count; repeat like/unlike idempotent; hidden/ineligible parent cannot receive new like.",
+        "taskIds": [
+          "BLG-INTERACT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-INTERACT"
+      ]
+    },
+    {
+      "id": "BLG-07",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 80
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/comments/:id",
+        "DELETE /api/comments/:id",
+        "GET /api/comments/:id/mine"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Comment author narrow read/edit/delete works despite inaccessible parent without parent content disclosure; foreign author fails."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Comment author narrow read/edit/delete works despite inaccessible parent without parent content disclosure; foreign author fails.",
+        "taskIds": [
+          "BLG-INTERACT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-INTERACT"
+      ]
+    },
+    {
+      "id": "BLG-08",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 81
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/posts/:id",
+        "GET /api/tags/:tag/posts"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "At most5 unique trimmed lowercase tags each1..30; literal keyword and clickable exact normalized tag preserve visibility/pagination."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "At most5 unique trimmed lowercase tags each1..30; literal keyword and clickable exact normalized tag preserve visibility/pagination.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "BLG-09",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 82
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/posts"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Case-insensitive literal substring title/tag/author search ranks visible likes+comments desc then first publication newest/id; hidden comments and inactive-author posts excluded."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Case-insensitive literal substring title/tag/author search ranks visible likes+comments desc then first publication newest/id; hidden comments and inactive-author posts excluded.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "BLG-10",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 83
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/posts/:id/images",
+        "DELETE /api/posts/:id/images/:imageId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Author attaches<=5 verified JPEG/PNG each<=5,000,000 bytes and removes own association; race for final slot yields one success; private bytes never public by ID alone."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Author attaches<=5 verified JPEG/PNG each<=5,000,000 bytes and removes own association; race for final slot yields one success; private bytes never public by ID alone.",
+        "taskIds": [
+          "SHR-MEDIA"
+        ]
+      },
+      "sprintTaskIds": [
+        "SHR-MEDIA"
+      ]
+    },
+    {
+      "id": "BLG-12",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 84
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/authors/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Active author page exposes name/join date and independently paged public posts/itineraries; deactivated author404 and internal attribution retained."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Active author page exposes name/join date and independently paged public posts/itineraries; deactivated author404 and internal attribution retained.",
+        "taskIds": [
+          "BLG-CONTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-CONTENT"
+      ]
+    },
+    {
+      "id": "GEN-01",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 85
+      },
+      "owner": "Yaseen Zaki",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/notifications",
+        "GET /api/notifications/unread-count",
+        "PATCH /api/notifications/:id/read"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Recipient-only paged notifications/unread/read; required booking/status/schedule events durable and deduplicated; verified final refund outcomes notify, Pending stays visible on booking."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Recipient-only paged notifications/unread/read; required booking/status/schedule events durable and deduplicated; verified final refund outcomes notify, Pending stays visible on booking.",
+        "taskIds": [
+          "SHR-NOTIFY"
+        ]
+      },
+      "sprintTaskIds": [
+        "SHR-NOTIFY"
+      ]
+    },
+    {
+      "id": "GEN-02",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 86
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Validation failure provides stable fieldErrors dotted/index paths plus existing error fields; each form maps server errors to relevant fields and preserves entered values."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/platform/http.ts",
+            "apps/api/test/http-foundation.test.mjs",
+            "apps/web/src/features/foundation/account-panel.tsx"
+          ],
+          "scope": "Actual additive nested fieldErrors and duplicate-email field mapping; starter login/register render field messages and retain failed inputs. Full future forms remain unverified."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Validation failure provides stable fieldErrors dotted/index paths plus existing error fields; each form maps server errors to relevant fields and preserves entered values.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-03",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 87
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Cancel/delete/deactivate require explicit UI confirmation and confirmed request; dismissing confirmation makes no mutation and preserves unrelated inputs."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Cancel/delete/deactivate require explicit UI confirmation and confirmed request; dismissing confirmation makes no mutation and preserves unrelated inputs.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-04",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 88
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "partial-starter",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Every empty authorized list/search returns200 items=[] total0 and UI contextual empty state; errors remain errors."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Every empty authorized list/search returns200 items=[] total0 and UI contextual empty state; errors remain errors.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-05",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 89
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/posts/:id/comments",
+        "GET /api/itineraries/:id/days/:dayId/activities",
+        "GET /api/itineraries/:id/days/:dayId/budgets",
+        "GET /api/itineraries/:id/transport-costs"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Every unbounded list pages10 with deterministic sort/id, full visibility-filtered total; page2 has no duplicates under stable data."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/reference/reference.service.ts",
+            "apps/api/test/reference.test.mjs"
+          ],
+          "scope": "Reference starter operations only; /airports compatibility alias and final UI remain planned."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Every unbounded list pages10 with deterministic sort/id, full visibility-filtered total; page2 has no duplicates under stable data.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-06",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 90
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Flight display uses each airport IANA zone including DST and date changes; stored instants stay UTC and never server-local guess."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Flight display uses each airport IANA zone including DST and date changes; stored instants stay UTC and never server-local guess.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-07",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 91
+      },
+      "owner": "Yaseen Zaki",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/admin/audit-logs"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin suspension/moderation/deletion produces append-only sanitized audit with actor/action/target/time/correlation; unauthorized audit read rejects."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin suspension/moderation/deletion produces append-only sanitized audit with actor/action/target/time/correlation; unauthorized audit read rejects.",
+        "taskIds": [
+          "SHR-AUDIT"
+        ]
+      },
+      "sprintTaskIds": [
+        "SHR-AUDIT"
+      ]
+    },
+    {
+      "id": "GEN-08",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 92
+      },
+      "owner": "Yaseen Zaki",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/activities/:id/images",
+        "POST /api/posts/:id/images",
+        "POST /api/hotels/:id/images",
+        "DELETE /api/hotels/:id/images/:imageId",
+        "POST /api/airlines/:id/images",
+        "DELETE /api/airlines/:id/images/:imageId",
+        "GET /api/media/:targetKind/:targetId/:imageId"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Inspect actual JPEG/PNG bytes <=5,000,000 bytes; target limits hotel/post/activity5 airline1; immutable DB files and independent authorized target links; reject spoofed MIME/cross-target copy/oversize and preserve clone bytes."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Inspect actual JPEG/PNG bytes <=5,000,000 bytes; target limits hotel/post/activity5 airline1; immutable DB files and independent authorized target links; reject spoofed MIME/cross-target copy/oversize and preserve clone bytes.",
+        "taskIds": [
+          "SHR-MEDIA"
+        ]
+      },
+      "sprintTaskIds": [
+        "SHR-MEDIA"
+      ]
+    },
+    {
+      "id": "GEN-09",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 93
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/admin/reports",
+        "POST /api/reports"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Active traveler reports visible post/comment/review/itinerary once per target with nonempty reason; duplicate/foreign inaccessible content rejected."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Active traveler reports visible post/comment/review/itinerary once per target with nonempty reason; duplicate/foreign inaccessible content rejected.",
+        "taskIds": [
+          "BLG-MODERATE"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-MODERATE"
+      ]
+    },
+    {
+      "id": "GEN-10",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 94
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/admin/reports",
+        "PATCH /api/admin/reports/:id",
+        "DELETE /api/admin/content/:type/:id",
+        "GET /api/admin/content/:type/:id",
+        "PATCH /api/admin/content/:type/:id/hide"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Admin report queue resolves dismiss/hide/delete through target owner with durable audit; hidden only author/admin; private itineraries restricted to narrow moderation evidence."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Admin report queue resolves dismiss/hide/delete through target owner with durable audit; hidden only author/admin; private itineraries restricted to narrow moderation evidence.",
+        "taskIds": [
+          "BLG-MODERATE"
+        ]
+      },
+      "sprintTaskIds": [
+        "BLG-MODERATE"
+      ]
+    },
+    {
+      "id": "GEN-11",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 95
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Only allowed lifecycle transitions; invalidate/release pending claims without early invented status then expire at original deadline; no expired revival/double release; completion uses final segment/local checkout."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Only allowed lifecycle transitions; invalidate/release pending claims without early invented status then expire at original deadline; no expired revival/double release; completion uses final segment/local checkout.",
+        "taskIds": [
+          "PAY-SETTLE",
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "PAY-SETTLE",
+        "REL-01"
+      ]
+    },
+    {
+      "id": "FLT-30",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 96
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [
+        "GET /api/flights/:id"
+      ],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "At departure instant a flight is effectively Departed and cannot be searched, edited or booked even when status housekeeping is delayed; Scheduled/Cancelled/Departed are the only flight states."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "At departure instant a flight is effectively Departed and cannot be searched, edited or booked even when status housekeeping is delayed; Scheduled/Cancelled/Departed are the only flight states.",
+        "taskIds": [
+          "FLT-SERVICE"
+        ]
+      },
+      "sprintTaskIds": [
+        "FLT-SERVICE"
+      ]
+    },
+    {
+      "id": "ACC-18",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 97
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "not-applicable",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Explicit admin seed is idempotent, creates only a missing administrator, never elevates an existing traveler or resets an existing password; public registration cannot choose admin role."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Administrator seed and forbidden self-registration starter; final release rerun still required."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Explicit admin seed is idempotent, creates only a missing administrator, never elevates an existing traveler or resets an existing password; public registration cannot choose admin role.",
+        "taskIds": [
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01"
+      ]
+    },
+    {
+      "id": "PAY-04",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 98
+      },
+      "owner": "Ahmed Saadallah",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Every booking/payment/refund API uses USD cents; preference/FX change never changes charged total; full refund equals original exact paid cents."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Every booking/payment/refund API uses USD cents; preference/FX change never changes charged total; full refund equals original exact paid cents.",
+        "taskIds": [
+          "PAY-INTENT"
+        ]
+      },
+      "sprintTaskIds": [
+        "PAY-INTENT"
+      ]
+    },
+    {
+      "id": "GEN-12",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 99
+      },
+      "owner": "Yaseen Zaki",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/reference/:kind"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Idempotent setup preserves exact8 countries/cities/airports/attractions and 7 currencies; repeated seed does not delete unrelated shared data."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/reference/reference.service.ts",
+            "apps/api/test/reference.test.mjs"
+          ],
+          "scope": "Reference starter operations only; /airports compatibility alias and final UI remain planned."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Idempotent setup preserves exact8 countries/cities/airports/attractions and 7 currencies; repeated seed does not delete unrelated shared data.",
+        "taskIds": [
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01"
+      ]
+    },
+    {
+      "id": "GEN-13",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 100
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Direct HTTP/noncontroller calls reject invalid/unauthorized behavior; salted hashes only; no role/owner/price/status trust from input and no foreign model mutation."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Direct HTTP/noncontroller calls reject invalid/unauthorized behavior; salted hashes only; no role/owner/price/status trust from input and no foreign model mutation.",
+        "taskIds": [
+          "REL-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01"
+      ]
+    },
+    {
+      "id": "ACC-19",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 101
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/auth/me",
+        "POST /api/auth/refresh"
+      ],
+      "backendStatus": "partial-starter",
+      "frontendStatus": "partial-starter",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Browser credential storage remains empty; both cookies retain Secure/HttpOnly/SameSite attributes; current user comes from /auth/me; logout and refresh races cannot restore stale credentials."
+      ],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/accounts.service.ts",
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        }
+      ],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Browser credential storage remains empty; both cookies retain Secure/HttpOnly/SameSite attributes; current user comes from /auth/me; logout and refresh races cannot restore stale credentials.",
+        "taskIds": [
+          "REL-01",
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "REL-01",
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-14",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 102
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Role navigation groups related tasks with back/cancel paths that preserve unrelated work; responsive review at desktop/tablet/mobile."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Role navigation groups related tasks with back/cancel paths that preserve unrelated work; responsive review at desktop/tablet/mobile.",
+        "taskIds": [
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-15",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 103
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Core search-preview-hold-pay and itinerary/post flows have clear labels/actions and no unexplained redundant steps; role usability review recorded."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Core search-preview-hold-pay and itinerary/post flows have clear labels/actions and no unexplained redundant steps; role usability review recorded.",
+        "taskIds": [
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-16",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 104
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "partial-starter",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "Async workflows show loading/success/field and service error recovery at desktop/tablet/mobile; retries do not double-book/charge and layout has no horizontal overflow."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Async workflows show loading/success/field and service error recovery at desktop/tablet/mobile; retries do not double-book/charge and layout has no horizontal overflow.",
+        "taskIds": [
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "GEN-17",
+      "scope": "mandatory",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Mandatory",
+        "row": 105
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "planned",
+      "frontendStatus": "planned",
+      "foundationStatus": "structural-persistence-and-contracts-only",
+      "observableAcceptance": [
+        "All final pages use reviewed shared colors/type/spacing/forms/tables and aligned controls; consistent visual review across roles and sizes."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "All final pages use reviewed shared colors/type/spacing/forms/tables and aligned controls; consistent visual review across roles and sizes.",
+        "taskIds": [
+          "WEB-01"
+        ]
+      },
+      "sprintTaskIds": [
+        "WEB-01"
+      ]
+    },
+    {
+      "id": "ACC-02",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 2
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/auth/verify-email"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
+        "taskIds": [
+          "BON-IDENTITY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-IDENTITY"
+      ]
+    },
+    {
+      "id": "ACC-07",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 3
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/auth/forgot-password",
+        "POST /api/auth/reset-password"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
+        "taskIds": [
+          "BON-IDENTITY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-IDENTITY"
+      ]
+    },
+    {
+      "id": "GEN-01-B",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 4
+      },
+      "owner": "Yaseen Zaki",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency.",
+        "taskIds": [
+          "BON-IDENTITY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-IDENTITY"
+      ]
+    },
+    {
+      "id": "FLT-27",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 5
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/flight-bookings/:id/change-flight"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation.",
+        "taskIds": [
+          "BON-FLIGHT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-FLIGHT"
+      ]
+    },
+    {
+      "id": "FLT-28",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 6
+      },
+      "owner": "Ahmed Dakroury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/flight-bookings/:id/seat"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation.",
+        "taskIds": [
+          "BON-FLIGHT"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-FLIGHT"
+      ]
+    },
+    {
+      "id": "HTL-26",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 7
+      },
+      "owner": "Youssef Koury",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/reviews/:id/reply"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete.",
+        "taskIds": [
+          "BON-HOTEL"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-HOTEL"
+      ]
+    },
+    {
+      "id": "ITN-27",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 8
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "POST /api/itineraries/:id/bookings"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links.",
+        "taskIds": [
+          "BON-ITINERARY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-ITINERARY"
+      ]
+    },
+    {
+      "id": "ITN-28",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 9
+      },
+      "owner": "Renad Osama",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/itineraries/:id/pdf"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak.",
+        "taskIds": [
+          "BON-ITINERARY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-ITINERARY"
+      ]
+    },
+    {
+      "id": "BLG-13",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 10
+      },
+      "owner": "Hana Ahmed",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "PATCH /api/posts/:id/itinerary"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected.",
+        "taskIds": [
+          "BON-COMMUNITY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-COMMUNITY"
+      ]
+    },
+    {
+      "id": "BON-01",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 11
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/admin/analytics"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation.",
+        "taskIds": [
+          "BON-ANALYTICS"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-ANALYTICS"
+      ]
+    },
+    {
+      "id": "BON-02",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/requirements/requirements.json",
+        "sheet": "Bonus",
+        "row": 12
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/api/foundation-contracts.json"
+      ],
+      "operationIds": [
+        "GET /api/favourites",
+        "POST /api/favourites",
+        "DELETE /api/favourites/:id"
+      ],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list.",
+        "taskIds": [
+          "BON-FAVOURITES"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-FAVOURITES"
+      ]
+    },
+    {
+      "id": "PDF-7.3-DEPLOYMENT",
+      "scope": "bonus-deferred",
+      "source": {
+        "file": "docs/course-material/sources/Project Description.pdf",
+        "sheet": "Project Description.pdf",
+        "section": "7.3",
+        "row": null
+      },
+      "owner": "Ziad",
+      "contractRefs": [
+        "docs/BACKEND.md",
+        "docs/DEVELOPER_GUIDE.md"
+      ],
+      "operationIds": [],
+      "backendStatus": "deferred",
+      "frontendStatus": "deferred",
+      "foundationStatus": "not-implemented",
+      "observableAcceptance": [
+        "Deferred: choose hosting only after mandatory acceptance, securely configure one shared database/origins/provider secrets and demonstrate public HTTPS/backend readiness plus course bonus conditions."
+      ],
+      "evidence": [],
+      "requiredVerification": {
+        "status": "not-run-full-requirement",
+        "scenario": "Deferred: choose hosting only after mandatory acceptance, securely configure one shared database/origins/provider secrets and demonstrate public HTTPS/backend readiness plus course bonus conditions.",
+        "taskIds": [
+          "BON-DEPLOY"
+        ]
+      },
+      "sprintTaskIds": [
+        "BON-DEPLOY"
+      ]
+    }
+  ]
+}

@@ -3,13 +3,17 @@ import { Schema, SchemaType, Types } from 'mongoose';
 import { flightCollectionRules } from '../modules/flights/persistence/flights.schemas';
 import { hotelCollectionRules } from '../modules/hotels/persistence/hotels.schemas';
 import { itineraryCollectionRules } from '../modules/itineraries/persistence/itineraries.schemas';
+import { accountCollectionRules } from '../modules/accounts/persistence/user.schema';
+import { communityCollectionRules } from '../modules/community/persistence/community.schemas';
+import { paymentCollectionRules } from '../modules/payments/persistence/payments.schemas';
+import { sharedCollectionRules } from '../modules/shared/persistence/shared.schemas';
 
 /** MongoDB adapter shape, restricted to the JSON schema vocabulary emitted/enriched here. */
 interface MongoJsonSchema {
   bsonType?: string | string[];
   properties?: Record<string, MongoJsonSchema>;
   items?: MongoJsonSchema;
-  additionalProperties?: MongoJsonSchema;
+  additionalProperties?: MongoJsonSchema | boolean;
   minimum?: number;
   maximum?: number | Types.Decimal128;
   multipleOf?: number;
@@ -38,12 +42,13 @@ interface PathOptions {
   match?: RegExp;
   required?: boolean | (() => boolean);
   exclusiveMinimum?: boolean;
+  default?: unknown;
 }
 
 /** Mongoose emits types/required/enums, but not its numeric, length, regex or custom validators. */
 function enrichPath(path: SchemaType, generated: MongoJsonSchema): MongoJsonSchema {
   const options: PathOptions = path.options as PathOptions;
-  const integer: boolean = path.validators.some(validator => validator.validator === Number.isSafeInteger);
+  const integer: boolean = path.validators.some(validator => validator.validator === Number.isSafeInteger || validator.validator === Number.isInteger);
   const embedded: SchemaType | undefined = path.getEmbeddedSchemaType();
   const numberBounds: MongoJsonSchema = {
     ...(typeof options.min === 'number' ? { minimum: options.min } : {}),
@@ -68,7 +73,7 @@ function enrichPath(path: SchemaType, generated: MongoJsonSchema): MongoJsonSche
     ...(nested.oneOf && Array.isArray(generated.bsonType) && generated.bsonType.includes('null')
       ? { oneOf: [...nested.oneOf, { bsonType: 'null' }] } : {}),
     ...(embedded && path.instance === 'Array' && generated.items ? { items: enrichPath(embedded, generated.items) } : {}),
-    ...(embedded && path.instance === 'Map' && generated.additionalProperties ? { additionalProperties: enrichPath(embedded, generated.additionalProperties) } : {}),
+    ...(embedded && path.instance === 'Map' && typeof generated.additionalProperties === 'object' ? { additionalProperties: enrichPath(embedded, generated.additionalProperties) } : {}),
   };
 }
 
@@ -81,7 +86,15 @@ function enrichSchema(schema: Schema): MongoJsonSchema {
     }),
   );
   const variants: MongoJsonSchema[] = Object.values(schema.discriminators ?? {}).map(discriminatorVariant);
-  return { ...generated, properties, ...(variants.length > 0 ? { oneOf: variants } : {}) };
+  const explicitNulls: string[] = Object.entries(schema.paths)
+    .filter(([, path]: [string, SchemaType]): boolean => (path.options as PathOptions).default === null)
+    .map(([name]: [string, SchemaType]): string => name);
+  return {
+    ...generated,
+    properties,
+    required: [...new Set([...(generated.required ?? []), ...explicitNulls])],
+    ...(variants.length > 0 ? { oneOf: variants } : { additionalProperties: false }),
+  };
 }
 
 /** Select the exact registered discriminator and retain all generated required payload fields/bounds. */
@@ -100,7 +113,10 @@ function discriminatorVariant(schema: Schema): MongoJsonSchema {
 
 /** Explicit setup only. Server validation backs local invariants; owning operations still enforce cross-record rules. */
 export function buildCollectionValidator(definition: ModelDefinition): Record<string, unknown> {
-  const supplements: Readonly<Record<string, Record<string, unknown>>> = { ...flightCollectionRules, ...hotelCollectionRules, ...itineraryCollectionRules, Notification: { $expr: { $eq: ['$kind', '$messageData.kind'] } } };
+  const supplements: Readonly<Record<string, Record<string, unknown>>> = {
+    ...accountCollectionRules, ...flightCollectionRules, ...hotelCollectionRules,
+    ...itineraryCollectionRules, ...communityCollectionRules, ...paymentCollectionRules, ...sharedCollectionRules,
+  };
   const supplement: Record<string, unknown> | undefined = supplements[definition.name];
   const generated: MongoJsonSchema = enrichSchema(definition.schema);
   return supplement ? { $and: [{ $jsonSchema: generated }, supplement] } : { $jsonSchema: generated };

@@ -60,6 +60,20 @@ try {
   await page.getByRole('button', { name: 'Register', exact: true }).click();
   await page.getByText('Account created for Browser Traveller.', { exact: false }).waitFor();
   console.log('Browser smoke: registration passed');
+  await page.locator('#register-name').fill('Retained Name');
+  await page.locator('#register-email').fill('BROWSER@example.com');
+  await page.locator('#register-password').fill('Retained12345');
+  await page.locator('#register-consent').check();
+  await page.getByRole('button', { name: 'Register', exact: true }).click();
+  await page.locator('#register-email-error').waitFor();
+  assert.equal(await page.locator('#register-email-error').textContent(), 'An account with this email already exists');
+  assert.equal(await page.locator('#register-email').getAttribute('aria-invalid'), 'true');
+  assert.equal(await page.locator('#register-name').inputValue(), 'Retained Name');
+  assert.equal(await page.locator('#register-email').inputValue(), 'BROWSER@example.com');
+  assert.equal(await page.locator('#register-password').inputValue(), 'Retained12345');
+  assert.equal(await page.locator('#register-consent').isChecked(), true);
+  console.log('Browser smoke: duplicate email is shown at its field and failed input values are retained');
+
   await page.locator('#login-email').fill('browser@example.com');
   await page.locator('#login-password').fill('Browser12345');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

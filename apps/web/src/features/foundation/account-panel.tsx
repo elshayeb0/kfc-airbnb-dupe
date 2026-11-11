@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
-import { ApiError, currentActor, register, signIn, signOut, type Actor } from '../../lib/api';
-import { ErrorMessage, errorMessage } from './error-message';
+import { ApiError, currentActor, register, signIn, signOut, type Actor, type ApiFieldError } from '../../lib/api';
+import { ErrorMessage, FieldErrorMessage, errorMessage, fieldErrors, fieldMessage } from './error-message';
 
 interface SignInFormProps {
   onSignedIn: (actor: Actor) => void;
@@ -11,6 +11,7 @@ interface SignInFormProps {
 function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [errors, setErrors] = useState<readonly ApiFieldError[]>([]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -18,12 +19,14 @@ function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
     const fields: FormData = new FormData(form);
     setPending(true);
     setError('');
+    setErrors([]);
     try {
       const actor: Actor = await signIn(String(fields.get('email')), String(fields.get('password')));
       form.reset();
       onSignedIn(actor);
     } catch (cause: unknown) {
       setError(errorMessage(cause));
+      setErrors(fieldErrors(cause));
     } finally {
       setPending(false);
     }
@@ -33,8 +36,10 @@ function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
     <h3 id="sign-in-title">Welcome back</h3>
     <fieldset disabled={pending}>
       <legend className="sr-only">Sign in details</legend>
-      <label htmlFor="login-email">Email</label><input id="login-email" name="email" type="email" maxLength={254} autoComplete="username" required />
-      <label htmlFor="login-password">Password</label><input id="login-password" name="password" type="password" maxLength={128} autoComplete="current-password" required />
+      <label htmlFor="login-email">Email</label><input id="login-email" name="email" type="email" maxLength={254} autoComplete="username" aria-invalid={Boolean(fieldMessage(errors, 'email'))} aria-describedby={fieldMessage(errors, 'email') ? 'login-email-error' : undefined} required />
+      <FieldErrorMessage id="login-email-error" errors={errors} field="email" />
+      <label htmlFor="login-password">Password</label><input id="login-password" name="password" type="password" maxLength={128} autoComplete="current-password" aria-invalid={Boolean(fieldMessage(errors, 'password'))} aria-describedby={fieldMessage(errors, 'password') ? 'login-password-error' : undefined} required />
+      <FieldErrorMessage id="login-password-error" errors={errors} field="password" />
       <ErrorMessage message={error} />
       <button type="submit">{pending ? 'Signing in…' : 'Sign in'}</button>
     </fieldset>
@@ -45,6 +50,7 @@ function RegistrationForm(): ReactElement {
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [message, setMessage] = useState<string>('');
+  const [errors, setErrors] = useState<readonly ApiFieldError[]>([]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -52,6 +58,7 @@ function RegistrationForm(): ReactElement {
     const fields: FormData = new FormData(form);
     setPending(true);
     setError('');
+    setErrors([]);
     setMessage('');
     try {
       if (fields.get('consent') !== 'on') throw new Error('Accept the terms and privacy consent to register.');
@@ -60,6 +67,7 @@ function RegistrationForm(): ReactElement {
       setMessage(`Account created for ${actor.name}. Sign in above to start your session.`);
     } catch (cause: unknown) {
       setError(errorMessage(cause));
+      setErrors(fieldErrors(cause));
     } finally {
       setPending(false);
     }
@@ -69,11 +77,15 @@ function RegistrationForm(): ReactElement {
     <h3 id="register-title">New here?</h3><p className="muted">Create your traveler account.</p>
     <fieldset disabled={pending}>
       <legend className="sr-only">Registration details</legend>
-      <label htmlFor="register-name">Name</label><input id="register-name" name="name" autoComplete="name" maxLength={100} required />
-      <label htmlFor="register-email">Email</label><input id="register-email" name="email" type="email" maxLength={254} autoComplete="email" required />
-      <label htmlFor="register-password">Password</label><input id="register-password" name="password" type="password" maxLength={128} autoComplete="new-password" minLength={8} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" aria-describedby="password-hint" required />
+      <label htmlFor="register-name">Name</label><input id="register-name" name="name" autoComplete="name" maxLength={100} aria-invalid={Boolean(fieldMessage(errors, 'name'))} aria-describedby={fieldMessage(errors, 'name') ? 'register-name-error' : undefined} required />
+      <FieldErrorMessage id="register-name-error" errors={errors} field="name" />
+      <label htmlFor="register-email">Email</label><input id="register-email" name="email" type="email" maxLength={254} autoComplete="email" aria-invalid={Boolean(fieldMessage(errors, 'email'))} aria-describedby={fieldMessage(errors, 'email') ? 'register-email-error' : undefined} required />
+      <FieldErrorMessage id="register-email-error" errors={errors} field="email" />
+      <label htmlFor="register-password">Password</label><input id="register-password" name="password" type="password" maxLength={128} autoComplete="new-password" minLength={8} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" aria-invalid={Boolean(fieldMessage(errors, 'password'))} aria-describedby={fieldMessage(errors, 'password') ? 'password-hint register-password-error' : 'password-hint'} required />
       <p id="password-hint" className="hint">At least 8 characters, including a letter and a number.</p>
-      <label className="consent" htmlFor="register-consent"><input id="register-consent" name="consent" type="checkbox" required /><span>I accept the terms and privacy policy.</span></label>
+      <FieldErrorMessage id="register-password-error" errors={errors} field="password" />
+      <label className="consent" htmlFor="register-consent"><input id="register-consent" name="consent" type="checkbox" aria-invalid={Boolean(fieldMessage(errors, 'consent'))} aria-describedby={fieldMessage(errors, 'consent') ? 'register-consent-error' : undefined} required /><span>I accept the terms and privacy policy.</span></label>
+      <FieldErrorMessage id="register-consent-error" errors={errors} field="consent" />
       <ErrorMessage message={error} />
       {message && <p className="notice success" role="status">{message}</p>}
       <button type="submit" className="secondary">{pending ? 'Creating account…' : 'Register'}</button>

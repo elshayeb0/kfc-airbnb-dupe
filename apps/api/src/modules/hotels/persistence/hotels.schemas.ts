@@ -1,3 +1,5 @@
+import { eligibilityFields } from '../../../database/eligibility';
+import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
 const integer = {
@@ -20,6 +22,7 @@ const policySchema = new Schema({ version: integer, tiers: {
         }[]): boolean => new Set(tiers.map(tier => tier.daysBeforeCheckIn)).size === tiers.length
     } }, { _id: false, strict: 'throw' });
 const hotelSchema = new Schema({
+    ...eligibilityFields,
     name: text, address: text, description: text, cityId: text, countryCode: text,
     timeZone: { ...text, validate: (value: string): boolean => {
             try {
@@ -36,9 +39,9 @@ const hotelSchema = new Schema({
         type: [String], required: true, default: undefined
     },
     photoAssetIds: {
-        type: [Schema.Types.ObjectId], required: true, default: undefined, validate: (ids: Types.ObjectId[]): boolean => ids.length <= 5
+        type: [Schema.Types.ObjectId], required: true, default: undefined, validate: (ids: Types.ObjectId[]): boolean => ids.length <= 5 && new Set(ids.map(id => id.toString())).size === ids.length
     },
-    status, checkInTime: localTime, checkOutTime: localTime, cancellationPolicy: { type: policySchema, required: true }, revision: integer
+    status, checkInTime: { type: String, match: localTime.match, default: null }, checkOutTime: { type: String, match: localTime.match, default: null }, cancellationPolicy: { type: policySchema, default: null }, revision: integer
 }, {
     collection: 'hotels', timestamps: true, strict: 'throw'
 });
@@ -79,7 +82,7 @@ inventorySchema.pre('validate', function (): void {
 inventorySchema.index({ roomId: 1, stayDate: 1 }, { unique: true });
 inventorySchema.index({ bookingId: 1, _id: 1 });
 const reviewSchema = new Schema({
-    hotelBookingId: objectId, hotelId: objectId, authorId: objectId, rating: { ...positiveInteger, max: 5 }, body: {
+    deletedAt: { type: Date, default: null }, hotelBookingId: objectId, hotelId: objectId, authorId: objectId, rating: { ...positiveInteger, max: 5 }, body: {
         type: String, maxlength: 1000, default: undefined
     }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }
 }, {
@@ -104,7 +107,8 @@ const cancellationSnapshotSchema = new Schema({
     actorId: objectId, cause: text, refundUsdMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
 const bookingSchema = new Schema({
-    ownerId: objectId, hotelId: objectId, reference: {
+    ...bookingEvidenceFields,
+    ownerId: objectId, hotelId: objectId, hotelEligibilityEpoch: { ...integer, immutable: true }, reference: {
         type: String, match: /^HTL-\S+$/, default: undefined
     }, status: { ...text, enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }, checkInDate: { ...localDate, immutable: true }, checkOutDate: {
         ...localDate, immutable: true, validate: [{ validator: localDate.validate }, { validator: function (this: {
@@ -125,6 +129,8 @@ const bookingSchema = new Schema({
     collection: 'hotelBookings', timestamps: true, strict: 'throw'
 });
 bookingSchema.pre('validate', function (): void {
+    if (!hasValidHoldClock(this)) this.invalidate('holdExpiresAt', 'Hold timestamps must use UTC seconds and an exact 600-second duration.');
+    if (this.invalidation && (!this.inventoryReleasedAt || !['PendingPayment', 'Expired'].includes(this.status) || this.inventoryReleasedAt < this.invalidation.effectiveAt)) this.invalidate('invalidation', 'Invalidated holds require release evidence and remain PendingPayment until timeout.');
     if (this.checkInDate && this.checkOutDate && this.rooms) {
         const expectedNights = (Date.parse(`${this.checkOutDate}T00:00:00Z`) - Date.parse(`${this.checkInDate}T00:00:00Z`)) / 86400000;
         if (this.nightCount !== expectedNights) this.invalidate('nightCount', 'Night count must equal the half-open local-date stay duration.');
@@ -149,9 +155,23 @@ export const hotelDefinitions: ModelDefinition[] = [{ name: 'Hotel', schema: hot
 
 /** HTL-04/18: local date ordering and claim-state deadlines are server-enforced; overlap needs guarded operations. */
 export const hotelCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
+    Hotel: { $expr: { $and: [
+        { $lte: [{ $size: '$photoAssetIds' }, 5] }, { $eq: [{ $size: '$photoAssetIds' }, { $size: { $setUnion: ['$photoAssetIds', []] } }] },
+        { $in: [{ $type: '$checkInTime' }, ['string', 'null']] }, { $in: [{ $type: '$checkOutTime' }, ['string', 'null']] },
+        { $in: [{ $type: '$cancellationPolicy' }, ['object', 'null']] },
+        { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $eq: [{ $size: '$cancellationPolicy.tiers' }, { $size: { $setUnion: ['$cancellationPolicy.tiers.daysBeforeCheckIn', []] } }] }] },
+    ] } },
+    Review: { $expr: { $in: [{ $type: '$deletedAt' }, ['date', 'null']] } },
     RoomAvailabilityRange: { $expr: { $gt: ['$endDate', '$startDate'] } },
-    HotelBooking: { $expr: { $and: [
+    HotelBooking: { $expr: { $and: [bookingClockExpression(),
         { $gt: ['$checkOutDate', '$checkInDate'] },
+        { $eq: ['$nightCount', { $divide: [{ $subtract: [{ $dateFromString: { dateString: '$checkOutDate', format: '%Y-%m-%d', timezone: 'UTC' } }, { $dateFromString: { dateString: '$checkInDate', format: '%Y-%m-%d', timezone: 'UTC' } }] }, 86400000] }] },
+        { $gt: [{ $size: '$rooms' }, 0] }, { $eq: [{ $size: '$rooms' }, { $size: { $setUnion: ['$rooms.roomId', []] } }] },
+        { $gte: [{ $sum: '$rooms.adultCount' }, 1] }, { $eq: ['$totalUsdMinor', { $sum: '$rooms.stayTotalUsdMinor' }] },
+        { $allElementsTrue: { $map: { input: '$rooms', as: 'room', in: { $and: [
+            { $lte: [{ $add: ['$$room.adultCount', { $size: '$$room.childrenAges' }] }, '$$room.maxOccupancy'] },
+            { $eq: ['$$room.stayTotalUsdMinor', { $multiply: ['$$room.nightlyPriceUsdMinor', '$nightCount'] }] },
+        ] } } } },
         { $gt: ['$effectiveCompletionAt', '$effectiveCheckInAt'] },
     ] } },
     RoomNightInventory: { $expr: { $or: [

@@ -1,3 +1,4 @@
+import { eligibilityFields } from '../../../database/eligibility';
 import { HydratedDocument, Schema, Types } from 'mongoose';
 import { AccountStatus, Role, roles } from '../actor';
 export interface UserRecord {
@@ -6,12 +7,14 @@ export interface UserRecord {
   moderatorAssignment: { kind: 'Airline' | 'Hotel'; providerId: Types.ObjectId } | null;
   registrationConsent: { acceptedAt: Date; termsVersion: string; privacyVersion: string } | null;
   mustChangePassword: boolean; failedLoginCount: number; lockedUntil: Date | null;
+  eligibilityEpoch: number; eligibilityChangedAt: Date;
   revision: number; createdAt: Date; updatedAt: Date;
 }
 const assignment = new Schema({ kind: { type: String, enum: ['Airline', 'Hotel'], required: true }, providerId: { type: Schema.Types.ObjectId, required: true } }, { _id: false, strict: 'throw' });
 const consent = new Schema({ acceptedAt: { type: Date, required: true }, termsVersion: { type: String, required: true }, privacyVersion: { type: String, required: true } }, { _id: false, strict: 'throw' });
 /** ACC-01/11/13/18/19: identity is private; privilege fields never come from registration DTOs. */
 export const UserSchema: Schema<UserRecord> = new Schema<UserRecord>({
+  ...eligibilityFields,
   name: { type: String, required: true, maxlength: 100 }, email: { type: String, required: true, maxlength: 254 },
   emailNormalized: { type: String, required: true }, passwordHash: { type: String, required: true, select: false },
   phone: { type: String, default: null }, preferredCurrency: { type: String, required: true, enum: ['USD', 'EGP', 'AED', 'GBP', 'EUR', 'JPY', 'SAR'] },
@@ -30,3 +33,14 @@ UserSchema.pre('validate', function(this: HydratedDocument<UserRecord>): void {
   if (!validAssignment) this.invalidate('moderatorAssignment', 'Assignment must match the moderator role');
   if (this.role === 'RegisteredUser' ? this.registrationConsent === null : this.registrationConsent !== null) this.invalidate('registrationConsent', 'Traveller consent is required only for registered users');
 });
+
+/** ACC-01/12/15/16: account roles, consent and status evidence remain coherent for raw writes. */
+export const accountCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
+  User: { $expr: { $and: [
+    { $cond: [{ $eq: ['$role', 'RegisteredUser'] }, { $eq: [{ $type: '$registrationConsent' }, 'object'] }, { $eq: [{ $type: '$registrationConsent' }, 'null'] }] },
+    { $switch: { branches: [
+      { case: { $eq: ['$role', 'AirlineModerator'] }, then: { $eq: ['$moderatorAssignment.kind', 'Airline'] } },
+      { case: { $eq: ['$role', 'HotelModerator'] }, then: { $eq: ['$moderatorAssignment.kind', 'Hotel'] } },
+    ], default: { $eq: [{ $type: '$moderatorAssignment' }, 'null'] } } },
+  ] } },
+};

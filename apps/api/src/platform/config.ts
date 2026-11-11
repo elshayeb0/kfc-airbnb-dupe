@@ -10,6 +10,7 @@ export interface AppConfig {
   readonly environment: 'development' | 'test' | 'production';
   readonly port: number; readonly apiOrigin: string; readonly webOrigin: string;
   readonly database: DatabaseConfig | null; readonly authSecret: string | null;
+  readonly stripeWebhookSecret: string | null;
 }
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value: string | undefined = env[key];
@@ -42,7 +43,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     const uri: string = required(env, 'MONGODB_URI');
     if (!/^mongodb(?:\+srv)?:\/\//.test(uri)) throw new ConfigurationError('MONGODB_URI must use mongodb:// or mongodb+srv://');
     const name: string = required(env, 'DATABASE_NAME');
-    const applicationName: string = required(env, 'APP_DATABASE_NAME');
+    const applicationName: string = environment === 'test' ? required(env, 'APP_DATABASE_NAME') : name;
     for (const entry of [name, applicationName]) if (!/^[A-Za-z0-9_-]{1,63}$/.test(entry)) throw new ConfigurationError('Database names must contain only letters, digits, underscores and hyphens');
     if (applicationName.startsWith('giu_airbnb_test_') || (environment !== 'test' && name.startsWith('giu_airbnb_test_'))) throw new ConfigurationError('Application databases cannot use the reserved giu_airbnb_test_ namespace');
     const expectedTestName: string | null = environment === 'test' ? required(env, 'TEST_DATABASE_NAME') : null;
@@ -51,5 +52,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     if (authSecret.length < 32) throw new ConfigurationError('AUTH_SECRET must contain at least 32 characters');
     database = { uri, name, applicationName, expectedTestName };
   }
-  return { environment, port, apiOrigin, webOrigin, database, authSecret };
+  const stripeWebhookSecret: string | null = env['STRIPE_WEBHOOK_SECRET']?.trim() ? env['STRIPE_WEBHOOK_SECRET'] : null;
+  if (stripeWebhookSecret !== null && !stripeWebhookSecret.startsWith('whsec_')) throw new ConfigurationError('STRIPE_WEBHOOK_SECRET must be the signing secret for this webhook endpoint');
+  return { environment, port, apiOrigin, webOrigin, database, authSecret, stripeWebhookSecret };
 }

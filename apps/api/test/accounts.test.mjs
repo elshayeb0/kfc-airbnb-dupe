@@ -46,6 +46,9 @@ test('ACC-05 counts concurrent failed logins and locks at five failures', async 
   const stored = await connection.collection('users').findOne({ emailNormalized: 'lock@example.com' });
   assert.equal(stored.failedLoginCount, 5); assert.ok(stored.lockedUntil > new Date());
   assert.equal((await post('login', { email: 'lock@example.com', password: 'travel12345' }, '')).status, 423);
+  await connection.collection('users').updateOne({ _id: stored._id }, { $set: { failedLoginCount: 4, lockedUntil: null } });
+  const racingFailures = await Promise.all(Array.from({ length: 2 }, () => post('login', { email: 'lock@example.com', password: 'incorrect123' }, '')));
+  assert.deepEqual(racingFailures.map(response => response.status), [423, 423]);
 });
 test('ACC-06 idle expiry and logout prevent refresh/session revival', async () => {
   await post('register', { name: 'Idle test', email: 'idle@example.com', password: 'travel12345', consent: true }, '');
@@ -72,4 +75,41 @@ test('ACC-18 admin seed is idempotent and actor-based scope enforcement rejects 
   assert.throws(() => assertAirlineScope(actor, new Types.ObjectId().toString()), /assigned airline/);
   assert.throws(() => assertHotelScope(actor, actor.moderatorAssignment.providerId), /assigned hotel/);
   assert.throws(() => assertAirlineScope({ ...actor, mustChangePassword: true }, actor.moderatorAssignment.providerId), /assigned airline/);
+});
+test('ACC-04 verifies credentials before disclosing suspended account status', async () => {
+  const { hashPassword } = await import('../dist/modules/accounts/passwords.js');
+  const now = new Date();
+  await connection.collection('users').insertOne({ name: 'Suspended', email: 'suspended@example.com', emailNormalized: 'suspended@example.com', passwordHash: await hashPassword('travel12345'), phone: null, preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Suspended', moderatorAssignment: null, registrationConsent: { acceptedAt: now, termsVersion: 'test', privacyVersion: 'test' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 1, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  assert.equal((await post('login', { email: 'suspended@example.com', password: 'wrong12345' }, '')).status, 401);
+  assert.equal((await post('login', { email: 'suspended@example.com', password: 'travel12345' }, '')).status, 403);
+});
+test('ACC-12/16 account read contracts return safe attribution and serialize captured eligibility in one transaction', async () => {
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  const { runDatabaseTransaction } = await import('../dist/database/transaction.js');
+  const { Types } = await import('mongoose');
+  const service = app.get(AccountsService);
+  const actor = await service.register({ name: 'Source [literal]', email: 'contract-author@example.com', password: 'travel12345', consent: true });
+  const original = await connection.collection('users').findOne({ _id: new Types.ObjectId(actor.id) });
+  assert.equal(original.eligibilityEpoch, 0);
+  assert.ok(original.eligibilityChangedAt instanceof Date);
+  assert.deepEqual(await service.readBookingEligibility(actor.id), { accountId: actor.id, role: 'RegisteredUser', status: 'Active', eligibilityEpoch: 0, mustChangePassword: false });
+  assert.deepEqual(await service.findPublicAuthorIdsByName('[literal]'), [actor.id]);
+  assert.deepEqual(await service.readPublicAuthors([actor.id, actor.id]), [{ accountId: actor.id, displayName: 'Source [literal]', publicProfileVisible: true }]);
+  let completedScope;
+  await runDatabaseTransaction(connection, async scope => {
+    completedScope = scope;
+    const guarded = await service.guardBookingEligibility(actor.id, 0, scope);
+    assert.equal(guarded.eligibilityEpoch, 0);
+  });
+  const guarded = await connection.collection('users').findOne({ _id: original._id });
+  assert.equal(guarded.revision, original.revision + 1);
+  assert.deepEqual(guarded.updatedAt, original.updatedAt);
+  await assert.rejects(service.guardBookingEligibility(actor.id, 0, completedScope), /active transaction scope/);
+  const administrator = await service.seedAdministrator('contract-admin@example.com', 'AdminPassword123');
+  await assert.rejects(runDatabaseTransaction(connection, scope => service.guardBookingEligibility(administrator.id, 0, scope)), /eligible traveller/);
+  await connection.collection('users').updateOne({ _id: original._id }, { $set: { status: 'Deactivated', eligibilityEpoch: 1, eligibilityChangedAt: new Date() } });
+  assert.deepEqual(await service.readPublicAuthors([actor.id]), [{ accountId: actor.id, displayName: 'Deleted user', publicProfileVisible: false }]);
+  assert.deepEqual(await service.findPublicAuthorIdsByName('[literal]'), []);
+  await connection.collection('users').updateOne({ _id: original._id }, { $set: { status: 'Active', eligibilityEpoch: 2, eligibilityChangedAt: new Date() } });
+  await assert.rejects(runDatabaseTransaction(connection, scope => service.guardBookingEligibility(actor.id, 0, scope)), /accepted epoch/);
 });

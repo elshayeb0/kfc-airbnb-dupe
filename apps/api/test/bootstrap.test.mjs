@@ -16,6 +16,9 @@ test('standalone bootstrap exposes honest health and Swagger, while rejecting ho
     const spec = await (await fetch(`${base}/api/openapi.json`)).json();
     assert.ok(spec.paths['/api/health/live']);
     assert.equal((await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { Origin: 'https://hostile.example' } })).status, 403);
+    const unconfiguredWebhook = await fetch(`${base}/api/payments/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(unconfiguredWebhook.status, 503);
+    assert.equal((await unconfiguredWebhook.json()).code, 'STRIPE_WEBHOOK_UNAVAILABLE');
     const missing = await fetch(`${base}/api/missing`);
     assert.equal(missing.status, 404);
     const error = await missing.json();

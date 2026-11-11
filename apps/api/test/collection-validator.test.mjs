@@ -20,7 +20,7 @@ test('MongoDB rejects raw updates that bypass critical Mongoose validation', asy
     }
     const cabin = { cabinClass: 'Economy', capacity: 10, heldSeats: 2, bookedSeats: 3, fareUsdMinor: 1000, freeBagCount: 1, maxBagWeightKg: 20, priceVersion: 0 };
     const flights = connection.collection('flights');
-    const flight = { _id: id(), airlineId: id(), flightNumber: 'F1', departureAirportCode: 'CAI', arrivalAirportCode: 'DXB', departureAt: new Date('2030-01-01T10:00Z'), arrivalAt: new Date('2030-01-01T14:00Z'), departureLocalDate: '2030-01-01', status: 'Scheduled', cabins: [cabin], revision: 0 };
+    const flight = { eligibilityEpoch: 0, eligibilityChangedAt: new Date('2029-01-01T00:00:00Z'), _id: id(), airlineId: id(), flightNumber: 'F1', departureAirportCode: 'CAI', arrivalAirportCode: 'DXB', departureAt: new Date('2030-01-01T10:00Z'), arrivalAt: new Date('2030-01-01T14:00Z'), departureLocalDate: '2030-01-01', status: 'Scheduled', cabins: [cabin], revision: 0 };
     await flights.insertOne(flight);
     for (const update of [
       { $inc: { 'cabins.0.heldSeats': 10 } },
@@ -31,13 +31,14 @@ test('MongoDB rejects raw updates that bypass critical Mongoose validation', asy
       { $set: { arrivalAirportCode: 'CAI' } },
       { $set: { arrivalAt: flight.departureAt } },
     ]) await assert.rejects(flights.updateOne({ _id: flight._id }, update), invalidDocument);
+    await assert.rejects(connection.collection('reports').insertOne({ reporterId: id(), targetKind: 'Post', targetId: id(), reason: 'Spam', status: 'Resolved', resolution: null, resolvedBy: null, resolvedAt: null }), invalidDocument);
     const notifications = connection.collection('notifications');
     const notification = { recipientId: id(), sourceEventId: 'booking:confirmed:1', kind: 'BookingConfirmation', subjectKind: 'FlightBooking', subjectId: id(), messageData: { kind: 'BookingConfirmation', bookingReference: 'FLT-1' }, readAt: null };
     await notifications.insertOne(notification);
     await assert.rejects(notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'missing-payload', messageData: { kind: 'BookingConfirmation' } }), invalidDocument);
-    await assert.rejects(notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'mismatched-kind', messageData: { kind: 'Refund', bookingReference: 'FLT-1', refundedUsdMinor: 10 } }), invalidDocument);
-    await assert.rejects(notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'negative-refund', kind: 'Refund', messageData: { kind: 'Refund', bookingReference: 'FLT-1', refundedUsdMinor: -1 } }), invalidDocument);
-    await notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'valid-refund', kind: 'Refund', messageData: { kind: 'Refund', bookingReference: 'FLT-1', refundedUsdMinor: 10 } });
+    await assert.rejects(notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'mismatched-kind', messageData: { kind: 'Refund', bookingReference: 'FLT-1', amountUsdMinor: 10 } }), invalidDocument);
+    await assert.rejects(notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'negative-refund', kind: 'Refund', messageData: { kind: 'Refund', bookingKind: 'Flight', bookingId: notification.subjectId, bookingReference: 'FLT-1', refundId: id(), amountUsdMinor: -1, status: 'Refunded', reason: 'ProviderCancellation', invalidationCause: null, providerStatusVerifiedAt: new Date() } }), invalidDocument);
+    await notifications.insertOne({ ...notification, _id: id(), sourceEventId: 'valid-refund', kind: 'Refund', messageData: { kind: 'Refund', bookingKind: 'Flight', bookingId: notification.subjectId, bookingReference: 'FLT-1', refundId: id(), amountUsdMinor: 10, status: 'Refunded', reason: 'ProviderCancellation', invalidationCause: null, providerStatusVerifiedAt: new Date() } });
     const itineraries = connection.collection('itineraries');
     const itinerary = { _id: id(), ownerId: id(), title: 'Trip', countryCodes: ['EG'], startDate: '2030-01-01', days: [], visibility: 'Private', moderationState: 'Visible', cloneAttribution: null, revision: 0 };
     await itineraries.insertOne(itinerary);

@@ -22,7 +22,7 @@ const daySchema = new Schema({
     _id: objectId, cityId: text, notes: { type: String }
 }, { _id: false, strict: 'throw' });
 const attributionSchema = new Schema({
-    originalItineraryId: objectId, originalAuthorId: objectId, authorName: text
+    originalItineraryId: objectId, originalAuthorId: objectId, sourceItineraryId: objectId, authorName: text
 }, { _id: false, strict: 'throw' });
 const itinerarySchema = new Schema({
     ownerId: objectId, title: { ...text, maxlength: 100 }, countryCodes: {
@@ -33,7 +33,7 @@ const itinerarySchema = new Schema({
             _id: Types.ObjectId;
         }[]): boolean => days.length <= maximumItineraryDays && new Set(days.map(day => day._id.toString())).size === days.length
     },
-    visibility: { ...text, enum: ['Private', 'Public'] }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }, cloneAttribution: { type: attributionSchema, default: undefined }, revision: integer
+    visibility: { ...text, enum: ['Private', 'Public'] }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }, cloneAttribution: { type: attributionSchema, default: null, immutable: true }, revision: integer
 }, {
     collection: 'itineraries', timestamps: true, strict: 'throw'
 });
@@ -42,10 +42,10 @@ itinerarySchema.index({
 });
 const costSchema = new Schema({ amount, currency }, { _id: false, strict: 'throw' });
 const activitySchema = new Schema({
-    itineraryId: objectId, dayId: objectId, name: text, description: { type: String }, time: {
+    itineraryId: objectId, dayId: objectId, name: text, description: text, time: {
         type: String, match: /^([01]\d|2[0-3]):[0-5]\d$/, default: undefined
     }, cost: { type: costSchema, default: undefined }, imageAssetIds: {
-        type: [Schema.Types.ObjectId], required: true, default: undefined, validate: (values: Types.ObjectId[]): boolean => values.length <= 5
+        type: [Schema.Types.ObjectId], required: true, default: undefined, validate: (values: Types.ObjectId[]): boolean => values.length <= 5 && new Set(values.map(value => value.toString())).size === values.length
     }, attractionId: { type: String, default: undefined }
 }, {
     collection: 'activities', timestamps: true, strict: 'throw'
@@ -85,7 +85,10 @@ export const itineraryDefinitions: ModelDefinition[] = [{ name: 'Itinerary', sch
 
 /** ITN-01/05: stable bounded day identities and explicit country choices also hold for raw writes. */
 export const itineraryCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
+    Activity: { $expr: { $and: [{ $lte: [{ $size: '$imageAssetIds' }, 5] }, { $eq: [{ $size: '$imageAssetIds' }, { $size: { $setUnion: ['$imageAssetIds', []] } }] }] } },
     Itinerary: { $expr: { $and: [
+        { $in: [{ $type: '$cloneAttribution' }, ['object', 'null']] },
+        { $allElementsTrue: { $map: { input: '$countryCodes', as: 'country', in: { $gt: [{ $strLenCP: { $trim: { input: '$$country' } } }, 0] } } } },
         { $lte: [{ $size: '$days' }, maximumItineraryDays] },
         { $eq: [{ $size: '$days' }, { $size: { $setUnion: ['$days._id', []] } }] },
         { $gt: [{ $size: '$countryCodes' }, 0] },

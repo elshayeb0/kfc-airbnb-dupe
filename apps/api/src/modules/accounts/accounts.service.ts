@@ -5,6 +5,8 @@ import { plainToInstance } from 'class-transformer';
 import { isEmail, validateSync } from 'class-validator';
 import { randomBytes } from 'node:crypto';
 import { Connection, Model, Types } from 'mongoose';
+import { TransactionScope, transactionSession } from '../../database/transaction';
+import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
 import { RegisterDto } from './accounts.dto';
@@ -12,6 +14,11 @@ import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
 import { SessionRecord } from './persistence/session.schema';
+type AccountEligibilityRecord = Pick<UserRecord, '_id' | 'role' | 'status' | 'eligibilityEpoch' | 'mustChangePassword'>;
+type PublicAuthorRecord = Pick<UserRecord, '_id' | 'name' | 'status'>;
+function eligibilityOf(user: AccountEligibilityRecord): AccountEligibility {
+  return { accountId: user._id.toHexString(), role: user.role, status: user.status, eligibilityEpoch: user.eligibilityEpoch, mustChangePassword: user.mustChangePassword };
+}
 interface AccessClaims { sub: string; sid: string }
 export interface SessionResult { actor: Actor; credentials: IssuedCredentials }
 const IDLE_MS: number = 30 * 60 * 1000;
@@ -30,7 +37,7 @@ function refreshIdentity(token: string): Types.ObjectId {
   return new Types.ObjectId(id);
 }
 @Injectable()
-export class AccountsService {
+export class AccountsService implements AccountReadOperations {
   constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService) {}
 
   /** ACC-01/GEN-13: owning registration operation ignores no privilege fields and never accepts roles. */
@@ -38,9 +45,10 @@ export class AccountsService {
     const candidate: RegisterDto = plainToInstance(RegisterDto, input);
     const errors = validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true });
     if (errors.length) throw new BadRequestException('Registration violates the required fields or password/consent rules');
-    const user = await this.users.create({ name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
+    const now: Date = new Date();
+    const user = await this.users.create({ eligibilityEpoch: 0, eligibilityChangedAt: now, name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
       preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null,
-      registrationConsent: { acceptedAt: new Date(), termsVersion: '2026-11-10', privacyVersion: '2026-11-10' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
+      registrationConsent: { acceptedAt: now, termsVersion: '2026-11-10', privacyVersion: '2026-11-10' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
     return actorOf(user);
   }
 
@@ -50,14 +58,21 @@ export class AccountsService {
     const now: Date = new Date();
     const found = await this.users.findOne({ emailNormalized: email.trim().toLowerCase() }).select('+passwordHash').exec();
     if (!found) { await hashPassword(password); throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password'); }
-    const user = requireActive(found);
-    if (user.lockedUntil && user.lockedUntil > now) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
+    const user = found;
+    if (user.status === 'Active' && user.lockedUntil && user.lockedUntil > now) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
     if (!await verifyPassword(password, user.passwordHash)) {
+      if (user.status !== 'Active') throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
       const count = { $add: [{ $cond: [{ $and: [{ $ne: ['$lockedUntil', null] }, { $lte: ['$lockedUntil', now] }] }, 0, '$failedLoginCount'] }, 1] };
       const updated = await this.users.findOneAndUpdate({ _id: user._id, status: 'Active', $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] }, [{ $set: { failedLoginCount: count, lockedUntil: { $cond: [{ $gte: [count, 5] }, new Date(now.getTime() + 15 * 60 * 1000), null] }, revision: { $add: ['$revision', 1] } } }], { returnDocument: 'after', updatePipeline: true }).exec();
-      if (!updated || updated.failedLoginCount >= 5) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
+      if (!updated) {
+        const current: Pick<UserRecord, 'status' | 'lockedUntil'> | null = await this.users.findById(user._id).select('status lockedUntil').lean<Pick<UserRecord, 'status' | 'lockedUntil'>>().exec();
+        if (current?.status === 'Active' && current.lockedUntil && current.lockedUntil > now) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
+        throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      }
+      if (updated.failedLoginCount >= 5) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
       throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
     }
+    requireActive(user);
     const sid = new Types.ObjectId();
     const refresh: string = `${sid.toHexString()}.${randomBytes(32).toString('base64url')}`;
     await this.connection.transaction(async (session): Promise<void> => {
@@ -120,8 +135,42 @@ export class AccountsService {
       if (existing.role !== 'Administrator') throw new ApiException(409, 'ACCOUNT_ROLE_CONFLICT', 'Admin seed email belongs to another account role');
       return actorOf(existing);
     }
-    const user = await this.users.create({ name: 'Administrator', email: email.trim(), emailNormalized, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role: 'Administrator', status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
+    const user = await this.users.create({ eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name: 'Administrator', email: email.trim(), emailNormalized, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role: 'Administrator', status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
     return actorOf(user);
+  }
+
+  /** ACC-12/15/16: private credential fields never leave the owning account boundary. */
+  async readBookingEligibility(accountId: string): Promise<AccountEligibility> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Account identity must be a valid application ID');
+    const user: AccountEligibilityRecord | null = await this.users.findById(accountId).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
+    if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'Booking account does not exist');
+    return eligibilityOf(user);
+  }
+
+  /** ACC-12/15/16: confirmation and lifecycle writers serialize through this account revision in the same transaction. */
+  async guardBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility> {
+    if (!Types.ObjectId.isValid(accountId) || !Number.isSafeInteger(acceptedEpoch) || acceptedEpoch < 0) throw new BadRequestException('Booking eligibility requires a valid account ID and non-negative integer epoch');
+    const user: AccountEligibilityRecord | null = await this.users.findOneAndUpdate({ _id: accountId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, eligibilityEpoch: acceptedEpoch }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
+    if (!user) throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'Booking account is no longer an eligible traveller at the accepted epoch');
+    return eligibilityOf(user);
+  }
+
+  /** ACC-12/16, BLG-07: safe batch attribution includes Deleted user labels while withholding private account data. */
+  async readPublicAuthors(accountIds: readonly string[]): Promise<readonly PublicAuthorSummary[]> {
+    if (!accountIds.every((accountId: string): boolean => Types.ObjectId.isValid(accountId))) throw new BadRequestException('Author identities must be valid application IDs');
+    const uniqueIds: readonly string[] = [...new Set(accountIds.map((accountId: string): string => new Types.ObjectId(accountId).toHexString()))];
+    const users: PublicAuthorRecord[] = await this.users.find({ _id: { $in: uniqueIds } }).select('_id name status').lean<PublicAuthorRecord[]>().exec();
+    if (users.length !== uniqueIds.length) throw new ApiException(404, 'AUTHOR_NOT_FOUND', 'One or more requested authors do not exist');
+    return users.map((user: PublicAuthorRecord): PublicAuthorSummary => publicAuthorSummary(user._id.toHexString(), user.name, user.status));
+  }
+
+  /** BLG-07, ACC-12: resolve literal case-insensitive author-name matches before content pagination. */
+  async findPublicAuthorIdsByName(searchText: string): Promise<readonly string[]> {
+    const normalized: string = searchText.trim();
+    if (normalized.length === 0) throw new BadRequestException('Author search text must not be empty');
+    const literalPattern: string = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const users: Pick<UserRecord, '_id'>[] = await this.users.find({ status: { $ne: 'Deactivated' }, name: { $regex: literalPattern, $options: 'i' } }).select('_id').lean<Pick<UserRecord, '_id'>[]>().exec();
+    return users.map((user: Pick<UserRecord, '_id'>): string => user._id.toHexString());
   }
   private signAccess(userId: Types.ObjectId, sessionId: Types.ObjectId): Promise<string> {
     return this.jwt.signAsync({ sub: userId.toHexString(), sid: sessionId.toHexString() });

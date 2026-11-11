@@ -1,3 +1,3 @@
 @AGENTS.md
 
-Read the assigned issue and relevant docs/domains reference. Scope/open gates live in docs/DECISIONS.md, boundaries/ownership in docs/ARCHITECTURE.md and CRAFT/contribution rules in docs/CONTRIBUTING.md. AGENTS.md is the shared instruction source; the archive is optional historical context.
+Read the assigned issue, docs/DEVELOPER_GUIDE.md for setup/workflow, the relevant docs/BACKEND.md domain section and source requirement IDs. AGENTS.md is the shared instruction source. Historical documents are optional and preserved in docs/archive/superseded-docs.zip.

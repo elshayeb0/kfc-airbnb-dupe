@@ -26,11 +26,18 @@ export interface ReferencePage {
   total: number;
 }
 
+export interface ApiFieldError {
+  field: string;
+  code: string;
+  message: string;
+}
+
 interface ApiErrorBody {
   code: string;
   message: string;
   requestId: string;
   details?: string[];
+  fieldErrors?: ApiFieldError[];
 }
 
 export class ApiError extends Error {
@@ -38,6 +45,7 @@ export class ApiError extends Error {
   readonly code: string;
   readonly requestId: string;
   readonly details: string[];
+  readonly fieldErrors: readonly ApiFieldError[];
 
   constructor(status: number, body: ApiErrorBody) {
     super(body.message);
@@ -46,6 +54,7 @@ export class ApiError extends Error {
     this.code = body.code;
     this.requestId = body.requestId;
     this.details = body.details ?? [];
+    this.fieldErrors = body.fieldErrors ?? [];
   }
 }
 

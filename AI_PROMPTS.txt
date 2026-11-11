@@ -6,7 +6,7 @@ Related requirements: Project-wide planning, ACC, FLT, HTL, PAY, ITN, BLG, GEN
 Entry type: Chronological summary of material planning assistance
 
 Prompt summary:
-Inspect Project Description.pdf, Mock Data.xlsx, the reviewed requirements
+Inspect docs/course-material/sources/Project Description.pdf, docs/course-material/sources/Mock Data.xlsx, the reviewed requirements
 workbook, and six course labs. Help plan a complete semester travel platform,
 backend first, with understandable architecture, ownership, GitHub workflow,
 CRAFT briefs, AI transparency, schema design, concurrency, and verification.
@@ -24,7 +24,7 @@ Material assistance and review:
 - Proposed late-payment recovery after an expired hold released inventory.
   Ziad accepted one full refund with no revival of the expired booking.
 - Proposed ownership allocations; Ziad revised them. The final mapping is
-  recorded once in docs/PROJECT_PLAN.md and is the current authority.
+  recorded once in docs/ARCHITECTURE.md and is the current authority.
 - Kept automatic booking/budget linking outside mandatory backend delivery.
   DMs, follows and personalized recommendations became a separate future
   Ziad-owned extension; the mandatory blog can have a public feed in M2.
@@ -213,7 +213,7 @@ Student: Ziad
 Tool: OpenAI Codex desktop; GPT-6.1 Sol, medium reasoning
 Related task: Project status meanings and initial issue placement
 Prompt summary: Finalize status meanings and add the two setup issues; Ziad then chose to manage Project UI setup himself.
-Output and review: Documented six status meanings, manual item placement, three view configurations, actual 18-label vocabulary and issue metadata rules in docs/REPOSITORY_LAUNCH.md. Linked real issues #1/#2 and corrected stale repository/ruleset state in docs/PROJECT_PLAN.md. Owner direct-update authority remains active. Project view settings and issue placement are instructions for Ziad, not claims of completed remote changes.
+Output and review: Documented six status meanings, manual item placement, three view configurations, actual 18-label vocabulary and issue metadata rules in docs/archive/compatibility/REPOSITORY_LAUNCH.md. Linked real issues #1/#2 and corrected stale repository/ruleset state in docs/archive/compatibility/PROJECT_PLAN.md. Owner direct-update authority remains active. Project view settings and issue placement are instructions for Ziad, not claims of completed remote changes.
 Verification: GitHub REST reads confirmed the 18 label names and both issues' owner, labels and Backend milestone. Project CLI access lacks read:project scope and browser access was not approved; no Project changes were made. Planning/link checks, repository hygiene and diff whitespace checks passed. No application behavior was tested.
 ================================================
 
@@ -289,3 +289,56 @@ Output: Added four canonical guides (existing SETUP plus ARCHITECTURE, DECISIONS
 Review: Independent read-only review confirmed proposal tables/register/bootstrap/source preservation and identified a lost proposed cloneAttribution immutability constraint; restored it explicitly as unimplemented contract work. Corrected a stale relative reference and completed the Itinerary/Shared operation-boundary sections. No unrelated generated Next declaration change was included.
 Verification: Documentation source/hash/identifier/local-file checks passed; local Markdown fragment inspection found no broken anchors, and requirement snapshot bytes remained unchanged. Repository hygiene/whitespace checks are performed before publication. No local application tests, lint, builds, database setup or external service calls ran for this documentation task. Prior application verification remains user-supplied and CI-backed, not evidence of newly implemented business behavior.
 ================================================
+
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; delegated documentation/contracts implementation
+Related task: Approved final foundation, contracts and backend sprint handoff
+Prompt summary: Implement the fully approved foundation handoff, preserve existing work/data/credentials, resolve all approved project conventions, keep C-03 course uncertainty explicit, cover every mandatory/bonus/PDF operation, and exclude all lab-derived project requirements. No commits, pushes or GitHub changes requested.
+Output and review: Reconciled current architecture, decisions, seven domain references, shared-Atlas setup, root agent stage and contributor guidance. Recorded personal runtime privileges and owner-only safe migration/init. Authored a closed field-level JSON contract catalog for all 119 PDF pairs plus 27 supporting operations; 116 requirement/deployment coverage records with owner, backend/frontend status, observable acceptance, source/test references and task IDs; 29 bounded CRAFT vertical-slice briefs with cycle-free blockers and all bonuses explicitly deferred. Corrected sparse worksheet facts ACC-18 (admin seed only) and FLT-30 (departure status), preserved the approved any-existing-booking rule for airport immutability and schedule compatibility, and kept business operations planned rather than equating schemas/interfaces with endpoints. Replaced stale payment-metadata absence claims with the user-approved non-card operational interpretation while preserving the unresolved authoritative course interpretation. Original source snapshot descriptions/hashes remain unchanged.
+Verification: node tools/check-project-plan.mjs and node tools/check-foundation-contracts.mjs passed exact 104 mandatory + 11 workbook bonus + one deployment coverage, 119 PDF + 27 supporting pairs, 337 named closed field shapes, local file references/status consistency and 29 task blocking-DAG checks. git --no-pager diff --check passed. These are documentation/contract checks, not application behavior tests. Root integration owns current application checks and any new live36-collection Atlas migration evidence. Prior read-only Atlas evidence covered29 collections only; Stripe/FX/production remain outside this entry's evidence.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; coordinated foundation implementation and independent static review
+Related task: Finish approved foundation code and backend sprint handoff
+Prompt summary: Resume preserved work, inspect remaining changes and finish the approved foundation. Ziad will manage Atlas database users manually; focus implementation on code.
+Output and review: Registered 36 private collections, adding payment attempts/receipts/refunds/recovery, durable integration tasks and bounded immutable media-file storage. Reconciled eligibility epochs, sticky hold invalidation, fixed deadlines, per-leg inventory evidence, provider configuration state, review tombstones, clone provenance and raw-write constraints. Added transaction scopes, safe account/reference capabilities, non-destructive migration/preflight/init commands, signed raw-body webhook preparation and additive HTTP/inline field errors. The real Stripe settlement controller/workers and full domain workflows remain sprint tasks. Independent static review found no important actionable issue; final reconciliation restored the approved any-existing-booking schedule rule, decimal image limit and PDF section 7.3 deployment reference. Preserved pre-existing setup diagnostics and generated Next declaration edits. No commits, pushes, GitHub mutations, credential changes or shared database writes.
+Verification: npm run check passed environment/source/contracts/hygiene/boundaries, both application type checks/lint/production builds and all 28 API scenarios on real isolated MongoDB 8.0.38. Three migration scenarios exercise the actual deployed legacy user validator, credential-preserving repeatable adoption and blocked incompatible/manual-repair cases without mutation. npm run test:browser passed real Chromium starter flows, duplicate-email field display/input retention, session races, secure cookies, origin/storage protections and mobile overflow. A clean source export passed npm ci --offline --no-audit --no-fund, environment generation and configuration checks in database-disabled mode; its repository checks covered all 157 candidate source files. Live read-only db:preflight scanned 41 records, planned one compatible update, reported zero issues and performed zero mutations. Live expanded 36-collection migration/readiness, real Stripe/FX outcomes and complete business feature acceptance remain unverified. C-03 course interpretation uncertainty remains explicit.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Connect and simplify project documentation
+Prompt summary: Review the disconnected docs folder and make it easier to understand while preserving content.
+Output and review: Added a docs home with task-based reading paths, authority rules and a folder map; added a domain index; linked current guides back to their indexes. Consolidated seven identical domain footers into one shared reading guide, removed the repeated folder map from the detailed file reference and centralized verification status in SETUP. Corrected the file guide's omitted CI entry, audit/itinerary contract descriptions and legacy-pointer labels. The current compatibility archive index is now link-checked; exact historical copies retain their link exemption and bytes. Fixed its missing index target. Application source, course sources and local credentials were not changed for this task.
+Verification: node tools/check-project-plan.mjs passed source hashes/traceability and 261 local file links across 38 Markdown documents; git diff --check passed. These are documentation checks; no application tests or provider calls were run.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Consolidate documentation and delete redundant Markdown
+Prompt summary: Ziad explicitly requested fewer documents, merging setup into root README, combining architecture/decisions/contribution/handoff content where coherent, and avoiding excessive separation or navigation-only fixes.
+Output and review: Root README now contains setup/Atlas commands, workflow/CRAFT, verification evidence, sprint handoff and source/contract lookup instructions. docs/BACKEND.md combines architecture, ownership, persistence conventions, decisions and all seven business domains. The requested detailed repository map remains separate. Removed 45 former standalone Markdown files and added one backend guide, reducing shared docs Markdown from 46 to two. Exact removed Markdown and the prior README are preserved in one optional docs/archive/superseded-docs.zip. Updated authored JSON references, task contexts, AGENTS/Claude/Copilot instructions and GitHub templates. Removed obsolete link-check exemptions. Original course sources, lab slides, requirements text, private notes and application behavior are preserved. No commits/pushes or GitHub state mutations.
+Verification: Source/traceability/local-link and hygiene checks passed; git diff --check passed. Migration inspection confirmed every approved domain rule bullet, C-01 through C-06 decision row and sprint owner table remains in the combined guides. All current Markdown section links resolve. Archive integrity and exact contents of 46 preserved documents were verified. Application tests were not run for this documentation change.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Keep root README concise and move detailed onboarding to a developer guide
+Prompt summary: Keep README as the project base/overview and move its necessary detailed information into a better-named Markdown guide.
+Output and review: Root README is now a 36-line overview, quick start and three-document reading path. Moved detailed setup, Atlas, workflow/CRAFT, verification evidence and sprint handoff into docs/DEVELOPER_GUIDE.md. Architecture/business rules remain in docs/BACKEND.md; the file map remains optional. Updated section links, structured coverage/task references and agent/GitHub instructions. Verified the detailed handbook content remained intact apart from introductory/history wording.
+Verification: Source/coverage/local-link checks and diff whitespace validation passed. Application code, source material and credentials were unchanged; no application tests ran.
+
+================================================
+Date: 11 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Exclude local lab material from pending publication
+Prompt summary: Ensure labs are excluded from being pushed.
+Output and review: Added ignore rules for both current and legacy lab folders and a repository-hygiene prohibition. Removed six lab slide files from Git tracking while preserving local copies. Updated the developer/file guides to describe them as local-only study material. Amended the one unpublished foundation commit to prevent the slides from entering its history. Authoritative project PDF/workbooks remain tracked.
+Verification: Check the amended commit and its parent contain no lab paths, local slide files remain present, Git ignore rules match them, and repository checks pass.

@@ -1,0 +1,154 @@
+{
+  "$jsonSchema": {
+    "required": [
+      "name",
+      "email",
+      "emailNormalized",
+      "passwordHash",
+      "preferredCurrency",
+      "role",
+      "status",
+      "mustChangePassword",
+      "failedLoginCount",
+      "revision",
+      "_id"
+    ],
+    "properties": {
+      "name": {
+        "bsonType": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "email": {
+        "bsonType": "string",
+        "minLength": 1,
+        "maxLength": 254
+      },
+      "emailNormalized": {
+        "bsonType": "string",
+        "minLength": 1
+      },
+      "passwordHash": {
+        "bsonType": "string",
+        "minLength": 1
+      },
+      "phone": {
+        "bsonType": [
+          "string",
+          "null"
+        ]
+      },
+      "preferredCurrency": {
+        "bsonType": "string",
+        "enum": [
+          "USD",
+          "EGP",
+          "AED",
+          "GBP",
+          "EUR",
+          "JPY",
+          "SAR"
+        ],
+        "minLength": 1
+      },
+      "role": {
+        "bsonType": "string",
+        "enum": [
+          "RegisteredUser",
+          "Administrator",
+          "AirlineModerator",
+          "HotelModerator"
+        ],
+        "minLength": 1
+      },
+      "status": {
+        "bsonType": "string",
+        "enum": [
+          "Active",
+          "Suspended",
+          "Deactivated"
+        ],
+        "minLength": 1
+      },
+      "moderatorAssignment": {
+        "required": [
+          "kind",
+          "providerId"
+        ],
+        "properties": {
+          "kind": {
+            "bsonType": "string",
+            "enum": [
+              "Airline",
+              "Hotel"
+            ],
+            "minLength": 1
+          },
+          "providerId": {
+            "bsonType": "objectId"
+          }
+        },
+        "bsonType": [
+          "object",
+          "null"
+        ]
+      },
+      "registrationConsent": {
+        "required": [
+          "acceptedAt",
+          "termsVersion",
+          "privacyVersion"
+        ],
+        "properties": {
+          "acceptedAt": {
+            "bsonType": "date"
+          },
+          "termsVersion": {
+            "bsonType": "string",
+            "minLength": 1
+          },
+          "privacyVersion": {
+            "bsonType": "string",
+            "minLength": 1
+          }
+        },
+        "bsonType": [
+          "object",
+          "null"
+        ]
+      },
+      "mustChangePassword": {
+        "bsonType": "bool"
+      },
+      "failedLoginCount": {
+        "bsonType": "number",
+        "minimum": 0
+      },
+      "lockedUntil": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      },
+      "revision": {
+        "bsonType": "number",
+        "minimum": 0
+      },
+      "_id": {
+        "bsonType": "objectId"
+      },
+      "createdAt": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      },
+      "updatedAt": {
+        "bsonType": [
+          "date",
+          "null"
+        ]
+      }
+    }
+  }
+}

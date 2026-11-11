@@ -1,3 +1,5 @@
+import { eligibilityFields } from '../../../database/eligibility';
+import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
 export const maximumCabinClasses: number = 4;
@@ -29,11 +31,13 @@ const cabinSchema = new Schema({
 }, { _id: false, strict: 'throw' });
 type Cabin = InferSchemaType<typeof cabinSchema>;
 const airlineSchema = new Schema({
-    name: text, code: { ...text, uppercase: true }, logoAssetId: { type: Schema.Types.ObjectId, default: undefined }, status: { ...text, enum: ['Active', 'Deactivated'] }, extraBaggagePolicy: { type: baggageSchema, required: true }, cancellationPolicy: { type: cancellationSchema, required: true }, revision: integer
+    ...eligibilityFields,
+    name: text, code: { ...text, uppercase: true }, logoAssetId: { type: Schema.Types.ObjectId, default: undefined }, status: { ...text, enum: ['Active', 'Deactivated'] }, extraBaggagePolicy: { type: baggageSchema, default: null }, cancellationPolicy: { type: cancellationSchema, default: null }, revision: integer
 }, {
     collection: 'airlines', timestamps: true, strict: 'throw'
 });
 const flightSchema = new Schema({
+    ...eligibilityFields,
     airlineId: { type: Schema.Types.ObjectId, required: true }, flightNumber: { ...text, uppercase: true }, departureAirportCode: text,
     arrivalAirportCode: { ...text, validate: function (this: {
             departureAirportCode: string;
@@ -80,7 +84,7 @@ const segmentBaggageSchema = new Schema({
     }, extraBagUnitPriceUsdMinor: positiveInteger, maxExtraBagCount: integer
 }, { _id: false, strict: 'throw' });
 const segmentSchema = new Schema({
-    flightId: objectId, airlineId: objectId, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] }, flightNumber: text, departureAirportCode: text, arrivalAirportCode: text, selectedDepartureAt: { type: Date, required: true }, selectedArrivalAt: {
+    flightId: objectId, airlineId: objectId, airlineEligibilityEpoch: integer, flightEligibilityEpoch: integer, flightRevision: integer, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] }, flightNumber: text, departureAirportCode: text, arrivalAirportCode: text, selectedDepartureAt: { type: Date, required: true }, selectedArrivalAt: {
         type: Date, required: true, validate: function (this: {
             selectedDepartureAt: Date;
         }, value: Date): boolean { return value > this.selectedDepartureAt; }
@@ -102,11 +106,22 @@ function hasConsistentSegmentAmounts(segment: SegmentSnapshot): boolean {
 const cancellationSnapshotSchema = new Schema({
     actorId: objectId, cause: text, refundUsdMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
+const inventoryClaimSchema = new Schema({
+    flightId: objectId, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] }, seatCount: positiveInteger,
+    disposition: { ...text, enum: ['Held', 'Booked', 'Released', 'Consumed'] }, releasedAt: { type: Date, default: null }, consumedAt: { type: Date, default: null },
+}, { _id: false, strict: 'throw' });
+const membershipSchema = new Schema({
+    flightId: objectId, heldFromRevision: integer, heldUntilRevision: { type: Number, min: 0, max: Number.MAX_SAFE_INTEGER, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value), default: null },
+    confirmedFromRevision: { type: Number, min: 0, max: Number.MAX_SAFE_INTEGER, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value), default: null }, confirmedUntilRevision: { type: Number, min: 0, max: Number.MAX_SAFE_INTEGER, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value), default: null },
+}, { _id: false, strict: 'throw' });
 const bookingSchema = new Schema({
+    ...bookingEvidenceFields,
+    flightMemberships: { type: [membershipSchema], required: true, default: undefined },
+    inventoryClaims: { type: [inventoryClaimSchema], required: true, default: undefined },
     ownerId: objectId, reference: {
         type: String, match: /^FLT-\S+$/, default: undefined
     }, status: { ...text, enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }, segments: {
-        type: [segmentSchema], required: true, default: undefined, immutable: true, validate: (segments: SegmentSnapshot[]): boolean => segments.length >= 1 && segments.length <= 2 && segments.every(hasConsistentSegmentAmounts)
+        type: [segmentSchema], required: true, default: undefined, immutable: true, validate: (segments: SegmentSnapshot[]): boolean => segments.length >= 1 && segments.length <= 2 && new Set(segments.map(segment => segment.flightId.toString())).size === segments.length && segments.every(hasConsistentSegmentAmounts)
     }, passengers: {
         type: [passengerSchema], required: true, default: undefined, immutable: true, validate: (passengers: {
             passengerId: Types.ObjectId;
@@ -120,6 +135,23 @@ const bookingSchema = new Schema({
     collection: 'flightBookings', timestamps: true, strict: 'throw'
 });
 bookingSchema.pre('validate', function (): void {
+    if (!hasValidHoldClock(this)) this.invalidate('holdExpiresAt', 'Hold timestamps must use UTC seconds and an exact 600-second duration.');
+    if (this.invalidation && (!this.inventoryReleasedAt || !['PendingPayment', 'Expired'].includes(this.status) || this.inventoryReleasedAt < this.invalidation.effectiveAt)) this.invalidate('invalidation', 'Invalidated holds require release evidence and remain PendingPayment until timeout.');
+    if (this.segments && this.inventoryClaims && this.flightMemberships) {
+        const segments = this.segments;
+        if (this.inventoryClaims.length !== segments.length || !segments.every(segment => this.inventoryClaims.filter(claim => claim.flightId.equals(segment.flightId) && claim.cabinClass === segment.cabinClass && claim.seatCount === segment.seatCount).length === 1)) this.invalidate('inventoryClaims', 'Each segment must retain exactly one matching inventory disposition.');
+        if (this.flightMemberships.length !== segments.length || !segments.every(segment => this.flightMemberships.filter(membership => membership.flightId.equals(segment.flightId)).length === 1)) this.invalidate('flightMemberships', 'Each segment requires exactly one source revision membership interval.');
+        if (!this.inventoryClaims.every(claim => claim.disposition === 'Released' ? claim.releasedAt instanceof Date && claim.consumedAt === null : claim.disposition === 'Consumed' ? claim.consumedAt instanceof Date && claim.releasedAt === null : claim.releasedAt === null && claim.consumedAt === null)) this.invalidate('inventoryClaims', 'Released and consumed claims require distinct evidence.');
+        if (!this.flightMemberships.every(membership => {
+            const heldUntil: number | null | undefined = membership.heldUntilRevision;
+            const confirmedFrom: number | null | undefined = membership.confirmedFromRevision;
+            const confirmedUntil: number | null | undefined = membership.confirmedUntilRevision;
+            if (heldUntil !== null && (typeof heldUntil !== 'number' || heldUntil <= membership.heldFromRevision)) return false;
+            if (confirmedFrom === null) return confirmedUntil === null;
+            return typeof confirmedFrom === 'number' && typeof heldUntil === 'number' && confirmedFrom >= heldUntil
+                && (confirmedUntil === null || typeof confirmedUntil === 'number' && confirmedUntil > confirmedFrom);
+        })) this.invalidate('flightMemberships', 'Membership intervals must be ordered half-open source revision ranges.');
+    }
     if (this.segments && this.passengers) {
         const passengerIds = new Set(this.passengers.map(passenger => passenger.passengerId.toString()));
         if (!this.segments.every(segment => segment.passengerCharges.length === passengerIds.size && segment.passengerCharges.every(charge => passengerIds.has(charge.passengerId.toString())))) {
@@ -146,6 +178,51 @@ export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: 
 
 /** FLT-03/04/05: database backstops for raw writes; transactions and live eligibility remain operations. */
 export const flightCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
+    FlightBooking: { $expr: { $and: [bookingClockExpression(),
+        { $gt: [{ $size: '$passengers' }, 0] },
+        { $eq: [{ $size: '$passengers' }, { $size: { $setUnion: ['$passengers.passengerId', []] } }] },
+        { $eq: ['$totalUsdMinor', { $sum: '$segments.totalUsdMinor' }] },
+        { $allElementsTrue: { $map: { input: '$segments', as: 'segment', in: { $and: [
+            { $eq: ['$$segment.seatCount', { $size: { $filter: { input: '$$segment.passengerCharges', as: 'charge', cond: '$$charge.occupiesSeat' } } }] },
+            { $eq: ['$$segment.totalUsdMinor', { $sum: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $add: ['$$charge.fareUsdMinor', '$$charge.extraBaggageUsdMinor'] } } } }] },
+            { $eq: [{ $size: '$$segment.passengerCharges' }, { $size: '$passengers' }] },
+            { $setEquals: ['$$segment.passengerCharges.passengerId', '$passengers.passengerId'] },
+            { $gt: ['$$segment.selectedArrivalAt', '$$segment.selectedDepartureAt'] },
+            { $allElementsTrue: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $and: [
+                { $eq: ['$$charge.occupiesSeat', { $ne: ['$$charge.category', 'Infant'] }] },
+                { $lte: [{ $size: '$$charge.extraBagWeightsKg' }, '$$segment.baggagePolicy.maxExtraBagCount'] },
+                { $allElementsTrue: { $map: { input: '$$charge.extraBagWeightsKg', as: 'weight', in: { $lte: ['$$weight', '$$segment.baggagePolicy.maxBagWeightKg'] } } } },
+            ] } } } },
+            { $anyElementTrue: { $map: { input: '$inventoryClaims', as: 'claim', in: { $and: [
+                { $eq: ['$$claim.flightId', '$$segment.flightId'] }, { $eq: ['$$claim.cabinClass', '$$segment.cabinClass'] }, { $eq: ['$$claim.seatCount', '$$segment.seatCount'] },
+            ] } } } },
+        ] } } } },
+        { $gte: [{ $size: '$segments' }, 1] }, { $lte: [{ $size: '$segments' }, 2] },
+        { $eq: [{ $size: '$segments' }, { $size: { $setUnion: ['$segments.flightId', []] } }] },
+        { $eq: [{ $size: '$inventoryClaims' }, { $size: '$segments' }] }, { $eq: [{ $size: '$flightMemberships' }, { $size: '$segments' }] },
+        { $eq: [{ $size: '$inventoryClaims' }, { $size: { $setUnion: ['$inventoryClaims.flightId', []] } }] },
+        { $eq: [{ $size: '$flightMemberships' }, { $size: { $setUnion: ['$flightMemberships.flightId', []] } }] },
+        { $setEquals: ['$segments.flightId', '$inventoryClaims.flightId'] }, { $setEquals: ['$segments.flightId', '$flightMemberships.flightId'] },
+        { $allElementsTrue: { $map: { input: '$flightMemberships', as: 'membership', in: { $and: [
+            { $or: [{ $eq: ['$$membership.heldUntilRevision', null] }, { $eq: [{ $mod: ['$$membership.heldUntilRevision', 1] }, 0] }] },
+            { $or: [{ $eq: ['$$membership.confirmedFromRevision', null] }, { $eq: [{ $mod: ['$$membership.confirmedFromRevision', 1] }, 0] }] },
+            { $or: [{ $eq: ['$$membership.confirmedUntilRevision', null] }, { $eq: [{ $mod: ['$$membership.confirmedUntilRevision', 1] }, 0] }] },
+            { $or: [{ $eq: ['$$membership.heldUntilRevision', null] }, { $gt: ['$$membership.heldUntilRevision', '$$membership.heldFromRevision'] }] },
+            { $cond: [{ $eq: ['$$membership.confirmedFromRevision', null] }, { $eq: ['$$membership.confirmedUntilRevision', null] }, { $and: [
+                { $ne: ['$$membership.heldUntilRevision', null] }, { $gte: ['$$membership.confirmedFromRevision', '$$membership.heldUntilRevision'] },
+                { $or: [{ $eq: ['$$membership.confirmedUntilRevision', null] }, { $gt: ['$$membership.confirmedUntilRevision', '$$membership.confirmedFromRevision'] }] },
+            ] }] },
+        ] } } } },
+        { $allElementsTrue: { $map: { input: '$inventoryClaims', as: 'claim', in: { $switch: { branches: [
+            { case: { $eq: ['$$claim.disposition', 'Released'] }, then: { $and: [{ $eq: [{ $type: '$$claim.releasedAt' }, 'date'] }, { $eq: [{ $type: '$$claim.consumedAt' }, 'null'] }] } },
+            { case: { $eq: ['$$claim.disposition', 'Consumed'] }, then: { $and: [{ $eq: [{ $type: '$$claim.consumedAt' }, 'date'] }, { $eq: [{ $type: '$$claim.releasedAt' }, 'null'] }] } },
+        ], default: { $and: [{ $eq: [{ $type: '$$claim.releasedAt' }, 'null'] }, { $eq: [{ $type: '$$claim.consumedAt' }, 'null'] }] } } } } } },
+    ] } },
+    Airline: { $expr: { $and: [
+        { $eq: [{ $type: '$extraBaggagePolicy' }, { $cond: [{ $eq: ['$extraBaggagePolicy', null] }, 'null', 'object'] }] },
+        { $eq: [{ $type: '$cancellationPolicy' }, { $cond: [{ $eq: ['$cancellationPolicy', null] }, 'null', 'object'] }] },
+        { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $eq: [{ $size: '$cancellationPolicy.tiers' }, { $size: { $setUnion: ['$cancellationPolicy.tiers.daysBeforeDeparture', []] } }] }] },
+    ] } },
     Flight: { $expr: { $and: [
         { $lte: [{ $size: '$cabins' }, maximumCabinClasses] },
         { $eq: [{ $size: '$cabins' }, { $size: { $setUnion: ['$cabins.cabinClass', []] } }] },

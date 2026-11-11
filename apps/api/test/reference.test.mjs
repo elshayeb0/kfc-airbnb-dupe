@@ -32,7 +32,7 @@ test('reference seed preserves source records, reruns safely and exposes stable 
     await seedReferenceData(connection, sourcePath);
     const source = JSON.parse(await readFile(sourcePath, 'utf8'));
     const names = ['Country', 'City', 'Airport', 'Attraction', 'SupportedCurrency'];
-    const service = new ReferenceService(...names.map((name) => connection.model(name)));
+    const service = new ReferenceService(...names.map((name) => connection.model(name)), connection);
     for (const [kind, rows, key] of [
       ['countries', source.countries, 'code'], ['cities', source.cities, 'city_id'],
       ['airports', source.airports, 'iata_code'], ['attractions', source.attractions, 'attraction_id'],
@@ -52,10 +52,24 @@ test('reference seed preserves source records, reruns safely and exposes stable 
         assert.equal('__v' in item, false);
       }
     }
+    assert.deepEqual(await service.airportFacts('CAI', null), { airportCode: 'CAI', name: source.airports.find(row => row.iata_code === 'CAI').name, cityId: 'cairo', countryCode: 'EG', timeZone: 'Africa/Cairo' });
+    assert.deepEqual(await service.hotelCityFacts('cairo', null), { cityId: 'cairo', name: 'Cairo', countryCode: 'EG', timeZone: 'Africa/Cairo' });
+    assert.equal((await service.countryFacts('EG', null)).currencyCode, 'EGP');
+    assert.equal((await service.supportedCurrencyFacts('JPY', null)).fractionDigits, 0);
+    for (const [method, identity] of [['airportFacts', 'ZZZ'], ['cityFacts', 'unknown'], ['countryFacts', 'XX'], ['supportedCurrencyFacts', 'XXX']]) await assert.rejects(service[method](identity, null), /Unknown/);
     const currencies = await service.list('currencies', 1);
     assert.equal(currencies.total, 7);
     assert.deepEqual(currencies.items.map((item) => item.id), ['AED', 'EGP', 'EUR', 'GBP', 'JPY', 'SAR', 'USD']);
     await connection.model('City').insertMany(Array.from({ length: 7 }, (_, index) => ({ _id: `extra-${index}`, name: `Extra ${index}`, countryCode: 'EG' })));
+    await assert.rejects(service.hotelCityFacts('extra-0', null), /no airport time zone/);
+    await connection.model('Airport').create({ _id: 'TST', name: 'Conflicting reference', cityId: 'cairo', countryCode: 'EG', timeZone: 'Etc/UTC' });
+    await assert.rejects(service.hotelCityFacts('cairo', null), /conflicting airport time zones/);
+    await connection.model('Airport').deleteOne({ _id: 'TST' });
+    const { runDatabaseTransaction } = await import('../dist/database/transaction.js');
+    await runDatabaseTransaction(connection, async scope => {
+      assert.equal((await service.cityFacts('cairo', scope)).countryCode, 'EG');
+      assert.equal((await service.hotelCityFacts('cairo', scope)).timeZone, 'Africa/Cairo');
+    });
     const first = await service.list('cities', 1);
     const second = await service.list('cities', 2);
     assert.equal(first.items.length, 10);

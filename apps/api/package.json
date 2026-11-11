@@ -11,6 +11,8 @@
     "start": "node dist/main.js",
     "test": "node --test --test-concurrency=1 test/*.test.mjs",
     "db:setup": "node dist/setup/indexes.js",
+    "db:preflight": "node dist/setup/preflight.js",
+    "db:migrate": "node dist/setup/migrate.js",
     "seed:reference": "node dist/setup/seed-reference.js",
     "seed:admin": "node dist/setup/seed-admin.js",
     "check:config": "node dist/check-config.js"

@@ -1,0 +1,1251 @@
+{
+  "schemaVersion": 1,
+  "backendDeadline": "2026-11-20",
+  "frontendDeadline": "2026-12-11",
+  "policy": "Mandatory first. Foundation already supplied; complete vertical behavior. Functional workbook dependency cycles are not blockers. Contracts enable parallel implementation; integration dependencies are integration obligations, not blocking edges.",
+  "tasks": [
+    {
+      "id": "ACC-CORE",
+      "owner": "Ziad",
+      "title": "Complete safe profile, password and moderator administration",
+      "requirementIds": [
+        "ACC-07a",
+        "ACC-08",
+        "ACC-09",
+        "ACC-13",
+        "ACC-14"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Actor/role/session and error field contracts"
+      ],
+      "integrationDependencies": [
+        "SHR-AUDIT"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Complete safe profile, password and moderator administration",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Current password/reset flows revoke all sessions and force fresh login; temporary credential cannot access normal routes.",
+          "Profiles validate supported currency; account filters/assignment and admin audit reject wrong role/provider."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Current password/reset flows revoke all sessions and force fresh login; temporary credential cannot access normal routes.",
+          "Profiles validate supported currency; account filters/assignment and admin audit reject wrong role/provider."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "FLT-CATALOG",
+      "owner": "Ahmed Dakroury",
+      "title": "Deliver airline configuration, flight inventory editing and public search",
+      "requirementIds": [
+        "FLT-01",
+        "FLT-02",
+        "FLT-03",
+        "FLT-04",
+        "FLT-05",
+        "FLT-08",
+        "FLT-09",
+        "FLT-11",
+        "FLT-12",
+        "FLT-15",
+        "FLT-17"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Flight/Cabin/FlightSearch, trusted eligibility epochs and transaction scope"
+      ],
+      "integrationDependencies": [
+        "SHR-NOTIFY",
+        "FLT-HOLD"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ahmed Dakroury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver airline configuration, flight inventory editing and public search",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Create unconfigured provider then configure policies/cabins; validate local/UTC/reference/duplicate/capacity rules.",
+          "Search actual reconciled availability and adult-fare filters; compatible edit notifies, edit invalidating any existing booking rejects, including cancelled/expired history."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Create unconfigured provider then configure policies/cabins; validate local/UTC/reference/duplicate/capacity rules.",
+          "Search actual reconciled availability and adult-fare filters; compatible edit notifies, edit invalidating any existing booking rejects, including cancelled/expired history."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "HTL-CATALOG",
+      "owner": "Youssef Koury",
+      "title": "Deliver hotel rooms, calendars, policies and available-stay search",
+      "requirementIds": [
+        "HTL-01",
+        "HTL-02",
+        "HTL-03",
+        "HTL-04",
+        "HTL-05",
+        "HTL-06",
+        "HTL-08",
+        "HTL-09",
+        "HTL-10",
+        "HTL-11",
+        "HTL-12",
+        "HTL-15"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Hotel/Room/HotelSearch and half-open local stay contracts"
+      ],
+      "integrationDependencies": [
+        "HTL-HOLD"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Youssef Koury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver hotel rooms, calendars, policies and available-stay search",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Configure hotel policy/timezone and physical rooms; calendar races cannot erase accepted holds or confirmed dates.",
+          "Search whole-stay room count/capacity and cheapest qualifying nightly price; Held/Unavailable honest calendar status."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Configure hotel policy/timezone and physical rooms; calendar races cannot erase accepted holds or confirmed dates.",
+          "Search whole-stay room count/capacity and cheapest qualifying nightly price; Held/Unavailable honest calendar status."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "FLT-HOLD",
+      "owner": "Ahmed Dakroury",
+      "title": "Implement passenger preview and atomic one-way/round-trip holds",
+      "requirementIds": [
+        "FLT-19",
+        "FLT-21",
+        "FLT-22"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "FLT-CATALOG"
+      ],
+      "contractPrerequisites": [
+        "FlightPreview/FlightHold, transactional account/provider guards"
+      ],
+      "integrationDependencies": [
+        "PAY-SETTLE"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ahmed Dakroury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement passenger preview and atomic one-way/round-trip holds",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Per-segment DOB/seat/fare and baggage calculations match preview; stale fingerprint409.",
+          "Two last-seat racers yield one winner; second-leg failure rolls back;10min expiry/same-key retry never extends hold."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Per-segment DOB/seat/fare and baggage calculations match preview; stale fingerprint409.",
+          "Two last-seat racers yield one winner; second-leg failure rolls back;10min expiry/same-key retry never extends hold."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "HTL-HOLD",
+      "owner": "Youssef Koury",
+      "title": "Implement multi-room preview and atomic whole-stay holds",
+      "requirementIds": [
+        "HTL-16",
+        "HTL-18"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "HTL-CATALOG"
+      ],
+      "contractPrerequisites": [
+        "HotelPreview/HotelHold and room guard ownership"
+      ],
+      "integrationDependencies": [
+        "PAY-SETTLE"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Youssef Koury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement multi-room preview and atomic whole-stay holds",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Exact room-night work planned; all selected rooms/occupancy accepted atomically without added business cap.",
+          "Concurrent overlapping room-night claims yield no partial reservation; expiry releases only owned claims once."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Exact room-night work planned; all selected rooms/occupancy accepted atomically without added business cap.",
+          "Concurrent overlapping room-night claims yield no partial reservation; expiry releases only owned claims once."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "PAY-INTENT",
+      "owner": "Ahmed Saadallah",
+      "title": "Implement accepted-policy Stripe test payment creation/retry",
+      "requirementIds": [
+        "PAY-01",
+        "PAY-02",
+        "PAY-04"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "BookingPolicies/PaymentSession and public owning booking facts; C-03 approved operational metadata interpretation"
+      ],
+      "integrationDependencies": [
+        "FLT-HOLD",
+        "HTL-HOLD",
+        "PAY-SETTLE"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ahmed Saadallah owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement accepted-policy Stripe test payment creation/retry",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Derive amount/owner/original deadline from typed booking facts; require stored snapshot acceptance.",
+          "Stripe Elements keeps card data out; same intent reconciliation and durable idempotency survive process interruption without duplicate charge."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Derive amount/owner/original deadline from typed booking facts; require stored snapshot acceptance.",
+          "Stripe Elements keeps card data out; same intent reconciliation and durable idempotency survive process interruption without duplicate charge."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/payments; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "PAY-SETTLE",
+      "owner": "Ahmed Saadallah",
+      "title": "Integrate signed webhook confirmation, expiry cancellation and refund recovery",
+      "requirementIds": [
+        "PAY-01",
+        "PAY-03",
+        "GEN-11"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "PAY-INTENT",
+        "FLT-HOLD",
+        "HTL-HOLD"
+      ],
+      "contractPrerequisites": [
+        "Payment/refund/receipt/action fields and flight/hotel public transition contracts"
+      ],
+      "integrationDependencies": [
+        "SHR-NOTIFY"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ahmed Saadallah owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Integrate signed webhook confirmation, expiry cancellation and refund recovery",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Only verified event time strictly before original deadline plus eligible still-owned claims confirms; duplicates/reorder/crash replay cause one effect.",
+          "Invalidated/released/expired payment compensates fully once; verified refund final outcome notifies; Pending remains visible and retries bounded."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Only verified event time strictly before original deadline plus eligible still-owned claims confirms; duplicates/reorder/crash replay cause one effect.",
+          "Invalidated/released/expired payment compensates fully once; verified refund final outcome notifies; Pending remains visible and retries bounded."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/payments; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "FLT-SERVICE",
+      "owner": "Ahmed Dakroury",
+      "title": "Deliver booking reads, e-ticket, traveler/provider cancellation and passenger export",
+      "requirementIds": [
+        "FLT-06",
+        "FLT-23",
+        "FLT-25",
+        "FLT-26",
+        "FLT-29",
+        "FLT-30"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "FLT-HOLD"
+      ],
+      "contractPrerequisites": [
+        "CancellationQuote; durable integration tasks and per-leg disposition"
+      ],
+      "integrationDependencies": [
+        "PAY-SETTLE",
+        "SHR-NOTIFY"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ahmed Dakroury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver booking reads, e-ticket, traveler/provider cancellation and passenger export",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Owner/provider/admin scoped reads and PDF/CSV; grouped lists separate pending/expired.",
+          "Whole cancellation guards expiry/refund once; provider return-leg cancellation fully refunds whole booking after outbound flown and preserves flown history."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Owner/provider/admin scoped reads and PDF/CSV; grouped lists separate pending/expired.",
+          "Whole cancellation guards expiry/refund once; provider return-leg cancellation fully refunds whole booking after outbound flown and preserves flown history."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "HTL-SERVICE",
+      "owner": "Youssef Koury",
+      "title": "Deliver reservation reads, cancellation, checkout completion and lifetime review identity",
+      "requirementIds": [
+        "HTL-17",
+        "HTL-20",
+        "HTL-21",
+        "HTL-22",
+        "HTL-23",
+        "HTL-24"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "HTL-HOLD"
+      ],
+      "contractPrerequisites": [
+        "CancellationQuote/Review, provider-scoped read and accepted-time contracts"
+      ],
+      "integrationDependencies": [
+        "PAY-SETTLE",
+        "SHR-NOTIFY"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Youssef Koury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver reservation reads, cancellation, checkout completion and lifetime review identity",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Hotel-local cancellation/completion boundaries and accepted room entitlement are preserved; whole reservation release/refund once.",
+          "Completed owner review1..5 once per lifetime booking; edit/delete visible aggregate, reject recreation after deletion."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Hotel-local cancellation/completion boundaries and accepted room entitlement are preserved; whole reservation release/refund once.",
+          "Completed owner review1..5 once per lifetime booking; edit/delete visible aggregate, reject recreation after deletion."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "ACC-LIFECYCLE",
+      "owner": "Ziad",
+      "title": "Integrate suspension/deactivation, protected reads and administration booking view",
+      "requirementIds": [
+        "ACC-11",
+        "ACC-12",
+        "ACC-15",
+        "ACC-16",
+        "ACC-17"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "ACC-CORE",
+        "FLT-HOLD",
+        "HTL-HOLD"
+      ],
+      "contractPrerequisites": [
+        "Eligibility epochs/invalidation contract; approved C-02/C-04"
+      ],
+      "integrationDependencies": [
+        "FLT-SERVICE",
+        "HTL-SERVICE",
+        "SHR-AUDIT",
+        "SHR-NOTIFY"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Integrate suspension/deactivation, protected reads and administration booking view",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Confirmed upcoming/ongoing blocks self-deactivation; pending invalidation races with confirmation are guarded.",
+          "Moderator/provider statuses separate, confirmed bookings preserved; user suspension retains content; inclusive travel-start admin filters and private-itinerary restrictions."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Confirmed upcoming/ongoing blocks self-deactivation; pending invalidation races with confirmation are guarded.",
+          "Moderator/provider statuses separate, confirmed bookings preserved; user suspension retains content; inclusive travel-start admin filters and private-itinerary restrictions."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "SHR-MEDIA",
+      "owner": "Yaseen Zaki",
+      "title": "Implement bounded immutable database media and authorized target associations",
+      "requirementIds": [
+        "GEN-08",
+        "ITN-12",
+        "BLG-10"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Media/ImageUpload and target-owner read/attach capability"
+      ],
+      "integrationDependencies": [
+        "ITN-PUBLIC",
+        "BLG-CONTENT"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Yaseen Zaki owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement bounded immutable database media and authorized target associations",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Actual JPEG/PNG bytes<=5,000,000 bytes and concurrent target slot limit; no shared laptop filesystem.",
+          "Authorized URL checks current target; cross-target attach rejects and independent clone remains after source detach."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Actual JPEG/PNG bytes<=5,000,000 bytes and concurrent target slot limit; no shared laptop filesystem.",
+          "Authorized URL checks current target; cross-target attach rejects and independent clone remains after source detach."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/shared; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "SHR-NOTIFY",
+      "owner": "Yaseen Zaki",
+      "title": "Implement durable required notifications, recipient paging and read status",
+      "requirementIds": [
+        "GEN-01"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Notification discriminators and IntegrationTask bounded cursor/lease contracts"
+      ],
+      "integrationDependencies": [
+        "PAY-SETTLE",
+        "FLT-SERVICE",
+        "HTL-SERVICE",
+        "ACC-LIFECYCLE"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Yaseen Zaki owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement durable required notifications, recipient paging and read status",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Recipient-only list/unread/read page10; same source event dedups and distinct verified refund correction retained.",
+          "Source commit durable task/notification, safe multi-process lease/recovery and no completed work before effects durable."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Recipient-only list/unread/read page10; same source event dedups and distinct verified refund correction retained.",
+          "Source commit durable task/notification, safe multi-process lease/recovery and no completed work before effects durable."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/shared; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "SHR-AUDIT",
+      "owner": "Yaseen Zaki",
+      "title": "Implement append-only admin audit persistence and scoped reads",
+      "requirementIds": [
+        "GEN-07"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Audit and admin public owning operation contracts"
+      ],
+      "integrationDependencies": [
+        "ACC-CORE",
+        "BLG-MODERATE"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Yaseen Zaki owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement append-only admin audit persistence and scoped reads",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Admin source mutation and audit are atomic/durably recoverable; safe actor/target/correlation context.",
+          "Admin-only page10 filtered audit; content removal does not erase evidence."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Admin source mutation and audit are atomic/durably recoverable; safe actor/target/correlation context.",
+          "Admin-only page10 filtered audit; content removal does not erase evidence."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/shared; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "ITN-EDITOR",
+      "owner": "Renad Osama",
+      "title": "Deliver private itinerary/day/activity/expense editing",
+      "requirementIds": [
+        "ITN-01",
+        "ITN-03",
+        "ITN-05",
+        "ITN-07",
+        "ITN-08",
+        "ITN-09",
+        "ITN-10",
+        "ITN-14",
+        "ITN-16"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Itinerary/Day/Activity/Budget/Transport shapes"
+      ],
+      "integrationDependencies": [
+        "SHR-MEDIA",
+        "ITN-FX"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Renad Osama owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver private itinerary/day/activity/expense editing",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Owner-only CRUD; selected-country/day-city invariant, max60, stable ID reorder/cleanup and derived groups/dates.",
+          "Original nonnegative currency amounts, activities and transport counted once with all child paging independent of totals."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Owner-only CRUD; selected-country/day-city invariant, max60, stable ID reorder/cleanup and derived groups/dates.",
+          "Original nonnegative currency amounts, activities and transport counted once with all child paging independent of totals."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "ITN-FX",
+      "owner": "Renad Osama",
+      "title": "Implement daily shared FX refresh, dated fallback and exact budget conversion",
+      "requirementIds": [
+        "ITN-18"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "ITN-EDITOR"
+      ],
+      "contractPrerequisites": [
+        "FxRates/BudgetSummary and complete seven-currency snapshot"
+      ],
+      "integrationDependencies": [
+        "ACC-CORE"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Renad Osama owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement daily shared FX refresh, dated fallback and exact budget conversion",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Two API instances perform one daily claim; complete snapshot or last complete cache, no cache503.",
+          "Half-up each entry to target precision then sum categories/day/groups; USD booking totals never converted."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Two API instances perform one daily claim; complete snapshot or last complete cache, no cache503.",
+          "Half-up each entry to target precision then sum categories/day/groups; USD booking totals never converted."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "ITN-PUBLIC",
+      "owner": "Renad Osama",
+      "title": "Deliver public search, coherent cloning and itinerary-context travel search",
+      "requirementIds": [
+        "ITN-20",
+        "ITN-21",
+        "ITN-25",
+        "ITN-26"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "ITN-EDITOR"
+      ],
+      "contractPrerequisites": [
+        "PublicItinerarySearch/CloneAttribution and typed flight/hotel search contracts"
+      ],
+      "integrationDependencies": [
+        "SHR-MEDIA",
+        "FLT-CATALOG",
+        "HTL-CATALOG",
+        "ITN-FX"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Renad Osama owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver public search, coherent cloning and itinerary-context travel search",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Private/hidden/inactive-author absent immediately; literal search/filter page10; coherent independent private clone and root/immediate provenance.",
+          "Group hotel and first-day flight queries reuse owner searches with exact derived dates/airports."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Private/hidden/inactive-author absent immediately; literal search/filter page10; coherent independent private clone and root/immediate provenance.",
+          "Group hotel and first-day flight queries reuse owner searches with exact derived dates/airports."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BLG-CONTENT",
+      "owner": "Hana Ahmed",
+      "title": "Deliver draft/published travel posts, tags, public feed and author views",
+      "requirementIds": [
+        "BLG-01",
+        "BLG-02",
+        "BLG-03",
+        "BLG-04",
+        "BLG-08",
+        "BLG-09",
+        "BLG-12"
+      ],
+      "status": "ready-contract",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [
+        "Post/PostSearch/AuthorPage and author active-status read capability"
+      ],
+      "integrationDependencies": [
+        "SHR-MEDIA",
+        "ITN-PUBLIC",
+        "BLG-INTERACT"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Hana Ahmed owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Deliver draft/published travel posts, tags, public feed and author views",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Author-only plain-text content; unpublish retains interactions/first publication, hidden edit remains hidden.",
+          "Public visibility precedes page/score; literal keyword/tag/author search and independent author lists; deactivated author404."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Author-only plain-text content; unpublish retains interactions/first publication, hidden edit remains hidden.",
+          "Public visibility precedes page/score; literal keyword/tag/author search and independent author lists; deactivated author404."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BLG-INTERACT",
+      "owner": "Hana Ahmed",
+      "title": "Implement comments, unique likes and narrow own-comment management",
+      "requirementIds": [
+        "BLG-05",
+        "BLG-06",
+        "BLG-07"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "BLG-CONTENT"
+      ],
+      "contractPrerequisites": [
+        "Comment/LikeResult and public visibility contracts"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Hana Ahmed owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement comments, unique likes and narrow own-comment management",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Current public parent permits<=500 comment and unique idempotent like; visible chronological pages and score.",
+          "Own comment read/edit/delete remains possible without inaccessible parent disclosure; foreign author rejected."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Current public parent permits<=500 comment and unique idempotent like; visible chronological pages and score.",
+          "Own comment read/edit/delete remains possible without inaccessible parent disclosure; foreign author rejected."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BLG-MODERATE",
+      "owner": "Hana Ahmed",
+      "title": "Implement once-per-item reporting and audited owner moderation",
+      "requirementIds": [
+        "GEN-09",
+        "GEN-10"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "BLG-CONTENT"
+      ],
+      "contractPrerequisites": [
+        "Report/ModerationEvidence and public target-owner moderation operations"
+      ],
+      "integrationDependencies": [
+        "HTL-SERVICE",
+        "ITN-PUBLIC",
+        "SHR-AUDIT"
+      ],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Hana Ahmed owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Implement once-per-item reporting and audited owner moderation",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Once reporter+typed item with nonempty reason; admin queue resolves through target owner.",
+          "Hidden content only author/admin; no broad private itinerary inspection; direct hide/delete and report resolution retain audit."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Once reporter+typed item with nonempty reason; admin queue resolves through target owner.",
+          "Hidden content only author/admin; no broad private itinerary inspection; direct hide/delete and report resolution retain audit."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "REL-01",
+      "owner": "Ziad",
+      "title": "Integrate mandatory backend acceptance and Swagger demonstration",
+      "requirementIds": [
+        "ACC-01",
+        "ACC-04",
+        "ACC-05",
+        "ACC-06",
+        "ACC-18",
+        "ACC-19",
+        "GEN-02",
+        "GEN-03",
+        "GEN-04",
+        "GEN-05",
+        "GEN-06",
+        "GEN-11",
+        "GEN-12",
+        "GEN-13"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "ACC-LIFECYCLE",
+        "FLT-SERVICE",
+        "HTL-SERVICE",
+        "PAY-SETTLE",
+        "SHR-MEDIA",
+        "SHR-NOTIFY",
+        "SHR-AUDIT",
+        "ITN-FX",
+        "ITN-PUBLIC",
+        "BLG-INTERACT",
+        "BLG-MODERATE"
+      ],
+      "contractPrerequisites": [
+        "All approved catalog operations; live provider credentials configured securely"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Integrate mandatory backend acceptance and Swagger demonstration",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Rerun auth/reference starter rather than reimplementing; trace every mandatory requirement/route with actual positive/negative evidence.",
+          "Real MongoDB race/rollback/deadline/idempotence and Stripe test outcomes; stable field errors, page10, safe boundaries and Swagger/demo."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm run check && npm run test:browser",
+        "scenarios": [
+          "Rerun auth/reference starter rather than reimplementing; trace every mandatory requirement/route with actual positive/negative evidence.",
+          "Real MongoDB race/rollback/deadline/idempotence and Stripe test outcomes; stable field errors, page10, safe boundaries and Swagger/demo."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "WEB-01",
+      "owner": "Ziad",
+      "title": "Coordinate role screens, form feedback, navigation and visual acceptance",
+      "requirementIds": [
+        "ACC-04",
+        "ACC-10",
+        "ACC-19",
+        "GEN-02",
+        "GEN-03",
+        "GEN-04",
+        "GEN-05",
+        "GEN-06",
+        "GEN-14",
+        "GEN-15",
+        "GEN-16",
+        "GEN-17"
+      ],
+      "status": "backlog",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Accepted API contracts and shared component/style decisions"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Coordinate role screens, form feedback, navigation and visual acceptance",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Every domain owner delivers corresponding Next views against accepted API; clear role navigation/back/cancel and server-field error mapping.",
+          "Desktop/tablet/mobile flows/loading/empty/recovery/style with real browser auth cookie and guest-return behavior."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Every domain owner delivers corresponding Next views against accepted API; clear role navigation/back/cancel and server-field error mapping.",
+          "Desktop/tablet/mobile flows/loading/empty/recovery/style with real browser auth cookie and guest-return behavior."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-IDENTITY",
+      "owner": "Ziad",
+      "title": "Optional verification/password-reset/email invitations",
+      "requirementIds": [
+        "ACC-02",
+        "ACC-07",
+        "GEN-01-B"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional verification/password-reset/email invitations",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
+          "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
+          "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
+          "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
+          "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-FLIGHT",
+      "owner": "Ahmed Dakroury",
+      "title": "Optional flight changes and seat choice",
+      "requirementIds": [
+        "FLT-27",
+        "FLT-28"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ahmed Dakroury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional flight changes and seat choice",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation.",
+          "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation.",
+          "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-HOTEL",
+      "owner": "Youssef Koury",
+      "title": "Optional hotel moderator review reply",
+      "requirementIds": [
+        "HTL-26"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Youssef Koury owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional hotel moderator review reply",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-ITINERARY",
+      "owner": "Renad Osama",
+      "title": "Optional booking-budget linking and itinerary PDF",
+      "requirementIds": [
+        "ITN-27",
+        "ITN-28"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Renad Osama owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional booking-budget linking and itinerary PDF",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links.",
+          "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links.",
+          "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-COMMUNITY",
+      "owner": "Hana Ahmed",
+      "title": "Optional post itinerary attachment",
+      "requirementIds": [
+        "BLG-13"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Hana Ahmed owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional post itinerary attachment",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-ANALYTICS",
+      "owner": "Ziad",
+      "title": "Optional admin provider analytics",
+      "requirementIds": [
+        "BON-01"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional admin provider analytics",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-FAVOURITES",
+      "owner": "Ziad",
+      "title": "Optional saved hotel/public itinerary favourites",
+      "requirementIds": [
+        "BON-02"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional saved hotel/public itinerary favourites",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    },
+    {
+      "id": "BON-DEPLOY",
+      "owner": "Ziad",
+      "title": "Optional course deployment bonus review and delivery",
+      "requirementIds": [
+        "PDF-7.3-DEPLOYMENT"
+      ],
+      "status": "deferred",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
+      "contractPrerequisites": [
+        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+      ],
+      "integrationDependencies": [],
+      "sharedFileCoordination": [
+        "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
+      ],
+      "craft": {
+        "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
+        "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
+        "ask": "Optional course deployment bonus review and delivery",
+        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
+        "thresholds": [
+          "Deferred: choose hosting only after mandatory acceptance, securely configure one shared database/origins/provider secrets and demonstrate public HTTPS/backend readiness plus course bonus conditions."
+        ]
+      },
+      "verificationPlan": {
+        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "scenarios": [
+          "Deferred: choose hosting only after mandatory acceptance, securely configure one shared database/origins/provider secrets and demonstrate public HTTPS/backend readiness plus course bonus conditions."
+        ],
+        "evidenceStatus": "not-run-feature-scenario"
+      },
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+    }
+  ]
+}
