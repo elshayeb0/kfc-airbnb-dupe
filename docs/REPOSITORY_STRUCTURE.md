@@ -116,9 +116,13 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Payments and shared services
 
-- `modules/payments/payments.module.ts`: registers private payment and financial recovery collections.
+- `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
+- `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
+- `modules/payments/payments.service.ts`, `payment-rules.ts`: payment creation/retry/read and policy acceptance; pure eligibility rules.
+- `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and bounded retries.
+- `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.
 - `modules/payments/payment.types.ts`: persisted payment, intent-attempt, refund, Stripe receipt and recovery-action types/enums.
-- `modules/payments/payment.contracts.ts`: typed payment/refund operations for future owning-domain and Stripe orchestration; no live Stripe adapter is registered.
+- `modules/payments/payment.contracts.ts`: typed payment/refund operations; refund and webhook settlement remain PAY-SETTLE work.
 - `modules/payments/persistence/payments.schemas.ts`: payments, intent attempts, refunds, webhook receipts and pending financial actions with idempotency/lease indexes.
 - `modules/shared/shared.module.ts`: registers notifications, audit, media and durable integration-task models.
 - `modules/shared/shared.types.ts`: discriminated payload and persisted-record types for shared services/tasks.
