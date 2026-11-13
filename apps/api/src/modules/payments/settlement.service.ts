@@ -27,6 +27,8 @@ export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped' | 'Ignored';
 export type RecoveryCounts = { readonly receipts: number; readonly refunds: number; readonly expiredIntents: number };
 
 const leaseMilliseconds: number = 60_000;
+/** Expiry scans at most this many pages of open intents per recovery pass (pageSize x pages attempts). */
+const MAX_EXPIRY_PAGES_PER_PASS: number = 40;
 const objectIdPattern: RegExp = /^[0-9a-f]{24}$/i;
 
 /** A provider/database disagreement that retries cannot fix; it is recorded for reconciliation, never auto-resolved. */
@@ -254,16 +256,24 @@ export class PaymentSettlementService implements RefundOperations {
    * and cancel the still-open intent with Stripe. A charge that succeeded meanwhile is left to its signed
    * success event, which compensates it in full.
    */
-  async cancelExpiredIntents(limit: number, correlationId: string): Promise<number> {
-    const open = await this.attempts.find({ stripePaymentIntentId: { $ne: null }, stripeStatus: { $nin: ['canceled', 'succeeded'] } })
-      .sort({ _id: 1 }).limit(limit).lean<Stored<PaymentIntentAttemptRecord>[]>().exec();
+  async cancelExpiredIntents(pageSize: number, correlationId: string): Promise<number> {
     let cancelled: number = 0;
-    for (const attempt of open) {
-      try {
-        if (await this.cancelIfExpired(attempt, correlationId)) cancelled += 1;
-      } catch (error: unknown) {
-        this.logger.warn({ event: 'intent_expiry_retry_scheduled', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), code: errorCode(error) });
+    let after: Types.ObjectId | null = null;
+    // Page through every open intent (bounded per pass) so not-yet-due holds can never starve expired ones.
+    for (let page: number = 0; page < MAX_EXPIRY_PAGES_PER_PASS; page += 1) {
+      const open: Stored<PaymentIntentAttemptRecord>[] = await this.attempts.find({
+        stripePaymentIntentId: { $ne: null }, stripeStatus: { $nin: ['canceled', 'succeeded'] }, ...(after === null ? {} : { _id: { $gt: after } }),
+      }).sort({ _id: 1 }).limit(pageSize).lean<Stored<PaymentIntentAttemptRecord>[]>().exec();
+      for (const attempt of open) {
+        try {
+          if (await this.cancelIfExpired(attempt, correlationId)) cancelled += 1;
+        } catch (error: unknown) {
+          this.logger.warn({ event: 'intent_expiry_retry_scheduled', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), code: errorCode(error) });
+        }
       }
+      const last: Stored<PaymentIntentAttemptRecord> | undefined = open.at(-1);
+      if (last === undefined || open.length < pageSize) break;
+      after = last._id;
     }
     return cancelled;
   }

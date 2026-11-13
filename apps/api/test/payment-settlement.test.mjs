@@ -449,3 +449,19 @@ test('PAY-01/04 a signed live-mode event is stored as processed with no effect a
     assert.equal(await count('stripeEventReceipts'), 1);
   });
 });
+
+test('PAY-01 expiry pages through more open intents than one batch, so expired holds never starve behind later deadlines', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, paidBooking, doc, bookings, bookingOf }) => {
+    const notDue = [];
+    for (let index = 0; index < 5; index += 1) notDue.push(await paidBooking({ holdExpiresAtEpochSeconds: start + 3_600 }));
+    const expired = await paidBooking({ holdExpiresAtEpochSeconds: start + 600 });
+    clock.current = new Date((start + 601) * 1000);
+    const counts = await settlement.runRecovery(2);
+    assert.equal(counts.expiredIntents, 1, 'the expired hold behind five not-yet-due intents (batch size 2) is cancelled in one pass');
+    assert.equal((await doc('paymentIntentAttempts', { stripePaymentIntentId: expired.intentId })).stripeStatus, 'canceled');
+    assert.equal(bookingOf(expired.booking).status, 'Expired');
+    for (const open of notDue) assert.equal(bookingOf(open.booking).status, 'PendingPayment');
+    assert.equal(stripe.calls.cancelIntent.length, 1);
+    assert.deepEqual(bookings.calls.expire.map(call => call.bookingId), [expired.booking.bookingId], 'only the due hold is expired');
+  });
+});
