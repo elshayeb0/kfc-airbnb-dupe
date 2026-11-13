@@ -391,14 +391,15 @@ export class PaymentSettlementService implements RefundOperations {
   /** Verify the intent with Stripe first; only then match it to a payment and apply the verified state. */
   private async reconcilePaymentIntent(receipt: Stored<StripeEventReceiptRecord>, correlationId: string): Promise<void> {
     const intent: ProviderPaymentIntent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.retrievePaymentIntent(receipt.providerObjectId), correlationId, receipt.stripeEventId);
-    const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.matchAttempt(intent);
-    if (attempt === null) {
+    const candidate: Stored<PaymentIntentAttemptRecord> | null = await this.matchAttempt(intent);
+    if (candidate === null) {
       this.logger.log({ event: 'stripe_event_unmatched', correlationId, stripeEventId: receipt.stripeEventId });
       return;
     }
-    const payment: Stored<PaymentRecord> | null = await this.payments.findById(attempt.paymentId).lean<Stored<PaymentRecord>>().exec();
+    const payment: Stored<PaymentRecord> | null = await this.payments.findById(candidate.paymentId).lean<Stored<PaymentRecord>>().exec();
     if (payment === null) throw new SettlementIntegrityError('payment_missing', 'A recorded intent generation has no payment');
     if (intent.amountUsdMinor !== payment.amountUsdMinor || intent.currency !== 'USD') throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
+    const attempt: Stored<PaymentIntentAttemptRecord> = await this.linkAttempt(candidate, intent);
     // The success instant comes only from Stripe's signed succeeded event; other events never confirm.
     if (intent.status === 'succeeded' && receipt.eventType === 'payment_intent.succeeded') {
       await this.settleSuccess(payment, attempt, intent, receipt.providerEventOccurredAt, correlationId);
@@ -407,12 +408,20 @@ export class PaymentSettlementService implements RefundOperations {
     await this.recordAttemptProviderState(attempt._id, intent);
   }
 
+  /** Find the generation for a verified intent; crash recovery may match an unlinked one by its metadata id (read only). */
   private async matchAttempt(intent: ProviderPaymentIntent): Promise<Stored<PaymentIntentAttemptRecord> | null> {
     const linked: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findOne({ stripePaymentIntentId: intent.id }).lean<Stored<PaymentIntentAttemptRecord>>().exec();
     if (linked !== null || intent.attemptIdFromMetadata === null) return linked;
-    // Crash recovery: the intent was created but its id was never recorded on the generation.
-    return this.attempts.findOneAndUpdate({ _id: new Types.ObjectId(intent.attemptIdFromMetadata), stripePaymentIntentId: null },
+    return this.attempts.findOne({ _id: new Types.ObjectId(intent.attemptIdFromMetadata), stripePaymentIntentId: null }).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+  }
+
+  /** Crash recovery: record the intent id on its generation only after the verified amount matched the payment. */
+  private async linkAttempt(attempt: Stored<PaymentIntentAttemptRecord>, intent: ProviderPaymentIntent): Promise<Stored<PaymentIntentAttemptRecord>> {
+    if (attempt.stripePaymentIntentId !== null) return attempt;
+    const linked: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findOneAndUpdate({ _id: attempt._id, stripePaymentIntentId: null },
       { $set: { stripePaymentIntentId: intent.id }, $inc: { revision: 1 } }, { new: true }).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+    if (linked === null || linked.stripePaymentIntentId !== intent.id) throw new SettlementIntegrityError('intent_link_mismatch', 'The generation was linked to a different intent');
+    return linked;
   }
 
   /** Apply non-success verified state (declined, processing, canceled) without ever downgrading a recorded success. */
@@ -442,9 +451,10 @@ export class PaymentSettlementService implements RefundOperations {
       if (!current.activeAttemptId?.equals(attempt._id)) throw new SettlementIntegrityError('inactive_intent_succeeded', 'A superseded intent generation succeeded');
       const generation: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attempt._id).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
       if (generation === null || (generation.stripePaymentIntentId !== null && generation.stripePaymentIntentId !== intent.id)) throw new SettlementIntegrityError('intent_link_mismatch', 'The verified intent is not linked to this generation');
-      await this.attempts.updateOne({ _id: generation._id, revision: generation.revision }, { $set: {
+      const succeededGeneration = await this.attempts.updateOne({ _id: generation._id, revision: generation.revision }, { $set: {
         stripePaymentIntentId: intent.id, stripeStatus: 'succeeded', succeededAt, cancelledAt: null, lastAttemptOutcome: 'Succeeded', lastErrorCode: null,
       }, $inc: { revision: 1 } }, { session }).exec();
+      if (succeededGeneration.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Intent generation changed during settlement; retrying');
       const marked = await this.payments.updateOne({ _id: current._id, revision: current.revision, state: 'Pending' },
         { $set: { state: 'Succeeded', successfulAttemptId: generation._id }, $inc: { revision: 1 } }, { session }).exec();
       if (marked.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Payment changed during settlement; retrying');
@@ -500,7 +510,7 @@ export class PaymentSettlementService implements RefundOperations {
     }
     const status: RefundStatus = await this.recordRefundOutcome(refund, await this.successfulIntentId(refund), provider, correlationId);
     if (status !== 'Pending') {
-      await this.actions.updateOne({ kind: 'IssueRefund', refundId: refund._id, state: 'Pending' }, { $set: { state: 'Succeeded', nextAttemptAt: null, reconciliationRequired: false, lastErrorCode: null } }).exec();
+      await this.actions.updateOne({ kind: 'IssueRefund', refundId: refund._id, state: { $in: ['Pending', 'Failed'] } }, { $set: { state: 'Succeeded', nextAttemptAt: null, reconciliationRequired: false, lastErrorCode: null } }).exec();
     }
   }
 
@@ -511,6 +521,9 @@ export class PaymentSettlementService implements RefundOperations {
   private async recordRefundOutcome(refund: Stored<RefundRecord>, intentId: string, provider: ProviderRefund, correlationId: string): Promise<RefundStatus> {
     if (provider.amountUsdMinor !== refund.amountUsdMinor || provider.paymentIntentId !== intentId) throw new SettlementIntegrityError('provider_refund_mismatch', 'The verified refund differs from the recorded refund');
     const status: RefundStatus = refundStatusFromProvider(provider.status);
+    // Persist the provider refund id first, so retries reconcile this refund (retrieve) even while the status +
+    // notification write below cannot commit (for example while the notification writer is unavailable).
+    await this.refunds.updateOne({ _id: refund._id, stripeRefundId: null }, { $set: { stripeRefundId: provider.id }, $inc: { revision: 1 } }).exec();
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const current: Stored<RefundRecord> | null = await this.refunds.findById(refund._id).session(session).lean<Stored<RefundRecord>>().exec();

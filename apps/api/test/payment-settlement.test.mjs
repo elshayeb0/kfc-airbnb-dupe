@@ -402,7 +402,7 @@ test('PAY-01/GEN-11 expiry asks the owner to release the hold once and cancels t
 });
 
 test('PAY-03/GEN-01 without a notification writer or booking operations, outcomes stay retryable instead of being lost or invented', async () => {
-  await withSettlement(async ({ stripe, settlementWith, paidBooking, deliver, doc, bookings, count }) => {
+  await withSettlement(async ({ clock, stripe, settlementWith, paidBooking, deliver, doc, bookings, count }) => {
     const { booking, paymentId, intentId } = await paidBooking({});
     stripe.setIntent(intentId, { status: 'succeeded' });
     const noNotifications = settlementWith(bookings, new UnavailableNotificationWriter());
@@ -412,6 +412,11 @@ test('PAY-03/GEN-01 without a notification writer or booking operations, outcome
     const action = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
     assert.equal(action.state, 'Pending');
     assert.equal(action.lastErrorCode, 'NOTIFICATION_INTEGRATION_UNAVAILABLE');
+    assert.equal(refund.stripeRefundId, 're_test_1', 'the provider refund id is kept even though the outcome could not commit');
+    clock.current = new Date(clock.current.getTime() + 3_600_000);
+    await noNotifications.processRefund(String(refund._id), 'corr');
+    assert.equal(stripe.calls.createRefund.length, 1, 'a retry reconciles the stored refund instead of creating it again');
+    assert.ok(stripe.calls.retrieveRefund >= 1);
 
     const other = await paidBooking({});
     stripe.setIntent(other.intentId, { status: 'succeeded' });
@@ -542,5 +547,47 @@ test('PAY-01 a provider amount mismatch is recorded as an integrity failure and 
     assert.equal(receipt.lastErrorCode, 'integrity:provider_amount_mismatch');
     assert.equal(receipt.nextAttemptAt, null, 'integrity failures are not retried');
     assert.equal(bookings.calls.confirm.length, 0);
+  });
+});
+
+test('PAY-03 a verified final refund webhook closes an exhausted refund action and clears its reconciliation flag', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, paidBooking, deliver, doc, notifications }) => {
+    stripe.refundCreateStatus = 'pending';
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
+    for (let run = 0; run < 8; run += 1) {
+      clock.current = new Date(clock.current.getTime() + 3_600_000);
+      await settlement.runRecovery(10);
+    }
+    const exhausted = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(exhausted.state, 'Failed');
+    assert.equal(exhausted.reconciliationRequired, true, 'a refund still Pending after bounded polling is flagged');
+    stripe.setRefund('re_test_1', { status: 'succeeded' });
+    await deliver('refund.updated', 're_test_1', start + 90_000, 'evt_refund_late');
+    assert.equal((await doc('refunds', { paymentId: oid(paymentId) })).status, 'Refunded');
+    const closed = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(closed.state, 'Succeeded');
+    assert.equal(closed.reconciliationRequired, false);
+    assert.equal(notifications.entries.length, 1);
+  });
+});
+
+test('PAY-01 crash recovery links an unrecorded intent only after its verified amount matches the payment', async () => {
+  await withSettlement(async ({ connection, stripe, paidBooking, deliver, doc, bookings }) => {
+    const unlink = intentId => connection.collection('paymentIntentAttempts').updateOne({ stripePaymentIntentId: intentId }, { $set: { stripePaymentIntentId: null, stripeStatus: null } });
+    const wrong = await paidBooking({});
+    await unlink(wrong.intentId);
+    stripe.setIntent(wrong.intentId, { status: 'succeeded', amountUsdMinor: 1 });
+    const failed = await deliver('payment_intent.succeeded', wrong.intentId, start + 10);
+    assert.equal(failed.outcome, 'Failed');
+    assert.equal(await connection.collection('paymentIntentAttempts').countDocuments({ stripePaymentIntentId: wrong.intentId }), 0, 'a mismatched intent is never linked');
+
+    const right = await paidBooking({});
+    await unlink(right.intentId);
+    stripe.setIntent(right.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', right.intentId, start + 20)).outcome, 'Processed');
+    assert.equal((await doc('paymentIntentAttempts', { stripePaymentIntentId: right.intentId })).stripeStatus, 'succeeded', 'the matching intent is linked by metadata and settled');
+    assert.equal(bookings.calls.confirm.length, 1);
   });
 });
