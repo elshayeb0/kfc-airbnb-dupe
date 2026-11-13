@@ -23,7 +23,7 @@ import {
 
 type Stored<Record> = Record & { readonly _id: Types.ObjectId; readonly updatedAt: Date };
 type Lease<Record> = { readonly token: string; readonly record: Stored<Record> };
-export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped';
+export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped' | 'Ignored';
 export type RecoveryCounts = { readonly receipts: number; readonly refunds: number; readonly expiredIntents: number };
 
 const leaseMilliseconds: number = 60_000;
@@ -104,10 +104,14 @@ export class PaymentSettlementService implements RefundOperations {
    * receipt for bounded retry and do not withhold the acknowledgement; only a failed durable insert does.
    */
   async acceptStripeEvent(event: VerifiedStripeEvent, correlationId: string): Promise<{ received: true; outcome: ReceiptOutcome }> {
+    const receivedAt: Date = this.clock.now();
     try {
+      // PAY-01/04: this deployment is Stripe test mode only. A live-mode event is kept as a durable receipt,
+      // already Processed with no effect, so neither the webhook nor the recovery worker ever applies it.
       await this.receipts.create([{
-        stripeEventId: event.id, eventType: event.type, providerObjectId: event.objectId, providerEventOccurredAt: event.createdAt, receivedAt: this.clock.now(),
-        processedAt: null, state: 'Received', attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId,
+        stripeEventId: event.id, eventType: event.type, providerObjectId: event.objectId, providerEventOccurredAt: event.createdAt, receivedAt,
+        processedAt: event.livemode ? receivedAt : null, state: event.livemode ? 'Processed' : 'Received', attemptCount: 0, nextAttemptAt: null,
+        leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: event.livemode ? 'livemode_event_ignored' : null, correlationId,
       }]);
     } catch (error: unknown) {
       if (!isDuplicateKey(error)) {
@@ -115,7 +119,10 @@ export class PaymentSettlementService implements RefundOperations {
         throw new ApiException(503, 'STRIPE_WEBHOOK_UNAVAILABLE', 'The event could not be stored durably; Stripe will redeliver it');
       }
     }
-    if (event.livemode) this.logger.warn({ event: 'stripe_livemode_event_ignored', correlationId, stripeEventId: event.id });
+    if (event.livemode) {
+      this.logger.warn({ event: 'stripe_livemode_event_ignored', correlationId, stripeEventId: event.id });
+      return { received: true, outcome: 'Ignored' };
+    }
     return { received: true, outcome: await this.processReceipt(event.id, correlationId) };
   }
 

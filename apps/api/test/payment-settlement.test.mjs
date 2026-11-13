@@ -427,3 +427,25 @@ test('PAY-01/03 the recovery worker never overlaps passes and logs, rather than 
   assert.equal(calls, 2);
   worker.onApplicationShutdown();
 });
+
+test('PAY-01/04 a signed live-mode event is stored as processed with no effect and never retried', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, paidBooking, doc, count, bookings }) => {
+    const { paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    const retrievesBefore = stripe.calls.retrieveIntent;
+    const live = { id: 'evt_live_1', type: 'payment_intent.succeeded', createdAt: new Date((start + 10) * 1000), objectType: 'payment_intent', objectId: intentId, livemode: true };
+    assert.deepEqual(await settlement.acceptStripeEvent(live, 'corr'), { received: true, outcome: 'Ignored' });
+    const receipt = await doc('stripeEventReceipts', { stripeEventId: 'evt_live_1' });
+    assert.equal(receipt.state, 'Processed');
+    assert.ok(receipt.processedAt instanceof Date);
+    assert.equal(receipt.lastErrorCode, 'livemode_event_ignored');
+    assert.equal(stripe.calls.retrieveIntent, retrievesBefore, 'a live-mode event is not even verified against Stripe');
+    assert.equal(bookings.calls.confirm.length, 0);
+    assert.equal((await doc('payments', { _id: oid(paymentId) })).state, 'Pending');
+    assert.deepEqual(await settlement.acceptStripeEvent(live, 'corr'), { received: true, outcome: 'Ignored' }, 'a duplicate live-mode delivery is also ignored');
+    clock.current = new Date((start + 3_600) * 1000);
+    assert.equal((await settlement.runRecovery(10)).receipts, 0, 'the recovery worker never picks it up');
+    assert.equal(bookings.calls.confirm.length, 0);
+    assert.equal(await count('stripeEventReceipts'), 1);
+  });
+});
