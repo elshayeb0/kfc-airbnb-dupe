@@ -8,7 +8,7 @@ import { assessPaymentEligibility, decideAttemptAction, PaymentIneligibility, pa
 import type { BookingPaymentRequest, BookingPoliciesRead, BookingPoliciesRequest, PaymentOperations, PaymentRead, PaymentReadRequest, PaymentRetryRequest, PaymentSetup, PolicyAcceptanceRequest } from './payment.contracts';
 import type { BookingKind, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord } from './payment.types';
 import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
-import { isRecoverableStripeFailure, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway } from './stripe-gateway';
+import { isRecoverableStripeFailure, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
 export interface PaymentClock {
@@ -300,8 +300,8 @@ export class PaymentsService implements PaymentOperations {
     let tries: number = 0;
     const context = { correlationId, paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString() };
     try {
-      return await runWithBoundedRetry((): Promise<ProviderPaymentIntent> => { tries += 1; return call(); }, isRecoverableStripeFailure, this.retryPolicy,
-        (attempt: number, error: unknown): void => { this.logger.warn({ event: 'payment_provider_retry', ...context, attempt, code: error instanceof StripeGatewayError ? error.code : 'unknown' }); });
+      return await runWithBoundedRetry((): Promise<ProviderPaymentIntent> => { tries += 1; return call(); }, isRecoverableStripeFailure, stripeRetryAfter, this.retryPolicy,
+        (attempt: number, error: unknown, waitMilliseconds: number): void => { this.logger.warn({ event: 'payment_provider_retry', ...context, attempt, waitMilliseconds, code: error instanceof StripeGatewayError ? error.code : 'unknown' }); });
     } catch (error: unknown) {
       if (!(error instanceof StripeGatewayError)) throw error;
       await this.recordProviderFailure(plan, error.code, tries);

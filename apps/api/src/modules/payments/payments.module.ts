@@ -12,7 +12,7 @@ import { UnavailablePaymentBookingSource } from './unavailable-booking-source';
 import { UnconfiguredStripeGateway } from './unconfigured-stripe.gateway';
 
 const systemClock: PaymentClock = { now: (): Date => new Date() };
-const providerRetryPolicy: RetryPolicy = { maxAttempts: 3, delayMilliseconds: 200 };
+const providerRetryPolicy: RetryPolicy = { maxAttempts: 3, delayMilliseconds: 200, maxDelayMilliseconds: 2_000 };
 
 function stripeGateway(config: AppConfig): StripePaymentGateway {
   return config.stripeSecretKey === null

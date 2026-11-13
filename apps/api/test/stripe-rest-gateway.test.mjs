@@ -5,6 +5,7 @@ import test from 'node:test';
 import { Logger } from '@nestjs/common';
 import { STRIPE_API_VERSION, StripeRestGateway } from '../dist/modules/payments/stripe-rest.gateway.js';
 import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
+import { nextRetryDelay } from '../dist/modules/payments/provider-retry.js';
 
 /*
  * PAY-01 Option A adapter against a LOCAL fake HTTP server on 127.0.0.1. No real network calls and no
@@ -25,7 +26,7 @@ async function withFakeStripe(replies, run) {
       requests.push({ method: req.method, url: req.url, headers: req.headers, body });
       const reply = replies.shift() ?? { status: 500, body: { error: { type: 'api_error' } } };
       setTimeout(() => {
-        res.writeHead(reply.status, { 'Content-Type': 'application/json', 'Request-Id': `req_local_${requests.length}` });
+        res.writeHead(reply.status, { 'Content-Type': 'application/json', 'Request-Id': `req_local_${requests.length}`, ...(reply.headers ?? {}) });
         res.end(typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body));
       }, reply.delayMilliseconds ?? 0);
     });
@@ -42,7 +43,8 @@ async function withFakeStripe(replies, run) {
     await new Promise(resolve => server.close(resolve));
   }
 }
-const gatewayError = (code, recoverable) => error => error instanceof StripeGatewayError && error.code === code && error.recoverable === recoverable;
+const gatewayError = (code, recoverable) => error => error instanceof StripeGatewayError && error.code === code && error.recoverable === recoverable && error.retryAfterMilliseconds === null;
+const retryableAfter = (code, retryAfterMilliseconds) => error => error instanceof StripeGatewayError && error.code === code && error.recoverable && error.retryAfterMilliseconds === retryAfterMilliseconds;
 
 test('PAY-01 adapter creates an intent with pinned version, stored idempotency key and form-encoded USD amount', async () => {
   await withFakeStripe([{ status: 200, body: intent }, { status: 200, body: { ...intent, status: 'requires_payment_method', last_payment_error: { code: 'card_declined', decline_code: 'insufficient_funds', message: 'Your card has insufficient funds.' } } }], async ({ gateway, requests, logged }) => {
@@ -69,13 +71,15 @@ test('PAY-01 adapter creates an intent with pinned version, stored idempotency k
   });
 });
 
-test('PAY-01 adapter marks only network, timeout and 5xx failures recoverable and logs no secrets', async () => {
+test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-progress failures recoverable and logs no secrets', async () => {
   await withFakeStripe([
     { status: 500, body: { error: { type: 'api_error', message: `echo ${secretKey}` } } },
     { status: 503, body: 'upstream unavailable' },
     { status: 402, body: { error: { type: 'card_error', code: 'card_declined', decline_code: 'generic_decline' } } },
     { status: 400, body: { error: { type: 'idempotency_error', message: 'Keys for idempotent requests can only be used with the same parameters' } } },
-    { status: 429, body: { error: { type: 'rate_limit_error', code: 'rate_limit' } } },
+    { status: 429, headers: { 'Retry-After': '2' }, body: { error: { type: 'rate_limit_error', code: 'rate_limit' } } },
+    { status: 409, body: { error: { type: 'idempotency_error', code: 'idempotency_key_in_use' } } },
+    { status: 409, body: { error: { type: 'invalid_request_error', code: 'resource_already_exists' } } },
     { status: 200, body: intent, delayMilliseconds: 1000 },
     { status: 200, body: { ...intent, client_secret: undefined } },
     { status: 200, body: { ...intent, currency: 'eur' } },
@@ -84,7 +88,9 @@ test('PAY-01 adapter marks only network, timeout and 5xx failures recoverable an
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('http_503', true));
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('generic_decline', false));
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('idempotency_error', false));
-    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('rate_limit', false));
+    await assert.rejects(gateway.createPaymentIntent(command), retryableAfter('rate_limit', 2000), '429 is retryable and carries Retry-After');
+    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('idempotency_key_in_use', true), '409 request-in-progress is retryable');
+    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('resource_already_exists', false), 'other 409 conflicts are not retried');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('api_timeout', true));
     await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
     await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
@@ -102,4 +108,12 @@ test('PAY-01 adapter refuses live or malformed secret keys', () => {
   for (const key of ['sk_live_fakeKey01', 'pk_test_fakeKey01', 'sk_test_', '']) {
     assert.throws(() => new StripeRestGateway({ secretKey: key, baseUrl: 'http://127.0.0.1:1', timeoutMilliseconds: 300 }), gatewayError('invalid_configuration', false));
   }
+});
+
+test('PAY-01 retry waits back off exponentially within the cap and never undercut Retry-After', () => {
+  const policy = { maxAttempts: 3, delayMilliseconds: 200, maxDelayMilliseconds: 2_000 };
+  assert.deepEqual([1, 2, 3, 5].map(attempt => nextRetryDelay(policy, attempt, null)), [200, 400, 800, 2_000]);
+  assert.equal(nextRetryDelay(policy, 1, 1_500), 1_500, 'Retry-After longer than the backoff is honoured');
+  assert.equal(nextRetryDelay(policy, 3, 100), 800, 'a shorter Retry-After never shortens the backoff');
+  assert.equal(nextRetryDelay(policy, 1, 60_000), null, 'a Retry-After beyond the cap stops retrying instead of retrying early');
 });

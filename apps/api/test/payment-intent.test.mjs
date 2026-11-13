@@ -24,7 +24,7 @@ const id = () => new mongoose.Types.ObjectId().toHexString();
 const ownerId = id();
 const strangerId = id();
 const startEpochSeconds = 1_900_000_000;
-const retryPolicy = { maxAttempts: 3, delayMilliseconds: 1 };
+const retryPolicy = { maxAttempts: 3, delayMilliseconds: 1, maxDelayMilliseconds: 2_000 };
 
 /** TEST DOUBLE of Stripe PaymentIntents: same idempotency key + parameters returns the same intent. Not live Stripe. */
 function createFakeStripe() {
@@ -33,8 +33,8 @@ function createFakeStripe() {
   const calls = { create: 0, retrieve: 0 };
   const faults = { create: [], retrieve: [] };
   const raise = fault => {
-    if (fault === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe network failure');
-    if (fault === 'rejected') throw new StripeGatewayError('invalid_request_error', false, 'Simulated Stripe request rejection');
+    if (fault === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe network failure', null);
+    if (fault === 'rejected') throw new StripeGatewayError('invalid_request_error', false, 'Simulated Stripe request rejection', null);
   };
   return {
     intents, calls, faults,
@@ -49,17 +49,17 @@ function createFakeStripe() {
         byKey.set(command.idempotencyKey, intentId);
         intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor, currency: command.currency, clientSecret: `${intentId}_secret_${randomUUID()}`, lastPaymentErrorCode: null, metadata: command.metadata });
       } else if (intents.get(intentId).amountUsdMinor !== command.amountUsdMinor) {
-        throw new StripeGatewayError('idempotency_error', false, 'Idempotency key reused with different parameters');
+        throw new StripeGatewayError('idempotency_error', false, 'Idempotency key reused with different parameters', null);
       }
       if (fault === 'interrupt-after-create') throw new Error('Simulated process interruption after the provider created the intent');
-      if (fault === 'response-lost-after-create') throw new StripeGatewayError('api_connection_error', true, 'Simulated timeout after the provider created the intent');
+      if (fault === 'response-lost-after-create') throw new StripeGatewayError('api_connection_error', true, 'Simulated timeout after the provider created the intent', null);
       return { ...intents.get(intentId) };
     },
     async retrievePaymentIntent(intentId) {
       calls.retrieve += 1;
       raise(faults.retrieve.shift());
       const intent = intents.get(intentId);
-      if (!intent) throw new StripeGatewayError('resource_missing', false, 'No such payment intent');
+      if (!intent) throw new StripeGatewayError('resource_missing', false, 'No such payment intent', null);
       return { ...intent };
     },
   };

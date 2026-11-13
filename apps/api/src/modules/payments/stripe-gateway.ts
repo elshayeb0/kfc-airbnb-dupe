@@ -42,9 +42,13 @@ export interface StripePaymentGateway {
 
 export const STRIPE_PAYMENT_GATEWAY: unique symbol = Symbol('STRIPE_PAYMENT_GATEWAY');
 
-/** A provider failure with a safe error code; `recoverable` marks network, rate-limit and provider 5xx failures. */
+/**
+ * A provider failure with a safe error code. `recoverable` marks network/timeout, provider 5xx, rate
+ * limiting (429) and Stripe's idempotency "request in progress" conflict (409). `retryAfterMilliseconds`
+ * carries the provider's Retry-After hint, or null when none was given.
+ */
 export class StripeGatewayError extends Error {
-  constructor(readonly code: string, readonly recoverable: boolean, message: string) {
+  constructor(readonly code: string, readonly recoverable: boolean, message: string, readonly retryAfterMilliseconds: number | null) {
     super(message);
     this.name = 'StripeGatewayError';
   }
@@ -52,4 +56,8 @@ export class StripeGatewayError extends Error {
 
 export function isRecoverableStripeFailure(error: unknown): boolean {
   return error instanceof StripeGatewayError && error.recoverable;
+}
+
+export function stripeRetryAfter(error: unknown): number | null {
+  return error instanceof StripeGatewayError ? error.retryAfterMilliseconds : null;
 }
