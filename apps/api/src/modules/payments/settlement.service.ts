@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Error as MongooseError, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { NotificationWriter } from '../shared/shared.contracts';
@@ -58,6 +58,26 @@ function isRetryable(error: unknown): boolean {
   if (error instanceof SettlementIntegrityError) return false;
   if (error instanceof StripeGatewayError) return error.recoverable;
   return true;
+}
+const nullablePolicyIntegerPaths: readonly string[] = ['policyBasis.policyVersion', 'policyBasis.remainingDays'];
+
+/**
+ * WORKAROUND, refunds only (foundation bug reported for Ziad's review): the reviewed schema declares
+ * policyBasis.policyVersion/remainingDays as nullable (`default: null`) and the MongoDB validator accepts
+ * null, but Mongoose also runs their Number.isSafeInteger validator on null and rejects it. Changing that
+ * validator would alter the generated collection validator (it drops `multipleOf: 1`), so instead this
+ * runs full Mongoose validation and tolerates exactly one error kind: null at those two paths. Any other
+ * error, including a non-null invalid value there, still rejects. The MongoDB validator remains the backstop.
+ */
+async function validateRefundTolerantOfNullPolicyIntegers(refund: { validate(): Promise<void> }): Promise<void> {
+  try {
+    await refund.validate();
+  } catch (error: unknown) {
+    if (!(error instanceof MongooseError.ValidationError)) throw error;
+    const unexpected: boolean = Object.entries(error.errors).some(([path, failure]: [string, MongooseError.ValidatorError | MongooseError.CastError]): boolean =>
+      !(nullablePolicyIntegerPaths.includes(path) && failure.value === null));
+    if (unexpected) throw error;
+  }
 }
 function toRefundRead(refund: Stored<RefundRecord>): RefundRead {
   return {
@@ -405,20 +425,18 @@ export class PaymentSettlementService implements RefundOperations {
     const successfulAttemptId: Types.ObjectId | null = payment.successfulAttemptId;
     if (successfulAttemptId === null) throw new SettlementIntegrityError('payment_not_succeeded', 'Only a succeeded payment can be refunded');
     const refundId: Types.ObjectId = new Types.ObjectId();
-    // The foundation Mongoose validator for the nullable policyBasis integers rejects null (reported for review),
-    // so this insert relies on the reviewed MongoDB $jsonSchema/$expr validator instead of the app-level copy.
-    // All values come from validated inputs; strict schema casting still rejects unknown fields.
-    const [refund] = await this.refunds.create([{
+    const refund = new this.refunds({
       _id: refundId, paymentId: payment._id, paymentIntentAttemptId: successfulAttemptId, bookingKind: payment.bookingKind, bookingId: payment.bookingId,
       recipientId: payment.payerId, operationKey: `refund:${payment._id.toHexString()}`, amountUsdMinor, currency: 'USD', reason, invalidationCause, policyBasis,
       status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
-    }], { session, validateBeforeSave: false });
+    });
+    await validateRefundTolerantOfNullPolicyIntegers(refund);
+    await refund.save({ session, validateBeforeSave: false });
     await this.actions.create([{
       paymentId: payment._id, paymentIntentAttemptId: successfulAttemptId, refundId, kind: 'IssueRefund', operationKey: `issue-refund:${refundId.toHexString()}`, state: 'Pending',
       attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId: `refund-${refundId.toHexString()}`,
       firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
     }], { session });
-    if (refund === undefined) throw new SettlementIntegrityError('refund_not_created', 'Refund creation returned no document');
     return refund.toObject<Stored<RefundRecord>>();
   }
 

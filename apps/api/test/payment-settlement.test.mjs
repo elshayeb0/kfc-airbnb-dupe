@@ -332,6 +332,7 @@ test('PAY-03 cancellation refunds follow the accepted tier, are idempotent, and 
     const request = changes => runDatabaseTransaction(connection, scope => settlement.requestRefund({ ...instruction, ...changes }, scope));
     await assert.rejects(request({ amountUsdMinor: 24_125 }), error => error.getStatus() === 409 && /tier/.test(error.getResponse().message));
     await assert.rejects(request({ recipientId: strangerId }), error => error.getStatus() === 409);
+    await assert.rejects(request({ policyBasis: { ...instruction.policyBasis, policyVersion: 1.5 } }), error => error.name === 'ValidationError' && Object.keys(error.errors).join() === 'policyBasis.policyVersion', 'app-level validation still rejects a non-null invalid policy integer');
     const created = await request({});
     assert.equal(created.status, 'Pending');
     assert.equal(created.amountUsdMinor, 24_126, '50% of 48,251 cents rounds half-up');
