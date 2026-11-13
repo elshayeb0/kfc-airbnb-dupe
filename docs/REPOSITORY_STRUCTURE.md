@@ -122,7 +122,9 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and bounded retries.
 - `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.
 - `modules/payments/payment.types.ts`: persisted payment, intent-attempt, refund, Stripe receipt and recovery-action types/enums.
-- `modules/payments/payment.contracts.ts`: typed payment/refund operations; refund and webhook settlement remain PAY-SETTLE work.
+- `modules/payments/payment.contracts.ts`: typed payment/refund operations and the exported `REFUND_OPERATIONS` token.
+- `modules/payments/settlement.service.ts`, `settlement-rules.ts`, `stripe-event.ts`: PAY-SETTLE durable webhook receipts, verified settlement, compensation and refunds; pure settlement rules; verified event parsing.
+- `modules/payments/settlement.controller.ts`, `recovery.worker.ts`, `payment-notifications.ts`: signed webhook and refund routes, bounded recovery worker, Shared NotificationWriter token with its fail-closed placeholder.
 - `modules/payments/persistence/payments.schemas.ts`: payments, intent attempts, refunds, webhook receipts and pending financial actions with idempotency/lease indexes.
 - `modules/shared/shared.module.ts`: registers notifications, audit, media and durable integration-task models.
 - `modules/shared/shared.types.ts`: discriminated payload and persisted-record types for shared services/tasks.
