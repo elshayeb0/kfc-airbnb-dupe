@@ -25,7 +25,7 @@ import { createStandInBookings } from './payment-stand-ins.mjs';
  * stand-in because Flights/Hotels operations do not exist yet. Real booking integration is NOT tested.
  */
 const origin = 'http://localhost:3000';
-const fakeSecretKey = 'sk_test_isolatedPlaceholderKey000';
+const fakeSecretKey = 'sk_test_fakeKey01';
 const json = { 'Content-Type': 'application/json' };
 const randomId = () => new mongoose.Types.ObjectId().toHexString();
 

@@ -10,7 +10,7 @@ import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
  * PAY-01 Option A adapter against a LOCAL fake HTTP server on 127.0.0.1. No real network calls and no
  * real Stripe key: the key below is an obviously fake placeholder accepted only by format.
  */
-const secretKey = 'sk_test_isolatedPlaceholderKey000';
+const secretKey = 'sk_test_fakeKey01';
 const clientSecret = 'pi_local_1_secret_localClientSecret';
 const intent = { id: 'pi_local_1', object: 'payment_intent', status: 'requires_payment_method', amount: 48250, currency: 'usd', client_secret: clientSecret, last_payment_error: null };
 const command = { idempotencyKey: 'payment-intent:65f000000000000000000001:1', amountUsdMinor: 48250, currency: 'USD', metadata: { paymentId: '65f000000000000000000001', paymentIntentAttemptId: '65f000000000000000000002', bookingKind: 'Flight', bookingId: '65f000000000000000000003' } };
@@ -99,7 +99,7 @@ test('PAY-01 adapter marks only network, timeout and 5xx failures recoverable an
 });
 
 test('PAY-01 adapter refuses live or malformed secret keys', () => {
-  for (const key of ['sk_live_isolatedPlaceholder', 'pk_test_isolatedPlaceholder', 'sk_test_', '']) {
+  for (const key of ['sk_live_fakeKey01', 'pk_test_fakeKey01', 'sk_test_', '']) {
     assert.throws(() => new StripeRestGateway({ secretKey: key, baseUrl: 'http://127.0.0.1:1', timeoutMilliseconds: 300 }), gatewayError('invalid_configuration', false));
   }
 });
