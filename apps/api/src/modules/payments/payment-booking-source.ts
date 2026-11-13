@@ -21,13 +21,15 @@ export interface PaymentBookingFacts {
   readonly policyAcceptedAt: string | null;
 }
 
-/** PAY-02: server-timestamped acceptance of the held booking's policy snapshot. */
+/**
+ * PAY-02: acceptance of the held booking's policy snapshot. The caller supplies no timestamp:
+ * the owning booking operation sets `acceptedAt` from its own server clock.
+ */
 export interface PolicyAcceptanceCommand {
   readonly bookingKind: BookingKind;
   readonly bookingId: string;
   readonly actorId: string;
   readonly policyFingerprint: string;
-  readonly acceptedAt: Date;
 }
 
 export type PolicyAcceptanceResult =
@@ -35,8 +37,9 @@ export type PolicyAcceptanceResult =
   | { readonly accepted: false; readonly reason: 'BookingNotFound' | 'FingerprintMismatch' | 'BookingNotAcceptable' };
 
 /**
- * PAY-01/02: the owning booking domain enforces ownership, held state, deadline and fingerprint
- * for acceptance, and never overwrites an earlier acceptance. Payments never receives a foreign model.
+ * PAY-01/02: the owning booking domain enforces ownership, held state and fingerprint for acceptance,
+ * sets `acceptedAt` from its own server clock, rejects unless that instant is strictly before the
+ * original hold deadline, and never overwrites an earlier acceptance. Payments never receives a foreign model.
  */
 export interface PaymentBookingSource {
   /** Returns null when the booking does not exist. */

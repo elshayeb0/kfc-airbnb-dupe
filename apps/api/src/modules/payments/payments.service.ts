@@ -97,12 +97,14 @@ export class PaymentsService implements PaymentOperations {
     @Inject(PAYMENT_PROVIDER_RETRY_POLICY) private readonly retryPolicy: RetryPolicy,
   ) {}
 
-  /** PAY-02: record explicit acceptance of the held snapshot through the owning booking domain. */
+  /**
+   * PAY-02: record explicit acceptance of the held snapshot through the owning booking domain,
+   * which timestamps it with its own server clock; Payments supplies no acceptance time.
+   */
   async acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<PolicyAcceptanceRead> {
     if (request.accepted !== true) throw new ApiException(400, 'HTTP_400', 'Policy acceptance must be explicit (accepted: true)');
-    const acceptedAt: Date = this.clock.now();
     const result: PolicyAcceptanceResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<PolicyAcceptanceResult> =>
-      this.bookings.recordPolicyAcceptance({ bookingKind: request.bookingKind, bookingId: request.bookingId, actorId: request.actorId, policyFingerprint: request.policyFingerprint, acceptedAt }, scope));
+      this.bookings.recordPolicyAcceptance({ bookingKind: request.bookingKind, bookingId: request.bookingId, actorId: request.actorId, policyFingerprint: request.policyFingerprint }, scope));
     if (!result.accepted) throw acceptanceFailure(result);
     return { bookingKind: request.bookingKind, bookingId: request.bookingId, policyFingerprint: result.policyFingerprint, acceptedAt: result.acceptedAt };
   }

@@ -24,8 +24,11 @@ const strangerId = id();
 const startEpochSeconds = 1_900_000_000;
 const retryPolicy = { maxAttempts: 3, delayMilliseconds: 1 };
 
-/** STAND-IN for Flights/Hotels booking operations (proposal, not approved). */
-function createStandInBookings() {
+/**
+ * STAND-IN for Flights/Hotels booking operations (proposal, not approved). `ownerClock` simulates the
+ * owning domain's own server clock: acceptance time is never taken from the caller.
+ */
+function createStandInBookings(ownerClock) {
   const facts = new Map();
   const key = (kind, bookingId) => `${kind}:${bookingId}`;
   return {
@@ -46,11 +49,13 @@ function createStandInBookings() {
     },
     async recordPolicyAcceptance(command, scope) {
       assert.ok(scope);
+      assert.deepEqual(Object.keys(command).sort(), ['actorId', 'bookingId', 'bookingKind', 'policyFingerprint'], 'callers must not supply an acceptance time');
       const record = facts.get(key(command.bookingKind, command.bookingId));
       if (!record || record.ownerId !== command.actorId) return { accepted: false, reason: 'BookingNotFound' };
-      if (record.status !== 'PendingPayment' || record.invalidated || command.acceptedAt.getTime() >= record.holdExpiresAtEpochSeconds * 1000) return { accepted: false, reason: 'BookingNotAcceptable' };
+      const now = ownerClock.now();
+      if (record.status !== 'PendingPayment' || record.invalidated || now.getTime() >= record.holdExpiresAtEpochSeconds * 1000) return { accepted: false, reason: 'BookingNotAcceptable' };
       if (record.policyFingerprint !== command.policyFingerprint) return { accepted: false, reason: 'FingerprintMismatch' };
-      const acceptedAt = record.policyAcceptedAt ?? command.acceptedAt.toISOString();
+      const acceptedAt = record.policyAcceptedAt ?? now.toISOString();
       facts.set(key(command.bookingKind, command.bookingId), { ...record, policyAcceptedAt: acceptedAt });
       return { accepted: true, policyFingerprint: record.policyFingerprint, acceptedAt };
     },
@@ -107,9 +112,9 @@ async function withPayments(run) {
       await connection.createCollection(definition.schema.options.collection, { validator: supplement ? { $and: [generated, supplement] } : generated, validationLevel: 'strict', validationAction: 'error' });
       await model.createIndexes();
     }
-    const bookings = createStandInBookings();
-    const stripe = createFakeStripe();
     const clock = { current: new Date(startEpochSeconds * 1000), now() { return new Date(this.current.getTime()); } };
+    const bookings = createStandInBookings(clock);
+    const stripe = createFakeStripe();
     const build = () => new PaymentsService(connection, connection.model('Payment'), connection.model('PaymentIntentAttempt'), connection.model('PendingPaymentAction'), bookings, stripe, clock, retryPolicy);
     await run({ connection, bookings, stripe, clock, service: build(), build });
   } finally {
@@ -174,6 +179,12 @@ test('PAY-02 acceptance requires the held fingerprint and keeps the first server
     assert.equal((await accept({})).acceptedAt, first.acceptedAt);
     const setup = await service.createBookingPayment(request(booking));
     assert.equal(setup.payment.status, 'Pending');
+
+    const late = bookings.hold({ policyAcceptedAt: null });
+    clock.current = new Date(late.holdExpiresAtEpochSeconds * 1000);
+    await assert.rejects(service.acceptBookingPolicies({ actorId: ownerId, bookingKind: late.bookingKind, bookingId: late.bookingId, accepted: true, policyFingerprint: 'policy-fp-1' }),
+      apiError(409, /no longer accept/i), 'acceptance exactly at the original deadline is rejected');
+    assert.equal(bookings.facts.get(`${late.bookingKind}:${late.bookingId}`).policyAcceptedAt, null);
   });
 });
 
