@@ -133,3 +133,5 @@ export interface PaymentOperations {
     retryBookingPayment(request: PaymentRetryRequest): Promise<PaymentSetup>;
     readPayment(request: PaymentReadRequest): Promise<PaymentRead | null>;
 }
+/** PAY-03: injection token for the narrow RefundOperations export used by Flights/Hotels cancellation workflows. */
+export const REFUND_OPERATIONS: unique symbol = Symbol('REFUND_OPERATIONS');

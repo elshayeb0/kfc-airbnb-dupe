@@ -133,7 +133,7 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and f
 
     const openapi = await (await call('GET', '/api/openapi.json', { origin: null })).json();
     for (const path of ['/api/bookings/{type}/{id}/policies', '/api/bookings/{type}/{id}/accept-policies', '/api/payments', '/api/payments/{id}/retry', '/api/payments/{id}']) assert.ok(openapi.paths[path], `Swagger documents ${path}`);
-    assert.equal(openapi.paths['/api/payments/webhook'], undefined, 'webhook settlement remains PAY-SETTLE work');
+    assert.ok(openapi.paths['/api/payments/webhook']?.post, 'PAY-SETTLE documents the signed webhook route');
     for (const [path, method] of [['/api/bookings/{type}/{id}/accept-policies', 'post'], ['/api/payments', 'post'], ['/api/payments/{id}/retry', 'post']]) {
       const header = openapi.paths[path][method].parameters.find(parameter => parameter.in === 'header' && parameter.name === 'Idempotency-Key');
       assert.ok(header?.required && header.description?.length > 10, `Swagger documents the required Idempotency-Key header on ${method.toUpperCase()} ${path}`);

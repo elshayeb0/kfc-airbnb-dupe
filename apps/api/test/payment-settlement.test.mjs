@@ -409,3 +409,21 @@ test('PAY-03/GEN-01 without a notification writer or booking operations, outcome
     assert.equal(await count('refunds', { paymentId: oid(other.paymentId) }), 0);
   });
 });
+
+test('PAY-01/03 the recovery worker never overlaps passes and logs, rather than throws, a failed pass', async () => {
+  const { PaymentRecoveryWorker } = await import('../dist/modules/payments/recovery.worker.js');
+  let calls = 0;
+  let release;
+  // Only the first pass is held open (then fails); later passes complete immediately.
+  const settlement = { runRecovery: () => { calls += 1; return calls === 1 ? new Promise((_resolve, reject) => { release = () => reject(new Error('database unavailable')); }) : Promise.resolve({ receipts: 0, refunds: 0, expiredIntents: 0 }); } };
+  const worker = new PaymentRecoveryWorker(settlement, 0);
+  worker.onApplicationBootstrap();
+  const first = worker.runOnce();
+  await worker.runOnce();
+  assert.equal(calls, 1, 'a second pass is skipped while one is running');
+  release();
+  await assert.doesNotReject(first);
+  await worker.runOnce();
+  assert.equal(calls, 2);
+  worker.onApplicationShutdown();
+});
