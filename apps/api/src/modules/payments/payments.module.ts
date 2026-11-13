@@ -50,7 +50,8 @@ export class PaymentsModule {
         { provide: PAYMENT_WEBHOOK_SECRET, useValue: config.stripeWebhookSecret },
         { provide: PAYMENT_CLOCK, useValue: systemClock },
         { provide: PAYMENT_PROVIDER_RETRY_POLICY, useValue: providerRetryPolicy },
-        { provide: PAYMENT_RECOVERY_INTERVAL, useValue: recoveryIntervalMilliseconds },
+        // Recovery needs Stripe to verify anything; without a test key the worker stays off.
+        { provide: PAYMENT_RECOVERY_INTERVAL, useValue: config.stripeSecretKey === null ? 0 : recoveryIntervalMilliseconds },
       ],
       exports: [REFUND_OPERATIONS],
     };

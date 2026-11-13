@@ -26,7 +26,8 @@ type Lease<Record> = { readonly token: string; readonly record: Stored<Record> }
 export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped' | 'Ignored';
 export type RecoveryCounts = { readonly receipts: number; readonly refunds: number; readonly expiredIntents: number };
 
-const leaseMilliseconds: number = 60_000;
+/** Longer than the worst-case bounded processing of one receipt or refund (several 10 s provider calls with retries). */
+const leaseMilliseconds: number = 300_000;
 /** Expiry scans at most this many pages of open intents per recovery pass (pageSize x pages attempts). */
 const MAX_EXPIRY_PAGES_PER_PASS: number = 40;
 const objectIdPattern: RegExp = /^[0-9a-f]{24}$/i;
@@ -50,7 +51,8 @@ function isDuplicateKey(error: unknown): boolean {
 }
 /** Safe error identifier for receipts/actions/logs; never a message that could carry provider payloads. */
 function errorCode(error: unknown): string {
-  if (error instanceof StripeGatewayError || error instanceof SettlementIntegrityError) return error.code;
+  if (error instanceof SettlementIntegrityError) return `integrity:${error.code}`;
+  if (error instanceof StripeGatewayError) return error.code;
   if (error instanceof ApiException) {
     const body: string | object = error.getResponse();
     return typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : `HTTP_${error.getStatus()}`;
@@ -125,11 +127,23 @@ export class PaymentSettlementService implements RefundOperations {
   ) {}
 
   /**
-   * PAY-01: durably record a signature-verified event, then process it. Processing failures stay on the
-   * receipt for bounded retry and do not withhold the acknowledgement; only a failed durable insert does.
+   * PAY-01: synchronous variant (store, then process in the caller's flow) for tools and tests; the webhook
+   * controller uses storeStripeEvent + background processDelivery instead. Processing failures stay on the
+   * receipt for bounded retry; only a failed durable insert throws.
    */
   async acceptStripeEvent(event: VerifiedStripeEvent, correlationId: string): Promise<{ received: true; outcome: ReceiptOutcome }> {
+    if (await this.storeStripeEvent(event, correlationId) === 'Ignored') return { received: true, outcome: 'Ignored' };
+    return { received: true, outcome: await this.processDelivery(event.id, correlationId) };
+  }
+
+  /**
+   * PAY-01: durably store a signature-verified event (the acknowledgement point). The webhook then answers
+   * immediately and runs processDelivery in the background; an interrupted run is recovered by the worker.
+   * Throws 503 only when durable storage fails, so Stripe redelivers.
+   */
+  async storeStripeEvent(event: VerifiedStripeEvent, correlationId: string): Promise<'Stored' | 'Duplicate' | 'Ignored'> {
     const receivedAt: Date = this.clock.now();
+    let stored: 'Stored' | 'Duplicate' = 'Stored';
     try {
       // PAY-01/04: this deployment is Stripe test mode only. A live-mode event is kept as a durable receipt,
       // already Processed with no effect, so neither the webhook nor the recovery worker ever applies it.
@@ -143,20 +157,33 @@ export class PaymentSettlementService implements RefundOperations {
         this.logger.error({ event: 'stripe_receipt_unavailable', correlationId, stripeEventId: event.id, code: errorCode(error) });
         throw new ApiException(503, 'STRIPE_WEBHOOK_UNAVAILABLE', 'The event could not be stored durably; Stripe will redeliver it');
       }
+      stored = 'Duplicate';
     }
     if (event.livemode) {
       this.logger.warn({ event: 'stripe_livemode_event_ignored', correlationId, stripeEventId: event.id });
-      return { received: true, outcome: 'Ignored' };
+      return 'Ignored';
     }
-    return { received: true, outcome: await this.processReceipt(event.id, correlationId) };
+    return stored;
   }
 
-  /** Process one receipt under a fenced lease. Redelivery may retry a failed-but-retryable receipt immediately. */
-  async processReceipt(stripeEventId: string, correlationId: string): Promise<ReceiptOutcome> {
+  /**
+   * Webhook (re)delivery processing. Besides retryable receipts, a signed redelivery may reclaim a receipt that
+   * exhausted its bounded retries for a transient reason; integrity failures stay for manual reconciliation.
+   */
+  processDelivery(stripeEventId: string, correlationId: string): Promise<ReceiptOutcome> {
+    return this.claimAndProcess(stripeEventId, correlationId, [{ state: 'Failed', nextAttemptAt: null, lastErrorCode: { $not: /^integrity:/ } }]);
+  }
+
+  /** Worker processing of one receipt under a fenced lease: new, retryable or lease-expired receipts only. */
+  processReceipt(stripeEventId: string, correlationId: string): Promise<ReceiptOutcome> {
+    return this.claimAndProcess(stripeEventId, correlationId, []);
+  }
+
+  private async claimAndProcess(stripeEventId: string, correlationId: string, extraClaimable: readonly Record<string, unknown>[]): Promise<ReceiptOutcome> {
     const now: Date = this.clock.now();
     const token: string = randomUUID();
     const claimed: Stored<StripeEventReceiptRecord> | null = await this.receipts.findOneAndUpdate(
-      { stripeEventId, $or: [{ state: 'Received' }, { state: 'Failed', nextAttemptAt: { $ne: null } }, { state: 'Processing', leaseUntil: { $lt: now } }] },
+      { stripeEventId, $or: [{ state: 'Received' }, { state: 'Failed', nextAttemptAt: { $ne: null } }, { state: 'Processing', leaseUntil: { $lt: now } }, ...extraClaimable] },
       { $set: { state: 'Processing', leaseToken: token, leaseUntil: new Date(now.getTime() + leaseMilliseconds) }, $inc: { leaseGeneration: 1, attemptCount: 1 } },
       { new: true }).lean<Stored<StripeEventReceiptRecord>>().exec();
     if (claimed === null) return 'Skipped';

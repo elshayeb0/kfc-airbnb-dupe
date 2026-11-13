@@ -78,6 +78,16 @@ async function startFakeStripe() {
   return { url: `http://127.0.0.1:${server.address().port}`, intents, refunds, requests, close: () => new Promise(resolve => server.close(resolve)) };
 }
 
+/** The webhook acknowledges after the durable insert; wait (bounded) until background processing finished. */
+async function processed(connection, stripeEventId) {
+  for (let waited = 0; waited < 10_000; waited += 50) {
+    const receipt = await connection.collection('stripeEventReceipts').findOne({ stripeEventId });
+    if (receipt && !['Received', 'Processing'].includes(receipt.state)) return receipt;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error(`receipt ${stripeEventId} was not processed within 10 s`);
+}
+
 function client(base) {
   const cookieOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
   /** `options.origin`: Origin header to send, or null to omit it. */
@@ -114,6 +124,7 @@ test('PAY-01/03 real application: signed webhook, durable receipt, refund route 
     assert.equal((await malformed.json()).code, 'STRIPE_EVENT_INVALID');
 
     const accepted = await webhook(body, sign(body, now));
+    await processed(connection, 'evt_real_1');
     assert.equal(accepted.status, 200);
     const acceptedBody = await accepted.json();
     assert.deepEqual(acceptedBody, { received: true }, 'the acknowledgement echoes no event or internal data');
@@ -122,6 +133,7 @@ test('PAY-01/03 real application: signed webhook, durable receipt, refund route 
     assert.equal(receipt.lastErrorCode, 'PAYMENT_PROVIDER_NOT_CONFIGURED');
     assert.ok(receipt.nextAttemptAt instanceof Date, 'the durable receipt stays retryable');
     assert.equal((await webhook(body, sign(body, now))).status, 200, 'a duplicate delivery is acknowledged');
+    await processed(connection, 'evt_real_1');
     assert.equal(await connection.collection('stripeEventReceipts').countDocuments(), 1);
 
     const traveller = await signIn('refund-reader@example.com');
@@ -185,7 +197,9 @@ test('PAY-01/03/GEN-11 HTTP settlement: signed success confirms once, late succe
     };
     const deliver = async (eventId, type, objectId, createdEpochSeconds) => {
       const body = stripeEvent(eventId, type, objectId, createdEpochSeconds);
-      return webhook(body, sign(body, Math.floor(Date.now() / 1000)));
+      const response = await webhook(body, sign(body, Math.floor(Date.now() / 1000)));
+      if (response.status === 200) await processed(connection, eventId);
+      return response;
     };
 
     const timely = await pay({ bookingKind: 'Flight' });

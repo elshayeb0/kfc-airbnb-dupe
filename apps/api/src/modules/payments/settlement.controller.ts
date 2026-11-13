@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, HttpCode, Inject, Param, Post, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, HttpCode, Inject, Logger, Param, Post, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse, ApiBody, ApiCookieAuth, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation,
   ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse,
@@ -24,6 +24,8 @@ export const PAYMENT_WEBHOOK_SECRET: unique symbol = Symbol('PAYMENT_WEBHOOK_SEC
 @ApiTags('payments')
 @Controller('payments')
 export class PaymentWebhookController {
+  private readonly logger: Logger = new Logger(PaymentWebhookController.name);
+
   constructor(
     private readonly settlement: PaymentSettlementService,
     @Inject(PAYMENT_WEBHOOK_SECRET) private readonly webhookSecret: string | null,
@@ -34,7 +36,7 @@ export class PaymentWebhookController {
   @ApiOperation({ summary: 'PAY-01/03: Stripe webhook; verifies the signature, stores the event durably, then re-verifies the outcome with Stripe' })
   @ApiHeader({ name: 'Stripe-Signature', required: true, description: 'Stripe signature header (t=..., v1=...) over the exact raw body; requests from browsers or Swagger without it are rejected' })
   @ApiBody({ description: 'Unmodified Stripe event JSON bytes. Payment success is never taken from this body; Stripe is re-queried.', schema: { type: 'object' } })
-  @ApiOkResponse({ type: WebhookAcceptedDto, description: 'Event stored durably (processing failures are retried in the background)' })
+  @ApiOkResponse({ type: WebhookAcceptedDto, description: 'Event stored durably; processing continues in the background and failures are retried' })
   @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'STRIPE_SIGNATURE_INVALID or STRIPE_EVENT_INVALID' })
   @ApiServiceUnavailableResponse({ type: ErrorResponseDto, description: 'STRIPE_WEBHOOK_UNAVAILABLE: signing secret not configured or durable storage unavailable; Stripe redelivers' })
   async receive(@Req() req: RawBodyRequest<CorrelatedRequest>, @Headers('stripe-signature') signature: string | undefined): Promise<WebhookAcceptedDto> {
@@ -48,7 +50,14 @@ export class PaymentWebhookController {
       throw error;
     }
     const event: VerifiedStripeEvent = parseVerifiedStripeEvent(rawBody);
-    await this.settlement.acceptStripeEvent(event, req.requestId);
+    const stored: 'Stored' | 'Duplicate' | 'Ignored' = await this.settlement.storeStripeEvent(event, req.requestId);
+    // Acknowledge right after the durable insert (Stripe expects a fast 2xx); processing continues in the
+    // background, records its own failures on the receipt, and is recovered by the worker if interrupted.
+    if (stored !== 'Ignored') {
+      void this.settlement.processDelivery(event.id, req.requestId).catch((error: unknown): void => {
+        this.logger.error({ event: 'stripe_delivery_processing_failed', correlationId: req.requestId, stripeEventId: event.id, errorType: error instanceof Error ? error.name : 'UnknownError' });
+      });
+    }
     return { received: true };
   }
 }

@@ -507,3 +507,40 @@ test('PAY-01/GEN-11 expiry honours the booking owner: NotYetDue keeps the hold w
     assert.equal(stripe.calls.cancelIntent.length, 1);
   });
 });
+
+test('PAY-01 a signed redelivery recovers a receipt that exhausted its retries; integrity failures stay for reconciliation', async () => {
+  await withSettlement(async ({ connection, clock, stripe, settlement, paidBooking, doc, bookings }) => {
+    const { intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    const event = { id: 'evt_exhausted', type: 'payment_intent.succeeded', createdAt: new Date((start + 10) * 1000), objectType: 'payment_intent', objectId: intentId, livemode: false };
+    assert.equal(await settlement.storeStripeEvent(event, 'corr'), 'Stored');
+    // Simulate a receipt that used up its bounded retries during a long integration outage.
+    await connection.collection('stripeEventReceipts').updateOne({ stripeEventId: 'evt_exhausted' }, { $set: { state: 'Failed', attemptCount: 6, nextAttemptAt: null, lastErrorCode: 'BOOKING_INTEGRATION_UNAVAILABLE' } });
+    clock.current = new Date((start + 3_600) * 1000);
+    assert.equal((await settlement.runRecovery(10)).receipts, 0, 'the worker does not retry an exhausted receipt');
+    assert.equal(await settlement.storeStripeEvent(event, 'corr'), 'Duplicate');
+    assert.equal(await settlement.processDelivery('evt_exhausted', 'corr'), 'Processed', 'Stripe redelivery reclaims it once integrations recover');
+    assert.equal(bookings.calls.confirm.length, 1);
+
+    const other = await paidBooking({});
+    stripe.setIntent(other.intentId, { status: 'succeeded' });
+    await settlement.storeStripeEvent({ ...event, id: 'evt_integrity', objectId: other.intentId }, 'corr');
+    await connection.collection('stripeEventReceipts').updateOne({ stripeEventId: 'evt_integrity' }, { $set: { state: 'Failed', attemptCount: 1, nextAttemptAt: null, lastErrorCode: 'integrity:provider_amount_mismatch' } });
+    assert.equal(await settlement.processDelivery('evt_integrity', 'corr'), 'Skipped', 'an integrity failure is never retried automatically');
+    assert.equal((await doc('stripeEventReceipts', { stripeEventId: 'evt_integrity' })).lastErrorCode, 'integrity:provider_amount_mismatch');
+    assert.equal(bookings.calls.confirm.length, 1);
+  });
+});
+
+test('PAY-01 a provider amount mismatch is recorded as an integrity failure and confirms nothing', async () => {
+  await withSettlement(async ({ stripe, settlement, paidBooking, doc, bookings }) => {
+    const { intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded', amountUsdMinor: 1 });
+    const outcome = await settlement.acceptStripeEvent({ id: 'evt_mismatch', type: 'payment_intent.succeeded', createdAt: new Date((start + 10) * 1000), objectType: 'payment_intent', objectId: intentId, livemode: false }, 'corr');
+    assert.equal(outcome.outcome, 'Failed');
+    const receipt = await doc('stripeEventReceipts', { stripeEventId: 'evt_mismatch' });
+    assert.equal(receipt.lastErrorCode, 'integrity:provider_amount_mismatch');
+    assert.equal(receipt.nextAttemptAt, null, 'integrity failures are not retried');
+    assert.equal(bookings.calls.confirm.length, 0);
+  });
+});
