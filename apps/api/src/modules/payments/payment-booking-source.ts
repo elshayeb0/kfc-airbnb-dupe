@@ -1,5 +1,5 @@
 import type { TransactionScope } from '../../database/transaction';
-import type { BookingKind } from './payment.types';
+import type { BookingKind, HoldInvalidationCause } from './payment.types';
 
 /**
  * PAY-01/02/04: trusted booking facts Payments needs from the owning Flights/Hotels domain.
@@ -19,7 +19,36 @@ export interface PaymentBookingFacts {
   readonly policyFingerprint: string;
   /** ISO 8601 UTC instant recorded by the owning booking domain; null until the owner accepts. */
   readonly policyAcceptedAt: string | null;
+  /** `FLT-`/`HTL-` reference once confirmed; null for held or never-confirmed bookings. */
+  readonly bookingReference: string | null;
 }
+
+/**
+ * PAY-01, GEN-11 (PAY-SETTLE proposal): confirm a held booking with a verified provider success.
+ * The owning domain rechecks, in the caller's transaction, that the booking is still PendingPayment,
+ * not invalidated or released, its claims are still owned, and `providerSucceededAt` is strictly before
+ * the original hold deadline. It never revives an expired or released booking.
+ */
+export interface BookingConfirmationCommand {
+  readonly bookingKind: BookingKind;
+  readonly bookingId: string;
+  readonly paymentId: string;
+  readonly providerSucceededAt: Date;
+}
+export type BookingNotConfirmableReason = 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment';
+export type BookingConfirmationResult =
+  | { readonly outcome: 'Confirmed' | 'AlreadyConfirmed'; readonly bookingReference: string }
+  | { readonly outcome: 'NotConfirmable'; readonly reason: BookingNotConfirmableReason; readonly invalidationCause: HoldInvalidationCause | null };
+
+/**
+ * PAY-01, GEN-11 (PAY-SETTLE proposal): expire an unpaid hold whose original deadline has passed. The owning
+ * domain checks the deadline with its own clock and releases still-owned inventory exactly once.
+ */
+export interface HoldExpiryCommand {
+  readonly bookingKind: BookingKind;
+  readonly bookingId: string;
+}
+export type HoldExpiryResult = { readonly outcome: 'Expired' | 'AlreadyFinal' | 'NotYetDue' };
 
 export interface PolicyTier {
   readonly daysBefore: number;
@@ -84,6 +113,8 @@ export interface PaymentBookingSource {
   /** Returns null when the booking does not exist. */
   readHeldPolicies(bookingKind: BookingKind, bookingId: string, scope: TransactionScope): Promise<HeldBookingPolicies | null>;
   recordPolicyAcceptance(command: PolicyAcceptanceCommand, scope: TransactionScope): Promise<PolicyAcceptanceResult>;
+  confirmPaidBooking(command: BookingConfirmationCommand, scope: TransactionScope): Promise<BookingConfirmationResult>;
+  expireUnpaidHold(command: HoldExpiryCommand, scope: TransactionScope): Promise<HoldExpiryResult>;
 }
 
 export const PAYMENT_BOOKING_SOURCE: unique symbol = Symbol('PAYMENT_BOOKING_SOURCE');
