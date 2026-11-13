@@ -1,0 +1,411 @@
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { Logger } from '@nestjs/common';
+import mongoose from 'mongoose';
+import { runDatabaseTransaction } from '../dist/database/transaction.js';
+import { paymentDefinitions, paymentCollectionRules } from '../dist/modules/payments/persistence/payments.schemas.js';
+import { PaymentsService } from '../dist/modules/payments/payments.service.js';
+import { PaymentSettlementService } from '../dist/modules/payments/settlement.service.js';
+import { UnavailableNotificationWriter } from '../dist/modules/payments/payment-notifications.js';
+import { UnavailablePaymentBookingSource } from '../dist/modules/payments/unavailable-booking-source.js';
+import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
+import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
+import { startTestDatabase } from './helpers.mjs';
+import { createStandInBookings } from './payment-stand-ins.mjs';
+
+/*
+ * PAY-SETTLE (#9) service scenarios on isolated MongoDB 8.0.38. STAND-INS: Flights/Hotels booking operations
+ * (test/payment-stand-ins.mjs), Shared's NotificationWriter (an in-memory log) and an in-process Stripe double
+ * with idempotency keys and fault injection. Real booking/notification integration and live Stripe are NOT tested.
+ */
+const id = () => new mongoose.Types.ObjectId().toHexString();
+const ownerId = id();
+const strangerId = id();
+const start = 1_900_000_000;
+const retryPolicy = { maxAttempts: 3, delayMilliseconds: 1, maxDelayMilliseconds: 2_000 };
+
+/** TEST DOUBLE of Stripe PaymentIntents and Refunds. Faults: 'recoverable' throws a retryable error. Not live Stripe. */
+function createFakeStripe() {
+  const intents = new Map(); const intentByKey = new Map(); const refunds = new Map(); const refundByKey = new Map();
+  const calls = { createIntent: 0, retrieveIntent: 0, cancelIntent: [], createRefund: [], retrieveRefund: 0 };
+  const faults = { retrieveIntent: [], createRefund: [], retrieveRefund: [], cancelIntent: [] };
+  const fault = list => { if (list.shift() === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe outage', null); };
+  const copy = value => ({ ...value });
+  return {
+    intents, refunds, calls, faults, refundCreateStatus: 'succeeded',
+    setIntent(intentId, changes) { intents.set(intentId, { ...intents.get(intentId), ...changes }); },
+    setRefund(refundId, changes) { refunds.set(refundId, { ...refunds.get(refundId), ...changes }); },
+    async createPaymentIntent(command) {
+      calls.createIntent += 1;
+      let intentId = intentByKey.get(command.idempotencyKey);
+      if (!intentId) {
+        intentId = `pi_test_${intents.size + 1}`;
+        intentByKey.set(command.idempotencyKey, intentId);
+        intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor, currency: 'USD', clientSecret: `${intentId}_secret_x`, lastPaymentErrorCode: null, attemptIdFromMetadata: command.metadata.paymentIntentAttemptId });
+      }
+      return copy(intents.get(intentId));
+    },
+    async retrievePaymentIntent(intentId) {
+      calls.retrieveIntent += 1; fault(faults.retrieveIntent);
+      if (!intents.has(intentId)) throw new StripeGatewayError('resource_missing', false, 'No such intent', null);
+      return copy(intents.get(intentId));
+    },
+    async cancelPaymentIntent(intentId, idempotencyKey) {
+      calls.cancelIntent.push(idempotencyKey); fault(faults.cancelIntent);
+      const intent = intents.get(intentId);
+      if (intent.status === 'succeeded') throw new StripeGatewayError('payment_intent_unexpected_state', false, 'Cannot cancel a succeeded intent', null);
+      intents.set(intentId, { ...intent, status: 'canceled' });
+      return copy(intents.get(intentId));
+    },
+    async createRefund(command) {
+      calls.createRefund.push(command.idempotencyKey); fault(faults.createRefund);
+      let refundId = refundByKey.get(command.idempotencyKey);
+      if (!refundId) {
+        refundId = `re_test_${refunds.size + 1}`;
+        refundByKey.set(command.idempotencyKey, refundId);
+        refunds.set(refundId, { id: refundId, status: this.refundCreateStatus, amountUsdMinor: command.amountUsdMinor, currency: 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null });
+      }
+      return copy(refunds.get(refundId));
+    },
+    async retrieveRefund(refundId) {
+      calls.retrieveRefund += 1; fault(faults.retrieveRefund);
+      return copy(refunds.get(refundId));
+    },
+  };
+}
+
+/** STAND-IN for Shared's NotificationWriter: enforces the (recipient, sourceEventId) uniqueness and the shared transaction. */
+function createNotificationLog() {
+  const entries = [];
+  return {
+    entries,
+    async append(request, scope) {
+      assert.ok(scope, 'required notifications join the outcome transaction');
+      if (entries.some(entry => entry.recipientId === request.recipientId && entry.sourceEventId === request.sourceEventId)) throw Object.assign(new Error('duplicate notification'), { code: 11000 });
+      entries.push(request);
+      return String(entries.length);
+    },
+  };
+}
+
+async function withSettlement(run) {
+  const database = await startTestDatabase();
+  const connection = await mongoose.createConnection(database.uri, { dbName: database.databaseName, autoCreate: false, autoIndex: false }).asPromise();
+  const logged = [];
+  const capture = level => (...entries) => { logged.push({ level, entries }); };
+  Logger.overrideLogger({ log: capture('log'), warn: capture('warn'), error: capture('error'), debug: capture('debug'), verbose: capture('verbose'), fatal: capture('fatal') });
+  try {
+    for (const definition of paymentDefinitions) {
+      const model = connection.model(definition.name, definition.schema);
+      const generated = buildCollectionValidator(definition);
+      const supplement = paymentCollectionRules[definition.name];
+      await connection.createCollection(definition.schema.options.collection, { validator: supplement ? { $and: [generated, supplement] } : generated, validationLevel: 'strict', validationAction: 'error' });
+      await model.createIndexes();
+    }
+    const clock = { current: new Date(start * 1000), now() { return new Date(this.current.getTime()); } };
+    const bookings = createStandInBookings(clock, ownerId);
+    const stripe = createFakeStripe();
+    const notifications = createNotificationLog();
+    const m = name => connection.model(name);
+    const settlementWith = (source, writer) => new PaymentSettlementService(connection, m('Payment'), m('PaymentIntentAttempt'), m('Refund'), m('StripeEventReceipt'), m('PendingPaymentAction'), source, stripe, writer, clock, retryPolicy);
+    const payments = new PaymentsService(connection, m('Payment'), m('PaymentIntentAttempt'), m('PendingPaymentAction'), bookings, stripe, clock, retryPolicy);
+    const settlement = settlementWith(bookings, notifications);
+    /** Hold a booking and create its payment intent; returns booking, payment id and intent id. */
+    const paidBooking = async overrides => {
+      const booking = bookings.hold(overrides);
+      const setup = await payments.createBookingPayment({ actorId: booking.ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, requestKey: randomUUID(), correlationId: randomUUID() });
+      return { booking, paymentId: setup.payment.id, intentId: setup.payment.stripePaymentId };
+    };
+    const deliver = (type, objectId, createdAtSeconds, eventId) => settlement.acceptStripeEvent(
+      { id: eventId ?? `evt_${randomUUID().replaceAll('-', '')}`, type, createdAt: new Date(createdAtSeconds * 1000), objectType: objectId.startsWith('pi_') ? 'payment_intent' : 'refund', objectId, livemode: false }, randomUUID());
+    const doc = (collection, filter) => connection.collection(collection).findOne(filter);
+    const count = (collection, filter) => connection.collection(collection).countDocuments(filter ?? {});
+    const bookingOf = booking => bookings.facts.get(`${booking.bookingKind}:${booking.bookingId}`);
+    await run({ connection, clock, bookings, stripe, notifications, payments, settlement, settlementWith, paidBooking, deliver, doc, count, bookingOf, logged });
+  } finally {
+    Logger.overrideLogger(['error', 'warn']);
+    await connection.close();
+    await database.server.stop();
+  }
+}
+const oid = value => new mongoose.Types.ObjectId(value);
+
+test('PAY-01/GEN-11 a verified timely success confirms the still-held booking exactly once despite duplicate events', async () => {
+  await withSettlement(async ({ stripe, payments, paidBooking, deliver, doc, count, bookings, bookingOf }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    assert.deepEqual(await deliver('payment_intent.succeeded', intentId, start + 100, 'evt_success_1'), { received: true, outcome: 'Processed' });
+    assert.equal((await doc('payments', { _id: oid(paymentId) })).state, 'Succeeded');
+    const attempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId });
+    assert.equal(attempt.stripeStatus, 'succeeded');
+    assert.deepEqual(attempt.succeededAt, new Date((start + 100) * 1000), 'the signed event time is the provider success instant');
+    assert.equal(bookingOf(booking).status, 'Confirmed');
+    assert.equal(bookings.calls.confirm.length, 1);
+
+    assert.equal((await deliver('payment_intent.succeeded', intentId, start + 100, 'evt_success_1')).outcome, 'Skipped', 'the same event id is processed once');
+    assert.equal((await deliver('payment_intent.succeeded', intentId, start + 101, 'evt_success_2')).outcome, 'Processed', 'a distinct delivery is accepted');
+    assert.equal(bookings.calls.confirm.length, 1, 'an equivalent outcome has one effect');
+    assert.equal(await count('stripeEventReceipts'), 2);
+    assert.equal(await count('refunds'), 0);
+    assert.equal((await payments.readPayment({ actorId: ownerId, paymentId })).status, 'Succeeded');
+  });
+});
+
+test('PAY-01 verify-before-confirm: only a Stripe-verified succeeded intent with a signed succeeded event confirms', async () => {
+  await withSettlement(async ({ stripe, payments, paidBooking, deliver, doc, bookings, bookingOf }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    assert.equal((await deliver('payment_intent.succeeded', intentId, start + 50)).outcome, 'Processed');
+    assert.equal(bookings.calls.confirm.length, 0, 'an event claiming success is ignored while Stripe reports the intent unpaid');
+    assert.equal((await doc('payments', { _id: oid(paymentId) })).state, 'Pending');
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.processing', intentId, start + 60);
+    assert.equal(bookings.calls.confirm.length, 0, 'a non-success event never supplies the success instant');
+    assert.equal(bookingOf(booking).status, 'PendingPayment');
+    assert.equal((await payments.readPayment({ actorId: ownerId, paymentId })).status, 'Pending');
+  });
+});
+
+test('PAY-01 out-of-order failure and cancellation events never downgrade a verified success; declines stay retryable', async () => {
+  await withSettlement(async ({ stripe, payments, paidBooking, deliver, doc, bookings, bookingOf }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'requires_payment_method', lastPaymentErrorCode: 'card_declined' });
+    await deliver('payment_intent.payment_failed', intentId, start + 30);
+    assert.equal((await payments.readPayment({ actorId: ownerId, paymentId })).status, 'Failed');
+    assert.equal(bookingOf(booking).status, 'PendingPayment', 'a failed payment leaves the booking unconfirmed');
+
+    stripe.setIntent(intentId, { status: 'succeeded', lastPaymentErrorCode: null });
+    await deliver('payment_intent.payment_failed', intentId, start + 31);
+    assert.equal((await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId })).lastAttemptOutcome, 'Failed', 'a stale failure event verified as succeeded records nothing');
+    await deliver('payment_intent.succeeded', intentId, start + 40);
+    assert.equal(bookings.calls.confirm.length, 1);
+    await deliver('payment_intent.payment_failed', intentId, start + 41);
+    await deliver('payment_intent.canceled', intentId, start + 42);
+    const attempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId });
+    assert.equal(attempt.stripeStatus, 'succeeded');
+    assert.equal((await doc('payments', { _id: oid(paymentId) })).state, 'Succeeded');
+    assert.equal((await payments.readPayment({ actorId: ownerId, paymentId })).status, 'Succeeded');
+  });
+});
+
+test('PAY-01/03 a success at the original deadline is never confirmed and is refunded in full exactly once with a notification', async () => {
+  await withSettlement(async ({ connection, stripe, paidBooking, deliver, doc, count, bookings, bookingOf, notifications, logged }) => {
+    const { booking, paymentId, intentId } = await paidBooking({ totalUsdMinor: 77_777 });
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
+    assert.equal(bookings.calls.confirm.length, 0, 'a late success never reaches booking confirmation');
+    assert.equal(bookingOf(booking).status, 'PendingPayment');
+    const refund = await doc('refunds', { paymentId: oid(paymentId) });
+    assert.equal(refund.reason, 'ExpiredBookingPayment');
+    assert.equal(refund.amountUsdMinor, 77_777);
+    assert.equal(refund.policyBasis.refundPercentage, 100);
+    assert.equal(refund.status, 'Refunded');
+    assert.ok(refund.completedAt instanceof Date && refund.providerStatusVerifiedAt instanceof Date);
+    assert.deepEqual(stripe.calls.createRefund, [`refund:${paymentId}`], 'the refund uses the stored logical idempotency key');
+    assert.equal(notifications.entries.length, 1);
+    assert.equal(notifications.entries[0].message.status, 'Refunded');
+    assert.equal(notifications.entries[0].message.reason, 'ExpiredBookingPayment');
+    assert.equal(notifications.entries[0].recipientId, ownerId);
+
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds + 5);
+    assert.equal(await count('refunds'), 1, 'replays never create a second refund');
+    assert.equal(stripe.calls.createRefund.length, 1);
+    assert.equal(notifications.entries.length, 1);
+    for (const collection of ['payments', 'paymentIntentAttempts', 'pendingPaymentActions', 'refunds', 'stripeEventReceipts']) {
+      assert.ok(!JSON.stringify(await connection.collection(collection).find({}).toArray()).includes('_secret_'), `${collection} stores no client secret`);
+    }
+    assert.ok(!JSON.stringify(logged).includes('_secret_'), 'logs carry no client secret');
+  });
+});
+
+test('PAY-01/GEN-11 invalidated or owner-expired holds are never revived; their captured charge is compensated with the cause', async () => {
+  await withSettlement(async ({ stripe, bookings, paidBooking, deliver, doc, bookingOf }) => {
+    const invalidated = await paidBooking({ bookingKind: 'Flight' });
+    stripe.setIntent(invalidated.intentId, { status: 'succeeded' });
+    bookings.update(invalidated.booking, { invalidated: true, invalidationCause: 'FlightCancelled', released: true });
+    await deliver('payment_intent.succeeded', invalidated.intentId, start + 100);
+    const refund = await doc('refunds', { paymentId: oid(invalidated.paymentId) });
+    assert.equal(refund.reason, 'InvalidatedBookingPayment');
+    assert.equal(refund.invalidationCause, 'FlightCancelled');
+    assert.equal(bookingOf(invalidated.booking).status, 'PendingPayment', 'an invalidated hold stays unconfirmed until its own expiry');
+
+    const expired = await paidBooking({ bookingKind: 'Hotel' });
+    stripe.setIntent(expired.intentId, { status: 'succeeded' });
+    bookings.update(expired.booking, { status: 'Expired', released: true });
+    await deliver('payment_intent.succeeded', expired.intentId, start + 100);
+    assert.equal((await doc('refunds', { paymentId: oid(expired.paymentId) })).reason, 'ExpiredBookingPayment');
+    assert.equal(bookingOf(expired.booking).status, 'Expired', 'an expired booking is never revived');
+  });
+});
+
+test('PAY-01 crash replay: failed processing stays durable, then redelivery or the recovery worker applies it once', async () => {
+  await withSettlement(async ({ connection, clock, stripe, settlement, paidBooking, deliver, doc, bookings }) => {
+    const first = await paidBooking({});
+    stripe.setIntent(first.intentId, { status: 'succeeded' });
+    stripe.faults.retrieveIntent.push('recoverable', 'recoverable', 'recoverable');
+    assert.deepEqual(await deliver('payment_intent.succeeded', first.intentId, start + 100, 'evt_crash_1'), { received: true, outcome: 'Failed' }, 'acknowledged after the durable receipt');
+    const failed = await doc('stripeEventReceipts', { stripeEventId: 'evt_crash_1' });
+    assert.equal(failed.state, 'Failed');
+    assert.equal(failed.lastErrorCode, 'api_connection_error');
+    assert.ok(failed.nextAttemptAt instanceof Date);
+    assert.equal(bookings.calls.confirm.length, 0);
+    assert.equal((await deliver('payment_intent.succeeded', first.intentId, start + 100, 'evt_crash_1')).outcome, 'Processed', 'Stripe redelivery recovers the incomplete receipt');
+    assert.equal(bookings.calls.confirm.length, 1);
+
+    const second = await paidBooking({});
+    stripe.setIntent(second.intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', second.intentId, start + 110, 'evt_crash_2');
+    // Simulate a process that died while holding the lease.
+    await connection.collection('stripeEventReceipts').updateOne({ stripeEventId: 'evt_crash_2' }, { $set: { state: 'Processing', processedAt: null, leaseToken: 'dead-worker', leaseUntil: new Date((start + 120) * 1000) } });
+    assert.equal(await settlement.processReceipt('evt_crash_2', 'corr'), 'Skipped', 'a live lease is never stolen');
+    clock.current = new Date((start + 200) * 1000);
+    const counts = await settlement.runRecovery(10);
+    assert.ok(counts.receipts >= 1);
+    assert.equal((await doc('stripeEventReceipts', { stripeEventId: 'evt_crash_2' })).state, 'Processed', 'an expired lease is recovered');
+    assert.equal(bookings.calls.confirm.length, 2, 'the replay still confirms each booking once');
+  });
+});
+
+test('PAY-03 a Pending refund stays visible until a verified provider result; corrections notify distinctly', async () => {
+  await withSettlement(async ({ stripe, settlement, paidBooking, deliver, doc, notifications }) => {
+    stripe.refundCreateStatus = 'pending';
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds + 1);
+    const pending = await doc('refunds', { paymentId: oid(paymentId) });
+    assert.equal(pending.status, 'Pending');
+    assert.equal(pending.stripeRefundId, 're_test_1');
+    assert.equal(notifications.entries.length, 0, 'Pending is not a final outcome');
+    assert.equal((await settlement.readRefundForOwner({ actorId: ownerId, refundId: String(pending._id) })).status, 'Pending');
+    const action = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(action.state, 'Pending');
+    assert.ok(action.nextAttemptAt instanceof Date, 'a pending refund is polled again later');
+
+    stripe.setRefund('re_test_1', { status: 'succeeded' });
+    await deliver('refund.updated', 're_test_1', start + 2_000, 'evt_refund_ok');
+    assert.equal((await doc('refunds', { paymentId: oid(paymentId) })).status, 'Refunded');
+    assert.equal((await doc('pendingPaymentActions', { kind: 'IssueRefund' })).state, 'Succeeded');
+    assert.equal(notifications.entries.length, 1);
+    stripe.setRefund('re_test_1', { status: 'failed', failureReason: 'expired_or_canceled_card' });
+    await deliver('charge.refund.updated', 're_test_1', start + 3_000, 'evt_refund_correction');
+    const corrected = await doc('refunds', { paymentId: oid(paymentId) });
+    assert.equal(corrected.status, 'Failed');
+    assert.equal(corrected.completedAt, null);
+    assert.equal(corrected.lastErrorCode, 'expired_or_canceled_card');
+    assert.equal(notifications.entries.length, 2, 'a distinct verified correction produces a distinct notification');
+    assert.notEqual(notifications.entries[0].sourceEventId, notifications.entries[1].sourceEventId);
+    await deliver('refund.updated', 're_test_1', start + 1_000, 'evt_refund_stale');
+    assert.equal(notifications.entries.length, 2, 'a reordered older event re-verifies the same state and adds nothing');
+  });
+});
+
+test('PAY-03 refund provider retries are bounded; exhaustion leaves Pending visible and flagged for reconciliation', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, paidBooking, deliver, doc }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    stripe.faults.createRefund.push(...Array.from({ length: 100 }, () => 'recoverable'));
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
+    for (let run = 0; run < 8; run += 1) {
+      clock.current = new Date(clock.current.getTime() + 3_600_000);
+      await settlement.runRecovery(10);
+    }
+    const action = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(action.state, 'Failed');
+    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.attemptCount, 6, 'at most MAX_RECOVERY_ATTEMPTS action runs');
+    assert.equal(stripe.calls.createRefund.length, 18, 'each run makes at most three bounded provider attempts');
+    assert.equal((await doc('refunds', { paymentId: oid(paymentId) })).status, 'Pending', 'an unknown outcome stays visibly Pending, never assumed');
+  });
+});
+
+test('PAY-03 cancellation refunds follow the accepted tier, are idempotent, and refund reads are recipient-only', async () => {
+  await withSettlement(async ({ connection, clock, stripe, settlement, paidBooking, deliver, doc, notifications }) => {
+    const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalUsdMinor: 48_251 });
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', intentId, start + 100);
+    const attemptId = String((await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId }))._id);
+    const instruction = {
+      paymentId, paymentIntentAttemptId: attemptId, bookingKind: 'Hotel', bookingId: booking.bookingId, recipientId: ownerId, amountUsdMinor: 24_126, currency: 'USD',
+      reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 5, remainingDays: 4, refundPercentage: 50, quotedAt: new Date((start + 500) * 1000) },
+    };
+    const request = changes => runDatabaseTransaction(connection, scope => settlement.requestRefund({ ...instruction, ...changes }, scope));
+    await assert.rejects(request({ amountUsdMinor: 24_125 }), error => error.getStatus() === 409 && /tier/.test(error.getResponse().message));
+    await assert.rejects(request({ recipientId: strangerId }), error => error.getStatus() === 409);
+    const created = await request({});
+    assert.equal(created.status, 'Pending');
+    assert.equal(created.amountUsdMinor, 24_126, '50% of 48,251 cents rounds half-up');
+    assert.equal((await request({})).refundId, created.refundId, 'the same instruction returns the same refund');
+    await assert.rejects(request({ reason: 'ProviderCancellation', amountUsdMinor: 48_251, policyBasis: { ...instruction.policyBasis, refundPercentage: 100 } }), error => error.getStatus() === 409, 'a different instruction conflicts');
+
+    const unpaid = await paidBooking({});
+    await assert.rejects(runDatabaseTransaction(connection, scope => settlement.requestRefund({ ...instruction, paymentId: unpaid.paymentId, bookingId: unpaid.booking.bookingId, bookingKind: 'Flight' }, scope)), error => error.getStatus() === 409, 'an unpaid payment cannot be refunded');
+
+    clock.current = new Date((start + 700) * 1000);
+    await settlement.runRecovery(10);
+    assert.equal((await doc('refunds', { _id: oid(created.refundId) })).status, 'Refunded');
+    assert.equal(notifications.entries.at(-1).message.reason, 'UserCancellation');
+    assert.match(notifications.entries.at(-1).message.bookingReference, /^HTL-/);
+    const owned = await settlement.readRefundForOwner({ actorId: ownerId, refundId: created.refundId });
+    assert.deepEqual(Object.keys(owned).sort(), ['amountUsdMinor', 'bookingId', 'bookingKind', 'currency', 'id', 'status', 'updatedAt']);
+    assert.equal(owned.status, 'Refunded');
+    assert.equal(await settlement.readRefundForOwner({ actorId: strangerId, refundId: created.refundId }), null);
+    assert.equal(await settlement.readRefundForOwner({ actorId: ownerId, refundId: 'nope' }), null);
+    assert.equal((await settlement.readRefund({ actorId: ownerId, bookingKind: 'Hotel', bookingId: booking.bookingId })).status, 'Refunded');
+    assert.equal(await settlement.readRefund({ actorId: strangerId, bookingKind: 'Hotel', bookingId: booking.bookingId }), null);
+  });
+});
+
+test('PAY-01/GEN-11 expiry asks the owner to release the hold once and cancels the open intent with an idempotency key', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, paidBooking, deliver, doc, count, bookings, bookingOf }) => {
+    const { booking, intentId } = await paidBooking({});
+    clock.current = new Date((booking.holdExpiresAtEpochSeconds - 1) * 1000);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 0);
+    assert.equal(bookings.calls.expire.length, 0, 'nothing happens before the original deadline');
+    clock.current = new Date(booking.holdExpiresAtEpochSeconds * 1000);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 1);
+    const attempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId });
+    assert.equal(attempt.stripeStatus, 'canceled');
+    assert.ok(attempt.cancelledAt instanceof Date);
+    assert.deepEqual(stripe.calls.cancelIntent, [`cancel-intent:${attempt._id}`]);
+    assert.equal(bookingOf(booking).status, 'Expired');
+    assert.equal(bookingOf(booking).released, true);
+    await settlement.runRecovery(10);
+    assert.equal(bookings.calls.expire.length, 1, 'expiry and release happen once');
+    assert.equal(stripe.calls.cancelIntent.length, 1);
+    assert.equal((await doc('pendingPaymentActions', { kind: 'CancelIntent' })).state, 'Succeeded');
+
+    // Race: the customer paid just before the sweep; Stripe refuses cancellation and the late success is compensated.
+    const raced = await paidBooking({});
+    stripe.setIntent(raced.intentId, { status: 'succeeded' });
+    clock.current = new Date((raced.booking.holdExpiresAtEpochSeconds + 5) * 1000);
+    await settlement.runRecovery(10);
+    assert.equal((await doc('paymentIntentAttempts', { stripePaymentIntentId: raced.intentId })).stripeStatus, 'requires_payment_method', 'a verified success is left for its signed event');
+    await deliver('payment_intent.succeeded', raced.intentId, raced.booking.holdExpiresAtEpochSeconds + 2);
+    assert.equal((await doc('refunds', { paymentId: oid(raced.paymentId) })).reason, 'ExpiredBookingPayment');
+    assert.equal(await count('refunds'), 1);
+  });
+});
+
+test('PAY-03/GEN-01 without a notification writer or booking operations, outcomes stay retryable instead of being lost or invented', async () => {
+  await withSettlement(async ({ stripe, settlementWith, paidBooking, deliver, doc, bookings, count }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    const noNotifications = settlementWith(bookings, new UnavailableNotificationWriter());
+    await noNotifications.acceptStripeEvent({ id: 'evt_no_writer', type: 'payment_intent.succeeded', createdAt: new Date(booking.holdExpiresAtEpochSeconds * 1000), objectType: 'payment_intent', objectId: intentId, livemode: false }, 'corr');
+    const refund = await doc('refunds', { paymentId: oid(paymentId) });
+    assert.equal(refund.status, 'Pending', 'the final status is not recorded without its required notification');
+    const action = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(action.state, 'Pending');
+    assert.equal(action.lastErrorCode, 'NOTIFICATION_INTEGRATION_UNAVAILABLE');
+
+    const other = await paidBooking({});
+    stripe.setIntent(other.intentId, { status: 'succeeded' });
+    const noBookings = settlementWith(new UnavailablePaymentBookingSource(), createNotificationLog());
+    const outcome = await noBookings.acceptStripeEvent({ id: 'evt_no_booking', type: 'payment_intent.succeeded', createdAt: new Date((start + 10) * 1000), objectType: 'payment_intent', objectId: other.intentId, livemode: false }, 'corr');
+    assert.equal(outcome.outcome, 'Failed');
+    assert.equal((await doc('stripeEventReceipts', { stripeEventId: 'evt_no_booking' })).lastErrorCode, 'BOOKING_INTEGRATION_UNAVAILABLE');
+    assert.equal((await doc('payments', { _id: oid(other.paymentId) })).state, 'Pending', 'the settlement transaction rolled back completely');
+    assert.equal(await count('refunds', { paymentId: oid(other.paymentId) }), 0);
+  });
+});

@@ -88,6 +88,20 @@ export interface RefundRead {
     invalidationCause: HoldInvalidationCause | null;
     providerStatusVerifiedAt: Date | null;
 }
+/** PAY-03: catalog `Refund` shape for GET /refunds/:id; status reflects the verified provider result. */
+export interface RefundStatusRead {
+    id: string;
+    bookingKind: BookingKind;
+    bookingId: string;
+    amountUsdMinor: number;
+    currency: 'USD';
+    status: RefundStatus;
+    updatedAt: Date;
+}
+export interface RefundOwnerReadRequest {
+    actorId: string;
+    refundId: string;
+}
 export interface AuthorizedFinancialRead {
     actorId: string;
     bookingKind: BookingKind;

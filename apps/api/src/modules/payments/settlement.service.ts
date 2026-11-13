@@ -1,0 +1,480 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { randomUUID } from 'node:crypto';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
+import type { NotificationWriter } from '../shared/shared.contracts';
+import { BookingConfirmationResult, BookingNotConfirmableReason, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
+import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
+import type { AuthorizedFinancialRead, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, TrustedRefundInstruction } from './payment.contracts';
+import type {
+  HoldInvalidationCause, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord, RefundRecord, RefundStatus, StripeEventReceiptRecord,
+} from './payment.types';
+import { PAYMENT_CLOCK, PaymentClock } from './payments.service';
+import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
+import {
+  checkRefundInstruction, compensationReason, isTimelySuccess, MAX_RECOVERY_ATTEMPTS, nextRecoveryAttemptAt, refundStatusFromProvider, stripeEventCategory,
+} from './settlement-rules';
+import type { VerifiedStripeEvent } from './stripe-event';
+import {
+  isRecoverableStripeFailure, ProviderPaymentIntent, ProviderRefund, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter,
+} from './stripe-gateway';
+
+type Stored<Record> = Record & { readonly _id: Types.ObjectId; readonly updatedAt: Date };
+type Lease<Record> = { readonly token: string; readonly record: Stored<Record> };
+export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped';
+export type RecoveryCounts = { readonly receipts: number; readonly refunds: number; readonly expiredIntents: number };
+
+const leaseMilliseconds: number = 60_000;
+const objectIdPattern: RegExp = /^[0-9a-f]{24}$/i;
+
+/** A provider/database disagreement that retries cannot fix; it is recorded for reconciliation, never auto-resolved. */
+export class SettlementIntegrityError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = 'SettlementIntegrityError';
+  }
+}
+
+function parseObjectId(value: string): Types.ObjectId | null {
+  return objectIdPattern.test(value) ? new Types.ObjectId(value) : null;
+}
+function isDuplicateKey(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+/** Safe error identifier for receipts/actions/logs; never a message that could carry provider payloads. */
+function errorCode(error: unknown): string {
+  if (error instanceof StripeGatewayError || error instanceof SettlementIntegrityError) return error.code;
+  if (error instanceof ApiException) {
+    const body: string | object = error.getResponse();
+    return typeof body === 'object' && 'code' in body && typeof body.code === 'string' ? body.code : `HTTP_${error.getStatus()}`;
+  }
+  return error instanceof Error ? error.name : 'UnknownError';
+}
+function isRetryable(error: unknown): boolean {
+  if (error instanceof SettlementIntegrityError) return false;
+  if (error instanceof StripeGatewayError) return error.recoverable;
+  return true;
+}
+function toRefundRead(refund: Stored<RefundRecord>): RefundRead {
+  return {
+    refundId: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(), amountUsdMinor: refund.amountUsdMinor,
+    currency: 'USD', status: refund.status, reason: refund.reason, invalidationCause: refund.invalidationCause, providerStatusVerifiedAt: refund.providerStatusVerifiedAt,
+  };
+}
+function sameInstruction(refund: Stored<RefundRecord>, instruction: TrustedRefundInstruction): boolean {
+  return refund.amountUsdMinor === instruction.amountUsdMinor && refund.reason === instruction.reason && refund.invalidationCause === instruction.invalidationCause
+    && refund.policyBasis.refundPercentage === instruction.policyBasis.refundPercentage && refund.paymentIntentAttemptId.toHexString() === instruction.paymentIntentAttemptId;
+}
+
+/**
+ * PAY-01/03, GEN-11 (PAY-SETTLE): signed-webhook settlement, expiry cancellation and refund recovery.
+ *
+ * - Every signed event is stored as a durable receipt before it is acknowledged; the event id deduplicates
+ *   deliveries and a fenced lease makes processing single-flight across processes and crash-recoverable.
+ * - The event body is never trusted: the PaymentIntent/Refund is re-verified with Stripe before any effect.
+ * - A booking is confirmed only from a signed `payment_intent.succeeded` event whose verified intent is
+ *   `succeeded`, whose signed time is strictly before the original hold deadline, and whose booking owner
+ *   confirms the claims are still held. Otherwise the captured charge is refunded in full exactly once.
+ * - Refund status follows the verified provider result; final outcomes append a required notification in
+ *   the same transaction, and a distinct verified correction appends a distinct notification.
+ * - Provider calls never run inside a database transaction and always reuse their stored idempotency key.
+ */
+@Injectable()
+export class PaymentSettlementService implements RefundOperations {
+  private readonly logger: Logger = new Logger(PaymentSettlementService.name);
+
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel('Payment') private readonly payments: Model<PaymentRecord>,
+    @InjectModel('PaymentIntentAttempt') private readonly attempts: Model<PaymentIntentAttemptRecord>,
+    @InjectModel('Refund') private readonly refunds: Model<RefundRecord>,
+    @InjectModel('StripeEventReceipt') private readonly receipts: Model<StripeEventReceiptRecord>,
+    @InjectModel('PendingPaymentAction') private readonly actions: Model<PendingPaymentActionRecord>,
+    @Inject(PAYMENT_BOOKING_SOURCE) private readonly bookings: PaymentBookingSource,
+    @Inject(STRIPE_PAYMENT_GATEWAY) private readonly stripe: StripePaymentGateway,
+    @Inject(PAYMENT_NOTIFICATION_WRITER) private readonly notifications: NotificationWriter,
+    @Inject(PAYMENT_CLOCK) private readonly clock: PaymentClock,
+    @Inject(PAYMENT_PROVIDER_RETRY_POLICY) private readonly retryPolicy: RetryPolicy,
+  ) {}
+
+  /**
+   * PAY-01: durably record a signature-verified event, then process it. Processing failures stay on the
+   * receipt for bounded retry and do not withhold the acknowledgement; only a failed durable insert does.
+   */
+  async acceptStripeEvent(event: VerifiedStripeEvent, correlationId: string): Promise<{ received: true; outcome: ReceiptOutcome }> {
+    try {
+      await this.receipts.create([{
+        stripeEventId: event.id, eventType: event.type, providerObjectId: event.objectId, providerEventOccurredAt: event.createdAt, receivedAt: this.clock.now(),
+        processedAt: null, state: 'Received', attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId,
+      }]);
+    } catch (error: unknown) {
+      if (!isDuplicateKey(error)) {
+        this.logger.error({ event: 'stripe_receipt_unavailable', correlationId, stripeEventId: event.id, code: errorCode(error) });
+        throw new ApiException(503, 'STRIPE_WEBHOOK_UNAVAILABLE', 'The event could not be stored durably; Stripe will redeliver it');
+      }
+    }
+    if (event.livemode) this.logger.warn({ event: 'stripe_livemode_event_ignored', correlationId, stripeEventId: event.id });
+    return { received: true, outcome: await this.processReceipt(event.id, correlationId) };
+  }
+
+  /** Process one receipt under a fenced lease. Redelivery may retry a failed-but-retryable receipt immediately. */
+  async processReceipt(stripeEventId: string, correlationId: string): Promise<ReceiptOutcome> {
+    const now: Date = this.clock.now();
+    const token: string = randomUUID();
+    const claimed: Stored<StripeEventReceiptRecord> | null = await this.receipts.findOneAndUpdate(
+      { stripeEventId, $or: [{ state: 'Received' }, { state: 'Failed', nextAttemptAt: { $ne: null } }, { state: 'Processing', leaseUntil: { $lt: now } }] },
+      { $set: { state: 'Processing', leaseToken: token, leaseUntil: new Date(now.getTime() + leaseMilliseconds) }, $inc: { leaseGeneration: 1, attemptCount: 1 } },
+      { new: true }).lean<Stored<StripeEventReceiptRecord>>().exec();
+    if (claimed === null) return 'Skipped';
+    const lease: Lease<StripeEventReceiptRecord> = { token, record: claimed };
+    try {
+      await this.handleReceipt(lease.record, correlationId);
+      await this.receipts.updateOne({ stripeEventId, leaseToken: token },
+        { $set: { state: 'Processed', processedAt: this.clock.now(), nextAttemptAt: null, leaseToken: null, leaseUntil: null, lastErrorCode: null } }).exec();
+      return 'Processed';
+    } catch (error: unknown) {
+      const exhausted: boolean = !isRetryable(error) || lease.record.attemptCount >= MAX_RECOVERY_ATTEMPTS;
+      await this.receipts.updateOne({ stripeEventId, leaseToken: token }, { $set: {
+        state: 'Failed', nextAttemptAt: exhausted ? null : nextRecoveryAttemptAt(this.clock.now(), lease.record.attemptCount),
+        leaseToken: null, leaseUntil: null, lastErrorCode: errorCode(error),
+      } }).exec();
+      this.logger.warn({ event: exhausted ? 'stripe_receipt_needs_reconciliation' : 'stripe_receipt_retry_scheduled', correlationId, stripeEventId, attempt: lease.record.attemptCount, code: errorCode(error) });
+      return 'Failed';
+    }
+  }
+
+  /** Worker entry: due receipt retries, due refund actions and expired-hold intent cancellation, each bounded. */
+  async runRecovery(limit: number): Promise<RecoveryCounts> {
+    const correlationId: string = `recovery-${randomUUID()}`;
+    const now: Date = this.clock.now();
+    const dueReceipts = await this.receipts.find({ $or: [{ state: 'Received' }, { state: 'Failed', nextAttemptAt: { $ne: null, $lte: now } }, { state: 'Processing', leaseUntil: { $lt: now } }] })
+      .sort({ _id: 1 }).limit(limit).select({ stripeEventId: 1 }).lean<{ stripeEventId: string }[]>().exec();
+    for (const receipt of dueReceipts) await this.processReceipt(receipt.stripeEventId, correlationId);
+    const dueRefunds = await this.actions.find({ kind: 'IssueRefund', $or: [{ state: 'Pending', $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] }, { state: 'Processing', leaseUntil: { $lt: now } }] })
+      .sort({ _id: 1 }).limit(limit).select({ refundId: 1 }).lean<{ refundId: Types.ObjectId }[]>().exec();
+    for (const action of dueRefunds) await this.processRefund(action.refundId.toHexString(), correlationId);
+    const expiredIntents: number = await this.cancelExpiredIntents(limit, correlationId);
+    return { receipts: dueReceipts.length, refunds: dueRefunds.length, expiredIntents };
+  }
+
+  /**
+   * PAY-03 (called by Flights/Hotels cancellation inside their transaction): create the one logical refund for
+   * a succeeded payment from frozen cancellation facts. Same instruction returns the same refund; a different
+   * instruction conflicts. The Stripe call happens after commit, through the recovery worker.
+   */
+  async requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const paymentId: Types.ObjectId | null = parseObjectId(instruction.paymentId);
+    if (paymentId === null) throw new ApiException(404, 'NOT_FOUND', 'Payment not found');
+    const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
+    if (payment === null) throw new ApiException(404, 'NOT_FOUND', 'Payment not found');
+    if (payment.state !== 'Succeeded' || payment.successfulAttemptId?.toHexString() !== instruction.paymentIntentAttemptId
+      || payment.bookingKind !== instruction.bookingKind || payment.bookingId.toHexString() !== instruction.bookingId || payment.payerId.toHexString() !== instruction.recipientId) {
+      throw new ApiException(409, 'STATE_CONFLICT', 'Only the succeeded payment of this booking can be refunded to its payer');
+    }
+    const check = checkRefundInstruction(instruction, payment.amountUsdMinor);
+    if (!check.valid) throw new ApiException(409, 'STATE_CONFLICT', check.reason);
+    const existing: Stored<RefundRecord> | null = await this.refunds.findOne({ paymentId }).session(session).lean<Stored<RefundRecord>>().exec();
+    if (existing !== null) {
+      if (sameInstruction(existing, instruction)) return toRefundRead(existing);
+      throw new ApiException(409, 'STATE_CONFLICT', 'A different refund already exists for this payment; reconciliation is required');
+    }
+    const refund: Stored<RefundRecord> = await this.insertRefund(payment, instruction.reason, instruction.invalidationCause, instruction.amountUsdMinor, instruction.policyBasis, session);
+    return toRefundRead(refund);
+  }
+
+  /** PAY-03: refund status for the booking details of its recipient; null for missing or foreign bookings. */
+  async readRefund(request: AuthorizedFinancialRead): Promise<RefundRead | null> {
+    const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
+    const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
+    if (actorId === null || bookingId === null) return null;
+    const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ bookingKind: request.bookingKind, bookingId, recipientId: actorId }).lean<Stored<RefundRecord>>().exec();
+    return refund === null ? null : toRefundRead(refund);
+  }
+
+  /** PAY-03: GET /refunds/:id for its recipient only. */
+  async readRefundForOwner(request: RefundOwnerReadRequest): Promise<RefundStatusRead | null> {
+    const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
+    const refundId: Types.ObjectId | null = parseObjectId(request.refundId);
+    if (actorId === null || refundId === null) return null;
+    const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ _id: refundId, recipientId: actorId }).lean<Stored<RefundRecord>>().exec();
+    if (refund === null) return null;
+    return { id: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(), amountUsdMinor: refund.amountUsdMinor, currency: 'USD', status: refund.status, updatedAt: refund.updatedAt };
+  }
+
+  /** Issue or reconcile one refund with Stripe under a fenced action lease; bounded retries keep Pending visible. */
+  async processRefund(refundIdHex: string, correlationId: string): Promise<void> {
+    const refundId: Types.ObjectId | null = parseObjectId(refundIdHex);
+    if (refundId === null) return;
+    const now: Date = this.clock.now();
+    const token: string = randomUUID();
+    const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOneAndUpdate(
+      { kind: 'IssueRefund', refundId, $or: [{ state: 'Pending', $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] }, { state: 'Processing', leaseUntil: { $lt: now } }] },
+      { $set: { state: 'Processing', leaseToken: token, leaseUntil: new Date(now.getTime() + leaseMilliseconds), lastAttemptAt: now }, $inc: { leaseGeneration: 1, attemptCount: 1 } },
+      { new: true }).lean<Stored<PendingPaymentActionRecord>>().exec();
+    if (action === null) return;
+    try {
+      const refund: Stored<RefundRecord> = await this.requireRefund(refundId);
+      const intentId: string = await this.successfulIntentId(refund);
+      const provider: ProviderRefund = refund.stripeRefundId === null
+        ? await this.provider((): Promise<ProviderRefund> => this.stripe.createRefund({
+          idempotencyKey: refund.operationKey, paymentIntentId: intentId, amountUsdMinor: refund.amountUsdMinor, currency: 'USD',
+          metadata: { refundId: refund._id.toHexString(), paymentId: refund.paymentId.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString() },
+        }), correlationId, refund._id.toHexString())
+        : await this.provider((): Promise<ProviderRefund> => this.stripe.retrieveRefund(refund.stripeRefundId ?? ''), correlationId, refund._id.toHexString());
+      const status: RefundStatus = await this.recordRefundOutcome(refund, intentId, provider, correlationId);
+      const final: boolean = status !== 'Pending';
+      const exhausted: boolean = !final && action.attemptCount >= MAX_RECOVERY_ATTEMPTS;
+      await this.actions.updateOne({ _id: action._id, leaseToken: token }, { $set: {
+        state: final ? 'Succeeded' : exhausted ? 'Failed' : 'Pending', nextAttemptAt: final || exhausted ? null : nextRecoveryAttemptAt(this.clock.now(), action.attemptCount),
+        leaseToken: null, leaseUntil: null, lastErrorCode: null, firstSubmittedAt: action.firstSubmittedAt ?? now, reconciliationRequired: exhausted,
+      } }).exec();
+      if (exhausted) this.logger.warn({ event: 'refund_pending_needs_reconciliation', correlationId, refundId: refundIdHex });
+    } catch (error: unknown) {
+      const exhausted: boolean = !isRetryable(error) || action.attemptCount >= MAX_RECOVERY_ATTEMPTS;
+      await this.actions.updateOne({ _id: action._id, leaseToken: token }, { $set: {
+        state: exhausted ? 'Failed' : 'Pending', nextAttemptAt: exhausted ? null : nextRecoveryAttemptAt(this.clock.now(), action.attemptCount),
+        leaseToken: null, leaseUntil: null, lastErrorCode: errorCode(error), reconciliationRequired: exhausted,
+      } }).exec();
+      this.logger.warn({ event: exhausted ? 'refund_action_needs_reconciliation' : 'refund_action_retry_scheduled', correlationId, refundId: refundIdHex, attempt: action.attemptCount, code: errorCode(error) });
+    }
+  }
+
+  /**
+   * PAY-01: after the original deadline, ask the booking owner to expire the hold (releasing inventory once)
+   * and cancel the still-open intent with Stripe. A charge that succeeded meanwhile is left to its signed
+   * success event, which compensates it in full.
+   */
+  async cancelExpiredIntents(limit: number, correlationId: string): Promise<number> {
+    const open = await this.attempts.find({ stripePaymentIntentId: { $ne: null }, stripeStatus: { $nin: ['canceled', 'succeeded'] } })
+      .sort({ _id: 1 }).limit(limit).lean<Stored<PaymentIntentAttemptRecord>[]>().exec();
+    let cancelled: number = 0;
+    for (const attempt of open) {
+      try {
+        if (await this.cancelIfExpired(attempt, correlationId)) cancelled += 1;
+      } catch (error: unknown) {
+        this.logger.warn({ event: 'intent_expiry_retry_scheduled', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), code: errorCode(error) });
+      }
+    }
+    return cancelled;
+  }
+
+  private async cancelIfExpired(attempt: Stored<PaymentIntentAttemptRecord>, correlationId: string): Promise<boolean> {
+    const intentId: string | null = attempt.stripePaymentIntentId;
+    if (intentId === null) return false;
+    const operationKey: string = `cancel-intent:${attempt._id.toHexString()}`;
+    const due: boolean = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<boolean> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const payment: Stored<PaymentRecord> | null = await this.payments.findById(attempt.paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
+      if (payment === null || payment.state === 'Succeeded' || !payment.activeAttemptId?.equals(attempt._id)) return false;
+      const facts: PaymentBookingFacts = await this.requireFacts(payment, scope);
+      if (this.clock.now().getTime() < facts.holdExpiresAtEpochSeconds * 1000) return false;
+      await this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope);
+      await this.actions.updateOne({ operationKey }, { $setOnInsert: {
+        paymentId: payment._id, paymentIntentAttemptId: attempt._id, refundId: null, kind: 'CancelIntent', operationKey, state: 'Pending', attemptCount: 0, nextAttemptAt: null,
+        leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId, firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
+      } }, { upsert: true, session }).exec();
+      return true;
+    });
+    if (!due) return false;
+    let intent: ProviderPaymentIntent;
+    try {
+      intent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.cancelPaymentIntent(intentId, operationKey), correlationId, attempt._id.toHexString());
+    } catch (error: unknown) {
+      if (!(error instanceof StripeGatewayError) || error.recoverable) throw error;
+      // A terminal intent (for example already succeeded) cannot be cancelled; record its verified state instead.
+      intent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.retrievePaymentIntent(intentId), correlationId, attempt._id.toHexString());
+    }
+    await this.recordAttemptProviderState(attempt._id, intent);
+    const now: Date = this.clock.now();
+    await this.actions.updateOne({ operationKey, state: { $ne: 'Succeeded' } }, { $set: {
+      state: intent.status === 'canceled' ? 'Succeeded' : 'Failed', lastAttemptAt: now, firstSubmittedAt: now, reconciliationRequired: intent.status !== 'canceled' && intent.status !== 'succeeded',
+      lastErrorCode: intent.status === 'canceled' ? null : `intent_${intent.status}`,
+    }, $inc: { attemptCount: 1 } }).exec();
+    this.logger.log({ event: 'expired_intent_reconciled', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), stripePaymentIntentId: intent.id, status: intent.status });
+    return intent.status === 'canceled';
+  }
+
+  private async handleReceipt(receipt: Stored<StripeEventReceiptRecord>, correlationId: string): Promise<void> {
+    const objectType: string = receipt.providerObjectId.startsWith('pi_') ? 'payment_intent' : /^(re|pyr)_/.test(receipt.providerObjectId) ? 'refund' : 'other';
+    const category = stripeEventCategory(receipt.eventType, objectType);
+    if (category === 'PaymentIntent') await this.reconcilePaymentIntent(receipt, correlationId);
+    if (category === 'Refund') await this.reconcileRefund(receipt.providerObjectId, correlationId);
+  }
+
+  /** Verify the intent with Stripe first; only then match it to a payment and apply the verified state. */
+  private async reconcilePaymentIntent(receipt: Stored<StripeEventReceiptRecord>, correlationId: string): Promise<void> {
+    const intent: ProviderPaymentIntent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.retrievePaymentIntent(receipt.providerObjectId), correlationId, receipt.stripeEventId);
+    const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.matchAttempt(intent);
+    if (attempt === null) {
+      this.logger.log({ event: 'stripe_event_unmatched', correlationId, stripeEventId: receipt.stripeEventId });
+      return;
+    }
+    const payment: Stored<PaymentRecord> | null = await this.payments.findById(attempt.paymentId).lean<Stored<PaymentRecord>>().exec();
+    if (payment === null) throw new SettlementIntegrityError('payment_missing', 'A recorded intent generation has no payment');
+    if (intent.amountUsdMinor !== payment.amountUsdMinor || intent.currency !== 'USD') throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
+    // The success instant comes only from Stripe's signed succeeded event; other events never confirm.
+    if (intent.status === 'succeeded' && receipt.eventType === 'payment_intent.succeeded') {
+      await this.settleSuccess(payment, attempt, intent, receipt.providerEventOccurredAt, correlationId);
+      return;
+    }
+    await this.recordAttemptProviderState(attempt._id, intent);
+  }
+
+  private async matchAttempt(intent: ProviderPaymentIntent): Promise<Stored<PaymentIntentAttemptRecord> | null> {
+    const linked: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findOne({ stripePaymentIntentId: intent.id }).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+    if (linked !== null || intent.attemptIdFromMetadata === null) return linked;
+    // Crash recovery: the intent was created but its id was never recorded on the generation.
+    return this.attempts.findOneAndUpdate({ _id: new Types.ObjectId(intent.attemptIdFromMetadata), stripePaymentIntentId: null },
+      { $set: { stripePaymentIntentId: intent.id }, $inc: { revision: 1 } }, { new: true }).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+  }
+
+  /** Apply non-success verified state (declined, processing, canceled) without ever downgrading a recorded success. */
+  private async recordAttemptProviderState(attemptId: Types.ObjectId, intent: ProviderPaymentIntent): Promise<void> {
+    if (intent.status === 'succeeded') return;
+    const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attemptId).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+    if (attempt === null || attempt.stripeStatus === 'succeeded' || attempt.stripeStatus === 'canceled') return;
+    await this.attempts.updateOne({ _id: attemptId, revision: attempt.revision }, { $set: {
+      stripePaymentIntentId: intent.id, stripeStatus: intent.status, lastAttemptOutcome: intent.lastPaymentErrorCode === null ? 'Pending' : 'Failed',
+      lastErrorCode: intent.lastPaymentErrorCode, ...(intent.status === 'canceled' ? { cancelledAt: this.clock.now() } : {}),
+    }, $inc: { revision: 1 } }).exec();
+  }
+
+  /**
+   * PAY-01, GEN-11: one transaction marks the payment succeeded and either confirms the booking through its
+   * owner or creates the single full compensation refund. Replays find the payment already succeeded.
+   */
+  private async settleSuccess(payment: Stored<PaymentRecord>, attempt: Stored<PaymentIntentAttemptRecord>, intent: ProviderPaymentIntent, succeededAt: Date, correlationId: string): Promise<void> {
+    const compensation: Stored<RefundRecord> | null = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Stored<RefundRecord> | null> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const current: Stored<PaymentRecord> | null = await this.payments.findById(payment._id).session(session).lean<Stored<PaymentRecord>>().exec();
+      if (current === null) throw new SettlementIntegrityError('payment_missing', 'Payment disappeared during settlement');
+      if (current.state === 'Succeeded') {
+        if (current.successfulAttemptId?.equals(attempt._id)) return null;
+        throw new SettlementIntegrityError('second_successful_intent', 'A second intent succeeded for one payment');
+      }
+      if (!current.activeAttemptId?.equals(attempt._id)) throw new SettlementIntegrityError('inactive_intent_succeeded', 'A superseded intent generation succeeded');
+      const generation: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attempt._id).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (generation === null || (generation.stripePaymentIntentId !== null && generation.stripePaymentIntentId !== intent.id)) throw new SettlementIntegrityError('intent_link_mismatch', 'The verified intent is not linked to this generation');
+      await this.attempts.updateOne({ _id: generation._id, revision: generation.revision }, { $set: {
+        stripePaymentIntentId: intent.id, stripeStatus: 'succeeded', succeededAt, cancelledAt: null, lastAttemptOutcome: 'Succeeded', lastErrorCode: null,
+      }, $inc: { revision: 1 } }, { session }).exec();
+      const marked = await this.payments.updateOne({ _id: current._id, revision: current.revision, state: 'Pending' },
+        { $set: { state: 'Succeeded', successfulAttemptId: generation._id }, $inc: { revision: 1 } }, { session }).exec();
+      if (marked.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Payment changed during settlement; retrying');
+      const succeeded: Stored<PaymentRecord> = { ...current, state: 'Succeeded', successfulAttemptId: generation._id, revision: current.revision + 1 };
+      const facts: PaymentBookingFacts = await this.requireFacts(succeeded, scope);
+      const unconfirmable: { reason: BookingNotConfirmableReason | 'LateSuccess'; cause: HoldInvalidationCause | null } | null = await this.confirmOrExplain(succeeded, facts, succeededAt, scope);
+      if (unconfirmable === null) return null;
+      if (unconfirmable.reason === 'HoldInvalidated' && unconfirmable.cause === null) throw new SettlementIntegrityError('invalidation_cause_missing', 'An invalidated booking must state its cause');
+      return this.insertRefund(succeeded, compensationReason(unconfirmable.reason), unconfirmable.reason === 'HoldInvalidated' ? unconfirmable.cause : null, succeeded.amountUsdMinor,
+        { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: this.clock.now() }, session);
+    });
+    this.logger.log({ event: compensation === null ? 'payment_settled' : 'payment_settled_with_compensation', correlationId, paymentId: payment._id.toHexString(), stripePaymentIntentId: intent.id });
+    if (compensation !== null) await this.processRefund(compensation._id.toHexString(), correlationId);
+  }
+
+  private async confirmOrExplain(payment: Stored<PaymentRecord>, facts: PaymentBookingFacts, succeededAt: Date, scope: TransactionScope): Promise<{ reason: BookingNotConfirmableReason | 'LateSuccess'; cause: HoldInvalidationCause | null } | null> {
+    if (!isTimelySuccess(succeededAt, facts.holdExpiresAtEpochSeconds)) return { reason: 'LateSuccess', cause: null };
+    const result: BookingConfirmationResult = await this.bookings.confirmPaidBooking(
+      { bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString(), paymentId: payment._id.toHexString(), providerSucceededAt: succeededAt }, scope);
+    return result.outcome === 'NotConfirmable' ? { reason: result.reason, cause: result.invalidationCause } : null;
+  }
+
+  private async insertRefund(payment: Stored<PaymentRecord>, reason: RefundRecord['reason'], invalidationCause: HoldInvalidationCause | null, amountUsdMinor: number,
+    policyBasis: RefundRecord['policyBasis'], session: ClientSession): Promise<Stored<RefundRecord>> {
+    const successfulAttemptId: Types.ObjectId | null = payment.successfulAttemptId;
+    if (successfulAttemptId === null) throw new SettlementIntegrityError('payment_not_succeeded', 'Only a succeeded payment can be refunded');
+    const refundId: Types.ObjectId = new Types.ObjectId();
+    // The foundation Mongoose validator for the nullable policyBasis integers rejects null (reported for review),
+    // so this insert relies on the reviewed MongoDB $jsonSchema/$expr validator instead of the app-level copy.
+    // All values come from validated inputs; strict schema casting still rejects unknown fields.
+    const [refund] = await this.refunds.create([{
+      _id: refundId, paymentId: payment._id, paymentIntentAttemptId: successfulAttemptId, bookingKind: payment.bookingKind, bookingId: payment.bookingId,
+      recipientId: payment.payerId, operationKey: `refund:${payment._id.toHexString()}`, amountUsdMinor, currency: 'USD', reason, invalidationCause, policyBasis,
+      status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
+    }], { session, validateBeforeSave: false });
+    await this.actions.create([{
+      paymentId: payment._id, paymentIntentAttemptId: successfulAttemptId, refundId, kind: 'IssueRefund', operationKey: `issue-refund:${refundId.toHexString()}`, state: 'Pending',
+      attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId: `refund-${refundId.toHexString()}`,
+      firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
+    }], { session });
+    if (refund === undefined) throw new SettlementIntegrityError('refund_not_created', 'Refund creation returned no document');
+    return refund.toObject<Stored<RefundRecord>>();
+  }
+
+  /** Verify a refund with Stripe, match it (or link it by metadata after a crash) and apply the verified state. */
+  private async reconcileRefund(stripeRefundId: string, correlationId: string): Promise<void> {
+    const provider: ProviderRefund = await this.provider((): Promise<ProviderRefund> => this.stripe.retrieveRefund(stripeRefundId), correlationId, stripeRefundId);
+    const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ stripeRefundId: provider.id }).lean<Stored<RefundRecord>>().exec()
+      ?? (provider.refundIdFromMetadata === null ? null : await this.refunds.findOne({ _id: new Types.ObjectId(provider.refundIdFromMetadata), stripeRefundId: null }).lean<Stored<RefundRecord>>().exec());
+    if (refund === null) {
+      this.logger.log({ event: 'stripe_refund_unmatched', correlationId });
+      return;
+    }
+    const status: RefundStatus = await this.recordRefundOutcome(refund, await this.successfulIntentId(refund), provider, correlationId);
+    if (status !== 'Pending') {
+      await this.actions.updateOne({ kind: 'IssueRefund', refundId: refund._id, state: 'Pending' }, { $set: { state: 'Succeeded', nextAttemptAt: null, reconciliationRequired: false, lastErrorCode: null } }).exec();
+    }
+  }
+
+  /**
+   * PAY-03, GEN-01: persist the verified provider refund state; a change to a final status appends the required
+   * notification in the same transaction (distinct source event per verified change).
+   */
+  private async recordRefundOutcome(refund: Stored<RefundRecord>, intentId: string, provider: ProviderRefund, correlationId: string): Promise<RefundStatus> {
+    if (provider.amountUsdMinor !== refund.amountUsdMinor || provider.paymentIntentId !== intentId) throw new SettlementIntegrityError('provider_refund_mismatch', 'The verified refund differs from the recorded refund');
+    const status: RefundStatus = refundStatusFromProvider(provider.status);
+    await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const current: Stored<RefundRecord> | null = await this.refunds.findById(refund._id).session(session).lean<Stored<RefundRecord>>().exec();
+      if (current === null) throw new SettlementIntegrityError('refund_missing', 'Refund disappeared');
+      if (current.stripeRefundId !== null && current.stripeRefundId !== provider.id) throw new SettlementIntegrityError('refund_link_mismatch', 'The verified refund is not linked to this refund');
+      const verifiedAt: Date = this.clock.now();
+      const updated = await this.refunds.updateOne({ _id: current._id, revision: current.revision }, { $set: {
+        stripeRefundId: provider.id, status, providerStatusVerifiedAt: verifiedAt, lastErrorCode: provider.failureReason,
+        completedAt: status === 'Refunded' ? current.completedAt ?? verifiedAt : null,
+      }, $inc: { revision: 1 } }, { session }).exec();
+      if (updated.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Refund changed concurrently; retrying');
+      if (status === 'Pending' || status === current.status) return;
+      const facts: PaymentBookingFacts | null = await this.bookings.readPaymentBookingFacts(current.bookingKind, current.bookingId.toHexString(), scope);
+      if (facts === null) throw new SettlementIntegrityError('booking_missing', 'Refund booking facts are missing');
+      await this.notifications.append({
+        recipientId: current.recipientId.toHexString(), sourceEventId: `refund:${current._id.toHexString()}:${current.revision + 1}:${status}`,
+        subjectKind: current.bookingKind === 'Flight' ? 'FlightBooking' : 'HotelBooking', subjectId: current.bookingId.toHexString(),
+        message: {
+          kind: 'Refund', bookingKind: current.bookingKind, bookingId: current.bookingId.toHexString(), bookingReference: facts.bookingReference, refundId: current._id.toHexString(),
+          amountUsdMinor: current.amountUsdMinor, status, reason: current.reason, invalidationCause: current.invalidationCause, providerStatusVerifiedAt: verifiedAt,
+        },
+      }, scope);
+    });
+    this.logger.log({ event: 'refund_outcome_recorded', correlationId, refundId: refund._id.toHexString(), status });
+    return status;
+  }
+
+  private async requireRefund(refundId: Types.ObjectId): Promise<Stored<RefundRecord>> {
+    const refund: Stored<RefundRecord> | null = await this.refunds.findById(refundId).lean<Stored<RefundRecord>>().exec();
+    if (refund === null) throw new SettlementIntegrityError('refund_missing', 'Refund action has no refund');
+    return refund;
+  }
+
+  private async successfulIntentId(refund: Stored<RefundRecord>): Promise<string> {
+    const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(refund.paymentIntentAttemptId).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+    if (attempt === null || attempt.stripePaymentIntentId === null || attempt.stripeStatus !== 'succeeded') throw new SettlementIntegrityError('refund_intent_missing', 'A refund must reference a succeeded intent');
+    return attempt.stripePaymentIntentId;
+  }
+
+  private async requireFacts(payment: Stored<PaymentRecord>, scope: TransactionScope): Promise<PaymentBookingFacts> {
+    const facts: PaymentBookingFacts | null = await this.bookings.readPaymentBookingFacts(payment.bookingKind, payment.bookingId.toHexString(), scope);
+    if (facts === null || facts.bookingKind !== payment.bookingKind || facts.bookingId !== payment.bookingId.toHexString()) throw new SettlementIntegrityError('booking_missing', 'Payment booking facts are missing');
+    return facts;
+  }
+
+  private provider<Result>(call: () => Promise<Result>, correlationId: string, subjectId: string): Promise<Result> {
+    return runWithBoundedRetry(call, isRecoverableStripeFailure, stripeRetryAfter, this.retryPolicy, (attempt: number, error: unknown, waitMilliseconds: number): void => {
+      this.logger.warn({ event: 'settlement_provider_retry', correlationId, subjectId, attempt, waitMilliseconds, code: errorCode(error) });
+    });
+  }
+}
