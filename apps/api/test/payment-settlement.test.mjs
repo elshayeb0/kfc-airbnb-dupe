@@ -34,7 +34,7 @@ function createFakeStripe() {
   const fault = list => { if (list.shift() === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe outage', null); };
   const copy = value => ({ ...value });
   return {
-    intents, refunds, calls, faults, refundCreateStatus: 'succeeded',
+    intents, refunds, calls, faults, refundCreateStatus: 'succeeded', loseNextRefundResponse: false,
     setIntent(intentId, changes) { intents.set(intentId, { ...intents.get(intentId), ...changes }); },
     setRefund(refundId, changes) { refunds.set(refundId, { ...refunds.get(refundId), ...changes }); },
     async createPaymentIntent(command) {
@@ -67,6 +67,7 @@ function createFakeStripe() {
         refundByKey.set(command.idempotencyKey, refundId);
         refunds.set(refundId, { id: refundId, status: this.refundCreateStatus, amountUsdMinor: command.amountUsdMinor, currency: 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null });
       }
+      if (this.loseNextRefundResponse) { this.loseNextRefundResponse = false; throw new StripeGatewayError('api_timeout', true, 'Simulated timeout after Stripe created the refund', null); }
       return copy(refunds.get(refundId));
     },
     async retrieveRefund(refundId) {
@@ -376,15 +377,27 @@ test('PAY-01/GEN-11 expiry asks the owner to release the hold once and cancels t
     assert.equal(stripe.calls.cancelIntent.length, 1);
     assert.equal((await doc('pendingPaymentActions', { kind: 'CancelIntent' })).state, 'Succeeded');
 
-    // Race: the customer paid just before the sweep; Stripe refuses cancellation and the late success is compensated.
+    // Race: the customer paid 3 s before the deadline but the webhook arrives after the sweep. Stripe refuses the
+    // cancellation, so Payments never expires the hold, flags the action, and the timely signed success confirms.
     const raced = await paidBooking({});
     stripe.setIntent(raced.intentId, { status: 'succeeded' });
     clock.current = new Date((raced.booking.holdExpiresAtEpochSeconds + 5) * 1000);
+    const expiresBefore = bookings.calls.expire.length;
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 0);
+    assert.equal(bookings.calls.expire.length, expiresBefore, 'a hold whose charge Stripe will not cancel is not expired by Payments');
+    assert.equal(bookingOf(raced.booking).status, 'PendingPayment');
+    const flagged = await doc('pendingPaymentActions', { kind: 'CancelIntent', paymentIntentAttemptId: oid(String((await doc('paymentIntentAttempts', { stripePaymentIntentId: raced.intentId }))._id)) });
+    assert.equal(flagged.state, 'Failed');
+    assert.equal(flagged.reconciliationRequired, true, 'a captured charge awaiting settlement is flagged');
+    const cancelsBefore = stripe.calls.cancelIntent.length;
     await settlement.runRecovery(10);
-    assert.equal((await doc('paymentIntentAttempts', { stripePaymentIntentId: raced.intentId })).stripeStatus, 'requires_payment_method', 'a verified success is left for its signed event');
-    await deliver('payment_intent.succeeded', raced.intentId, raced.booking.holdExpiresAtEpochSeconds + 2);
-    assert.equal((await doc('refunds', { paymentId: oid(raced.paymentId) })).reason, 'ExpiredBookingPayment');
-    assert.equal(await count('refunds'), 1);
+    assert.equal(stripe.calls.cancelIntent.length, cancelsBefore, 'the flagged attempt is not rescanned every pass');
+    await deliver('payment_intent.succeeded', raced.intentId, raced.booking.holdExpiresAtEpochSeconds - 3);
+    assert.equal(bookingOf(raced.booking).status, 'Confirmed', 'a timely payer keeps the booking even when the webhook arrives after the sweep');
+    assert.equal(await count('refunds'), 0);
+    const resolved = await doc('pendingPaymentActions', { _id: flagged._id });
+    assert.equal(resolved.reconciliationRequired, false);
+    assert.equal(resolved.lastErrorCode, 'settled_by_signed_event');
   });
 });
 
@@ -464,5 +477,33 @@ test('PAY-01 expiry pages through more open intents than one batch, so expired h
     for (const open of notDue) assert.equal(bookingOf(open.booking).status, 'PendingPayment');
     assert.equal(stripe.calls.cancelIntent.length, 1);
     assert.deepEqual(bookings.calls.expire.map(call => call.bookingId), [expired.booking.bookingId], 'only the due hold is expired');
+  });
+});
+
+test('PAY-03 a refund whose Stripe response was lost is retried with the same idempotency key and never duplicated', async () => {
+  await withSettlement(async ({ stripe, paidBooking, deliver, doc, notifications }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    stripe.loseNextRefundResponse = true;
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
+    assert.deepEqual(stripe.calls.createRefund, [`refund:${paymentId}`, `refund:${paymentId}`], 'the bounded retry reuses the stored key');
+    assert.equal(stripe.refunds.size, 1, 'Stripe holds exactly one refund');
+    assert.equal((await doc('refunds', { paymentId: oid(paymentId) })).status, 'Refunded');
+    assert.equal(notifications.entries.length, 1);
+  });
+});
+
+test('PAY-01/GEN-11 expiry honours the booking owner: NotYetDue keeps the hold while the cancelled intent is recorded', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, bookings, paidBooking, doc, bookingOf }) => {
+    const { booking, intentId } = await paidBooking({});
+    bookings.expireUnpaidHold = async (command, scope) => { assert.ok(scope); bookings.calls.expire.push(command); return { outcome: 'NotYetDue' }; };
+    clock.current = new Date((booking.holdExpiresAtEpochSeconds + 1) * 1000);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 1);
+    assert.equal((await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId })).stripeStatus, 'canceled');
+    assert.equal(bookingOf(booking).status, 'PendingPayment', 'Payments never forces expiry against the owner');
+    const action = await doc('pendingPaymentActions', { kind: 'CancelIntent' });
+    assert.equal(action.state, 'Succeeded');
+    assert.equal(action.lastErrorCode, 'hold_not_yet_due_for_owner');
+    assert.equal(stripe.calls.cancelIntent.length, 1);
   });
 });

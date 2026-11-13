@@ -5,7 +5,7 @@ import { ClientSession, Connection, Error as MongooseError, Model, Types } from 
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { NotificationWriter } from '../shared/shared.contracts';
-import { BookingConfirmationResult, BookingNotConfirmableReason, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
+import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResult, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import type { AuthorizedFinancialRead, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, TrustedRefundInstruction } from './payment.contracts';
 import type {
@@ -39,6 +39,9 @@ export class SettlementIntegrityError extends Error {
   }
 }
 
+function cancelIntentKey(attemptId: Types.ObjectId): string {
+  return `cancel-intent:${attemptId.toHexString()}`;
+}
 function parseObjectId(value: string): Types.ObjectId | null {
   return objectIdPattern.test(value) ? new Types.ObjectId(value) : null;
 }
@@ -284,7 +287,10 @@ export class PaymentSettlementService implements RefundOperations {
       const open: Stored<PaymentIntentAttemptRecord>[] = await this.attempts.find({
         stripePaymentIntentId: { $ne: null }, stripeStatus: { $nin: ['canceled', 'succeeded'] }, ...(after === null ? {} : { _id: { $gt: after } }),
       }).sort({ _id: 1 }).limit(pageSize).lean<Stored<PaymentIntentAttemptRecord>[]>().exec();
-      for (const attempt of open) {
+      // Attempts whose cancellation Stripe refused are flagged for reconciliation and not rescanned every pass.
+      const flagged: Set<string> = new Set((await this.actions.find({ operationKey: { $in: open.map((attempt: Stored<PaymentIntentAttemptRecord>): string => cancelIntentKey(attempt._id)) }, state: 'Failed' })
+        .select({ paymentIntentAttemptId: 1 }).lean<{ paymentIntentAttemptId: Types.ObjectId }[]>().exec()).map((action: { paymentIntentAttemptId: Types.ObjectId }): string => action.paymentIntentAttemptId.toHexString()));
+      for (const attempt of open.filter((candidate: Stored<PaymentIntentAttemptRecord>): boolean => !flagged.has(candidate._id.toHexString()))) {
         try {
           if (await this.cancelIfExpired(attempt, correlationId)) cancelled += 1;
         } catch (error: unknown) {
@@ -298,40 +304,54 @@ export class PaymentSettlementService implements RefundOperations {
     return cancelled;
   }
 
+  /**
+   * Order matters: (1) read-only due check; (2) cancel the intent with Stripe first; (3) only after a verified
+   * cancellation ask the booking owner to expire the hold. A charge Stripe will not cancel (already succeeded
+   * or processing) never triggers hold expiry here: the action is flagged for reconciliation, the attempt is
+   * skipped by later passes, and the signed success event settles (or compensates) it.
+   */
   private async cancelIfExpired(attempt: Stored<PaymentIntentAttemptRecord>, correlationId: string): Promise<boolean> {
     const intentId: string | null = attempt.stripePaymentIntentId;
     if (intentId === null) return false;
-    const operationKey: string = `cancel-intent:${attempt._id.toHexString()}`;
-    const due: boolean = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<boolean> => {
+    const operationKey: string = cancelIntentKey(attempt._id);
+    const payment: Stored<PaymentRecord> | null = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Stored<PaymentRecord> | null> => {
       const session: ClientSession = transactionSession(this.connection, scope);
-      const payment: Stored<PaymentRecord> | null = await this.payments.findById(attempt.paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (payment === null || payment.state === 'Succeeded' || !payment.activeAttemptId?.equals(attempt._id)) return false;
-      const facts: PaymentBookingFacts = await this.requireFacts(payment, scope);
-      if (this.clock.now().getTime() < facts.holdExpiresAtEpochSeconds * 1000) return false;
-      await this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope);
-      await this.actions.updateOne({ operationKey }, { $setOnInsert: {
-        paymentId: payment._id, paymentIntentAttemptId: attempt._id, refundId: null, kind: 'CancelIntent', operationKey, state: 'Pending', attemptCount: 0, nextAttemptAt: null,
-        leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId, firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
-      } }, { upsert: true, session }).exec();
-      return true;
+      const current: Stored<PaymentRecord> | null = await this.payments.findById(attempt.paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
+      if (current === null || current.state === 'Succeeded' || !current.activeAttemptId?.equals(attempt._id)) return null;
+      const facts: PaymentBookingFacts = await this.requireFacts(current, scope);
+      return this.clock.now().getTime() < facts.holdExpiresAtEpochSeconds * 1000 ? null : current;
     });
-    if (!due) return false;
+    if (payment === null) return false;
+    await this.actions.updateOne({ operationKey }, { $setOnInsert: {
+      paymentId: payment._id, paymentIntentAttemptId: attempt._id, refundId: null, kind: 'CancelIntent', operationKey, state: 'Pending', attemptCount: 0, nextAttemptAt: null,
+      leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId, firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
+    } }, { upsert: true }).exec();
     let intent: ProviderPaymentIntent;
     try {
       intent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.cancelPaymentIntent(intentId, operationKey), correlationId, attempt._id.toHexString());
     } catch (error: unknown) {
       if (!(error instanceof StripeGatewayError) || error.recoverable) throw error;
-      // A terminal intent (for example already succeeded) cannot be cancelled; record its verified state instead.
+      // A terminal or in-flight intent (for example already succeeded) cannot be cancelled; read its verified state.
       intent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.retrievePaymentIntent(intentId), correlationId, attempt._id.toHexString());
     }
-    await this.recordAttemptProviderState(attempt._id, intent);
     const now: Date = this.clock.now();
+    if (intent.status !== 'canceled') {
+      await this.actions.updateOne({ operationKey, state: { $ne: 'Succeeded' } }, { $set: {
+        state: 'Failed', lastAttemptAt: now, firstSubmittedAt: now, reconciliationRequired: true, lastErrorCode: `intent_${intent.status}_after_deadline`,
+      }, $inc: { attemptCount: 1 } }).exec();
+      this.logger.warn({ event: 'expired_intent_not_cancellable', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), stripePaymentIntentId: intent.id, status: intent.status });
+      return false;
+    }
+    await this.recordAttemptProviderState(attempt._id, intent);
+    const expiry: HoldExpiryResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<HoldExpiryResult> =>
+      this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope));
     await this.actions.updateOne({ operationKey, state: { $ne: 'Succeeded' } }, { $set: {
-      state: intent.status === 'canceled' ? 'Succeeded' : 'Failed', lastAttemptAt: now, firstSubmittedAt: now, reconciliationRequired: intent.status !== 'canceled' && intent.status !== 'succeeded',
-      lastErrorCode: intent.status === 'canceled' ? null : `intent_${intent.status}`,
+      state: 'Succeeded', lastAttemptAt: now, firstSubmittedAt: now, reconciliationRequired: false, lastErrorCode: expiry.outcome === 'NotYetDue' ? 'hold_not_yet_due_for_owner' : null,
     }, $inc: { attemptCount: 1 } }).exec();
-    this.logger.log({ event: 'expired_intent_reconciled', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), stripePaymentIntentId: intent.id, status: intent.status });
-    return intent.status === 'canceled';
+    // NotYetDue means the owner's clock disagrees; the intent is already cancelled (a retry may create a new one
+    // while the owner still holds the booking), and the owner's own expiry releases the hold later.
+    this.logger.log({ event: 'expired_intent_cancelled', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), stripePaymentIntentId: intent.id, holdExpiry: expiry.outcome });
+    return true;
   }
 
   private async handleReceipt(receipt: Stored<StripeEventReceiptRecord>, correlationId: string): Promise<void> {
@@ -410,6 +430,8 @@ export class PaymentSettlementService implements RefundOperations {
         { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: this.clock.now() }, session);
     });
     this.logger.log({ event: compensation === null ? 'payment_settled' : 'payment_settled_with_compensation', correlationId, paymentId: payment._id.toHexString(), stripePaymentIntentId: intent.id });
+    // A post-deadline cancellation that Stripe refused is now resolved by this verified settlement.
+    await this.actions.updateOne({ operationKey: cancelIntentKey(attempt._id), state: 'Failed' }, { $set: { reconciliationRequired: false, lastErrorCode: 'settled_by_signed_event' } }).exec();
     if (compensation !== null) await this.processRefund(compensation._id.toHexString(), correlationId);
   }
 
