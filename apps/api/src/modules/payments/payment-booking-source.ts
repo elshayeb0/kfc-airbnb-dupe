@@ -21,6 +21,43 @@ export interface PaymentBookingFacts {
   readonly policyAcceptedAt: string | null;
 }
 
+export interface PolicyTier {
+  readonly daysBefore: number;
+  readonly refundPercentage: number;
+}
+export interface CancellationPolicySnapshot {
+  readonly version: number;
+  readonly tiers: readonly PolicyTier[];
+}
+export interface BaggagePolicySnapshot {
+  readonly version: number;
+  readonly extraBagUnitPriceUsdMinor: number;
+  readonly maxExtraBagCount: number;
+}
+export interface HotelPolicySnapshot {
+  readonly version: number;
+  readonly timeZone: string;
+  readonly checkInTime: string;
+  readonly checkOutTime: string;
+  readonly tiers: readonly PolicyTier[];
+}
+/**
+ * PAY-02: the held booking's accepted-policy snapshot, in the catalog `BookingPolicies` field shapes.
+ * PROPOSAL, NOT APPROVED: supplied by Flights (cancellation + per-leg baggage) or Hotels
+ * (cancellation + local check-in/out times and zone). `ownerId` lets Payments conceal foreign bookings.
+ */
+export interface HeldBookingPolicies {
+  readonly bookingKind: BookingKind;
+  readonly bookingId: string;
+  readonly ownerId: string;
+  readonly version: number;
+  readonly policyFingerprint: string;
+  readonly acceptedAt: string | null;
+  readonly flightPolicy: CancellationPolicySnapshot | null;
+  readonly baggagePolicies: readonly BaggagePolicySnapshot[];
+  readonly hotelPolicy: HotelPolicySnapshot | null;
+}
+
 /**
  * PAY-02: acceptance of the held booking's policy snapshot. The caller supplies no timestamp:
  * the owning booking operation sets `acceptedAt` from its own server clock.
@@ -44,6 +81,8 @@ export type PolicyAcceptanceResult =
 export interface PaymentBookingSource {
   /** Returns null when the booking does not exist. */
   readPaymentBookingFacts(bookingKind: BookingKind, bookingId: string, scope: TransactionScope): Promise<PaymentBookingFacts | null>;
+  /** Returns null when the booking does not exist. */
+  readHeldPolicies(bookingKind: BookingKind, bookingId: string, scope: TransactionScope): Promise<HeldBookingPolicies | null>;
   recordPolicyAcceptance(command: PolicyAcceptanceCommand, scope: TransactionScope): Promise<PolicyAcceptanceResult>;
 }
 

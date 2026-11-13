@@ -1,4 +1,5 @@
 import type { TransactionScope } from '../../database/transaction';
+import type { BaggagePolicySnapshot, CancellationPolicySnapshot, HotelPolicySnapshot } from './payment-booking-source';
 import type { PaymentStatusView } from './payment-rules';
 import { BookingKind, HoldInvalidationCause, RefundPolicyBasis, RefundReason, RefundStatus } from './payment.types';
 
@@ -45,11 +46,24 @@ export interface PolicyAcceptanceRequest {
     accepted: true;
     policyFingerprint: string;
 }
-export interface PolicyAcceptanceRead {
+export interface BookingPoliciesRequest {
+    actorId: string;
     bookingKind: BookingKind;
     bookingId: string;
+}
+/**
+ * PAY-02: catalog `BookingPolicies` plus `policyFingerprint`, which the client must echo when accepting
+ * (catalog gap noted for review). Flight bookings carry flight/baggage policies, hotel bookings the hotel policy.
+ */
+export interface BookingPoliciesRead {
+    bookingKind: BookingKind;
+    bookingId: string;
+    version: number;
     policyFingerprint: string;
-    acceptedAt: string;
+    acceptedAt: string | null;
+    flightPolicy?: CancellationPolicySnapshot;
+    baggagePolicies?: readonly BaggagePolicySnapshot[];
+    hotelPolicy?: HotelPolicySnapshot;
 }
 export interface VerifiedPaymentSuccess {
     paymentId: string;
@@ -99,7 +113,8 @@ export interface RefundOperations {
 }
 /** PAY-01/02/04: payment creation, retry, owner reads and policy acceptance (PAY-INTENT). */
 export interface PaymentOperations {
-    acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<PolicyAcceptanceRead>;
+    readBookingPolicies(request: BookingPoliciesRequest): Promise<BookingPoliciesRead | null>;
+    acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<BookingPoliciesRead>;
     createBookingPayment(request: BookingPaymentRequest): Promise<PaymentSetup>;
     retryBookingPayment(request: PaymentRetryRequest): Promise<PaymentSetup>;
     readPayment(request: PaymentReadRequest): Promise<PaymentRead | null>;

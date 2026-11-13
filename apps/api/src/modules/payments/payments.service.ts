@@ -3,9 +3,9 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
-import { PAYMENT_BOOKING_SOURCE, PaymentBookingSource, PolicyAcceptanceResult } from './payment-booking-source';
+import { HeldBookingPolicies, PAYMENT_BOOKING_SOURCE, PaymentBookingSource, PolicyAcceptanceResult } from './payment-booking-source';
 import { assessPaymentEligibility, decideAttemptAction, PaymentIneligibility, paymentStatusView, providerCreateKey } from './payment-rules';
-import type { BookingPaymentRequest, PaymentOperations, PaymentRead, PaymentReadRequest, PaymentRetryRequest, PaymentSetup, PolicyAcceptanceRead, PolicyAcceptanceRequest } from './payment.contracts';
+import type { BookingPaymentRequest, BookingPoliciesRead, BookingPoliciesRequest, PaymentOperations, PaymentRead, PaymentReadRequest, PaymentRetryRequest, PaymentSetup, PolicyAcceptanceRequest } from './payment.contracts';
 import type { BookingKind, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord } from './payment.types';
 import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
 import { isRecoverableStripeFailure, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway } from './stripe-gateway';
@@ -63,6 +63,16 @@ function reconciliationRequired(): ApiException {
 function ineligible(reason: PaymentIneligibility): ApiException {
   return reason === 'NotBookingOwner' ? notFound() : stateConflict(ineligibilityMessages[reason]);
 }
+/** PAY-02: expose only the policies belonging to the booking kind. */
+function toPoliciesRead(held: HeldBookingPolicies): BookingPoliciesRead {
+  const base = { bookingKind: held.bookingKind, bookingId: held.bookingId, version: held.version, policyFingerprint: held.policyFingerprint, acceptedAt: held.acceptedAt };
+  if (held.bookingKind === 'Flight') {
+    if (held.flightPolicy === null) throw reconciliationRequired();
+    return { ...base, flightPolicy: held.flightPolicy, baggagePolicies: held.baggagePolicies };
+  }
+  if (held.hotelPolicy === null) throw reconciliationRequired();
+  return { ...base, hotelPolicy: held.hotelPolicy };
+}
 function acceptanceFailure(result: Extract<PolicyAcceptanceResult, { accepted: false }>): ApiException {
   if (result.reason === 'BookingNotFound') return notFound();
   if (result.reason === 'FingerprintMismatch') return stateConflict('The booking policies changed; review them again before accepting');
@@ -101,12 +111,27 @@ export class PaymentsService implements PaymentOperations {
    * PAY-02: record explicit acceptance of the held snapshot through the owning booking domain,
    * which timestamps it with its own server clock; Payments supplies no acceptance time.
    */
-  async acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<PolicyAcceptanceRead> {
+  async acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<BookingPoliciesRead> {
     if (request.accepted !== true) throw new ApiException(400, 'HTTP_400', 'Policy acceptance must be explicit (accepted: true)');
-    const result: PolicyAcceptanceResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<PolicyAcceptanceResult> =>
-      this.bookings.recordPolicyAcceptance({ bookingKind: request.bookingKind, bookingId: request.bookingId, actorId: request.actorId, policyFingerprint: request.policyFingerprint }, scope));
-    if (!result.accepted) throw acceptanceFailure(result);
-    return { bookingKind: request.bookingKind, bookingId: request.bookingId, policyFingerprint: result.policyFingerprint, acceptedAt: result.acceptedAt };
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<BookingPoliciesRead> => {
+      const result: PolicyAcceptanceResult = await this.bookings.recordPolicyAcceptance(
+        { bookingKind: request.bookingKind, bookingId: request.bookingId, actorId: request.actorId, policyFingerprint: request.policyFingerprint }, scope);
+      if (!result.accepted) throw acceptanceFailure(result);
+      const policies: BookingPoliciesRead | null = await this.ownedPolicies(request, scope);
+      if (policies === null || policies.acceptedAt !== result.acceptedAt) throw reconciliationRequired();
+      return policies;
+    });
+  }
+
+  /** PAY-02: owner-only held policy snapshot; returns null for missing or foreign bookings. */
+  async readBookingPolicies(request: BookingPoliciesRequest): Promise<BookingPoliciesRead | null> {
+    return runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<BookingPoliciesRead | null> => this.ownedPolicies(request, scope));
+  }
+
+  private async ownedPolicies(request: BookingPoliciesRequest, scope: TransactionScope): Promise<BookingPoliciesRead | null> {
+    const held: HeldBookingPolicies | null = await this.bookings.readHeldPolicies(request.bookingKind, request.bookingId, scope);
+    if (held === null || held.ownerId !== request.actorId || held.bookingKind !== request.bookingKind || held.bookingId !== request.bookingId) return null;
+    return toPoliciesRead(held);
   }
 
   /** PAY-01/04: create, or idempotently return, the one logical payment for a held booking. */

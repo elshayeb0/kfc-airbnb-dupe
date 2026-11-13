@@ -5,9 +5,11 @@ import test from 'node:test';
 import mongoose from 'mongoose';
 import { paymentDefinitions, paymentCollectionRules } from '../dist/modules/payments/persistence/payments.schemas.js';
 import { PaymentsService } from '../dist/modules/payments/payments.service.js';
+import { UnavailablePaymentBookingSource } from '../dist/modules/payments/unavailable-booking-source.js';
 import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
 import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
 import { startTestDatabase } from './helpers.mjs';
+import { createStandInBookings } from './payment-stand-ins.mjs';
 
 /*
  * PAY-INTENT (#8) integration scenarios on an isolated real MongoDB 8.0.38 replica set.
@@ -23,44 +25,6 @@ const ownerId = id();
 const strangerId = id();
 const startEpochSeconds = 1_900_000_000;
 const retryPolicy = { maxAttempts: 3, delayMilliseconds: 1 };
-
-/**
- * STAND-IN for Flights/Hotels booking operations (proposal, not approved). `ownerClock` simulates the
- * owning domain's own server clock: acceptance time is never taken from the caller.
- */
-function createStandInBookings(ownerClock) {
-  const facts = new Map();
-  const key = (kind, bookingId) => `${kind}:${bookingId}`;
-  return {
-    facts,
-    hold(overrides) {
-      const record = {
-        bookingKind: 'Flight', bookingId: id(), ownerId, status: 'PendingPayment', totalUsdMinor: 48_250,
-        holdExpiresAtEpochSeconds: startEpochSeconds + 600, invalidated: false, policyFingerprint: 'policy-fp-1',
-        policyAcceptedAt: '2030-03-17T17:46:41.000Z', ...overrides,
-      };
-      facts.set(key(record.bookingKind, record.bookingId), record);
-      return record;
-    },
-    update(record, changes) { facts.set(key(record.bookingKind, record.bookingId), { ...facts.get(key(record.bookingKind, record.bookingId)), ...changes }); },
-    async readPaymentBookingFacts(kind, bookingId, scope) {
-      assert.ok(scope, 'owning booking reads must receive the shared transaction scope');
-      return facts.get(key(kind, bookingId)) ?? null;
-    },
-    async recordPolicyAcceptance(command, scope) {
-      assert.ok(scope);
-      assert.deepEqual(Object.keys(command).sort(), ['actorId', 'bookingId', 'bookingKind', 'policyFingerprint'], 'callers must not supply an acceptance time');
-      const record = facts.get(key(command.bookingKind, command.bookingId));
-      if (!record || record.ownerId !== command.actorId) return { accepted: false, reason: 'BookingNotFound' };
-      const now = ownerClock.now();
-      if (record.status !== 'PendingPayment' || record.invalidated || now.getTime() >= record.holdExpiresAtEpochSeconds * 1000) return { accepted: false, reason: 'BookingNotAcceptable' };
-      if (record.policyFingerprint !== command.policyFingerprint) return { accepted: false, reason: 'FingerprintMismatch' };
-      const acceptedAt = record.policyAcceptedAt ?? now.toISOString();
-      facts.set(key(command.bookingKind, command.bookingId), { ...record, policyAcceptedAt: acceptedAt });
-      return { accepted: true, policyFingerprint: record.policyFingerprint, acceptedAt };
-    },
-  };
-}
 
 /** TEST DOUBLE of Stripe PaymentIntents: same idempotency key + parameters returns the same intent. Not live Stripe. */
 function createFakeStripe() {
@@ -113,10 +77,11 @@ async function withPayments(run) {
       await model.createIndexes();
     }
     const clock = { current: new Date(startEpochSeconds * 1000), now() { return new Date(this.current.getTime()); } };
-    const bookings = createStandInBookings(clock);
+    const bookings = createStandInBookings(clock, ownerId);
     const stripe = createFakeStripe();
-    const build = () => new PaymentsService(connection, connection.model('Payment'), connection.model('PaymentIntentAttempt'), connection.model('PendingPaymentAction'), bookings, stripe, clock, retryPolicy);
-    await run({ connection, bookings, stripe, clock, service: build(), build });
+    const buildWith = source => new PaymentsService(connection, connection.model('Payment'), connection.model('PaymentIntentAttempt'), connection.model('PendingPaymentAction'), source, stripe, clock, retryPolicy);
+    const build = () => buildWith(bookings);
+    await run({ connection, bookings, stripe, clock, service: build(), build, buildWith });
   } finally {
     await connection.close();
     await database.server.stop();
@@ -173,8 +138,16 @@ test('PAY-02 acceptance requires the held fingerprint and keeps the first server
     await assert.rejects(accept({ policyFingerprint: 'stale-fp' }), apiError(409, /changed/i));
     await assert.rejects(accept({ actorId: strangerId }), apiError(404, /NOT_FOUND/));
     await assert.rejects(accept({ accepted: false }), apiError(400, /explicit/i));
+    assert.equal(await service.readBookingPolicies({ actorId: strangerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId }), null);
+    const before = await service.readBookingPolicies({ actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId });
+    assert.equal(before.acceptedAt, null);
+    assert.equal(before.policyFingerprint, 'policy-fp-1');
+    assert.equal(before.flightPolicy.version, 3);
+    assert.equal(before.baggagePolicies.length, 1);
+    assert.equal(before.hotelPolicy, undefined);
     const first = await accept({});
     assert.equal(first.acceptedAt, new Date(startEpochSeconds * 1000).toISOString());
+    assert.deepEqual({ ...first, acceptedAt: null }, before, 'acceptance returns the same held snapshot with its server timestamp');
     clock.current = new Date((startEpochSeconds + 30) * 1000);
     assert.equal((await accept({})).acceptedAt, first.acceptedAt);
     const setup = await service.createBookingPayment(request(booking));
@@ -291,5 +264,19 @@ test('PAY-01 owner-only payment reads expose normalized status without a client 
     assert.ok(!JSON.stringify(read).includes('secret'));
     assert.equal(await service.readPayment({ actorId: strangerId, paymentId: created.payment.id }), null);
     assert.equal(await service.readPayment({ actorId: ownerId, paymentId: 'not-an-object-id' }), null);
+  });
+});
+
+test('PAY-01/02 the application placeholder booking source fails closed before any payment record or provider call', async () => {
+  await withPayments(async ({ connection, stripe, buildWith }) => {
+    const service = buildWith(new UnavailablePaymentBookingSource());
+    const booking = { bookingKind: 'Hotel', bookingId: id() };
+    const unavailable = apiError(503, /BOOKING_INTEGRATION_UNAVAILABLE/);
+    await assert.rejects(service.readBookingPolicies({ actorId: ownerId, ...booking }), unavailable);
+    await assert.rejects(service.acceptBookingPolicies({ actorId: ownerId, ...booking, accepted: true, policyFingerprint: 'any' }), unavailable);
+    await assert.rejects(service.createBookingPayment(request(booking)), unavailable);
+    assert.equal(await count(connection, 'payments'), 0);
+    assert.equal(await count(connection, 'paymentIntentAttempts'), 0);
+    assert.equal(stripe.calls.create, 0);
   });
 });
