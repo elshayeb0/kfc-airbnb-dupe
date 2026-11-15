@@ -16,3 +16,24 @@ export function deriveDayDate(startDate: string, position: number): string {
   }
   return new Date(start.getTime() + (position - 1) * millisecondsPerDay).toISOString().slice(0, 10);
 }
+
+
+/**
+ * ITN-08: a reorder request must list every current day ID exactly once, in any order.
+ * Unknown, missing and repeated IDs all make the request invalid.
+ */
+export function isExactDayPermutation(currentDayIds: readonly string[], requestedDayIds: readonly string[]): boolean {
+  const requested: ReadonlySet<string> = new Set(requestedDayIds);
+  return requested.size === requestedDayIds.length
+    && requestedDayIds.length === currentDayIds.length
+    && currentDayIds.every((dayId: string): boolean => requested.has(dayId));
+}
+
+/**
+ * ITN-01/ITN-05 (C-05): a country cannot be removed while a day's city still belongs to it.
+ * Receives the country of each day's city and returns the sorted, de-duplicated countries that would be orphaned.
+ */
+export function countriesRemovedWhileInUse(nextCountryCodes: readonly string[], dayCityCountryCodes: readonly string[]): readonly string[] {
+  const selected: ReadonlySet<string> = new Set(nextCountryCodes);
+  return [...new Set(dayCityCountryCodes)].filter((countryCode: string): boolean => !selected.has(countryCode)).sort();
+}

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deriveDayDate } from '../dist/modules/itineraries/itinerary-rules.js';
-
+import { countriesRemovedWhileInUse, deriveDayDate, isExactDayPermutation } from '../dist/modules/itineraries/itinerary-rules.js';
 test('ITN-05/08: day dates derive from the start date and the 1-based position', () => {
   assert.equal(deriveDayDate('2026-12-01', 1), '2026-12-01');
   assert.equal(deriveDayDate('2026-12-01', 2), '2026-12-02');
@@ -32,4 +31,23 @@ test('ITN-01: invalid start dates are rejected', () => {
   for (const startDate of ['', 'tomorrow', '2026-1-1', '2026-13-01', '2026-02-30', '2026-02-29', '2026-12-01T00:00:00Z']) {
     assert.throws(() => deriveDayDate(startDate, 1), RangeError);
   }
+});
+
+
+test('ITN-08: a reorder must list every current day ID exactly once', () => {
+  const current = ['a1', 'b2', 'c3'];
+  assert.equal(isExactDayPermutation(current, ['a1', 'b2', 'c3']), true);
+  assert.equal(isExactDayPermutation(current, ['c3', 'a1', 'b2']), true);
+  assert.equal(isExactDayPermutation(current, ['a1', 'b2']), false);
+  assert.equal(isExactDayPermutation(current, ['a1', 'b2', 'c3', 'd4']), false);
+  assert.equal(isExactDayPermutation(current, ['a1', 'a1', 'b2']), false);
+  assert.equal(isExactDayPermutation(current, ['a1', 'b2', 'z9']), false);
+  assert.equal(isExactDayPermutation([], []), true);
+});
+
+test('ITN-05: removing a country that a day still uses is detected', () => {
+  assert.deepEqual(countriesRemovedWhileInUse(['EG', 'FR'], ['EG', 'EG', 'FR']), []);
+  assert.deepEqual(countriesRemovedWhileInUse(['EG'], ['EG', 'FR', 'FR']), ['FR']);
+  assert.deepEqual(countriesRemovedWhileInUse(['JP'], []), []);
+  assert.deepEqual(countriesRemovedWhileInUse(['EG'], ['FR', 'DE', 'FR']), ['DE', 'FR']);
 });
