@@ -7,8 +7,7 @@ import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
 import type { CreateItineraryDto } from './itineraries.dto';
 import { creationRecordExpiry, decideItineraryCreation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput } from './itinerary-rules';
-import { toItineraryView, type ItineraryView } from './itinerary-view';
-import type { CreationRecordRecord, ItineraryRecord } from './persistence/itinerary.records';
+import { itineraryPageSize, toItineraryView, type AuthorView, type ItineraryPageView, type ItineraryView } from './itinerary-view';import type { CreationRecordRecord, ItineraryRecord } from './persistence/itinerary.records';
 
 /** ITN-01/GEN-13: only an active registered traveller owns itineraries; an administrator role grants nothing here. */
 function assertTraveller(actor: Actor): void {
@@ -98,5 +97,25 @@ export class ItinerariesService {
       await new this.creationRecords({ ownerId, idempotencyKey: key, fingerprint, itineraryId: created._id, expiresAt: creationRecordExpiry(now) }).save({ session });
       return toItineraryView(created.toObject<ItineraryRecord>(), { id: actor.id, name: actor.name });
     });
+  }
+  
+  /** ITN-03: the owner's own itineraries (any visibility or moderation state), most recently updated first, ten per page. */
+  async list(actor: Actor, page: number): Promise<ItineraryPageView> {
+    assertTraveller(actor);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const [records, total] = await Promise.all([
+      this.itineraries.find({ ownerId }).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * itineraryPageSize).limit(itineraryPageSize).lean<ItineraryRecord[]>().exec(),
+      this.itineraries.countDocuments({ ownerId }).exec(),
+    ]);
+    const owner: AuthorView = { id: actor.id, name: actor.name };
+    return { items: records.map((record: ItineraryRecord): ItineraryView => toItineraryView(record, owner)), page, pageSize: itineraryPageSize, total };
+  }
+
+  /** ITN-03: open one itinerary; another user's itinerary is indistinguishable from a missing one. */
+  async get(actor: Actor, itineraryId: string): Promise<ItineraryView> {
+    assertTraveller(actor);
+    const record: ItineraryRecord | null = await this.itineraries.findOne({ _id: new Types.ObjectId(itineraryId), ownerId: new Types.ObjectId(actor.id) }).lean<ItineraryRecord>().exec();
+    if (record === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+    return toItineraryView(record, { id: actor.id, name: actor.name });
   }
 }

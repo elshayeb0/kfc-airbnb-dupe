@@ -48,3 +48,13 @@ export function toItineraryView(record: ItineraryRecord, owner: AuthorView): Iti
     updatedAt: record.updatedAt.toISOString(),
   };
 }
+
+/** ITN-03: the contract fixes the list page size at ten. */
+export const itineraryPageSize: number = 10;
+
+export interface ItineraryPageView {
+  readonly items: readonly ItineraryView[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
