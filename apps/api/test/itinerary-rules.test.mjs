@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countriesRemovedWhileInUse, deriveDayDate, isExactDayPermutation } from '../dist/modules/itineraries/itinerary-rules.js';
-test('ITN-05/08: day dates derive from the start date and the 1-based position', () => {
+import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, deriveDayDate, isExactDayPermutation, itineraryCreationFingerprint } from '../dist/modules/itineraries/itinerary-rules.js';test('ITN-05/08: day dates derive from the start date and the 1-based position', () => {
   assert.equal(deriveDayDate('2026-12-01', 1), '2026-12-01');
   assert.equal(deriveDayDate('2026-12-01', 2), '2026-12-02');
   assert.equal(deriveDayDate('2026-12-01', 10), '2026-12-10');
@@ -50,4 +49,38 @@ test('ITN-05: removing a country that a day still uses is detected', () => {
   assert.deepEqual(countriesRemovedWhileInUse(['EG'], ['EG', 'FR', 'FR']), ['FR']);
   assert.deepEqual(countriesRemovedWhileInUse(['JP'], []), []);
   assert.deepEqual(countriesRemovedWhileInUse(['EG'], ['FR', 'DE', 'FR']), ['DE', 'FR']);
+});
+
+
+test('ITN-01: the creation fingerprint ignores country order and title padding but not real changes', () => {
+  const base = { title: 'Cairo trip', countryCodes: ['EG', 'FR'], startDate: '2026-12-01' };
+  const fingerprint = itineraryCreationFingerprint(base);
+  assert.match(fingerprint, /^[0-9a-f]{64}$/);
+  assert.equal(itineraryCreationFingerprint({ ...base, countryCodes: ['FR', 'EG'] }), fingerprint);
+  assert.equal(itineraryCreationFingerprint({ ...base, title: '  Cairo trip ' }), fingerprint);
+  assert.notEqual(itineraryCreationFingerprint({ ...base, title: 'Cairo trips' }), fingerprint);
+  assert.notEqual(itineraryCreationFingerprint({ ...base, countryCodes: ['EG'] }), fingerprint);
+  assert.notEqual(itineraryCreationFingerprint({ ...base, startDate: '2026-12-02' }), fingerprint);
+});
+
+test('ITN-01: creation records are kept for exactly thirty days of server time', () => {
+  assert.equal(creationRecordExpiry(new Date('2026-11-15T10:00:00Z')).toISOString(), '2026-12-15T10:00:00.000Z');
+  assert.equal(creationRecordExpiry(new Date('2026-02-01T00:00:00Z')).toISOString(), '2026-03-03T00:00:00.000Z');
+});
+
+test('ITN-01: a creation retry follows the approved idempotency outcomes', () => {
+  const now = new Date('2026-11-15T10:00:00Z');
+  const record = { fingerprint: 'same', expiresAt: new Date('2026-12-15T10:00:00Z'), itineraryId: 'a1' };
+  assert.deepEqual(decideItineraryCreation(null, 'same', false, now), { kind: 'Create' });
+  assert.deepEqual(decideItineraryCreation(record, 'same', true, now), { kind: 'ReturnExisting', itineraryId: 'a1' });
+  assert.deepEqual(decideItineraryCreation(record, 'changed', true, now), { kind: 'Conflict' });
+  assert.deepEqual(decideItineraryCreation(record, 'changed', false, now), { kind: 'Conflict' });
+  assert.deepEqual(decideItineraryCreation(record, 'same', false, now), { kind: 'Gone' });
+});
+
+test('ITN-01: an expired record no longer guarantees deduplication', () => {
+  const record = { fingerprint: 'same', expiresAt: new Date('2026-12-15T10:00:00Z'), itineraryId: 'a1' };
+  assert.deepEqual(decideItineraryCreation(record, 'same', true, new Date('2026-12-15T09:59:59.999Z')), { kind: 'ReturnExisting', itineraryId: 'a1' });
+  assert.deepEqual(decideItineraryCreation(record, 'same', true, new Date('2026-12-15T10:00:00Z')), { kind: 'Create' });
+  assert.deepEqual(decideItineraryCreation(record, 'changed', false, new Date('2027-01-01T00:00:00Z')), { kind: 'Create' });
 });
