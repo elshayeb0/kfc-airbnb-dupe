@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto } from './itineraries.dto';
+import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto } from './itineraries.dto';
 import { ItinerariesService } from './itineraries.service';
 import type { ItineraryPageView, ItineraryView } from './itinerary-view';
 
@@ -36,5 +36,20 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'The itinerary with its derived day numbers and dates' })
   get(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto): Promise<ItineraryView> {
     return this.itineraries.get(actor, params.id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'ITN-01/ITN-20: edit title, countries, start date or visibility; a used country cannot be removed' })
+  @ApiOkResponse({ description: 'The updated itinerary; a hidden itinerary stays hidden' })
+  update(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: UpdateItineraryDto): Promise<ItineraryView> {
+    return this.itineraries.update(actor, params.id, input);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'ITN-01: delete your own itinerary and its children after explicit confirmation' })
+  @ApiNoContentResponse({ description: 'Deleted; clones already made by other users are unaffected' })
+  async remove(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() _confirmation: ConfirmedActionDto): Promise<void> {
+    await this.itineraries.remove(actor, params.id);
   }
 }

@@ -40,3 +40,10 @@ export interface CreationRecordRecord {
   expiresAt: Date;
   createdAt: Date;
 }
+
+
+/** Activities, budget entries and transport costs all belong to one itinerary; this slice only needs that link. */
+export interface ItineraryChildRecord {
+  _id: Types.ObjectId;
+  itineraryId: Types.ObjectId;
+}
