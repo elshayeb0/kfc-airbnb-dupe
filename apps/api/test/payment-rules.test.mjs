@@ -30,3 +30,12 @@ test('PAY-01 attempt decisions reconcile the same intent and replace only a veri
   assert.equal(paymentStatusView('Pending', { stripeStatus: 'canceled', lastAttemptOutcome: 'Pending' }), 'Cancelled');
   assert.equal(paymentStatusView('Pending', null), 'Pending');
 });
+
+test('PAY-01 a stored provider key is resendable only inside the 23-hour window below Stripe\'s 24-hour minimum retention', async () => {
+  const { mayResendProviderKey, PROVIDER_KEY_SAFE_RESEND_MILLISECONDS } = await import('../dist/modules/payments/payment-rules.js');
+  const first = new Date('2030-01-01T00:00:00Z');
+  assert.equal(PROVIDER_KEY_SAFE_RESEND_MILLISECONDS, 23 * 3_600_000);
+  assert.equal(mayResendProviderKey(first, new Date(first.getTime() + PROVIDER_KEY_SAFE_RESEND_MILLISECONDS - 1)), true);
+  assert.equal(mayResendProviderKey(first, new Date(first.getTime() + PROVIDER_KEY_SAFE_RESEND_MILLISECONDS)), false);
+  assert.equal(mayResendProviderKey(first, new Date(first.getTime() + 24 * 3_600_000)), false);
+});

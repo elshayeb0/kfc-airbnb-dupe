@@ -4,7 +4,7 @@ import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { HeldBookingPolicies, PAYMENT_BOOKING_SOURCE, PaymentBookingSource, PolicyAcceptanceResult } from './payment-booking-source';
-import { assessPaymentEligibility, decideAttemptAction, PaymentIneligibility, paymentStatusView, providerCreateKey } from './payment-rules';
+import { assessPaymentEligibility, decideAttemptAction, mayResendProviderKey, PaymentIneligibility, paymentStatusView, providerCreateKey } from './payment-rules';
 import type { BookingPaymentRequest, BookingPoliciesRead, BookingPoliciesRequest, PaymentOperations, PaymentRead, PaymentReadRequest, PaymentRetryRequest, PaymentSetup, PolicyAcceptanceRequest } from './payment.contracts';
 import { isValidIdempotencyKey, requestFingerprint } from './payment-idempotency';
 import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, PaymentRecord, PaymentRequestKeyRecord, PendingPaymentActionRecord } from './payment.types';
@@ -66,6 +66,10 @@ function stateConflict(message: string): ApiException {
 }
 function reconciliationRequired(): ApiException {
   return stateConflict('Payment records are inconsistent with the booking or provider; reconciliation is required');
+}
+/** PAY-01: the original provider request has an unknown outcome that must be reconciled before anything is resent. */
+function providerReconciliationRequired(): ApiException {
+  return new ApiException(409, 'PAYMENT_RECONCILIATION_REQUIRED', 'The payment provider outcome for this payment is uncertain and is being reconciled; do not pay again with a new request');
 }
 function ineligible(reason: PaymentIneligibility): ApiException {
   return reason === 'NotBookingOwner' ? notFound() : stateConflict(ineligibilityMessages[reason]);
@@ -374,6 +378,7 @@ export class PaymentsService implements PaymentOperations {
   /** Provider call outside transactions: create with the stored key or retrieve the linked intent, with bounded retries. */
   private async obtainIntent(plan: AttemptPlan, correlationId: string): Promise<ProviderPaymentIntent> {
     const linkedIntentId: string | null = plan.stripePaymentIntentId;
+    if (linkedIntentId === null) await this.prepareProviderSubmission(plan);
     const call: () => Promise<ProviderPaymentIntent> = linkedIntentId === null
       ? (): Promise<ProviderPaymentIntent> => this.stripe.createPaymentIntent({
         idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
@@ -391,6 +396,22 @@ export class PaymentsService implements PaymentOperations {
       this.logger.error({ event: 'payment_provider_failed', ...context, attempts: tries, code: error.code, recoverable: error.recoverable });
       if (error.recoverable) throw new ApiException(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider is unavailable; retry before the hold expires');
       throw new ApiException(502, 'PAYMENT_PROVIDER_REJECTED', 'The payment provider rejected the request; reconciliation is required');
+    }
+  }
+
+  /**
+   * PAY-01 (review point 2): durably record a conservative first-submission time BEFORE the first external create
+   * (never replaced afterwards), so the stored key's Stripe retention window is known even if the response is
+   * lost. Past the safe window the key is never resent: the action is flagged and the outcome must be reconciled.
+   */
+  private async prepareProviderSubmission(plan: AttemptPlan): Promise<void> {
+    const now: Date = this.clock.now();
+    await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }).exec();
+    const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ operationKey: plan.providerCreateKey }).lean<Stored<PendingPaymentActionRecord>>().exec();
+    if (action === null || action.firstSubmittedAt === null) throw reconciliationRequired();
+    if (!mayResendProviderKey(action.firstSubmittedAt, now)) {
+      await this.actions.updateOne({ _id: action._id, state: 'Pending' }, { $set: { reconciliationRequired: true, lastErrorCode: 'provider_key_retention_elapsed' } }).exec();
+      throw providerReconciliationRequired();
     }
   }
 
@@ -422,7 +443,6 @@ export class PaymentsService implements PaymentOperations {
       await this.actions.updateOne(
         { operationKey: plan.providerCreateKey, state: { $ne: 'Succeeded' } },
         { $set: { state: 'Succeeded', lastAttemptAt: now, lastErrorCode: null, reconciliationRequired: false }, $inc: { attemptCount: 1 } }, { session }).exec();
-      await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }, { session }).exec();
     });
   }
 }

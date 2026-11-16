@@ -393,3 +393,45 @@ test('PAY-01/02 the paymentRequestKeys collection enforces actor/operation/key u
     }
   });
 });
+
+test('PAY-01 firstSubmittedAt is recorded before the first Stripe create and survives an interruption and later retries', async () => {
+  await withPayments(async ({ connection, bookings, stripe, clock, build }) => {
+    const booking = bookings.hold({});
+    const submittedAt = new Date(clock.current.getTime());
+    stripe.faults.create.push('interrupt-after-create');
+    await assert.rejects(build().createBookingPayment(request(booking)), /interruption/);
+    const interrupted = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.deepEqual(interrupted.firstSubmittedAt, submittedAt, 'recorded before Stripe received the request, despite the lost response');
+    assert.equal(interrupted.state, 'Pending');
+    clock.current = new Date(clock.current.getTime() + 45_000);
+    await build().createBookingPayment(request(booking));
+    const settled = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.deepEqual(settled.firstSubmittedAt, submittedAt, 'never replaced by later attempts');
+    assert.equal(settled.state, 'Succeeded');
+    assert.equal(stripe.intents.size, 1);
+
+    const failing = bookings.hold({});
+    const failingAt = new Date(clock.current.getTime());
+    stripe.faults.create.push('recoverable', 'recoverable', 'recoverable');
+    await assert.rejects(build().createBookingPayment(request(failing)), apiError(503, /PAYMENT_PROVIDER_UNAVAILABLE/));
+    const payment = await connection.collection('payments').findOne({ bookingId: new mongoose.Types.ObjectId(failing.bookingId) });
+    assert.deepEqual((await connection.collection('pendingPaymentActions').findOne({ paymentId: payment._id })).firstSubmittedAt, failingAt, 'conservatively set even when no response ever arrived');
+  });
+});
+
+test('PAY-01 a stored provider key older than the safe retention window is never resent; the action is flagged for reconciliation', async () => {
+  await withPayments(async ({ connection, bookings, stripe, clock, build }) => {
+    const booking = bookings.hold({});
+    stripe.faults.create.push('interrupt-after-create');
+    await assert.rejects(build().createBookingPayment(request(booking)), /interruption/);
+    // Simulate an unresolved create whose first submission is now 24 hours old (the hold itself is still valid here).
+    await connection.collection('pendingPaymentActions').updateOne({ kind: 'CreateIntent' }, { $set: { firstSubmittedAt: new Date(clock.current.getTime() - 24 * 3_600_000) } });
+    const createsBefore = stripe.calls.create;
+    await assert.rejects(build().createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, createsBefore, 'no resend with the old key and no new key');
+    const action = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.lastErrorCode, 'provider_key_retention_elapsed');
+    assert.equal(await connection.collection('paymentIntentAttempts').countDocuments(), 1, 'no new generation or key');
+  });
+});
