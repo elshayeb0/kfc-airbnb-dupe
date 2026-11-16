@@ -151,3 +151,114 @@ test('ITN-08: simultaneous reorders never lose a day or a revision increment', a
   const finalIds = after.days.map(day => day._id.toHexString());
   assert.ok(orders.some(order => order.join() === finalIds.join()), 'the stored order is one of the requested orders');
 });
+
+const cityCountry = { cairo: 'EG', paris: 'FR' };
+
+test('ITN-05: anonymous requests and administrators cannot edit a day', async () => {
+  const trip = await createItinerary(owner, 'Edit day access');
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  assert.equal((await send('PATCH', `/${trip.id}/days/${dayId}`, { notes: 'Hacked' })).status, 401);
+  assert.equal((await send('PATCH', `/${trip.id}/days/${dayId}`, { notes: 'Hacked' }, admin.cookie)).status, 403);
+  const after = await stored(trip.id);
+  assert.equal(after.days[0].notes, undefined);
+  assert.equal(after.revision, 0);
+});
+
+test('ITN-05: the owner edits a day city and notes; its ID, position and date stay stable and derived', async () => {
+  const trip = await createItinerary(owner, 'Edit day trip');
+  const [first, second] = await seedDays(trip.id, ['cairo', 'paris']);
+  const response = await send('PATCH', `/${trip.id}/days/${second}`, { cityId: 'cairo', notes: '  Pyramids day  ' }, owner.cookie);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { id: second, position: 2, date: '2026-12-02', cityId: 'cairo', notes: 'Pyramids day', activities: [] });
+  const after = await stored(trip.id);
+  assert.equal(after.revision, 1);
+  assert.deepEqual(after.days.map(day => [day._id.toHexString(), day.cityId, day.notes]), [[first, 'cairo', undefined], [second, 'cairo', 'Pyramids day']]);
+});
+
+test('ITN-05: notes are kept when omitted, cleared by an empty string and limited to 1000 characters', async () => {
+  const trip = await createItinerary(owner, 'Notes trip');
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  const path = `/${trip.id}/days/${dayId}`;
+  assert.equal((await send('PATCH', path, { notes: 'Visit the museum' }, owner.cookie)).status, 200);
+  const kept = await (await send('PATCH', path, { cityId: 'cairo' }, owner.cookie)).json();
+  assert.equal(kept.notes, 'Visit the museum');
+  const cleared = await (await send('PATCH', path, { notes: '' }, owner.cookie)).json();
+  assert.equal('notes' in cleared, false);
+  assert.equal('notes' in (await stored(trip.id)).days[0], false);
+  assert.equal((await send('PATCH', path, { notes: 'n'.repeat(1000) }, owner.cookie)).status, 200);
+  assert.equal((await send('PATCH', path, { notes: 'n'.repeat(1001) }, owner.cookie)).status, 400);
+  assert.equal((await send('PATCH', path, { notes: null }, owner.cookie)).status, 400);
+  assert.equal((await stored(trip.id)).days[0].notes.length, 1000);
+});
+
+test('ITN-05: a day city must exist and belong to a selected country', async () => {
+  const trip = await createItinerary(owner, 'City rule trip');
+  await itineraries().updateOne({ _id: objectId(trip.id) }, { $set: { countryCodes: ['EG'] } });
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  for (const cityId of ['paris', 'atlantis']) {
+    const response = await send('PATCH', `/${trip.id}/days/${dayId}`, { cityId }, owner.cookie);
+    assert.equal(response.status, 400, cityId);
+    assert.deepEqual((await response.json()).fieldErrors.map(error => error.field), ['cityId']);
+  }
+  const after = await stored(trip.id);
+  assert.equal(after.days[0].cityId, 'cairo');
+  assert.equal(after.revision, 0);
+});
+
+test('ITN-05: invalid day edits return 400 and change nothing', async () => {
+  const trip = await createItinerary(owner, 'Invalid day edits');
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  const cases = [{}, { cityId: null }, { cityId: '' }, { cityId: 5 }, { notes: null }, { notes: 5 }, { notes: 'x'.repeat(1001) }, { position: 1 }, { id: dayId }, { activities: [] }];
+  for (const [index, body] of cases.entries()) {
+    assert.equal((await send('PATCH', `/${trip.id}/days/${dayId}`, body, owner.cookie)).status, 400, `case ${index}: ${JSON.stringify(body)}`);
+  }
+  assert.equal((await send('PATCH', `/${trip.id}/days/not-an-id`, { notes: 'x' }, owner.cookie)).status, 400);
+  const after = await stored(trip.id);
+  assert.equal(after.days[0].cityId, 'cairo');
+  assert.equal(after.revision, 0);
+});
+
+test('ITN-05: an unknown day or another user itinerary answers 404 without revealing anything', async () => {
+  const trip = await createItinerary(owner, 'Hidden day trip');
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  const otherTrip = await createItinerary(owner, 'Other trip');
+  const [otherDay] = await seedDays(otherTrip.id, ['paris']);
+  const unknownDay = await send('PATCH', `/${trip.id}/days/${otherDay}`, { notes: 'x' }, owner.cookie);
+  assert.equal(unknownDay.status, 404);
+  const foreign = await send('PATCH', `/${trip.id}/days/${dayId}`, { notes: 'x' }, other.cookie);
+  const missing = await send('PATCH', `/${new Types.ObjectId().toHexString()}/days/${dayId}`, { notes: 'x' }, other.cookie);
+  assert.equal(foreign.status, 404);
+  assert.equal(missing.status, 404);
+  assert.equal((await foreign.json()).message, (await missing.json()).message);
+  const after = await stored(trip.id);
+  assert.equal(after.days[0].notes, undefined);
+  assert.equal(after.revision, 0);
+});
+
+test('ITN-05: simultaneous day edits never lose a revision increment', async () => {
+  const trip = await createItinerary(owner, 'Concurrent day edits');
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  const notes = ['First note', 'Second note', 'Third note'];
+  const responses = await Promise.all(notes.map(note => send('PATCH', `/${trip.id}/days/${dayId}`, { notes: note }, owner.cookie)));
+  const statuses = responses.map(response => response.status);
+  assert.ok(statuses.every(status => status === 200 || status === 409), statuses.join(','));
+  const succeeded = statuses.filter(status => status === 200).length;
+  assert.ok(succeeded >= 1);
+  const after = await stored(trip.id);
+  assert.equal(after.revision, succeeded);
+  assert.ok(notes.includes(after.days[0].notes));
+});
+
+test('ITN-05: a day edit racing a country edit never leaves a day outside the selected countries', async () => {
+  for (let round = 0; round < 5; round += 1) {
+    const trip = await createItinerary(owner, `Country race ${round}`);
+    const [dayId] = await seedDays(trip.id, ['cairo']);
+    const results = await Promise.all([
+      send('PATCH', `/${trip.id}/days/${dayId}`, { cityId: 'paris' }, owner.cookie),
+      send('PATCH', `/${trip.id}`, { countryCodes: ['EG'] }, owner.cookie),
+    ]);
+    for (const result of results) assert.ok([200, 400, 409].includes(result.status), `round ${round} status ${result.status}`);
+    const after = await stored(trip.id);
+    for (const day of after.days) assert.ok(after.countryCodes.includes(cityCountry[day.cityId]), `round ${round}: day city ${day.cityId} outside ${after.countryCodes}`);
+  }
+});
