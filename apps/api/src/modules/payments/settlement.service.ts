@@ -7,6 +7,7 @@ import { ApiException } from '../../platform/http';
 import type { NotificationWriter } from '../shared/shared.contracts';
 import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResult, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
+import { mayResendProviderKey } from './payment-rules';
 import type { AuthorizedFinancialRead, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, TrustedRefundInstruction } from './payment.contracts';
 import type {
   HoldInvalidationCause, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord, RefundRecord, RefundStatus, StripeEventReceiptRecord,
@@ -43,6 +44,14 @@ export class SettlementIntegrityError extends Error {
 function cancelIntentKey(attemptId: Types.ObjectId): string {
   return `cancel-intent:${attemptId.toHexString()}`;
 }
+/** An outcome that must be reconciled (handoff rule 2, docs/BACKEND.md): never retried or resent with a new key. */
+export class ProviderReconciliationError extends Error {
+  constructor(readonly code: string, message: string) {
+    super(message);
+    this.name = 'ProviderReconciliationError';
+  }
+}
+
 function parseObjectId(value: string): Types.ObjectId | null {
   return objectIdPattern.test(value) ? new Types.ObjectId(value) : null;
 }
@@ -52,6 +61,7 @@ function isDuplicateKey(error: unknown): boolean {
 /** Safe error identifier for receipts/actions/logs; never a message that could carry provider payloads. */
 function errorCode(error: unknown): string {
   if (error instanceof SettlementIntegrityError) return `integrity:${error.code}`;
+  if (error instanceof ProviderReconciliationError) return error.code;
   if (error instanceof StripeGatewayError) return error.code;
   if (error instanceof ApiException) {
     const body: string | object = error.getResponse();
@@ -60,7 +70,7 @@ function errorCode(error: unknown): string {
   return error instanceof Error ? error.name : 'UnknownError';
 }
 function isRetryable(error: unknown): boolean {
-  if (error instanceof SettlementIntegrityError) return false;
+  if (error instanceof SettlementIntegrityError || error instanceof ProviderReconciliationError) return false;
   if (error instanceof StripeGatewayError) return error.recoverable;
   return true;
 }
@@ -277,6 +287,9 @@ export class PaymentSettlementService implements RefundOperations {
     try {
       const refund: Stored<RefundRecord> = await this.requireRefund(refundId);
       const intentId: string = await this.successfulIntentId(refund);
+      if (refund.stripeRefundId === null && !(await this.beginProviderSubmission(action._id))) {
+        throw new ProviderReconciliationError('provider_key_retention_elapsed', 'The stored refund idempotency key is past its safe resend window; reconcile the refund instead of resending');
+      }
       const provider: ProviderRefund = refund.stripeRefundId === null
         ? await this.provider((): Promise<ProviderRefund> => this.stripe.createRefund({
           idempotencyKey: refund.operationKey, paymentIntentId: intentId, amountUsdMinor: refund.amountUsdMinor, currency: 'USD',
@@ -288,7 +301,7 @@ export class PaymentSettlementService implements RefundOperations {
       const exhausted: boolean = !final && action.attemptCount >= MAX_RECOVERY_ATTEMPTS;
       await this.actions.updateOne({ _id: action._id, leaseToken: token }, { $set: {
         state: final ? 'Succeeded' : exhausted ? 'Failed' : 'Pending', nextAttemptAt: final || exhausted ? null : nextRecoveryAttemptAt(this.clock.now(), action.attemptCount),
-        leaseToken: null, leaseUntil: null, lastErrorCode: null, firstSubmittedAt: action.firstSubmittedAt ?? now, reconciliationRequired: exhausted,
+        leaseToken: null, leaseUntil: null, lastErrorCode: null, reconciliationRequired: exhausted,
       } }).exec();
       if (exhausted) this.logger.warn({ event: 'refund_pending_needs_reconciliation', correlationId, refundId: refundIdHex });
     } catch (error: unknown) {
@@ -353,9 +366,14 @@ export class PaymentSettlementService implements RefundOperations {
       paymentId: payment._id, paymentIntentAttemptId: attempt._id, refundId: null, kind: 'CancelIntent', operationKey, state: 'Pending', attemptCount: 0, nextAttemptAt: null,
       leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null, correlationId, firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
     } }, { upsert: true }).exec();
+    const cancelAction: { _id: Types.ObjectId } | null = await this.actions.findOne({ operationKey }).select({ _id: 1 }).lean<{ _id: Types.ObjectId }>().exec();
+    if (cancelAction === null) throw new SettlementIntegrityError('cancel_action_missing', 'The CancelIntent action could not be read');
     let intent: ProviderPaymentIntent;
     try {
-      intent = await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.cancelPaymentIntent(intentId, operationKey), correlationId, attempt._id.toHexString());
+      // Past the safe resend window the stored cancel key is never resent; the verified state is read instead.
+      intent = await this.beginProviderSubmission(cancelAction._id)
+        ? await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.cancelPaymentIntent(intentId, operationKey), correlationId, attempt._id.toHexString())
+        : await this.provider((): Promise<ProviderPaymentIntent> => this.stripe.retrievePaymentIntent(intentId), correlationId, attempt._id.toHexString());
     } catch (error: unknown) {
       if (!(error instanceof StripeGatewayError) || error.recoverable) throw error;
       // A terminal or in-flight intent (for example already succeeded) cannot be cancelled; read its verified state.
@@ -364,7 +382,7 @@ export class PaymentSettlementService implements RefundOperations {
     const now: Date = this.clock.now();
     if (intent.status !== 'canceled') {
       await this.actions.updateOne({ operationKey, state: { $ne: 'Succeeded' } }, { $set: {
-        state: 'Failed', lastAttemptAt: now, firstSubmittedAt: now, reconciliationRequired: true, lastErrorCode: `intent_${intent.status}_after_deadline`,
+        state: 'Failed', lastAttemptAt: now, reconciliationRequired: true, lastErrorCode: `intent_${intent.status}_after_deadline`,
       }, $inc: { attemptCount: 1 } }).exec();
       this.logger.warn({ event: 'expired_intent_not_cancellable', correlationId, paymentIntentAttemptId: attempt._id.toHexString(), stripePaymentIntentId: intent.id, status: intent.status });
       return false;
@@ -373,7 +391,7 @@ export class PaymentSettlementService implements RefundOperations {
     const expiry: HoldExpiryResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<HoldExpiryResult> =>
       this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope));
     await this.actions.updateOne({ operationKey, state: { $ne: 'Succeeded' } }, { $set: {
-      state: 'Succeeded', lastAttemptAt: now, firstSubmittedAt: now, reconciliationRequired: false, lastErrorCode: expiry.outcome === 'NotYetDue' ? 'hold_not_yet_due_for_owner' : null,
+      state: 'Succeeded', lastAttemptAt: now, reconciliationRequired: false, lastErrorCode: expiry.outcome === 'NotYetDue' ? 'hold_not_yet_due_for_owner' : null,
     }, $inc: { attemptCount: 1 } }).exec();
     // NotYetDue means the owner's clock disagrees; the intent is already cancelled (a retry may create a new one
     // while the owner still holds the booking), and the owner's own expiry releases the hold later.
@@ -400,6 +418,9 @@ export class PaymentSettlementService implements RefundOperations {
     if (payment === null) throw new SettlementIntegrityError('payment_missing', 'A recorded intent generation has no payment');
     if (intent.amountUsdMinor !== payment.amountUsdMinor || intent.currency !== 'USD') throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
     const attempt: Stored<PaymentIntentAttemptRecord> = await this.linkAttempt(candidate, intent);
+    // Handoff rule 3: a CreateIntent left uncertain by PAY-INTENT (cached 500, elapsed window) is now resolved.
+    await this.actions.updateOne({ operationKey: attempt.providerCreateKey, kind: 'CreateIntent', state: 'Pending', reconciliationRequired: true },
+      { $set: { state: 'Succeeded', reconciliationRequired: false, lastErrorCode: 'reconciled_by_verified_event' } }).exec();
     // The success instant comes only from Stripe's signed succeeded event; other events never confirm.
     if (intent.status === 'succeeded' && receipt.eventType === 'payment_intent.succeeded') {
       await this.settleSuccess(payment, attempt, intent, receipt.providerEventOccurredAt, correlationId);
@@ -549,6 +570,17 @@ export class PaymentSettlementService implements RefundOperations {
     });
     this.logger.log({ event: 'refund_outcome_recorded', correlationId, refundId: refund._id.toHexString(), status });
     return status;
+  }
+
+  /**
+   * Handoff rule 1 (docs/BACKEND.md): record the action's first submission time once, before its first external
+   * request, never replacing it; returns whether the stored idempotency key may still be sent.
+   */
+  private async beginProviderSubmission(actionId: Types.ObjectId): Promise<boolean> {
+    const now: Date = this.clock.now();
+    await this.actions.updateOne({ _id: actionId, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }).exec();
+    const current: { firstSubmittedAt: Date | null } | null = await this.actions.findById(actionId).select({ firstSubmittedAt: 1 }).lean<{ firstSubmittedAt: Date | null }>().exec();
+    return current !== null && current.firstSubmittedAt !== null && mayResendProviderKey(current.firstSubmittedAt, now);
   }
 
   private async requireRefund(refundId: Types.ObjectId): Promise<Stored<RefundRecord>> {
