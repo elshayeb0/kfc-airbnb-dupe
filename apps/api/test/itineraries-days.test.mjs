@@ -262,3 +262,94 @@ test('ITN-05: a day edit racing a country edit never leaves a day outside the se
     for (const day of after.days) assert.ok(after.countryCodes.includes(cityCountry[day.cityId]), `round ${round}: day city ${day.cityId} outside ${after.countryCodes}`);
   }
 });
+const childCollections = ['activities', 'budgetEntries', 'transportCosts'];
+const confirmed = { confirmed: true };
+async function addDayChildren(itineraryId, dayId) {
+  for (const name of childCollections) {
+    await connection.collection(name).insertOne({ itineraryId: objectId(itineraryId), dayId: objectId(dayId) });
+  }
+}
+async function dayChildCount(dayId) {
+  let total = 0;
+  for (const name of childCollections) total += await connection.collection(name).countDocuments({ dayId: objectId(dayId) });
+  return total;
+}
+
+test('ITN-07: anonymous requests and administrators cannot delete days', async () => {
+  const trip = await createItinerary(owner, 'Delete access');
+  const ids = await seedDays(trip.id, ['cairo', 'paris']);
+  assert.equal((await send('DELETE', `/${trip.id}/days/${ids[0]}`, confirmed)).status, 401);
+  assert.equal((await send('DELETE', `/${trip.id}/days/${ids[0]}`, confirmed, admin.cookie)).status, 403);
+  assert.deepEqual(await storedDayIds(trip.id), ids);
+  assert.equal((await stored(trip.id)).revision, 0);
+});
+
+test('ITN-07: deleting a day needs explicit confirmation', async () => {
+  const trip = await createItinerary(owner, 'Delete confirmation');
+  const ids = await seedDays(trip.id, ['cairo', 'paris']);
+  await addDayChildren(trip.id, ids[0]);
+  for (const body of [{}, { confirmed: false }, { confirmed: 'true' }, { confirmed: true, extra: 1 }]) {
+    assert.equal((await send('DELETE', `/${trip.id}/days/${ids[0]}`, body, owner.cookie)).status, 400);
+  }
+  assert.deepEqual(await storedDayIds(trip.id), ids);
+  assert.equal(await dayChildCount(ids[0]), 3);
+  assert.equal((await stored(trip.id)).revision, 0);
+});
+
+test('ITN-07: the owner deletes a day; its children go and the rest renumber', async () => {
+  const trip = await createItinerary(owner, 'Delete trip');
+  const [first, second, third] = await seedDays(trip.id, ['cairo', 'paris', 'cairo']);
+  const untouched = await createItinerary(owner, 'Untouched trip');
+  const [elsewhere] = await seedDays(untouched.id, ['paris']);
+  for (const dayId of [first, second, third]) await addDayChildren(trip.id, dayId);
+  await addDayChildren(untouched.id, elsewhere);
+  const response = await send('DELETE', `/${trip.id}/days/${second}`, confirmed, owner.cookie);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.id, trip.id);
+  assert.deepEqual(body.days.map(day => [day.id, day.position, day.date, day.cityId]), [
+    [first, 1, '2026-12-01', 'cairo'],
+    [third, 2, '2026-12-02', 'cairo'],
+  ]);
+  assert.deepEqual(await storedDayIds(trip.id), [first, third]);
+  assert.equal((await stored(trip.id)).revision, 1);
+  assert.equal(await dayChildCount(second), 0);
+  assert.equal(await dayChildCount(first), 3);
+  assert.equal(await dayChildCount(third), 3);
+  assert.equal(await dayChildCount(elsewhere), 3);
+  assert.deepEqual(await storedDayIds(untouched.id), [elsewhere]);
+});
+
+test('ITN-07: an unknown day or another user\'s itinerary answers an identical 404', async () => {
+  const trip = await createItinerary(owner, 'Delete hidden');
+  const [dayId] = await seedDays(trip.id, ['cairo']);
+  await addDayChildren(trip.id, dayId);
+  const unknownDay = await send('DELETE', `/${trip.id}/days/${new Types.ObjectId().toHexString()}`, confirmed, owner.cookie);
+  const otherUser = await send('DELETE', `/${trip.id}/days/${dayId}`, confirmed, other.cookie);
+  const missingTrip = await send('DELETE', `/${new Types.ObjectId().toHexString()}/days/${dayId}`, confirmed, owner.cookie);
+  assert.equal(unknownDay.status, 404);
+  assert.equal(otherUser.status, 404);
+  assert.equal(missingTrip.status, 404);
+  assert.equal((await otherUser.json()).message, (await missingTrip.json()).message);
+  assert.deepEqual(await storedDayIds(trip.id), [dayId]);
+  assert.equal(await dayChildCount(dayId), 3);
+  assert.equal((await stored(trip.id)).revision, 0);
+});
+
+test('ITN-07: two simultaneous deletes of the same day remove it only once', async () => {
+  const trip = await createItinerary(owner, 'Delete race');
+  const [first, second] = await seedDays(trip.id, ['cairo', 'paris']);
+  await addDayChildren(trip.id, first);
+  await addDayChildren(trip.id, second);
+  const results = await Promise.all([
+    send('DELETE', `/${trip.id}/days/${first}`, confirmed, owner.cookie),
+    send('DELETE', `/${trip.id}/days/${first}`, confirmed, owner.cookie),
+  ]);
+  const statuses = results.map(result => result.status).sort();
+  assert.equal(statuses[0], 200);
+  assert.ok([404, 409].includes(statuses[1]), `unexpected second status ${statuses[1]}`);
+  assert.deepEqual(await storedDayIds(trip.id), [second]);
+  assert.equal((await stored(trip.id)).revision, 1);
+  assert.equal(await dayChildCount(first), 0);
+  assert.equal(await dayChildCount(second), 3);
+});
