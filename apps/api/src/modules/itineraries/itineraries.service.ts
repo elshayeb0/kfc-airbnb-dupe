@@ -5,9 +5,9 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
-import type { CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateItineraryDto } from './itineraries.dto';
-import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, isExactDayPermutation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput } from './itinerary-rules';
-import { itineraryPageSize, toItineraryView, type AuthorView, type ItineraryPageView, type ItineraryView } from './itinerary-view';
+import type { CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateDayDto, UpdateItineraryDto } from './itineraries.dto';
+import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, isExactDayPermutation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput, applyDayChanges, type DayChanges } from './itinerary-rules';
+import { itineraryPageSize, toItineraryView, type AuthorView, type ItineraryPageView, type ItineraryView, toSingleDayView, type DayView } from './itinerary-view';
 import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord, ItineraryDayRecord } from './persistence/itinerary.records';
 
 /** ITN-01/GEN-13: only an active registered traveller owns itineraries; an administrator role grants nothing here. */
@@ -221,5 +221,55 @@ export class ItinerariesService {
       if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while its days were being reordered; retry the request');
       return toItineraryView(updated, { id: actor.id, name: actor.name });
     });
+  }
+
+    /**
+   * ITN-05 (C-05): edit the city and notes of one day of an own itinerary.
+   * The city must exist and belong to a selected country. The day keeps its ID; its number and date stay derived.
+   * Empty notes clear them, omitted fields stay unchanged, and a concurrent change to the itinerary answers 409.
+   */
+  async updateDay(actor: Actor, itineraryId: string, dayId: string, input: UpdateDayDto): Promise<DayView> {
+    assertTraveller(actor);
+    const changes: DayChanges = {
+      ...(input.cityId === undefined ? {} : { cityId: input.cityId }),
+      ...(input.notes === undefined ? {} : { notes: input.notes }),
+    };
+    if (Object.keys(changes).length === 0) {
+      throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'body', code: 'minProperties', message: 'Supply at least one of cityId or notes' }] });
+    }
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    const targetDayId: Types.ObjectId = new Types.ObjectId(dayId);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<DayView> => {
+      const session = transactionSession(this.connection, scope);
+      const current: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ownerId }).session(session).lean<ItineraryRecord>().exec();
+      if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+      if (!current.days.some((day: ItineraryDayRecord): boolean => day._id.equals(targetDayId))) throw new ApiException(404, 'NOT_FOUND', 'Day not found');
+      if (changes.cityId !== undefined) await this.assertCityInSelectedCountries(changes.cityId, current.countryCodes, scope);
+      const nextDays: ItineraryDayRecord[] = current.days.map((day: ItineraryDayRecord): ItineraryDayRecord => (day._id.equals(targetDayId) ? applyDayChanges(day, changes) : day));
+      const updated: ItineraryRecord | null = await this.itineraries.findOneAndUpdate(
+        { _id: id, ownerId, revision: current.revision },
+        { $set: { days: nextDays }, $inc: { revision: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      ).lean<ItineraryRecord>().exec();
+      if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while the day was being edited; retry the edit');
+      const view: DayView | null = toSingleDayView(updated, targetDayId);
+      if (view === null) throw new ApiException(404, 'NOT_FOUND', 'Day not found');
+      return view;
+    });
+  }
+
+  /** ITN-05 (C-05): a day city must exist in the shared reference list and belong to one of the itinerary's selected countries. */
+  private async assertCityInSelectedCountries(cityId: string, selectedCountryCodes: readonly string[], scope: TransactionScope): Promise<void> {
+    let countryCode: string;
+    try {
+      countryCode = (await this.reference.cityFacts(cityId, scope)).countryCode;
+    } catch (error: unknown) {
+      if (!(error instanceof ApiException) || error.getStatus() !== 404) throw error;
+      throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'cityId', code: 'unknownCity', message: 'The city is not in the supported reference list' }] });
+    }
+    if (!selectedCountryCodes.includes(countryCode)) {
+      throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'cityId', code: 'cityOutsideSelectedCountries', message: 'The city does not belong to a country selected for this itinerary' }] });
+    }
   }
 }

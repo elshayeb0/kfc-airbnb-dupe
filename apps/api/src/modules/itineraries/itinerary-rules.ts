@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { maximumItineraryDays } from './persistence/itineraries.schemas';
+import type { ItineraryDayRecord } from './persistence/itinerary.records';
 
 const millisecondsPerDay: number = 24 * 60 * 60 * 1000;
 
@@ -28,6 +29,18 @@ export function isExactDayPermutation(currentDayIds: readonly string[], requeste
   return requested.size === requestedDayIds.length
     && requestedDayIds.length === currentDayIds.length
     && currentDayIds.every((dayId: string): boolean => requested.has(dayId));
+}
+
+/** ITN-05: the editable fields of a day. An omitted field stays as it is; empty notes clear the stored notes. */
+export interface DayChanges {
+  readonly cityId?: string;
+  readonly notes?: string;
+}
+
+/** ITN-05: returns the day with the changes applied without modifying the input; cleared notes are removed, never stored empty. */
+export function applyDayChanges(day: ItineraryDayRecord, changes: DayChanges): ItineraryDayRecord {
+  const notes: string | undefined = changes.notes === undefined ? day.notes : changes.notes;
+  return { _id: day._id, cityId: changes.cityId ?? day.cityId, ...(notes === undefined || notes === '' ? {} : { notes }) };
 }
 
 /**

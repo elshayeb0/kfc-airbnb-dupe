@@ -3,9 +3,9 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, Api
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto } from './itineraries.dto';
+import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto, ItineraryDayParamDto, UpdateDayDto } from './itineraries.dto';
 import { ItinerariesService } from './itineraries.service';
-import type { ItineraryPageView, ItineraryView } from './itinerary-view';
+import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
 @ApiTags('itineraries')
 @ApiCookieAuth()
@@ -50,6 +50,12 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'The itinerary with its days in the new order' })
   reorderDays(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: ReorderDaysDto): Promise<ItineraryView> {
     return this.itineraries.reorderDays(actor, params.id, input);
+  }
+    @Patch(':id/days/:dayId')
+  @ApiOperation({ summary: 'ITN-05: edit the city or notes of one day; the city must belong to a selected country' })
+  @ApiOkResponse({ description: 'The updated day with its derived position and date' })
+  updateDay(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Body() input: UpdateDayDto): Promise<DayView> {
+    return this.itineraries.updateDay(actor, params.id, params.dayId, input);
   }
 
   @Delete(':id')

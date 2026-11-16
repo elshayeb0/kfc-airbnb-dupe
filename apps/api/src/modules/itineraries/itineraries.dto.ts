@@ -58,3 +58,18 @@ export class ListItinerariesQueryDto {
 export class ReorderDaysDto {
   @ApiProperty({ type: [String], maxItems: maximumItineraryDays, uniqueItems: true }) @Transform(lowercaseIds) @IsArray() @ArrayMaxSize(maximumItineraryDays) @ArrayUnique() @Matches(/^[a-f0-9]{24}$/, { each: true }) dayIds!: string[];
 }
+
+/** ITN-05: the contract allows at most 1000 characters of notes on a day. */
+export const maximumDayNotesLength: number = 1000;
+
+/** Path parameters of the day routes: two opaque 24-character identifiers. */
+export class ItineraryDayParamDto {
+  @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) @Matches(/^[a-fA-F0-9]{24}$/) id!: string;
+  @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) @Matches(/^[a-fA-F0-9]{24}$/) dayId!: string;
+}
+
+/** ITN-05: body of PATCH /api/itineraries/:id/days/:dayId. Every field is optional; the owning operation requires at least one and checks the city. */
+export class UpdateDayDto {
+  @ApiPropertyOptional({ minLength: 1, description: 'A city reference ID that belongs to one of the itinerary countries' }) @ValidateIf(isSupplied) @IsString() @MinLength(1) cityId?: string;
+  @ApiPropertyOptional({ maxLength: maximumDayNotesLength, description: 'Plain text. An empty string clears the notes; leaving the field out keeps them.' }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MaxLength(maximumDayNotesLength) notes?: string;
+}
