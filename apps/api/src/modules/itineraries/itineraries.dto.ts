@@ -73,3 +73,19 @@ export class UpdateDayDto {
   @ApiPropertyOptional({ minLength: 1, description: 'A city reference ID that belongs to one of the itinerary countries' }) @ValidateIf(isSupplied) @IsString() @MinLength(1) cityId?: string;
   @ApiPropertyOptional({ maxLength: maximumDayNotesLength, description: 'Plain text. An empty string clears the notes; leaving the field out keeps them.' }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MaxLength(maximumDayNotesLength) notes?: string;
 }
+
+
+/** ITN-05: the body for adding a day; the city is required, notes are optional and empty notes are not stored. */
+export class CreateDayDto {
+  @ApiProperty({ minLength: 1, description: 'A city from the supported reference list, in one of the selected countries' })
+  @IsString()
+  @MinLength(1)
+  cityId!: string;
+
+  @ApiPropertyOptional({ maxLength: maximumDayNotesLength, description: 'Optional notes; empty notes are not stored' })
+  @ValidateIf(isSupplied)
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(maximumDayNotesLength)
+  notes?: string;
+}

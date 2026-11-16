@@ -3,7 +3,7 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, Api
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto, ItineraryDayParamDto, UpdateDayDto } from './itineraries.dto';
+import { ConfirmedActionDto, CreateDayDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto, ItineraryDayParamDto, UpdateDayDto } from './itineraries.dto';
 import { ItinerariesService } from './itineraries.service';
 import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
@@ -43,6 +43,13 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'The updated itinerary; a hidden itinerary stays hidden' })
   update(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: UpdateItineraryDto): Promise<ItineraryView> {
     return this.itineraries.update(actor, params.id, input);
+  }
+  @Post(':id/days')
+  @ApiOperation({ summary: 'ITN-05: add a day to your own itinerary exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same day; different input answers 409.' })
+  @ApiCreatedResponse({ description: 'The new day, or the existing one for a repeated key with identical input' })
+  addDay(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateDayDto): Promise<DayView> {
+    return this.itineraries.addDay(actor, params.id, idempotencyKey ?? '', input);
   }
 
     @Patch(':id/days/reorder')

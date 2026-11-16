@@ -5,10 +5,11 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
-import type { CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateDayDto, UpdateItineraryDto } from './itineraries.dto';
-import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, isExactDayPermutation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput, applyDayChanges, type DayChanges } from './itinerary-rules';
+import type { CreateDayDto, CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateDayDto, UpdateItineraryDto } from './itineraries.dto';
+import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, isExactDayPermutation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput, applyDayChanges, type DayChanges, dayCreationFingerprint, decideDayCreation, type DayCreationInput, type DayCreationDecision } from './itinerary-rules';
 import { itineraryPageSize, toItineraryView, type AuthorView, type ItineraryPageView, type ItineraryView, toSingleDayView, type DayView } from './itinerary-view';
-import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord, ItineraryDayRecord } from './persistence/itinerary.records';
+import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord, ItineraryDayRecord, DayCreationRecordRecord } from './persistence/itinerary.records';
+import { maximumItineraryDays } from './persistence/itineraries.schemas';
 
 /** ITN-01/GEN-13: only an active registered traveller owns itineraries; an administrator role grants nothing here. */
 function assertTraveller(actor: Actor): void {
@@ -43,6 +44,7 @@ export class ItinerariesService {
   constructor(
     @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
     @InjectModel('ItineraryCreationRecord') private readonly creationRecords: Model<CreationRecordRecord>,
+    @InjectModel('ItineraryDayCreationRecord') private readonly dayCreationRecords: Model<DayCreationRecordRecord>,
     @InjectModel('Activity') private readonly activities: Model<ItineraryChildRecord>,
     @InjectModel('BudgetEntry') private readonly budgetEntries: Model<ItineraryChildRecord>,
     @InjectModel('TransportCost') private readonly transportCosts: Model<ItineraryChildRecord>,
@@ -249,6 +251,70 @@ export class ItinerariesService {
       await this.budgetEntries.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       await this.transportCosts.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       return toItineraryView(updated, { id: actor.id, name: actor.name });
+    });
+  }
+
+    /**
+   * ITN-05: add a day to the end of an own itinerary exactly once per owner and Idempotency-Key.
+   * A concurrent identical request can lose the unique-index race; it then reruns once and returns the winner's day.
+   */
+  async addDay(actor: Actor, itineraryId: string, idempotencyKey: string, input: CreateDayDto): Promise<DayView> {
+    assertTraveller(actor);
+    const key: string = normalizeIdempotencyKey(idempotencyKey);
+    const notes: string | undefined = input.notes === undefined || input.notes === '' ? undefined : input.notes;
+    const normalized: DayCreationInput = {
+      itineraryId: new Types.ObjectId(itineraryId).toHexString(),
+      cityId: input.cityId,
+      ...(notes === undefined ? {} : { notes }),
+    };
+    try {
+      return await this.addDayOnce(actor, key, normalized);
+    } catch (error: unknown) {
+      if (!isDuplicateKey(error)) throw error;
+      return this.addDayOnce(actor, key, normalized);
+    }
+  }
+
+  private addDayOnce(actor: Actor, key: string, input: DayCreationInput): Promise<DayView> {
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const id: Types.ObjectId = new Types.ObjectId(input.itineraryId);
+    const fingerprint: string = dayCreationFingerprint(input);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<DayView> => {
+      const session = transactionSession(this.connection, scope);
+      const now: Date = new Date();
+      const current: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ownerId }).session(session).lean<ItineraryRecord>().exec();
+      if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+      const record: DayCreationRecordRecord | null = await this.dayCreationRecords.findOne({ ownerId, idempotencyKey: key }).session(session).lean<DayCreationRecordRecord>().exec();
+      const dayExists: boolean = record !== null && current.days.some((day: ItineraryDayRecord): boolean => day._id.equals(record.dayId));
+      const decision: DayCreationDecision = decideDayCreation(
+        record === null ? null : { fingerprint: record.fingerprint, expiresAt: record.expiresAt, dayId: record.dayId.toHexString() },
+        fingerprint, dayExists, now,
+      );
+      if (decision.kind === 'Conflict') throw new ApiException(409, 'STATE_CONFLICT', 'This Idempotency-Key was already used with different day details');
+      if (decision.kind === 'Gone') throw new ApiException(410, 'GONE', 'The day created with this Idempotency-Key was deleted');
+      if (decision.kind === 'ReturnExisting') {
+        const existing: DayView | null = toSingleDayView(current, new Types.ObjectId(decision.dayId));
+        if (existing === null) throw new ApiException(410, 'GONE', 'The day created with this Idempotency-Key was deleted');
+        return existing;
+      }
+      // 'Create': a record that is still stored here has expired, so it is replaced.
+      await this.assertCityInSelectedCountries(input.cityId, current.countryCodes, scope);
+      if (current.days.length >= maximumItineraryDays) {
+        throw new ApiException(409, 'STATE_CONFLICT', `An itinerary can have at most ${maximumItineraryDays} days`);
+      }
+      if (record !== null) await this.dayCreationRecords.deleteOne({ _id: record._id }).session(session).exec();
+      const dayId: Types.ObjectId = new Types.ObjectId();
+      const day: ItineraryDayRecord = { _id: dayId, cityId: input.cityId, ...(input.notes === undefined ? {} : { notes: input.notes }) };
+      const updated: ItineraryRecord | null = await this.itineraries.findOneAndUpdate(
+        { _id: id, ownerId, revision: current.revision },
+        { $set: { days: [...current.days, day] }, $inc: { revision: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      ).lean<ItineraryRecord>().exec();
+      if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while the day was being added; retry the request');
+      await new this.dayCreationRecords({ ownerId, idempotencyKey: key, fingerprint, itineraryId: id, dayId, expiresAt: creationRecordExpiry(now) }).save({ session });
+      const created: DayView | null = toSingleDayView(updated, dayId);
+      if (created === null) throw new ApiException(404, 'NOT_FOUND', 'Day not found');
+      return created;
     });
   }
 
