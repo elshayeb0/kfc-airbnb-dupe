@@ -37,7 +37,7 @@ async function withFakeStripe(replies, run) {
   const capture = level => (...entries) => { logged.push({ level, entries }); };
   Logger.overrideLogger({ log: capture('log'), warn: capture('warn'), error: capture('error'), debug: capture('debug'), verbose: capture('verbose'), fatal: capture('fatal') });
   try {
-    await run({ gateway: new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 300 }), requests, logged, baseUrl });
+    await run({ gateway: new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 2_000 }), requests, logged, baseUrl });
   } finally {
     Logger.overrideLogger(['error', 'warn']);
     await new Promise(resolve => server.close(resolve));
@@ -83,7 +83,7 @@ test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-pr
     { status: 200, body: intent, delayMilliseconds: 1000 },
     { status: 200, body: { ...intent, client_secret: undefined } },
     { status: 200, body: { ...intent, currency: 'eur' } },
-  ], async ({ gateway, logged }) => {
+  ], async ({ gateway, logged, baseUrl }) => {
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('provider_outcome_uncertain', false), 'a keyed POST answered with 500 has an uncertain outcome and is not retried');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('http_503', true));
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('generic_decline', false));
@@ -91,7 +91,7 @@ test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-pr
     await assert.rejects(gateway.createPaymentIntent(command), retryableAfter('rate_limit', 2000), '429 is retryable and carries Retry-After');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('idempotency_key_in_use', true), '409 request-in-progress is retryable');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('resource_already_exists', false), 'other 409 conflicts are not retried');
-    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('api_timeout', true));
+    await assert.rejects(new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 300 }).createPaymentIntent(command), gatewayError('api_timeout', true), 'a deliberately short timeout still classifies as recoverable');
     await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
     await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
     await assert.rejects(gateway.retrievePaymentIntent('../v1/charges'), gatewayError('invalid_request', false));
