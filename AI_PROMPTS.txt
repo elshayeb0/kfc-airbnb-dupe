@@ -390,3 +390,12 @@ Related task: Issue #8, PR #32 (PAY-01, PAY-02)
 Prompt summary: Investigate and fix two payment idempotency and reconciliation issues using isolated MongoDB integration tests and payment stand-ins. Do not merge, push, or access shared Atlas.
 Output and review: Reproduced an interrupted request whose key could create a new intent generation after the original intent was recorded as cancelled. Bound each create/retry request key to its payment generation transactionally before provider work, so the same key cannot select a replacement. Reproduced a concurrent recoverable failure clearing an earlier uncertain outcome's reconciliation flag and allowing another provider submission. Preserved the flag across concurrent failures and ordinary in-flight success, and rechecked it before provider retries. The paymentRequestKeys validator changed and requires review as part of the owner database setup.
 Verification: Five focused scenarios passed; npm run check passed with 64 tests; git diff --check passed. Tests used isolated MongoDB and payment stand-ins. Live Stripe and the updated integration with PR #33 were not tested.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Align payment create/retry contract descriptions and the owning handoff with Ziad's approved request-key, reconciliation, retention and owner database setup decisions; do not commit, push, merge or access shared Atlas.
+Output and review: Updated the two payment catalog entries to describe generation-bound request keys, conflicts for unusable generations, reconciliation requirements and safe provider-key retries. Recorded no TTL for payment request keys for now, separate retention assessment without deleting financial or idempotency evidence, verified evidence for automatic reconciliation, manual investigation of unresolved outcomes, and coordination of owner-only preflight/migration with the merge. Existing payment implementation and operation statuses were not changed.
+Verification: node tools/check-project-plan.mjs passed; the existing PAY-01/02 Swagger/catalog contract scenario passed (1 test) on isolated MongoDB with payment stand-ins. Live Stripe, shared Atlas and the updated PR #33 integration were not tested.
