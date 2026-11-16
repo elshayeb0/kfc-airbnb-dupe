@@ -70,10 +70,10 @@ function toProviderIntent(payload: unknown): ProviderPaymentIntent {
   if (!isRecord(payload)) throw new StripeGatewayError('invalid_provider_response', false, 'Stripe returned a non-object PaymentIntent', null);
   const { id, status, amount, currency, client_secret: clientSecret } = payload;
   if (typeof id !== 'string' || !intentIdPattern.test(id) || !isIntentStatus(status) || typeof amount !== 'number' || !Number.isSafeInteger(amount)
-    || currency !== 'usd' || typeof clientSecret !== 'string' || clientSecret.length === 0) {
-    throw new StripeGatewayError('invalid_provider_response', false, 'Stripe returned an incomplete or non-USD PaymentIntent', null);
+    || typeof currency !== 'string' || !/^[a-z]{3}$/.test(currency) || typeof clientSecret !== 'string' || clientSecret.length === 0) {
+    throw new StripeGatewayError('invalid_provider_response', false, 'Stripe returned an incomplete PaymentIntent', null);
   }
-  return { id, status, amountUsdMinor: amount, currency: 'USD', clientSecret, lastPaymentErrorCode: lastPaymentErrorCode(payload['last_payment_error']) };
+  return { id, status, amountUsdMinor: amount, currency: currency.toUpperCase(), clientSecret, lastPaymentErrorCode: lastPaymentErrorCode(payload['last_payment_error']) };
 }
 function formBody(command: CreatePaymentIntentCommand): string {
   const fields: readonly (readonly [string, string])[] = [

@@ -264,10 +264,12 @@ export class PaymentsService implements PaymentOperations {
       const plan: AttemptPlan = await prepare();
       const intent: ProviderPaymentIntent = await this.obtainIntent(plan, correlationId);
       if (intent.amountUsdMinor !== plan.amountUsdMinor || intent.currency !== 'USD') {
+        await this.flagProviderMismatch(plan);
         this.logger.error({ event: 'payment_intent_mismatch', correlationId, paymentId: plan.paymentId.toHexString(), stripePaymentIntentId: intent.id });
         throw new ApiException(502, 'PAYMENT_PROVIDER_MISMATCH', 'The provider intent does not match the payment amount; reconciliation is required');
       }
       await this.recordIntent(plan, intent);
+      if (this.clock.now().getTime() >= plan.holdExpiresAt.getTime()) throw ineligible('HoldExpired');
       if (intent.status === 'canceled') continue;
       if (intent.status === 'succeeded') throw stateConflict('Payment already succeeded and awaits verified confirmation');
       this.logger.log({ event: 'payment_intent_ready', correlationId, paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), stripePaymentIntentId: intent.id });
@@ -391,9 +393,12 @@ export class PaymentsService implements PaymentOperations {
   /** Provider call outside transactions: create with the stored key or retrieve the linked intent, with bounded retries. */
   private async obtainIntent(plan: AttemptPlan, correlationId: string): Promise<ProviderPaymentIntent> {
     const linkedIntentId: string | null = plan.stripePaymentIntentId;
+    let submitted: boolean = false;
     const call: () => Promise<ProviderPaymentIntent> = linkedIntentId === null
       ? async (): Promise<ProviderPaymentIntent> => {
         await this.prepareProviderSubmission(plan);
+        if (this.clock.now().getTime() >= plan.holdExpiresAt.getTime()) throw ineligible('HoldExpired');
+        submitted = true;
         return this.stripe.createPaymentIntent({
           idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
           metadata: { paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId },
@@ -406,8 +411,15 @@ export class PaymentsService implements PaymentOperations {
       return await runWithBoundedRetry((): Promise<ProviderPaymentIntent> => { tries += 1; return call(); }, isRecoverableStripeFailure, stripeRetryAfter, this.retryPolicy,
         (attempt: number, error: unknown, waitMilliseconds: number): void => { this.logger.warn({ event: 'payment_provider_retry', ...context, attempt, waitMilliseconds, code: error instanceof StripeGatewayError ? error.code : 'unknown' }); });
     } catch (error: unknown) {
-      if (!(error instanceof StripeGatewayError)) throw error;
-      await this.recordProviderFailure(plan, error.code, tries, !error.recoverable);
+      if (!(error instanceof StripeGatewayError)) {
+        if (submitted && this.clock.now().getTime() >= plan.holdExpiresAt.getTime()) {
+          await this.recordProviderFailure(plan, 'provider_outcome_uncertain', tries, true);
+        }
+        throw error;
+      }
+      const expiredAfterSubmission: boolean = submitted && this.clock.now().getTime() >= plan.holdExpiresAt.getTime();
+      await this.recordProviderFailure(plan, error.code, tries, !error.recoverable || expiredAfterSubmission);
+      if (expiredAfterSubmission && error.recoverable) throw ineligible('HoldExpired');
       this.logger.error({ event: 'payment_provider_failed', ...context, attempts: tries, code: error.code, recoverable: error.recoverable });
       if (error.code === PROVIDER_OUTCOME_UNCERTAIN) throw providerReconciliationRequired();
       if (error.recoverable) throw new ApiException(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider is unavailable; retry before the hold expires');
@@ -427,6 +439,7 @@ export class PaymentsService implements PaymentOperations {
     if (action === null || action.firstSubmittedAt === null) throw reconciliationRequired();
     // An uncertain or rejected earlier outcome (for example a cached 500) is never resent with this or a new key.
     if (action.reconciliationRequired) throw providerReconciliationRequired();
+    if (this.clock.now().getTime() >= plan.holdExpiresAt.getTime()) throw ineligible('HoldExpired');
     if (!mayResendProviderKey(action.firstSubmittedAt, now)) {
       await this.actions.updateOne({ _id: action._id, state: 'Pending' }, { $set: { reconciliationRequired: true, lastErrorCode: 'provider_key_retention_elapsed' } }).exec();
       throw providerReconciliationRequired();
@@ -443,12 +456,29 @@ export class PaymentsService implements PaymentOperations {
       { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), ...(needsReconciliation ? { reconciliationRequired: true } : {}) }, $inc: { attemptCount: tries } }).exec();
   }
 
+  /** PAY-01: a mismatched provider response must remain visible for manual reconciliation. */
+  private async flagProviderMismatch(plan: AttemptPlan): Promise<void> {
+    const action = await this.actions.updateOne(
+      { operationKey: plan.providerCreateKey },
+      { $set: { state: 'Pending', reconciliationRequired: true, lastErrorCode: 'provider_amount_mismatch', lastAttemptAt: this.clock.now() } }).exec();
+    if (action.matchedCount !== 1) throw reconciliationRequired();
+  }
+
   /** Links the provider intent to its generation. A succeeded status is left to verified settlement (PAY-SETTLE). */
   private async recordIntent(plan: AttemptPlan, intent: ProviderPaymentIntent): Promise<void> {
-    await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
+    const reconciled: boolean = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<boolean> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(plan.attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
       if (attempt === null || (attempt.stripePaymentIntentId !== null && attempt.stripePaymentIntentId !== intent.id)) throw reconciliationRequired();
+      const actionState: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ operationKey: plan.providerCreateKey }).session(session).lean<Stored<PendingPaymentActionRecord>>().exec();
+      if (actionState === null) throw reconciliationRequired();
+      if (actionState.reconciliationRequired) {
+        const preserved = await this.attempts.updateOne(
+          { _id: attempt._id, revision: attempt.revision },
+          { $set: { stripePaymentIntentId: intent.id }, $inc: { revision: 1 } }, { session }).exec();
+        if (preserved.modifiedCount !== 1) throw stateConflict('Payment changed concurrently; retry the request');
+        return false;
+      }
       const now: Date = this.clock.now();
       const changes: Partial<PaymentIntentAttemptRecord> = { stripePaymentIntentId: intent.id };
       if (intent.status !== 'succeeded' && attempt.stripeStatus !== 'succeeded') {
@@ -465,6 +495,8 @@ export class PaymentsService implements PaymentOperations {
         { operationKey: plan.providerCreateKey, reconciliationRequired: false },
         { $set: { state: 'Succeeded', lastAttemptAt: now, lastErrorCode: null }, $inc: { attemptCount: 1 } }, { session }).exec();
       if (action.modifiedCount !== 1) throw providerReconciliationRequired();
+      return true;
     });
+    if (!reconciled) throw providerReconciliationRequired();
   }
 }
