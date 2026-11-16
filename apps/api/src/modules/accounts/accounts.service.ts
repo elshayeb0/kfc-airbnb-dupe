@@ -9,7 +9,7 @@ import { TransactionScope, transactionSession } from '../../database/transaction
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
-import { RegisterDto } from './accounts.dto';
+import { ChangePasswordDto, RegisterDto } from './accounts.dto';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
@@ -123,6 +123,21 @@ export class AccountsService implements AccountReadOperations {
     const session = await this.sessions.findOne({ _id: id, refreshTokenHash: hashCredential(token) }).exec();
     if (!session) throw new ApiException(401, 'INVALID_SESSION', 'Refresh session is invalid');
     await this.sessions.updateOne({ _id: id, revokedAt: null }, { $set: { revokedAt: new Date() }, $inc: { revision: 1 } }).exec();
+  }
+
+  /** ACC-08: verify the current credential and atomically revoke all sessions on replacement. */
+  async changePassword(accountId: string, input: ChangePasswordDto): Promise<void> {
+    const candidate: ChangePasswordDto = plainToInstance(ChangePasswordDto, input);
+    if (!Types.ObjectId.isValid(accountId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Password change input is invalid');
+    const user = requireActive(await this.users.findById(accountId).select('+passwordHash').exec());
+    if (!await verifyPassword(candidate.currentPassword, user.passwordHash)) throw new ApiException(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
+    const passwordHash: string = await hashPassword(candidate.newPassword);
+    const now: Date = new Date();
+    await this.connection.transaction(async (session): Promise<void> => {
+      const updated = await this.users.updateOne({ _id: user._id, revision: user.revision, status: 'Active' }, { $set: { passwordHash, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session }).exec();
+      if (updated.modifiedCount !== 1) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account changed during password replacement; retry');
+      await this.sessions.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
+    });
   }
 
   /** ACC-18: explicit idempotent admin setup never resets existing credentials or elevates a traveller. */

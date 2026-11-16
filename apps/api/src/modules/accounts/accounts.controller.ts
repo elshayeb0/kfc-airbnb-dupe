@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AccountsService } from './accounts.service';
-import { ActorDto, EmptyBodyDto, LoginDto, RegisterDto } from './accounts.dto';
+import { ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, RegisterDto } from './accounts.dto';
 import { Actor, ActorParam } from './actor';
 import { AllowTemporaryPassword, AuthGuard } from './auth.guard';
 import { RequireRoles, RolesGuard } from './roles.guard';
@@ -19,6 +19,10 @@ export class AccountsController {
   }
   @Get('me') @AllowTemporaryPassword() @ApiOkResponse({ type: ActorDto }) @UseGuards(AuthGuard) @ApiCookieAuth() @ApiOperation({ summary: 'ACC-19: current safe actor; no credential fields' })
   me(@ActorParam() actor: Actor): Actor { return actor; }
+  @Patch('change-password') @HttpCode(204) @AllowTemporaryPassword() @UseGuards(AuthGuard) @ApiCookieAuth() @ApiOperation({ summary: 'ACC-08: change password and revoke all sessions' })
+  async changePassword(@ActorParam() actor: Actor, @Body() input: ChangePasswordDto, @Res({ passthrough: true }) response: Response): Promise<void> {
+    await this.accounts.changePassword(actor.id, input); clearCredentials(response);
+  }
   @Post('refresh') @HttpCode(200) @ApiOkResponse({ type: ActorDto })
   async refresh(@Body() _input: EmptyBodyDto, @Req() req: Request, @Res({ passthrough: true }) response: Response): Promise<Actor> {
     const result = await this.accounts.refresh(readCookie(req, REFRESH_COOKIE)); writeCredentials(response, result.credentials); return result.actor;

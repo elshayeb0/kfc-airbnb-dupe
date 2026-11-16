@@ -12,6 +12,10 @@ export class LoginDto {
   @ApiProperty({ format: 'email' }) @Transform(({ value }: TransformFnParams): unknown => typeof value === 'string' ? value.trim() : value) @IsEmail() @MaxLength(254) email!: string;
   @ApiProperty({ writeOnly: true }) @IsString() @MinLength(1) @MaxLength(128) password!: string;
 }
+export class ChangePasswordDto {
+  @ApiProperty({ writeOnly: true }) @IsString() @MinLength(1) @MaxLength(128) currentPassword!: string;
+  @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) @Matches(/^(?=.*[A-Za-z])(?=.*\d)[\s\S]+$/) newPassword!: string;
+}
 export class EmptyBodyDto {}
 
 export class ProviderAssignmentDto implements ProviderAssignment {

@@ -97,6 +97,25 @@ test('ACC-04 verifies credentials before disclosing suspended account status', a
   assert.equal((await post('login', { email: 'suspended@example.com', password: 'wrong12345' }, '')).status, 401);
   assert.equal((await post('login', { email: 'suspended@example.com', password: 'travel12345' }, '')).status, 403);
 });
+test('ACC-08 changes a temporary password and revokes every existing session', async () => {
+  const user = { name: 'Password change', email: 'password-change@example.com', password: 'temporary123', consent: true };
+  const registered = await post('register', user, '');
+  const actor = await registered.json();
+  await connection.collection('users').updateOne({ _id: new (await import('mongoose')).Types.ObjectId(actor.id) }, { $set: { mustChangePassword: true } });
+  const first = cookies(await post('login', { email: user.email, password: user.password }, ''));
+  const second = cookies(await post('login', { email: user.email, password: user.password }, ''));
+  assert.equal((await fetch(`${base}/api/admin/foundation`, { headers: { Cookie: first } })).status, 403);
+  const change = (currentPassword, newPassword) => fetch(`${base}/api/auth/change-password`, { method: 'PATCH', headers: { ...headers, Cookie: first }, body: JSON.stringify({ currentPassword, newPassword }) });
+  assert.equal((await change('wrong123', 'replacement123')).status, 401);
+  assert.equal((await change(user.password, 'weak')).status, 400);
+  assert.equal((await change(user.password, 'replacement123')).status, 204);
+  assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: first } })).status, 401);
+  assert.equal((await post('refresh', {}, second)).status, 401);
+  assert.equal((await post('login', { email: user.email, password: user.password }, '')).status, 401);
+  const next = await post('login', { email: user.email, password: 'replacement123' }, '');
+  assert.equal(next.status, 200);
+  assert.equal((await next.json()).mustChangePassword, false);
+});
 test('ACC-12/16 account read contracts return safe attribution and serialize captured eligibility in one transaction', async () => {
   const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
   const { runDatabaseTransaction } = await import('../dist/database/transaction.js');

@@ -417,3 +417,10 @@ Related task: GEN-07 account audit dependency for ACC-CORE issue #3
 Prompt summary: Complete the remaining backend work for issue #3 against current integration.
 Output and review: Added a narrow shared account-audit writer that validates sanitized evidence and participates in the source transaction. Audit reads and other audit actions remain with SHR-AUDIT. The isolated scenario verifies rollback and committed evidence.
 Verification: Focused isolated MongoDB transaction scenario passed; see task report for full checks.
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-CORE issue #3
+Prompt summary: Work on issue #3 according to the project rules and current integration and repository status.
+Output and review: Implemented the ACC-08 self-service password-change endpoint with current-password validation, temporary-password access, transactional session revocation and credential-cookie clearing. Added an isolated HTTP/MongoDB integration scenario. Profile, account listing, moderator creation, administrator reset, audit integration and the milestone-two view remain unfinished.
+Verification: The focused ACC-08 isolated MongoDB scenario passed. Environment, boundary, typecheck, lint, build and project-plan checks passed; see the current task report for the complete test-suite result.
