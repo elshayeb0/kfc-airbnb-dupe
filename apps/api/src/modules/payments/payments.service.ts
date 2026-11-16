@@ -160,11 +160,9 @@ export class PaymentsService implements PaymentOperations {
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     if (bookingId === null || actorId === null) throw notFound();
     const record: Stored<PaymentRequestKeyRecord> = await this.claimRequestKey(actorId, 'CreatePayment', request.requestKey, { bookingKind: request.bookingKind, bookingId: bookingId.toHexString() });
-    const replayOf: Types.ObjectId | null = record.paymentIntentAttemptId;
-    const provided: ProvidedSetup = await this.provideSetup(replayOf === null
-      ? (): Promise<AttemptPlan> => this.prepareForBooking(request, bookingId, actorId)
-      : (): Promise<AttemptPlan> => this.prepareReplay(record, replayOf, actorId), request.correlationId);
-    await this.completeRequestKey(record, new Types.ObjectId(provided.setup.payment.id), provided.attemptId);
+    const provided: ProvidedSetup = await this.provideSetup(
+      (): Promise<AttemptPlan> => this.prepareForBooking(request, bookingId, actorId, record), request.correlationId);
+    await this.completeRequestKey(record, provided.setup.payment.id, provided.attemptId);
     return provided.setup;
   }
 
@@ -174,11 +172,9 @@ export class PaymentsService implements PaymentOperations {
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     if (paymentId === null || actorId === null) throw notFound();
     const record: Stored<PaymentRequestKeyRecord> = await this.claimRequestKey(actorId, 'RetryPayment', request.requestKey, { paymentId: paymentId.toHexString() });
-    const replayOf: Types.ObjectId | null = record.paymentIntentAttemptId;
-    const provided: ProvidedSetup = await this.provideSetup(replayOf === null
-      ? (): Promise<AttemptPlan> => this.prepareForPayment(paymentId, actorId, request.correlationId)
-      : (): Promise<AttemptPlan> => this.prepareReplay(record, replayOf, actorId), request.correlationId);
-    await this.completeRequestKey(record, paymentId, provided.attemptId);
+    const provided: ProvidedSetup = await this.provideSetup(
+      (): Promise<AttemptPlan> => this.prepareForPayment(paymentId, actorId, request.correlationId, record), request.correlationId);
+    await this.completeRequestKey(record, paymentId.toHexString(), provided.attemptId);
     return provided.setup;
   }
 
@@ -203,35 +199,41 @@ export class PaymentsService implements PaymentOperations {
   }
 
   /** Record the first completed outcome only (never overwritten): the payment generation a replay must revisit. */
-  private async completeRequestKey(record: Stored<PaymentRequestKeyRecord>, paymentId: Types.ObjectId | null, attemptId: Types.ObjectId | null): Promise<void> {
-    await this.requestKeys.updateOne({ _id: record._id, completedAt: null }, { $set: { completedAt: this.clock.now(), paymentId, paymentIntentAttemptId: attemptId } }).exec();
+  private async completeRequestKey(record: Stored<PaymentRequestKeyRecord>, paymentId: string | null, attemptId: Types.ObjectId | null): Promise<void> {
+    const filter = { _id: record._id, completedAt: null, paymentId: paymentId === null ? null : new Types.ObjectId(paymentId), paymentIntentAttemptId: attemptId };
+    await this.requestKeys.updateOne(filter, { $set: { completedAt: this.clock.now() } }).exec();
   }
 
   /**
-   * Replay of a completed create/retry: revisit the recorded generation with every ownership, eligibility and
+   * Replay of a bound create/retry: revisit the recorded generation with every ownership, eligibility and
    * deadline rule rechecked. It never opens a new generation, so one key can never create a second intent.
    */
-  private prepareReplay(record: Stored<PaymentRequestKeyRecord>, attemptId: Types.ObjectId, actorId: Types.ObjectId): Promise<AttemptPlan> {
+  private async prepareReplay(record: Stored<PaymentRequestKeyRecord>, actorId: Types.ObjectId, scope: TransactionScope): Promise<AttemptPlan> {
     const paymentId: Types.ObjectId | null = record.paymentId;
-    if (paymentId === null) throw reconciliationRequired();
-    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AttemptPlan> => {
-      const session: ClientSession = transactionSession(this.connection, scope);
-      const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
-      const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
-      if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
-      if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
-      const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
-      if (attempt === null) throw reconciliationRequired();
-      const decision = decideAttemptAction(attempt);
-      if (!payment.activeAttemptId?.equals(attemptId) || decision === 'ReplaceCancelled' || decision === 'AlreadySucceeded') {
-        throw stateConflict('This request already completed and its payment intent is no longer usable; use a new Idempotency-Key to retry');
-      }
-      return {
-        ...terms, paymentId: payment._id, attemptId, providerCreateKey: attempt.providerCreateKey, stripePaymentIntentId: attempt.stripePaymentIntentId,
-        bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString(),
-      };
-    });
+    const attemptId: Types.ObjectId | null = record.paymentIntentAttemptId;
+    if (paymentId === null || attemptId === null) throw reconciliationRequired();
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
+    if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
+    const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
+    if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
+    if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
+    const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+    if (attempt === null || !attempt.paymentId.equals(paymentId)) throw reconciliationRequired();
+    const decision = decideAttemptAction(attempt);
+    if (!payment.activeAttemptId?.equals(attemptId) || decision === 'ReplaceCancelled' || decision === 'AlreadySucceeded') {
+      throw stateConflict('This request is bound to a payment intent that is no longer usable; use a new Idempotency-Key to retry');
+    }
+    return { ...terms, paymentId: payment._id, attemptId, providerCreateKey: attempt.providerCreateKey, stripePaymentIntentId: attempt.stripePaymentIntentId,
+      bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() };
+  }
+
+  /** Bind the request key in the same transaction as the chosen generation before any provider call. */
+  private async bindRequestKey(record: Stored<PaymentRequestKeyRecord>, plan: AttemptPlan, session: ClientSession): Promise<void> {
+    const bound = await this.requestKeys.updateOne(
+      { _id: record._id, paymentId: null, paymentIntentAttemptId: null, completedAt: null },
+      { $set: { paymentId: plan.paymentId, paymentIntentAttemptId: plan.attemptId } }, { session }).exec();
+    if (bound.modifiedCount !== 1) throw stateConflict('The payment request changed concurrently; retry the request');
   }
 
   /** PAY-01: owner-only normalized payment read; returns null for missing or foreign payments. */
@@ -256,7 +258,7 @@ export class PaymentsService implements PaymentOperations {
     });
   }
 
-  /** Provider work for one prepared generation; a verified cancellation leads to one replacement round. */
+  /** Provider work for a bound generation; a verified cancellation requires a new request key. */
   private async provideSetup(prepare: () => Promise<AttemptPlan>, correlationId: string): Promise<ProvidedSetup> {
     for (let round: number = 1; round <= 2; round += 1) {
       const plan: AttemptPlan = await prepare();
@@ -294,23 +296,34 @@ export class PaymentsService implements PaymentOperations {
     }
   }
 
-  private prepareForBooking(request: BookingPaymentRequest, bookingId: Types.ObjectId, actorId: Types.ObjectId): Promise<AttemptPlan> {
+  private prepareForBooking(request: BookingPaymentRequest, bookingId: Types.ObjectId, actorId: Types.ObjectId, record: Stored<PaymentRequestKeyRecord>): Promise<AttemptPlan> {
     return this.rerunOnDuplicate((): Promise<AttemptPlan> => runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AttemptPlan> => {
       const session: ClientSession = transactionSession(this.connection, scope);
+      const current: Stored<PaymentRequestKeyRecord> | null = await this.requestKeys.findById(record._id).session(session).lean<Stored<PaymentRequestKeyRecord>>().exec();
+      if (current === null) throw reconciliationRequired();
+      if (current.paymentIntentAttemptId !== null || current.paymentId !== null) return this.prepareReplay(current, actorId, scope);
       const terms: HoldTerms = await this.eligibleTerms(request.bookingKind, request.bookingId, request.actorId, scope);
       const existing: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId }).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (existing === null) return this.openPayment(request.bookingKind, bookingId, actorId, terms, request.correlationId, session);
-      return this.usableAttempt(existing, actorId, terms, request.correlationId, session);
+      const plan: AttemptPlan = existing === null
+        ? await this.openPayment(request.bookingKind, bookingId, actorId, terms, request.correlationId, session)
+        : await this.usableAttempt(existing, actorId, terms, request.correlationId, session);
+      await this.bindRequestKey(current, plan, session);
+      return plan;
     }));
   }
 
-  private prepareForPayment(paymentId: Types.ObjectId, actorId: Types.ObjectId, correlationId: string): Promise<AttemptPlan> {
+  private prepareForPayment(paymentId: Types.ObjectId, actorId: Types.ObjectId, correlationId: string, record: Stored<PaymentRequestKeyRecord>): Promise<AttemptPlan> {
     return this.rerunOnDuplicate((): Promise<AttemptPlan> => runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AttemptPlan> => {
       const session: ClientSession = transactionSession(this.connection, scope);
+      const current: Stored<PaymentRequestKeyRecord> | null = await this.requestKeys.findById(record._id).session(session).lean<Stored<PaymentRequestKeyRecord>>().exec();
+      if (current === null) throw reconciliationRequired();
+      if (current.paymentIntentAttemptId !== null || current.paymentId !== null) return this.prepareReplay(current, actorId, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
       if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
       const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
-      return this.usableAttempt(payment, actorId, terms, correlationId, session);
+      const plan: AttemptPlan = await this.usableAttempt(payment, actorId, terms, correlationId, session);
+      await this.bindRequestKey(current, plan, session);
+      return plan;
     }));
   }
 
@@ -378,12 +391,14 @@ export class PaymentsService implements PaymentOperations {
   /** Provider call outside transactions: create with the stored key or retrieve the linked intent, with bounded retries. */
   private async obtainIntent(plan: AttemptPlan, correlationId: string): Promise<ProviderPaymentIntent> {
     const linkedIntentId: string | null = plan.stripePaymentIntentId;
-    if (linkedIntentId === null) await this.prepareProviderSubmission(plan);
     const call: () => Promise<ProviderPaymentIntent> = linkedIntentId === null
-      ? (): Promise<ProviderPaymentIntent> => this.stripe.createPaymentIntent({
-        idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
-        metadata: { paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId },
-      })
+      ? async (): Promise<ProviderPaymentIntent> => {
+        await this.prepareProviderSubmission(plan);
+        return this.stripe.createPaymentIntent({
+          idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
+          metadata: { paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId },
+        });
+      }
       : (): Promise<ProviderPaymentIntent> => this.stripe.retrievePaymentIntent(linkedIntentId);
     let tries: number = 0;
     const context = { correlationId, paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString() };
@@ -424,8 +439,8 @@ export class PaymentsService implements PaymentOperations {
    */
   private async recordProviderFailure(plan: AttemptPlan, code: string, tries: number, needsReconciliation: boolean): Promise<void> {
     await this.actions.updateOne(
-      { operationKey: plan.providerCreateKey, state: 'Pending' },
-      { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), reconciliationRequired: needsReconciliation }, $inc: { attemptCount: tries } }).exec();
+      { operationKey: plan.providerCreateKey, state: 'Pending', ...(needsReconciliation ? {} : { reconciliationRequired: false }) },
+      { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), ...(needsReconciliation ? { reconciliationRequired: true } : {}) }, $inc: { attemptCount: tries } }).exec();
   }
 
   /** Links the provider intent to its generation. A succeeded status is left to verified settlement (PAY-SETTLE). */
@@ -446,9 +461,10 @@ export class PaymentsService implements PaymentOperations {
       }
       const linked = await this.attempts.updateOne({ _id: attempt._id, revision: attempt.revision }, { $set: changes, $inc: { revision: 1 } }, { session }).exec();
       if (linked.modifiedCount !== 1) throw stateConflict('Payment changed concurrently; retry the request');
-      await this.actions.updateOne(
-        { operationKey: plan.providerCreateKey, state: { $ne: 'Succeeded' } },
-        { $set: { state: 'Succeeded', lastAttemptAt: now, lastErrorCode: null, reconciliationRequired: false }, $inc: { attemptCount: 1 } }, { session }).exec();
+      const action = await this.actions.updateOne(
+        { operationKey: plan.providerCreateKey, reconciliationRequired: false },
+        { $set: { state: 'Succeeded', lastAttemptAt: now, lastErrorCode: null }, $inc: { attemptCount: 1 } }, { session }).exec();
+      if (action.modifiedCount !== 1) throw providerReconciliationRequired();
     });
   }
 }

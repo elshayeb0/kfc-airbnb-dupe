@@ -102,9 +102,8 @@ export const paymentCollectionRules: Readonly<Record<string, Record<string, unkn
     ] } },
     StripeEventReceipt: { $and: [leaseRule, { $expr: { $eq: [{ $eq: ['$state', 'Processed'] }, { $ne: ['$processedAt', null] }] } }] },
     PendingPaymentAction: { $and: [leaseRule, { $expr: { $eq: [{ $eq: ['$kind', 'IssueRefund'] }, { $ne: ['$refundId', null] }] } }] },
-    // A resolved payment generation always comes with its payment, and only once the request completed.
+    // A bound payment generation always comes with its payment; binding may precede completion.
     PaymentRequestKey: { $expr: { $and: [
-        { $eq: [{ $eq: ['$paymentIntentAttemptId', null] }, { $eq: ['$paymentId', null] }] },
-        { $or: [{ $eq: ['$paymentIntentAttemptId', null] }, { $ne: ['$completedAt', null] }] }
+        { $eq: [{ $eq: ['$paymentIntentAttemptId', null] }, { $eq: ['$paymentId', null] }] }
     ] } }
 };
