@@ -3027,6 +3027,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "policyFingerprint": {
+          "$ref": "#/$defs/Text"
+        },
         "flightPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
         },
@@ -3054,6 +3057,7 @@
         "bookingKind",
         "bookingId",
         "version",
+        "policyFingerprint",
         "acceptedAt"
       ],
       "additionalProperties": false
@@ -11963,6 +11967,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12039,6 +12048,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12115,6 +12129,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier Stripe outcome is uncertain (for example a cached 500 for the idempotency key) or the stored key is past its safe resend window; nothing is resent with the old or a new key until reconciled."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same idempotency key; a later request reuses that key."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12191,6 +12235,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier Stripe outcome is uncertain (for example a cached 500 for the idempotency key) or the stored key is past its safe resend window; nothing is resent with the old or a new key until reconciled."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same idempotency key; a later request reuses that key."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12262,6 +12336,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

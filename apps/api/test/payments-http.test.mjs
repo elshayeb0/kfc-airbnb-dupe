@@ -1,7 +1,9 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
@@ -142,6 +144,15 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and f
     const fromSwaggerUi = await call('POST', '/api/payments', { cookie: traveller.cookie, key: 'k-swagger', body: { bookingKind: 'Flight', bookingId }, origin: 'http://localhost:4000' });
     assert.equal((await fromSwaggerUi.json()).code, 'BOOKING_INTEGRATION_UNAVAILABLE', 'Swagger UI requests from the API origin pass the trusted-Origin check');
     assert.ok(openapi.components.schemas.PaymentSessionDto.properties.clientSecret);
+    // The owning API catalog, the DTOs and Swagger must agree on every PAY-INTENT shape (field names and required fields).
+    const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/api/foundation-contracts.json', import.meta.url)), 'utf8'));
+    for (const [catalogShape, swaggerShape] of [['BookingPolicies', 'BookingPoliciesDto'], ['PolicyAccept', 'PolicyAcceptDto'], ['PaymentCreate', 'PaymentCreateDto'], ['PaymentSession', 'PaymentSessionDto'], ['Payment', 'PaymentDto']]) {
+      const contract = catalog.$defs[catalogShape];
+      const generated = openapi.components.schemas[swaggerShape];
+      assert.deepEqual(Object.keys(generated.properties).sort(), Object.keys(contract.properties).sort(), `${swaggerShape} fields match catalog ${catalogShape}`);
+      assert.deepEqual([...(generated.required ?? [])].sort(), [...contract.required].sort(), `${swaggerShape} required fields match catalog ${catalogShape}`);
+    }
+    assert.ok(catalog.$defs.BookingPolicies.required.includes('policyFingerprint'), 'the catalog exposes the fingerprint that acceptance needs');
   } finally {
     await app.close();
     await database.server.stop();
