@@ -104,7 +104,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Itineraries and budgets
 
-- `modules/itineraries/registers itinerary and FX persistence and, as a dynamic module, receives the shared Accounts registration`: registers itinerary and FX persistence.
+- `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence and, as a dynamic module, receives the shared Accounts registration.
 - `modules/itineraries/itineraries.controller.ts`: owner-only itinerary HTTP routes guarded by Accounts' `AuthGuard` and `RolesGuard`.
 - `modules/itineraries/itineraries.service.ts`: owning operations for create, list, open, edit and delete, including ownership, country checks and creation idempotency.
 - `modules/itineraries/itineraries.dto.ts`: request validation classes for those routes.
