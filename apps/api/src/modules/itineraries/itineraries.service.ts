@@ -5,10 +5,10 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
-import type { CreateItineraryDto, ItineraryVisibility, UpdateItineraryDto } from './itineraries.dto';
-import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput } from './itinerary-rules';
+import type { CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateItineraryDto } from './itineraries.dto';
+import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, isExactDayPermutation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput } from './itinerary-rules';
 import { itineraryPageSize, toItineraryView, type AuthorView, type ItineraryPageView, type ItineraryView } from './itinerary-view';
-import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord } from './persistence/itinerary.records';
+import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord, ItineraryDayRecord } from './persistence/itinerary.records';
 
 /** ITN-01/GEN-13: only an active registered traveller owns itineraries; an administrator role grants nothing here. */
 function assertTraveller(actor: Actor): void {
@@ -189,6 +189,37 @@ export class ItinerariesService {
       await this.activities.deleteMany({ itineraryId: id }).session(session).exec();
       await this.budgetEntries.deleteMany({ itineraryId: id }).session(session).exec();
       await this.transportCosts.deleteMany({ itineraryId: id }).session(session).exec();
+    });
+  }
+
+  /**
+   * ITN-08: reorder the days of an own itinerary. The request must list every current day ID exactly once.
+   * Day IDs stay the same; numbers and dates follow from the new order. A concurrent change answers 409.
+   */
+  async reorderDays(actor: Actor, itineraryId: string, input: ReorderDaysDto): Promise<ItineraryView> {
+    assertTraveller(actor);
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<ItineraryView> => {
+      const session = transactionSession(this.connection, scope);
+      const current: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ownerId }).session(session).lean<ItineraryRecord>().exec();
+      if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+      const currentDayIds: string[] = current.days.map((day: ItineraryDayRecord): string => day._id.toHexString());
+      if (!isExactDayPermutation(currentDayIds, input.dayIds)) {
+        throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'dayIds', code: 'notExactPermutation', message: 'List every current day of this itinerary exactly once' }] });
+      }
+      const daysById: ReadonlyMap<string, ItineraryDayRecord> = new Map(current.days.map((day: ItineraryDayRecord): [string, ItineraryDayRecord] => [day._id.toHexString(), day]));
+      const reordered: ItineraryDayRecord[] = input.dayIds.flatMap((dayId: string): ItineraryDayRecord[] => {
+        const day: ItineraryDayRecord | undefined = daysById.get(dayId);
+        return day === undefined ? [] : [day];
+      });
+      const updated: ItineraryRecord | null = await this.itineraries.findOneAndUpdate(
+        { _id: id, ownerId, revision: current.revision },
+        { $set: { days: reordered }, $inc: { revision: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      ).lean<ItineraryRecord>().exec();
+      if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while its days were being reordered; retry the request');
+      return toItineraryView(updated, { id: actor.id, name: actor.name });
     });
   }
 }

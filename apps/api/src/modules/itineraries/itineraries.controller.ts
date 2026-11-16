@@ -3,7 +3,7 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, Api
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto } from './itineraries.dto';
+import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto } from './itineraries.dto';
 import { ItinerariesService } from './itineraries.service';
 import type { ItineraryPageView, ItineraryView } from './itinerary-view';
 
@@ -43,6 +43,13 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'The updated itinerary; a hidden itinerary stays hidden' })
   update(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: UpdateItineraryDto): Promise<ItineraryView> {
     return this.itineraries.update(actor, params.id, input);
+  }
+
+    @Patch(':id/days/reorder')
+  @ApiOperation({ summary: 'ITN-08: reorder days by listing every current day ID exactly once; numbers and dates are derived' })
+  @ApiOkResponse({ description: 'The itinerary with its days in the new order' })
+  reorderDays(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: ReorderDaysDto): Promise<ItineraryView> {
+    return this.itineraries.reorderDays(actor, params.id, input);
   }
 
   @Delete(':id')

@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
-import { ArrayMinSize, ArrayUnique, Equals, IsArray, IsIn, IsInt, IsISO8601, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, Equals, IsArray, IsIn, IsInt, IsISO8601, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { maximumItineraryDays } from './persistence/itineraries.schemas';
+
 
 export const itineraryVisibilities = ['Private', 'Public'] as const;
 export type ItineraryVisibility = typeof itineraryVisibilities[number];
@@ -15,6 +17,11 @@ function trimText({ value }: TransformFnParams): unknown {
 /** An omitted field is allowed, but an explicit null still fails the type checks. */
 function isSupplied(_object: object, value: unknown): boolean {
   return value !== undefined;
+}
+
+/** Day IDs are opaque lowercase hexadecimal identifiers; normalize the case so comparison with stored IDs is exact. */
+function lowercaseIds({ value }: TransformFnParams): unknown {
+  return Array.isArray(value) ? value.map((item: unknown): unknown => (typeof item === 'string' ? item.toLowerCase() : item)) : value;
 }
 
 /** ITN-01: body of POST /api/itineraries. Whether each country exists is checked by the owning operation. */
@@ -45,4 +52,9 @@ export class ItineraryIdParamDto {
 /** ITN-03: query of GET /api/itineraries. The page size is fixed at ten by the contract. */
 export class ListItinerariesQueryDto {
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: maximumListPage }) @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumListPage) page?: number;
+}
+
+/** ITN-08: body of PATCH /api/itineraries/:id/days/reorder. The owning operation checks it is an exact permutation of the current days. */
+export class ReorderDaysDto {
+  @ApiProperty({ type: [String], maxItems: maximumItineraryDays, uniqueItems: true }) @Transform(lowercaseIds) @IsArray() @ArrayMaxSize(maximumItineraryDays) @ArrayUnique() @Matches(/^[a-f0-9]{24}$/, { each: true }) dayIds!: string[];
 }
