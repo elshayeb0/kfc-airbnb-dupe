@@ -58,7 +58,7 @@ export interface CreatePaymentIntentCommand {
 
 /**
  * PAY-01/03: provider port for Stripe test-mode PaymentIntents (used with Stripe Elements, so card data
- * never reaches the backend) and Refunds. The Option A fetch adapter implements it pending Ziad's approval.
+ * never reaches the backend) and Refunds. Implemented by the fetch-based StripeRestGateway (Option A, approved by Ziad).
  */
 export interface StripePaymentGateway {
   createPaymentIntent(command: CreatePaymentIntentCommand): Promise<ProviderPaymentIntent>;
@@ -82,6 +82,13 @@ export class StripeGatewayError extends Error {
     this.name = 'StripeGatewayError';
   }
 }
+
+/**
+ * PAY-01: a keyed POST answered with HTTP 500 (or any replayed 5xx) has an indeterminate outcome. Stripe API v1
+ * caches that 500 for the idempotency key and replays it while the key is retained, so resending cannot resolve
+ * it; the operation must be reconciled (docs.stripe.com/error-low-level#server-errors).
+ */
+export const PROVIDER_OUTCOME_UNCERTAIN: string = 'provider_outcome_uncertain';
 
 export function isRecoverableStripeFailure(error: unknown): boolean {
   return error instanceof StripeGatewayError && error.recoverable;

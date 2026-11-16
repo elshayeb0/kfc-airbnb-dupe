@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { PaymentIntentStatus } from './payment.types';
 import {
-  CreatePaymentIntentCommand, CreateRefundCommand, ProviderPaymentIntent, ProviderRefund, ProviderRefundStatus, StripeGatewayError, StripePaymentGateway,
+  CreatePaymentIntentCommand, CreateRefundCommand, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, ProviderRefund, ProviderRefundStatus, StripeGatewayError, StripePaymentGateway,
 } from './stripe-gateway';
 
 /** Pinned Stripe API version; change deliberately and re-verify the parsed PaymentIntent/Refund fields. */
@@ -49,6 +49,19 @@ function providerErrorCode(payload: unknown, status: number): string {
  */
 function isRecoverableResponse(status: number, code: string): boolean {
   return status >= 500 || status === 429 || (status === 409 && code === 'idempotency_key_in_use');
+}
+/**
+ * Stripe API v1 caches a keyed POST's 500 and replays it (marked Idempotent-Replayed: true) while the key is
+ * retained; the outcome is indeterminate and resending cannot change it (docs.stripe.com/error-low-level).
+ */
+function isUncertainKeyedOutcome(keyed: boolean, status: number, replayed: boolean): boolean {
+  return keyed && (status === 500 || (replayed && status >= 500));
+}
+/** Stripe-Should-Retry: "true"/"false" overrides the status-based decision; absent means use the status. */
+function shouldRetry(header: string | null, status: number, code: string): boolean {
+  if (header === 'true') return true;
+  if (header === 'false') return false;
+  return isRecoverableResponse(status, code);
 }
 /** Retry-After as delta-seconds or an HTTP date; malformed values are ignored. */
 function parseRetryAfter(header: string | null, nowEpochMilliseconds: number): number | null {
@@ -100,14 +113,16 @@ function form(fields: readonly (readonly [string, string])[]): string {
 }
 
 /**
- * PAY-01/03 (Option A, pending Ziad's approval): Stripe test-mode PaymentIntent and Refund adapter over
- * the REST API using built-in fetch, so no SDK dependency is added. Card data never reaches the backend:
+ * PAY-01/03 (Option A, approved by Ziad in the PR #32 review): Stripe test-mode PaymentIntent and Refund adapter
+ * over the REST API using built-in fetch, so no SDK dependency is added. Card data never reaches the backend:
  * the browser confirms the intent with Stripe Elements using the transient client secret.
  *
  * Sends the pinned `Stripe-Version` and, for writes, the caller's stored `Idempotency-Key`.
  * It classifies failures only: network errors, timeouts, provider 5xx, 429 rate limiting and the 409
- * idempotency "request in progress" conflict are recoverable (with any Retry-After hint); every other
- * response is not. Bounded retries happen in the calling service. Logs carry operation, HTTP status,
+ * idempotency "request in progress" conflict are recoverable (with any Retry-After hint), and an explicit
+ * Stripe-Should-Retry header overrides that. A keyed POST answered with 500 (or a replayed 5xx) is
+ * provider_outcome_uncertain and never retried. Every other response is not recoverable. Bounded retries
+ * happen in the calling service. Logs carry operation, HTTP status,
  * safe error code and Stripe request id; never the secret key, client secret or response bodies.
  */
 export class StripeRestGateway implements StripePaymentGateway {
@@ -174,10 +189,13 @@ export class StripeRestGateway implements StripePaymentGateway {
     const stripeRequestId: string | null = response.headers.get('request-id');
     const payload: unknown = await response.json().catch((): null => null);
     if (!response.ok) {
-      const code: string = providerErrorCode(payload, response.status);
-      const recoverable: boolean = isRecoverableResponse(response.status, code);
+      const providerCode: string = providerErrorCode(payload, response.status);
+      const replayed: boolean = response.headers.get('idempotent-replayed') === 'true';
+      const uncertain: boolean = isUncertainKeyedOutcome(idempotencyKey !== null, response.status, replayed);
+      const code: string = uncertain ? PROVIDER_OUTCOME_UNCERTAIN : providerCode;
+      const recoverable: boolean = !uncertain && shouldRetry(response.headers.get('stripe-should-retry'), response.status, providerCode);
       const retryAfterMilliseconds: number | null = recoverable ? parseRetryAfter(response.headers.get('retry-after'), Date.now()) : null;
-      this.logger.warn({ event: 'stripe_request_rejected', operation, status: response.status, code, recoverable, retryAfterMilliseconds, stripeRequestId });
+      this.logger.warn({ event: 'stripe_request_rejected', operation, status: response.status, code, providerCode, replayed, recoverable, retryAfterMilliseconds, stripeRequestId });
       throw new StripeGatewayError(code, recoverable, `Stripe rejected ${operation} with HTTP ${response.status}`, retryAfterMilliseconds);
     }
     return parse(payload);

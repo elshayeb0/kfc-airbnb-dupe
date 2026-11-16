@@ -4,11 +4,12 @@ import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { HeldBookingPolicies, PAYMENT_BOOKING_SOURCE, PaymentBookingSource, PolicyAcceptanceResult } from './payment-booking-source';
-import { assessPaymentEligibility, decideAttemptAction, PaymentIneligibility, paymentStatusView, providerCreateKey } from './payment-rules';
+import { assessPaymentEligibility, decideAttemptAction, mayResendProviderKey, PaymentIneligibility, paymentStatusView, providerCreateKey } from './payment-rules';
 import type { BookingPaymentRequest, BookingPoliciesRead, BookingPoliciesRequest, PaymentOperations, PaymentRead, PaymentReadRequest, PaymentRetryRequest, PaymentSetup, PolicyAcceptanceRequest } from './payment.contracts';
-import type { BookingKind, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord } from './payment.types';
+import { isValidIdempotencyKey, requestFingerprint } from './payment-idempotency';
+import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, PaymentRecord, PaymentRequestKeyRecord, PendingPaymentActionRecord } from './payment.types';
 import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
-import { isRecoverableStripeFailure, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
+import { isRecoverableStripeFailure, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
 export interface PaymentClock {
@@ -21,6 +22,12 @@ type Stored<Record> = Record & { readonly _id: Types.ObjectId };
 interface HoldTerms {
   readonly amountUsdMinor: number;
   readonly holdExpiresAt: Date;
+}
+
+/** A completed setup plus the generation it resolved to (recorded on the request key for replays). */
+interface ProvidedSetup {
+  readonly setup: PaymentSetup;
+  readonly attemptId: Types.ObjectId;
 }
 
 /** One intent generation ready for provider work outside any database transaction. */
@@ -60,6 +67,10 @@ function stateConflict(message: string): ApiException {
 function reconciliationRequired(): ApiException {
   return stateConflict('Payment records are inconsistent with the booking or provider; reconciliation is required');
 }
+/** PAY-01: the original provider request has an unknown outcome that must be reconciled before anything is resent. */
+function providerReconciliationRequired(): ApiException {
+  return new ApiException(409, 'PAYMENT_RECONCILIATION_REQUIRED', 'The payment provider outcome for this payment is uncertain and is being reconciled; do not pay again with a new request');
+}
 function ineligible(reason: PaymentIneligibility): ApiException {
   return reason === 'NotBookingOwner' ? notFound() : stateConflict(ineligibilityMessages[reason]);
 }
@@ -85,12 +96,12 @@ function acceptanceFailure(result: Extract<PolicyAcceptanceResult, { accepted: f
  * Flow: (1) a database transaction reads trusted booking facts, checks eligibility and records the
  * logical payment, intent generation and durable CreateIntent action; (2) the provider call runs
  * outside any transaction with the generation's stored idempotency key; (3) a second transaction
- * links the provider intent. An interruption between (2) and (3) is recovered by repeating (2) with
- * the same key, which returns the same intent, so no second charge can be created. Stripe keeps
- * idempotency keys for at least 24 hours, far longer than the fixed ten-minute hold.
+ * links the provider intent. An interruption between (2) and (3) is recovered by repeating (2) with the
+ * same key inside the safe resend window; an uncertain outcome (cached 500, rejection, elapsed window) is
+ * flagged and never resent. HTTP mutations are also deduplicated by actor-scoped Idempotency-Key records.
+ * The PAY-SETTLE handoff rule lives in docs/BACKEND.md (Payments, "PAY-INTENT to PAY-SETTLE handoff").
  *
- * Not yet registered in PaymentsModule: wiring, the controller and the concrete Stripe adapter await
- * Ziad's approval, and PaymentBookingSource awaits approved Flights/Hotels operations.
+ * PaymentBookingSource fails closed until approved Flights/Hotels operations exist.
  */
 @Injectable()
 export class PaymentsService implements PaymentOperations {
@@ -101,6 +112,7 @@ export class PaymentsService implements PaymentOperations {
     @InjectModel('Payment') private readonly payments: Model<PaymentRecord>,
     @InjectModel('PaymentIntentAttempt') private readonly attempts: Model<PaymentIntentAttemptRecord>,
     @InjectModel('PendingPaymentAction') private readonly actions: Model<PendingPaymentActionRecord>,
+    @InjectModel('PaymentRequestKey') private readonly requestKeys: Model<PaymentRequestKeyRecord>,
     @Inject(PAYMENT_BOOKING_SOURCE) private readonly bookings: PaymentBookingSource,
     @Inject(STRIPE_PAYMENT_GATEWAY) private readonly stripe: StripePaymentGateway,
     @Inject(PAYMENT_CLOCK) private readonly clock: PaymentClock,
@@ -113,14 +125,22 @@ export class PaymentsService implements PaymentOperations {
    */
   async acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<BookingPoliciesRead> {
     if (request.accepted !== true) throw new ApiException(400, 'HTTP_400', 'Policy acceptance must be explicit (accepted: true)');
-    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<BookingPoliciesRead> => {
+    const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
+    const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
+    if (actorId === null || bookingId === null) throw notFound();
+    const record: Stored<PaymentRequestKeyRecord> = await this.claimRequestKey(actorId, 'AcceptPolicies', request.requestKey,
+      { bookingKind: request.bookingKind, bookingId: bookingId.toHexString(), accepted: true, policyFingerprint: request.policyFingerprint });
+    // The owning domain never overwrites an earlier acceptance, so a replay returns the same snapshot and timestamp.
+    const policies: BookingPoliciesRead = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<BookingPoliciesRead> => {
       const result: PolicyAcceptanceResult = await this.bookings.recordPolicyAcceptance(
         { bookingKind: request.bookingKind, bookingId: request.bookingId, actorId: request.actorId, policyFingerprint: request.policyFingerprint }, scope);
       if (!result.accepted) throw acceptanceFailure(result);
-      const policies: BookingPoliciesRead | null = await this.ownedPolicies(request, scope);
-      if (policies === null || policies.acceptedAt !== result.acceptedAt) throw reconciliationRequired();
-      return policies;
+      const owned: BookingPoliciesRead | null = await this.ownedPolicies(request, scope);
+      if (owned === null || owned.acceptedAt !== result.acceptedAt) throw reconciliationRequired();
+      return owned;
     });
+    await this.completeRequestKey(record, null, null);
+    return policies;
   }
 
   /** PAY-02: owner-only held policy snapshot; returns null for missing or foreign bookings. */
@@ -139,7 +159,13 @@ export class PaymentsService implements PaymentOperations {
     const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     if (bookingId === null || actorId === null) throw notFound();
-    return this.provideSetup((): Promise<AttemptPlan> => this.prepareForBooking(request, bookingId, actorId), request.correlationId);
+    const record: Stored<PaymentRequestKeyRecord> = await this.claimRequestKey(actorId, 'CreatePayment', request.requestKey, { bookingKind: request.bookingKind, bookingId: bookingId.toHexString() });
+    const replayOf: Types.ObjectId | null = record.paymentIntentAttemptId;
+    const provided: ProvidedSetup = await this.provideSetup(replayOf === null
+      ? (): Promise<AttemptPlan> => this.prepareForBooking(request, bookingId, actorId)
+      : (): Promise<AttemptPlan> => this.prepareReplay(record, replayOf, actorId), request.correlationId);
+    await this.completeRequestKey(record, new Types.ObjectId(provided.setup.payment.id), provided.attemptId);
+    return provided.setup;
   }
 
   /** PAY-01: reconcile the same intent; replace only a verified cancellation while the original hold is valid. */
@@ -147,7 +173,65 @@ export class PaymentsService implements PaymentOperations {
     const paymentId: Types.ObjectId | null = parseObjectId(request.paymentId);
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     if (paymentId === null || actorId === null) throw notFound();
-    return this.provideSetup((): Promise<AttemptPlan> => this.prepareForPayment(paymentId, actorId, request.correlationId), request.correlationId);
+    const record: Stored<PaymentRequestKeyRecord> = await this.claimRequestKey(actorId, 'RetryPayment', request.requestKey, { paymentId: paymentId.toHexString() });
+    const replayOf: Types.ObjectId | null = record.paymentIntentAttemptId;
+    const provided: ProvidedSetup = await this.provideSetup(replayOf === null
+      ? (): Promise<AttemptPlan> => this.prepareForPayment(paymentId, actorId, request.correlationId)
+      : (): Promise<AttemptPlan> => this.prepareReplay(record, replayOf, actorId), request.correlationId);
+    await this.completeRequestKey(record, paymentId, provided.attemptId);
+    return provided.setup;
+  }
+
+  /**
+   * PAY-01/02: claim the (actor, operation, key) record before any effect. A different canonical request under
+   * the same key is a 409 conflict; the same request returns the existing record so the caller can replay.
+   * Concurrent identical requests share one record; their effects are deduplicated by the payment invariants.
+   */
+  private async claimRequestKey(actorId: Types.ObjectId, operation: IdempotentOperation, requestKey: string, input: Readonly<Record<string, string | boolean>>): Promise<Stored<PaymentRequestKeyRecord>> {
+    if (!isValidIdempotencyKey(requestKey)) throw new ApiException(400, 'HTTP_400', 'Idempotency-Key must contain 1-128 visible ASCII characters');
+    const fingerprint: string = requestFingerprint(operation, input);
+    try {
+      const [created] = await this.requestKeys.create([{ actorId, operation, requestKey, requestFingerprint: fingerprint, paymentId: null, paymentIntentAttemptId: null, completedAt: null }]);
+      if (created !== undefined) return created.toObject<Stored<PaymentRequestKeyRecord>>();
+    } catch (error: unknown) {
+      if (!isDuplicateKey(error)) throw error;
+    }
+    const existing: Stored<PaymentRequestKeyRecord> | null = await this.requestKeys.findOne({ actorId, operation, requestKey }).lean<Stored<PaymentRequestKeyRecord>>().exec();
+    if (existing === null) throw stateConflict('The idempotency record could not be read; retry the request');
+    if (existing.requestFingerprint !== fingerprint) throw stateConflict('This Idempotency-Key was already used for a different request; use a new key');
+    return existing;
+  }
+
+  /** Record the first completed outcome only (never overwritten): the payment generation a replay must revisit. */
+  private async completeRequestKey(record: Stored<PaymentRequestKeyRecord>, paymentId: Types.ObjectId | null, attemptId: Types.ObjectId | null): Promise<void> {
+    await this.requestKeys.updateOne({ _id: record._id, completedAt: null }, { $set: { completedAt: this.clock.now(), paymentId, paymentIntentAttemptId: attemptId } }).exec();
+  }
+
+  /**
+   * Replay of a completed create/retry: revisit the recorded generation with every ownership, eligibility and
+   * deadline rule rechecked. It never opens a new generation, so one key can never create a second intent.
+   */
+  private prepareReplay(record: Stored<PaymentRequestKeyRecord>, attemptId: Types.ObjectId, actorId: Types.ObjectId): Promise<AttemptPlan> {
+    const paymentId: Types.ObjectId | null = record.paymentId;
+    if (paymentId === null) throw reconciliationRequired();
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AttemptPlan> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
+      if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
+      const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
+      if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
+      if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
+      const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (attempt === null) throw reconciliationRequired();
+      const decision = decideAttemptAction(attempt);
+      if (!payment.activeAttemptId?.equals(attemptId) || decision === 'ReplaceCancelled' || decision === 'AlreadySucceeded') {
+        throw stateConflict('This request already completed and its payment intent is no longer usable; use a new Idempotency-Key to retry');
+      }
+      return {
+        ...terms, paymentId: payment._id, attemptId, providerCreateKey: attempt.providerCreateKey, stripePaymentIntentId: attempt.stripePaymentIntentId,
+        bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString(),
+      };
+    });
   }
 
   /** PAY-01: owner-only normalized payment read; returns null for missing or foreign payments. */
@@ -173,7 +257,7 @@ export class PaymentsService implements PaymentOperations {
   }
 
   /** Provider work for one prepared generation; a verified cancellation leads to one replacement round. */
-  private async provideSetup(prepare: () => Promise<AttemptPlan>, correlationId: string): Promise<PaymentSetup> {
+  private async provideSetup(prepare: () => Promise<AttemptPlan>, correlationId: string): Promise<ProvidedSetup> {
     for (let round: number = 1; round <= 2; round += 1) {
       const plan: AttemptPlan = await prepare();
       const intent: ProviderPaymentIntent = await this.obtainIntent(plan, correlationId);
@@ -186,12 +270,15 @@ export class PaymentsService implements PaymentOperations {
       if (intent.status === 'succeeded') throw stateConflict('Payment already succeeded and awaits verified confirmation');
       this.logger.log({ event: 'payment_intent_ready', correlationId, paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), stripePaymentIntentId: intent.id });
       return {
-        payment: {
-          id: plan.paymentId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId, stripePaymentId: intent.id,
-          amountUsdMinor: plan.amountUsdMinor, currency: 'USD', holdExpiresAt: plan.holdExpiresAt,
-          status: paymentStatusView('Pending', { stripeStatus: intent.status, lastAttemptOutcome: intent.lastPaymentErrorCode === null ? 'Pending' : 'Failed' }),
+        attemptId: plan.attemptId,
+        setup: {
+          payment: {
+            id: plan.paymentId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId, stripePaymentId: intent.id,
+            amountUsdMinor: plan.amountUsdMinor, currency: 'USD', holdExpiresAt: plan.holdExpiresAt,
+            status: paymentStatusView('Pending', { stripeStatus: intent.status, lastAttemptOutcome: intent.lastPaymentErrorCode === null ? 'Pending' : 'Failed' }),
+          },
+          clientSecret: intent.clientSecret,
         },
-        clientSecret: intent.clientSecret,
       };
     }
     throw stateConflict('The provider cancelled the replacement payment intent; retry the payment');
@@ -291,6 +378,7 @@ export class PaymentsService implements PaymentOperations {
   /** Provider call outside transactions: create with the stored key or retrieve the linked intent, with bounded retries. */
   private async obtainIntent(plan: AttemptPlan, correlationId: string): Promise<ProviderPaymentIntent> {
     const linkedIntentId: string | null = plan.stripePaymentIntentId;
+    if (linkedIntentId === null) await this.prepareProviderSubmission(plan);
     const call: () => Promise<ProviderPaymentIntent> = linkedIntentId === null
       ? (): Promise<ProviderPaymentIntent> => this.stripe.createPaymentIntent({
         idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
@@ -304,18 +392,40 @@ export class PaymentsService implements PaymentOperations {
         (attempt: number, error: unknown, waitMilliseconds: number): void => { this.logger.warn({ event: 'payment_provider_retry', ...context, attempt, waitMilliseconds, code: error instanceof StripeGatewayError ? error.code : 'unknown' }); });
     } catch (error: unknown) {
       if (!(error instanceof StripeGatewayError)) throw error;
-      await this.recordProviderFailure(plan, error.code, tries);
+      await this.recordProviderFailure(plan, error.code, tries, !error.recoverable);
       this.logger.error({ event: 'payment_provider_failed', ...context, attempts: tries, code: error.code, recoverable: error.recoverable });
+      if (error.code === PROVIDER_OUTCOME_UNCERTAIN) throw providerReconciliationRequired();
       if (error.recoverable) throw new ApiException(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider is unavailable; retry before the hold expires');
       throw new ApiException(502, 'PAYMENT_PROVIDER_REJECTED', 'The payment provider rejected the request; reconciliation is required');
     }
   }
 
-  /** Keeps the CreateIntent action pending and visible for reconciliation; a later call reuses the same key. */
-  private async recordProviderFailure(plan: AttemptPlan, code: string, tries: number): Promise<void> {
+  /**
+   * PAY-01 (review point 2): durably record a conservative first-submission time BEFORE the first external create
+   * (never replaced afterwards), so the stored key's Stripe retention window is known even if the response is
+   * lost. Past the safe window the key is never resent: the action is flagged and the outcome must be reconciled.
+   */
+  private async prepareProviderSubmission(plan: AttemptPlan): Promise<void> {
+    const now: Date = this.clock.now();
+    await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }).exec();
+    const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ operationKey: plan.providerCreateKey }).lean<Stored<PendingPaymentActionRecord>>().exec();
+    if (action === null || action.firstSubmittedAt === null) throw reconciliationRequired();
+    // An uncertain or rejected earlier outcome (for example a cached 500) is never resent with this or a new key.
+    if (action.reconciliationRequired) throw providerReconciliationRequired();
+    if (!mayResendProviderKey(action.firstSubmittedAt, now)) {
+      await this.actions.updateOne({ _id: action._id, state: 'Pending' }, { $set: { reconciliationRequired: true, lastErrorCode: 'provider_key_retention_elapsed' } }).exec();
+      throw providerReconciliationRequired();
+    }
+  }
+
+  /**
+   * Keeps the CreateIntent action pending and visible. A transient failure leaves it resendable with the same key
+   * inside the safe window; an uncertain or rejected outcome is flagged and left for reconciliation (PAY-SETTLE).
+   */
+  private async recordProviderFailure(plan: AttemptPlan, code: string, tries: number, needsReconciliation: boolean): Promise<void> {
     await this.actions.updateOne(
       { operationKey: plan.providerCreateKey, state: 'Pending' },
-      { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), reconciliationRequired: true }, $inc: { attemptCount: tries } }).exec();
+      { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), reconciliationRequired: needsReconciliation }, $inc: { attemptCount: tries } }).exec();
   }
 
   /** Links the provider intent to its generation. A succeeded status is left to verified settlement (PAY-SETTLE). */
@@ -339,7 +449,6 @@ export class PaymentsService implements PaymentOperations {
       await this.actions.updateOne(
         { operationKey: plan.providerCreateKey, state: { $ne: 'Succeeded' } },
         { $set: { state: 'Succeeded', lastAttemptAt: now, lastErrorCode: null, reconciliationRequired: false }, $inc: { attemptCount: 1 } }, { session }).exec();
-      await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }, { session }).exec();
     });
   }
 }

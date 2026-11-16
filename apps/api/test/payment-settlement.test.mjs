@@ -111,7 +111,7 @@ async function withSettlement(run) {
     const notifications = createNotificationLog();
     const m = name => connection.model(name);
     const settlementWith = (source, writer) => new PaymentSettlementService(connection, m('Payment'), m('PaymentIntentAttempt'), m('Refund'), m('StripeEventReceipt'), m('PendingPaymentAction'), source, stripe, writer, clock, retryPolicy);
-    const payments = new PaymentsService(connection, m('Payment'), m('PaymentIntentAttempt'), m('PendingPaymentAction'), bookings, stripe, clock, retryPolicy);
+    const payments = new PaymentsService(connection, m('Payment'), m('PaymentIntentAttempt'), m('PendingPaymentAction'), m('PaymentRequestKey'), bookings, stripe, clock, retryPolicy);
     const settlement = settlementWith(bookings, notifications);
     /** Hold a booking and create its payment intent; returns booking, payment id and intent id. */
     const paidBooking = async overrides => {

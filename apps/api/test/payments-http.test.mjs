@@ -1,7 +1,9 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
@@ -142,6 +144,15 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and f
     const fromSwaggerUi = await call('POST', '/api/payments', { cookie: traveller.cookie, key: 'k-swagger', body: { bookingKind: 'Flight', bookingId }, origin: 'http://localhost:4000' });
     assert.equal((await fromSwaggerUi.json()).code, 'BOOKING_INTEGRATION_UNAVAILABLE', 'Swagger UI requests from the API origin pass the trusted-Origin check');
     assert.ok(openapi.components.schemas.PaymentSessionDto.properties.clientSecret);
+    // The owning API catalog, the DTOs and Swagger must agree on every PAY-INTENT shape (field names and required fields).
+    const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/api/foundation-contracts.json', import.meta.url)), 'utf8'));
+    for (const [catalogShape, swaggerShape] of [['BookingPolicies', 'BookingPoliciesDto'], ['PolicyAccept', 'PolicyAcceptDto'], ['PaymentCreate', 'PaymentCreateDto'], ['PaymentSession', 'PaymentSessionDto'], ['Payment', 'PaymentDto']]) {
+      const contract = catalog.$defs[catalogShape];
+      const generated = openapi.components.schemas[swaggerShape];
+      assert.deepEqual(Object.keys(generated.properties).sort(), Object.keys(contract.properties).sort(), `${swaggerShape} fields match catalog ${catalogShape}`);
+      assert.deepEqual([...(generated.required ?? [])].sort(), [...contract.required].sort(), `${swaggerShape} required fields match catalog ${catalogShape}`);
+    }
+    assert.ok(catalog.$defs.BookingPolicies.required.includes('policyFingerprint'), 'the catalog exposes the fingerprint that acceptance needs');
   } finally {
     await app.close();
     await database.server.stop();
@@ -215,6 +226,22 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     assert.equal(repeated.payment.stripePaymentId, 'pi_fake_1');
     assert.equal(stripe.intents.size, 1, 'repeating the request creates no second intent');
 
+    // Idempotency-Key contract (catalog IdempotencyHeader): actor- and operation-scoped, fingerprinted input.
+    const otherHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 12_000 });
+    const conflicting = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-1', body: { bookingKind: 'Flight', bookingId: otherHold.bookingId }, origin });
+    assert.equal(conflicting.status, 409, 'the same key with a different body is rejected');
+    assert.match((await conflicting.json()).message, /different request/);
+    assert.equal(stripe.intents.size, 1);
+    const strangerHold = bookings.hold({ bookingKind: 'Flight', ownerId: stranger.id, totalUsdMinor: 15_000 });
+    const strangerSameKey = await call('POST', '/api/payments', { cookie: stranger.cookie, key: 'pay-1', body: { bookingKind: 'Flight', bookingId: strangerHold.bookingId }, origin });
+    assert.equal(strangerSameKey.status, 201, 'another user\'s identical key does not interfere');
+    assert.notEqual((await strangerSameKey.json()).payment.id, session.payment.id);
+    const concurrentHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 17_000 });
+    const concurrent = await Promise.all(Array.from({ length: 3 }, () => call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-concurrent', body: { bookingKind: 'Flight', bookingId: concurrentHold.bookingId }, origin })));
+    assert.deepEqual(concurrent.map(response => response.status), [201, 201, 201]);
+    const concurrentBodies = await Promise.all(concurrent.map(response => response.json()));
+    assert.equal(new Set(concurrentBodies.map(body => body.payment.stripePaymentId)).size, 1, 'concurrent identical requests share one intent');
+
     const read = await call('GET', `/api/payments/${session.payment.id}`, { cookie: owner.cookie, origin });
     assert.equal(read.status, 200);
     const readBody = await read.json();
@@ -230,15 +257,28 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     assert.equal((await call('POST', `/api/payments/${session.payment.id}/retry`, { cookie: owner.cookie, key: 'retry-3', body: { amountUsdMinor: 1 }, origin })).status, 400);
 
     const second = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 30_000 });
-    stripe.failures.push(500, 502, 503);
+    const intentsBeforeOutage = stripe.intents.size;
+    stripe.failures.push(502, 503, 504);
     const outage = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-2', body: { bookingKind: 'Flight', bookingId: second.bookingId }, origin });
     assert.equal(outage.status, 503);
     assert.equal((await outage.json()).code, 'PAYMENT_PROVIDER_UNAVAILABLE');
     const recovered = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-2', body: { bookingKind: 'Flight', bookingId: second.bookingId }, origin });
     assert.equal(recovered.status, 201);
-    assert.equal((await recovered.json()).payment.stripePaymentId, 'pi_fake_2');
-    assert.equal(stripe.intents.size, 2);
+    assert.equal((await recovered.json()).payment.stripePaymentId, `pi_fake_${intentsBeforeOutage + 1}`);
+    assert.equal(stripe.intents.size, intentsBeforeOutage + 1, 'the outage left exactly one intent for this booking');
     assert.ok(stripe.requests.every(request => request.headers.authorization === `Bearer ${fakeSecretKey}`));
+
+    // Cached Stripe 500 (API v1 replays it for the same idempotency key): clear 409, no retry loop, no new key.
+    const uncertainHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 22_000 });
+    const requestsBefore = stripe.requests.length;
+    stripe.failures.push({ status: 500, headers: {}, body: { error: { type: 'api_error' } } });
+    const uncertain = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-uncertain', body: { bookingKind: 'Flight', bookingId: uncertainHold.bookingId }, origin });
+    assert.equal(uncertain.status, 409);
+    assert.equal((await uncertain.json()).code, 'PAYMENT_RECONCILIATION_REQUIRED');
+    assert.equal(stripe.requests.length, requestsBefore + 1, 'one request; the cached 500 is not retried');
+    const again = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-uncertain-2', body: { bookingKind: 'Flight', bookingId: uncertainHold.bookingId }, origin });
+    assert.equal(again.status, 409, 'a new Idempotency-Key cannot get past the uncertain outcome');
+    assert.equal(stripe.requests.length, requestsBefore + 1, 'nothing more is sent to Stripe');
 
     const providerCalls = async (key, booking) => {
       const before = stripe.requests.length;

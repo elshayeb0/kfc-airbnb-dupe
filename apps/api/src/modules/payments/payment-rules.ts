@@ -70,3 +70,18 @@ export function paymentStatusView(state: PaymentState, attempt: AttemptStatusFac
   if (attempt.lastAttemptOutcome === 'Failed') return 'Failed';
   return 'Pending';
 }
+
+/**
+ * Stripe API v1 retains idempotency keys for at least 24 hours and may remove them afterwards, so a later
+ * resend can execute a new request (docs.stripe.com/error-low-level#post-requests). Payments stops resending a
+ * stored key after 23 hours, a deliberate one-hour safety margin below Stripe's minimum retention.
+ */
+export const PROVIDER_KEY_SAFE_RESEND_MILLISECONDS: number = 23 * 60 * 60 * 1000;
+
+/**
+ * PAY-01: a stored provider idempotency key may be (re)sent only before the first submission is older than the
+ * safe window. Afterwards the outcome must be reconciled (retrieve, Dashboard, webhooks), never resent.
+ */
+export function mayResendProviderKey(firstSubmittedAt: Date, now: Date): boolean {
+  return now.getTime() - firstSubmittedAt.getTime() < PROVIDER_KEY_SAFE_RESEND_MILLISECONDS;
+}

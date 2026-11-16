@@ -58,10 +58,11 @@ export class PaymentsController {
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: BookingPoliciesDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
-  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: policies changed or the hold can no longer accept' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: policies changed, the hold can no longer accept, or the Idempotency-Key was used for a different request' })
   acceptPolicies(@Param() params: BookingParamsDto, @Body() body: PolicyAcceptDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<BookingPoliciesRead> {
-    requireIdempotencyKey(key);
-    return this.payments.acceptBookingPolicies({ actorId: actor.id, bookingKind: params.type, bookingId: params.id, accepted: body.accepted, policyFingerprint: body.policyFingerprint });
+    return this.payments.acceptBookingPolicies({
+      actorId: actor.id, bookingKind: params.type, bookingId: params.id, accepted: body.accepted, policyFingerprint: body.policyFingerprint, requestKey: requireIdempotencyKey(key),
+    });
   }
 
   @Post('payments')

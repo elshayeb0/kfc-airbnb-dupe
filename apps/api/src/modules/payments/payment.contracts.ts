@@ -45,6 +45,8 @@ export interface PolicyAcceptanceRequest {
     bookingId: string;
     accepted: true;
     policyFingerprint: string;
+    /** Actor- and operation-scoped Idempotency-Key (catalog `IdempotencyHeader`). */
+    requestKey: string;
 }
 export interface BookingPoliciesRequest {
     actorId: string;

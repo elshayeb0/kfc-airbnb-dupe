@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
 import { paymentDefinitions, paymentCollectionRules } from '../dist/modules/payments/persistence/payments.schemas.js';
 import { PaymentsService } from '../dist/modules/payments/payments.service.js';
 import { UnavailablePaymentBookingSource } from '../dist/modules/payments/unavailable-booking-source.js';
-import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
+import { PROVIDER_OUTCOME_UNCERTAIN, StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
 import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
 import { startTestDatabase } from './helpers.mjs';
 import { createStandInBookings } from './payment-stand-ins.mjs';
@@ -35,6 +35,7 @@ function createFakeStripe() {
   const raise = fault => {
     if (fault === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe network failure', null);
     if (fault === 'rejected') throw new StripeGatewayError('invalid_request_error', false, 'Simulated Stripe request rejection', null);
+    if (fault === 'cached-500-before-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 (no intent created)', null);
   };
   return {
     intents, calls, faults,
@@ -52,6 +53,7 @@ function createFakeStripe() {
         throw new StripeGatewayError('idempotency_error', false, 'Idempotency key reused with different parameters', null);
       }
       if (fault === 'interrupt-after-create') throw new Error('Simulated process interruption after the provider created the intent');
+      if (fault === 'cached-500-after-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 after execution began', null);
       if (fault === 'response-lost-after-create') throw new StripeGatewayError('api_connection_error', true, 'Simulated timeout after the provider created the intent', null);
       return { ...intents.get(intentId) };
     },
@@ -79,7 +81,7 @@ async function withPayments(run) {
     const clock = { current: new Date(startEpochSeconds * 1000), now() { return new Date(this.current.getTime()); } };
     const bookings = createStandInBookings(clock, ownerId);
     const stripe = createFakeStripe();
-    const buildWith = source => new PaymentsService(connection, connection.model('Payment'), connection.model('PaymentIntentAttempt'), connection.model('PendingPaymentAction'), source, stripe, clock, retryPolicy);
+    const buildWith = source => new PaymentsService(connection, connection.model('Payment'), connection.model('PaymentIntentAttempt'), connection.model('PendingPaymentAction'), connection.model('PaymentRequestKey'), source, stripe, clock, retryPolicy);
     const build = () => buildWith(bookings);
     await run({ connection, bookings, stripe, clock, service: build(), build, buildWith });
   } finally {
@@ -134,7 +136,7 @@ test('PAY-01/02 rejects foreign, unaccepted, invalidated, non-pending and expire
 test('PAY-02 acceptance requires the held fingerprint and keeps the first server timestamp; payment then proceeds', async () => {
   await withPayments(async ({ bookings, clock, service }) => {
     const booking = bookings.hold({ policyAcceptedAt: null });
-    const accept = overrides => service.acceptBookingPolicies({ actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, accepted: true, policyFingerprint: 'policy-fp-1', ...overrides });
+    const accept = overrides => service.acceptBookingPolicies({ actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, accepted: true, policyFingerprint: 'policy-fp-1', requestKey: randomUUID(), ...overrides });
     await assert.rejects(accept({ policyFingerprint: 'stale-fp' }), apiError(409, /changed/i));
     await assert.rejects(accept({ actorId: strangerId }), apiError(404, /NOT_FOUND/));
     await assert.rejects(accept({ accepted: false }), apiError(400, /explicit/i));
@@ -155,7 +157,7 @@ test('PAY-02 acceptance requires the held fingerprint and keeps the first server
 
     const late = bookings.hold({ policyAcceptedAt: null });
     clock.current = new Date(late.holdExpiresAtEpochSeconds * 1000);
-    await assert.rejects(service.acceptBookingPolicies({ actorId: ownerId, bookingKind: late.bookingKind, bookingId: late.bookingId, accepted: true, policyFingerprint: 'policy-fp-1' }),
+    await assert.rejects(service.acceptBookingPolicies({ actorId: ownerId, bookingKind: late.bookingKind, bookingId: late.bookingId, accepted: true, policyFingerprint: 'policy-fp-1', requestKey: randomUUID() }),
       apiError(409, /no longer accept/i), 'acceptance exactly at the original deadline is rejected');
     assert.equal(bookings.facts.get(`${late.bookingKind}:${late.bookingId}`).policyAcceptedAt, null);
   });
@@ -210,7 +212,7 @@ test('PAY-01 recoverable provider failures retry within bounds; exhaustion fails
     const action = await connection.collection('pendingPaymentActions').findOne({ paymentId: payment._id });
     assert.equal(action.state, 'Pending');
     assert.equal(action.lastErrorCode, 'api_connection_error');
-    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.reconciliationRequired, false, 'a transient outage stays resendable with the same key inside the safe window');
     const recovered = await service.createBookingPayment(request(second));
     assert.equal(recovered.payment.stripePaymentId, 'pi_test_2');
     assert.equal(stripe.intents.size, 2);
@@ -273,10 +275,198 @@ test('PAY-01/02 the application placeholder booking source fails closed before a
     const booking = { bookingKind: 'Hotel', bookingId: id() };
     const unavailable = apiError(503, /BOOKING_INTEGRATION_UNAVAILABLE/);
     await assert.rejects(service.readBookingPolicies({ actorId: ownerId, ...booking }), unavailable);
-    await assert.rejects(service.acceptBookingPolicies({ actorId: ownerId, ...booking, accepted: true, policyFingerprint: 'any' }), unavailable);
+    await assert.rejects(service.acceptBookingPolicies({ actorId: ownerId, ...booking, accepted: true, policyFingerprint: 'any', requestKey: randomUUID() }), unavailable);
     await assert.rejects(service.createBookingPayment(request(booking)), unavailable);
     assert.equal(await count(connection, 'payments'), 0);
     assert.equal(await count(connection, 'paymentIntentAttempts'), 0);
     assert.equal(stripe.calls.create, 0);
+  });
+});
+
+test('PAY-01 Idempotency-Key: the same actor, operation, key and input replays the same generation without a new provider create', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const booking = bookings.hold({});
+    const keyed = request(booking, { requestKey: 'create-key-1' });
+    const first = await service.createBookingPayment(keyed);
+    const createsAfterFirst = stripe.calls.create;
+    const replay = await service.createBookingPayment({ ...keyed, correlationId: randomUUID() });
+    assert.equal(replay.payment.id, first.payment.id);
+    assert.equal(replay.payment.stripePaymentId, first.payment.stripePaymentId);
+    assert.equal(stripe.calls.create, createsAfterFirst, 'the replay retrieves the recorded intent instead of creating');
+    const record = await connection.collection('paymentRequestKeys').findOne({ requestKey: 'create-key-1' });
+    assert.equal(String(record.actorId), ownerId);
+    assert.equal(record.operation, 'CreatePayment');
+    assert.match(record.requestFingerprint, /^[a-f0-9]{64}$/);
+    assert.ok(record.completedAt instanceof Date);
+    assert.equal(String(record.paymentId), first.payment.id);
+    assert.ok(!JSON.stringify(await connection.collection('paymentRequestKeys').find({}).toArray()).includes('_secret_'), 'replay never stores the client secret');
+  });
+});
+
+test('PAY-01 Idempotency-Key: reusing a key for different input is 409 and causes no effect', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const first = bookings.hold({});
+    const second = bookings.hold({});
+    await service.createBookingPayment(request(first, { requestKey: 'shared-key' }));
+    const createsBefore = stripe.calls.create;
+    await assert.rejects(service.createBookingPayment(request(second, { requestKey: 'shared-key' })), apiError(409, /different request/));
+    assert.equal(await count(connection, 'payments'), 1, 'no payment is opened for the conflicting request');
+    assert.equal(stripe.calls.create, createsBefore);
+    await assert.rejects(service.createBookingPayment(request(first, { requestKey: 'bad key with spaces' })), apiError(400, /Idempotency-Key/));
+  });
+});
+
+test('PAY-01/02 Idempotency-Key scope: another actor or another operation may use the same key independently', async () => {
+  await withPayments(async ({ connection, bookings, service }) => {
+    const mine = bookings.hold({});
+    const theirs = bookings.hold({ ownerId: strangerId });
+    const created = await service.createBookingPayment(request(mine, { requestKey: 'same-key' }));
+    const other = await service.createBookingPayment(request(theirs, { actorId: strangerId, requestKey: 'same-key' }));
+    assert.notEqual(other.payment.id, created.payment.id, 'one user\'s key never resolves to another user\'s payment');
+    await service.retryBookingPayment({ actorId: ownerId, paymentId: created.payment.id, requestKey: 'same-key', correlationId: randomUUID() });
+    const records = await connection.collection('paymentRequestKeys').find({ requestKey: 'same-key' }).toArray();
+    assert.deepEqual(records.map(record => `${record.operation}:${String(record.actorId) === ownerId ? 'owner' : 'stranger'}`).sort(), ['CreatePayment:owner', 'CreatePayment:stranger', 'RetryPayment:owner']);
+  });
+});
+
+test('PAY-01 Idempotency-Key: concurrent identical requests create one record, one payment and one intent', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const booking = bookings.hold({});
+    const keyed = request(booking, { requestKey: 'concurrent-key' });
+    const results = await Promise.all([service.createBookingPayment(keyed), service.createBookingPayment({ ...keyed }), service.createBookingPayment({ ...keyed })]);
+    assert.equal(new Set(results.map(result => result.payment.id)).size, 1);
+    assert.equal(new Set(results.map(result => result.payment.stripePaymentId)).size, 1);
+    assert.equal(stripe.intents.size, 1);
+    assert.equal(await count(connection, 'paymentRequestKeys'), 1);
+  });
+});
+
+test('PAY-01 Idempotency-Key: an interrupted first execution is replayed under the same key without a second charge', async () => {
+  await withPayments(async ({ connection, bookings, stripe, build }) => {
+    const booking = bookings.hold({});
+    const keyed = request(booking, { requestKey: 'interrupted-key' });
+    stripe.faults.create.push('interrupt-after-create');
+    await assert.rejects(build().createBookingPayment(keyed), /interruption/);
+    assert.equal((await connection.collection('paymentRequestKeys').findOne({ requestKey: 'interrupted-key' })).completedAt, null);
+    const recovered = await build().createBookingPayment({ ...keyed, correlationId: randomUUID() });
+    assert.equal(recovered.payment.stripePaymentId, 'pi_test_1');
+    assert.equal(stripe.intents.size, 1, 'no second provider intent');
+    assert.ok((await connection.collection('paymentRequestKeys').findOne({ requestKey: 'interrupted-key' })).completedAt instanceof Date);
+  });
+});
+
+test('PAY-01 Idempotency-Key: a replay never opens a new generation and still enforces the hold deadline', async () => {
+  await withPayments(async ({ bookings, stripe, clock, service }) => {
+    const booking = bookings.hold({});
+    const keyed = request(booking, { requestKey: 'replay-key' });
+    const created = await service.createBookingPayment(keyed);
+    stripe.setStatus(created.payment.stripePaymentId, 'canceled', null);
+    const replaced = await service.retryBookingPayment({ actorId: ownerId, paymentId: created.payment.id, requestKey: 'retry-new-key', correlationId: randomUUID() });
+    assert.equal(replaced.payment.stripePaymentId, 'pi_test_2');
+    const intentsBefore = stripe.intents.size;
+    await assert.rejects(service.createBookingPayment({ ...keyed }), apiError(409, /no longer usable/), 'the old key cannot be replayed into a new intent');
+    assert.equal(stripe.intents.size, intentsBefore);
+    clock.current = new Date((booking.holdExpiresAtEpochSeconds) * 1000);
+    await assert.rejects(service.retryBookingPayment({ actorId: ownerId, paymentId: created.payment.id, requestKey: 'retry-new-key', correlationId: randomUUID() }), apiError(409, /expired/), 'a replay rechecks eligibility');
+  });
+});
+
+test('PAY-02 Idempotency-Key on policy acceptance: replay returns the original acceptance; a different body under the key is 409', async () => {
+  await withPayments(async ({ bookings, clock, service }) => {
+    const booking = bookings.hold({ policyAcceptedAt: null });
+    const accept = fingerprint => service.acceptBookingPolicies({ actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, accepted: true, policyFingerprint: fingerprint, requestKey: 'accept-key' });
+    const first = await accept('policy-fp-1');
+    clock.current = new Date((startEpochSeconds + 60) * 1000);
+    assert.equal((await accept('policy-fp-1')).acceptedAt, first.acceptedAt);
+    await assert.rejects(accept('another-fp'), apiError(409, /different request/));
+  });
+});
+
+test('PAY-01/02 the paymentRequestKeys collection enforces actor/operation/key uniqueness and resolved-generation coherence in MongoDB', async () => {
+  await withPayments(async ({ connection }) => {
+    const keys = connection.collection('paymentRequestKeys');
+    const record = { actorId: new mongoose.Types.ObjectId(), operation: 'CreatePayment', requestKey: 'raw-key', requestFingerprint: 'a'.repeat(64), paymentId: null, paymentIntentAttemptId: null, completedAt: null };
+    await keys.insertOne({ ...record });
+    await assert.rejects(keys.insertOne({ ...record, _id: new mongoose.Types.ObjectId() }), error => error.code === 11000, 'one record per actor, operation and key');
+    await keys.insertOne({ ...record, _id: new mongoose.Types.ObjectId(), operation: 'RetryPayment' });
+    await keys.insertOne({ ...record, _id: new mongoose.Types.ObjectId(), actorId: new mongoose.Types.ObjectId() });
+    for (const invalid of [{ operation: 'Refund' }, { requestFingerprint: 'short' }, { paymentIntentAttemptId: new mongoose.Types.ObjectId(), completedAt: new Date() }, { paymentId: new mongoose.Types.ObjectId(), paymentIntentAttemptId: new mongoose.Types.ObjectId() }, { clientSecret: 'pi_secret' }]) {
+      await assert.rejects(keys.insertOne({ ...record, _id: new mongoose.Types.ObjectId(), requestKey: `k-${Math.random()}`, ...invalid }), error => error.code === 121, `rejects ${Object.keys(invalid).join()}`);
+    }
+  });
+});
+
+test('PAY-01 firstSubmittedAt is recorded before the first Stripe create and survives an interruption and later retries', async () => {
+  await withPayments(async ({ connection, bookings, stripe, clock, build }) => {
+    const booking = bookings.hold({});
+    const submittedAt = new Date(clock.current.getTime());
+    stripe.faults.create.push('interrupt-after-create');
+    await assert.rejects(build().createBookingPayment(request(booking)), /interruption/);
+    const interrupted = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.deepEqual(interrupted.firstSubmittedAt, submittedAt, 'recorded before Stripe received the request, despite the lost response');
+    assert.equal(interrupted.state, 'Pending');
+    clock.current = new Date(clock.current.getTime() + 45_000);
+    await build().createBookingPayment(request(booking));
+    const settled = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.deepEqual(settled.firstSubmittedAt, submittedAt, 'never replaced by later attempts');
+    assert.equal(settled.state, 'Succeeded');
+    assert.equal(stripe.intents.size, 1);
+
+    const failing = bookings.hold({});
+    const failingAt = new Date(clock.current.getTime());
+    stripe.faults.create.push('recoverable', 'recoverable', 'recoverable');
+    await assert.rejects(build().createBookingPayment(request(failing)), apiError(503, /PAYMENT_PROVIDER_UNAVAILABLE/));
+    const payment = await connection.collection('payments').findOne({ bookingId: new mongoose.Types.ObjectId(failing.bookingId) });
+    assert.deepEqual((await connection.collection('pendingPaymentActions').findOne({ paymentId: payment._id })).firstSubmittedAt, failingAt, 'conservatively set even when no response ever arrived');
+  });
+});
+
+test('PAY-01 a stored provider key older than the safe retention window is never resent; the action is flagged for reconciliation', async () => {
+  await withPayments(async ({ connection, bookings, stripe, clock, build }) => {
+    const booking = bookings.hold({});
+    stripe.faults.create.push('interrupt-after-create');
+    await assert.rejects(build().createBookingPayment(request(booking)), /interruption/);
+    // Simulate an unresolved create whose first submission is now 24 hours old (the hold itself is still valid here).
+    await connection.collection('pendingPaymentActions').updateOne({ kind: 'CreateIntent' }, { $set: { firstSubmittedAt: new Date(clock.current.getTime() - 24 * 3_600_000) } });
+    const createsBefore = stripe.calls.create;
+    await assert.rejects(build().createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, createsBefore, 'no resend with the old key and no new key');
+    const action = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.lastErrorCode, 'provider_key_retention_elapsed');
+    assert.equal(await connection.collection('paymentIntentAttempts').countDocuments(), 1, 'no new generation or key');
+  });
+});
+
+test('PAY-01 a cached Stripe 500 leaves the payment for reconciliation: no retry loop, no new key or intent, a clear failure', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const booking = bookings.hold({});
+    stripe.faults.create.push('cached-500-after-create');
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, 1, 'a cached 500 is not retried with the same key');
+    const action = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.equal(action.state, 'Pending', 'the action stays visible');
+    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.lastErrorCode, 'provider_outcome_uncertain');
+    assert.ok(action.firstSubmittedAt instanceof Date);
+
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/), 'a new request is refused too');
+    const payment = await connection.collection('payments').findOne({});
+    await assert.rejects(service.retryBookingPayment({ actorId: ownerId, paymentId: String(payment._id), requestKey: randomUUID(), correlationId: randomUUID() }), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, 1, 'nothing is sent to Stripe while the outcome is uncertain');
+    assert.equal(stripe.intents.size, 1, 'the intent Stripe may have created is not duplicated');
+    assert.equal(await connection.collection('paymentIntentAttempts').countDocuments(), 1, 'no new generation or provider key');
+  });
+});
+
+test('PAY-01 a cached 500 before any intent existed is handled the same way: Payments never guesses the outcome', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const booking = bookings.hold({});
+    stripe.faults.create.push('cached-500-before-create');
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, 1);
+    assert.equal(stripe.intents.size, 0);
+    assert.equal((await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' })).reconciliationRequired, true);
   });
 });
