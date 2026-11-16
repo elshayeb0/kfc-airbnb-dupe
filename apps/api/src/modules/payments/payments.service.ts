@@ -9,7 +9,7 @@ import type { BookingPaymentRequest, BookingPoliciesRead, BookingPoliciesRequest
 import { isValidIdempotencyKey, requestFingerprint } from './payment-idempotency';
 import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, PaymentRecord, PaymentRequestKeyRecord, PendingPaymentActionRecord } from './payment.types';
 import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
-import { isRecoverableStripeFailure, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
+import { isRecoverableStripeFailure, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
 export interface PaymentClock {
@@ -392,8 +392,9 @@ export class PaymentsService implements PaymentOperations {
         (attempt: number, error: unknown, waitMilliseconds: number): void => { this.logger.warn({ event: 'payment_provider_retry', ...context, attempt, waitMilliseconds, code: error instanceof StripeGatewayError ? error.code : 'unknown' }); });
     } catch (error: unknown) {
       if (!(error instanceof StripeGatewayError)) throw error;
-      await this.recordProviderFailure(plan, error.code, tries);
+      await this.recordProviderFailure(plan, error.code, tries, !error.recoverable);
       this.logger.error({ event: 'payment_provider_failed', ...context, attempts: tries, code: error.code, recoverable: error.recoverable });
+      if (error.code === PROVIDER_OUTCOME_UNCERTAIN) throw providerReconciliationRequired();
       if (error.recoverable) throw new ApiException(503, 'PAYMENT_PROVIDER_UNAVAILABLE', 'The payment provider is unavailable; retry before the hold expires');
       throw new ApiException(502, 'PAYMENT_PROVIDER_REJECTED', 'The payment provider rejected the request; reconciliation is required');
     }
@@ -409,17 +410,22 @@ export class PaymentsService implements PaymentOperations {
     await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }).exec();
     const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ operationKey: plan.providerCreateKey }).lean<Stored<PendingPaymentActionRecord>>().exec();
     if (action === null || action.firstSubmittedAt === null) throw reconciliationRequired();
+    // An uncertain or rejected earlier outcome (for example a cached 500) is never resent with this or a new key.
+    if (action.reconciliationRequired) throw providerReconciliationRequired();
     if (!mayResendProviderKey(action.firstSubmittedAt, now)) {
       await this.actions.updateOne({ _id: action._id, state: 'Pending' }, { $set: { reconciliationRequired: true, lastErrorCode: 'provider_key_retention_elapsed' } }).exec();
       throw providerReconciliationRequired();
     }
   }
 
-  /** Keeps the CreateIntent action pending and visible for reconciliation; a later call reuses the same key. */
-  private async recordProviderFailure(plan: AttemptPlan, code: string, tries: number): Promise<void> {
+  /**
+   * Keeps the CreateIntent action pending and visible. A transient failure leaves it resendable with the same key
+   * inside the safe window; an uncertain or rejected outcome is flagged and left for reconciliation (PAY-SETTLE).
+   */
+  private async recordProviderFailure(plan: AttemptPlan, code: string, tries: number, needsReconciliation: boolean): Promise<void> {
     await this.actions.updateOne(
       { operationKey: plan.providerCreateKey, state: 'Pending' },
-      { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), reconciliationRequired: true }, $inc: { attemptCount: tries } }).exec();
+      { $set: { lastErrorCode: code, lastAttemptAt: this.clock.now(), reconciliationRequired: needsReconciliation }, $inc: { attemptCount: tries } }).exec();
   }
 
   /** Links the provider intent to its generation. A succeeded status is left to verified settlement (PAY-SETTLE). */

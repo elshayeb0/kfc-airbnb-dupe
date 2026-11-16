@@ -247,7 +247,7 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
 
     const second = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 30_000 });
     const intentsBeforeOutage = stripe.intents.size;
-    stripe.failures.push(500, 502, 503);
+    stripe.failures.push(502, 503, 504);
     const outage = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-2', body: { bookingKind: 'Flight', bookingId: second.bookingId }, origin });
     assert.equal(outage.status, 503);
     assert.equal((await outage.json()).code, 'PAYMENT_PROVIDER_UNAVAILABLE');
@@ -256,6 +256,18 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     assert.equal((await recovered.json()).payment.stripePaymentId, `pi_fake_${intentsBeforeOutage + 1}`);
     assert.equal(stripe.intents.size, intentsBeforeOutage + 1, 'the outage left exactly one intent for this booking');
     assert.ok(stripe.requests.every(request => request.headers.authorization === `Bearer ${fakeSecretKey}`));
+
+    // Cached Stripe 500 (API v1 replays it for the same idempotency key): clear 409, no retry loop, no new key.
+    const uncertainHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 22_000 });
+    const requestsBefore = stripe.requests.length;
+    stripe.failures.push({ status: 500, headers: {}, body: { error: { type: 'api_error' } } });
+    const uncertain = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-uncertain', body: { bookingKind: 'Flight', bookingId: uncertainHold.bookingId }, origin });
+    assert.equal(uncertain.status, 409);
+    assert.equal((await uncertain.json()).code, 'PAYMENT_RECONCILIATION_REQUIRED');
+    assert.equal(stripe.requests.length, requestsBefore + 1, 'one request; the cached 500 is not retried');
+    const again = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-uncertain-2', body: { bookingKind: 'Flight', bookingId: uncertainHold.bookingId }, origin });
+    assert.equal(again.status, 409, 'a new Idempotency-Key cannot get past the uncertain outcome');
+    assert.equal(stripe.requests.length, requestsBefore + 1, 'nothing more is sent to Stripe');
 
     const providerCalls = async (key, booking) => {
       const before = stripe.requests.length;

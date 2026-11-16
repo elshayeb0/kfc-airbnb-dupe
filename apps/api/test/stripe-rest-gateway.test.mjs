@@ -84,7 +84,7 @@ test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-pr
     { status: 200, body: { ...intent, client_secret: undefined } },
     { status: 200, body: { ...intent, currency: 'eur' } },
   ], async ({ gateway, logged }) => {
-    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('api_error', true));
+    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('provider_outcome_uncertain', false), 'a keyed POST answered with 500 has an uncertain outcome and is not retried');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('http_503', true));
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('generic_decline', false));
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('idempotency_error', false));
@@ -116,4 +116,20 @@ test('PAY-01 retry waits back off exponentially within the cap and never undercu
   assert.equal(nextRetryDelay(policy, 1, 1_500), 1_500, 'Retry-After longer than the backoff is honoured');
   assert.equal(nextRetryDelay(policy, 3, 100), 800, 'a shorter Retry-After never shortens the backoff');
   assert.equal(nextRetryDelay(policy, 1, 60_000), null, 'a Retry-After beyond the cap stops retrying instead of retrying early');
+});
+
+test('PAY-01 adapter follows Stripe idempotency docs: cached or replayed 5xx is uncertain, Stripe-Should-Retry overrides, GET 500 is retryable', async () => {
+  await withFakeStripe([
+    { status: 503, headers: { 'Idempotent-Replayed': 'true' }, body: { error: { type: 'api_error' } } },
+    { status: 503, headers: { 'Stripe-Should-Retry': 'false' }, body: { error: { type: 'api_error' } } },
+    { status: 400, headers: { 'Stripe-Should-Retry': 'true' }, body: { error: { type: 'invalid_request_error', code: 'lock_timeout' } } },
+    { status: 500, body: { error: { type: 'api_error' } } },
+  ], async ({ gateway, requests, logged }) => {
+    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('provider_outcome_uncertain', false), 'a replayed 5xx for a keyed POST is a cached result');
+    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('api_error', false), 'Stripe-Should-Retry: false stops retries');
+    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('lock_timeout', true), 'Stripe-Should-Retry: true allows a retry with the same key');
+    await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('api_error', true), 'an unkeyed GET 500 is safe to retry (GET is idempotent by definition)');
+    assert.equal(requests.length, 4);
+    assert.ok(JSON.stringify(logged).includes('"replayed":true'));
+  });
 });

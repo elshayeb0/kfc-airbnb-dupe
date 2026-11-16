@@ -6,7 +6,7 @@ import mongoose from 'mongoose';
 import { paymentDefinitions, paymentCollectionRules } from '../dist/modules/payments/persistence/payments.schemas.js';
 import { PaymentsService } from '../dist/modules/payments/payments.service.js';
 import { UnavailablePaymentBookingSource } from '../dist/modules/payments/unavailable-booking-source.js';
-import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
+import { PROVIDER_OUTCOME_UNCERTAIN, StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
 import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
 import { startTestDatabase } from './helpers.mjs';
 import { createStandInBookings } from './payment-stand-ins.mjs';
@@ -35,6 +35,7 @@ function createFakeStripe() {
   const raise = fault => {
     if (fault === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe network failure', null);
     if (fault === 'rejected') throw new StripeGatewayError('invalid_request_error', false, 'Simulated Stripe request rejection', null);
+    if (fault === 'cached-500-before-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 (no intent created)', null);
   };
   return {
     intents, calls, faults,
@@ -52,6 +53,7 @@ function createFakeStripe() {
         throw new StripeGatewayError('idempotency_error', false, 'Idempotency key reused with different parameters', null);
       }
       if (fault === 'interrupt-after-create') throw new Error('Simulated process interruption after the provider created the intent');
+      if (fault === 'cached-500-after-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 after execution began', null);
       if (fault === 'response-lost-after-create') throw new StripeGatewayError('api_connection_error', true, 'Simulated timeout after the provider created the intent', null);
       return { ...intents.get(intentId) };
     },
@@ -210,7 +212,7 @@ test('PAY-01 recoverable provider failures retry within bounds; exhaustion fails
     const action = await connection.collection('pendingPaymentActions').findOne({ paymentId: payment._id });
     assert.equal(action.state, 'Pending');
     assert.equal(action.lastErrorCode, 'api_connection_error');
-    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.reconciliationRequired, false, 'a transient outage stays resendable with the same key inside the safe window');
     const recovered = await service.createBookingPayment(request(second));
     assert.equal(recovered.payment.stripePaymentId, 'pi_test_2');
     assert.equal(stripe.intents.size, 2);
@@ -433,5 +435,38 @@ test('PAY-01 a stored provider key older than the safe retention window is never
     assert.equal(action.reconciliationRequired, true);
     assert.equal(action.lastErrorCode, 'provider_key_retention_elapsed');
     assert.equal(await connection.collection('paymentIntentAttempts').countDocuments(), 1, 'no new generation or key');
+  });
+});
+
+test('PAY-01 a cached Stripe 500 leaves the payment for reconciliation: no retry loop, no new key or intent, a clear failure', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const booking = bookings.hold({});
+    stripe.faults.create.push('cached-500-after-create');
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, 1, 'a cached 500 is not retried with the same key');
+    const action = await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' });
+    assert.equal(action.state, 'Pending', 'the action stays visible');
+    assert.equal(action.reconciliationRequired, true);
+    assert.equal(action.lastErrorCode, 'provider_outcome_uncertain');
+    assert.ok(action.firstSubmittedAt instanceof Date);
+
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/), 'a new request is refused too');
+    const payment = await connection.collection('payments').findOne({});
+    await assert.rejects(service.retryBookingPayment({ actorId: ownerId, paymentId: String(payment._id), requestKey: randomUUID(), correlationId: randomUUID() }), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, 1, 'nothing is sent to Stripe while the outcome is uncertain');
+    assert.equal(stripe.intents.size, 1, 'the intent Stripe may have created is not duplicated');
+    assert.equal(await connection.collection('paymentIntentAttempts').countDocuments(), 1, 'no new generation or provider key');
+  });
+});
+
+test('PAY-01 a cached 500 before any intent existed is handled the same way: Payments never guesses the outcome', async () => {
+  await withPayments(async ({ connection, bookings, stripe, service }) => {
+    const booking = bookings.hold({});
+    stripe.faults.create.push('cached-500-before-create');
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
+    assert.equal(stripe.calls.create, 1);
+    assert.equal(stripe.intents.size, 0);
+    assert.equal((await connection.collection('pendingPaymentActions').findOne({ kind: 'CreateIntent' })).reconciliationRequired, true);
   });
 });
