@@ -12466,9 +12466,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for an itinerary that has since been deleted; nothing is created."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and POST /api/itineraries. An Itineraries-owned record stores the key, a canonical SHA-256 fingerprint of the validated, normalized input (trimmed title, order-insensitive countries, start date) and the itinerary ID for 30 days from creation; no response body snapshot is kept. While the itinerary exists, the same key and input returns 201 with the itinerary's current authorized representation and creates nothing new. The same key with changed input returns 409 STATE_CONFLICT, also after deletion. If the itinerary was deleted, the same key and input returns 410 GONE and creates nothing. After expiry the key no longer guarantees deduplication. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries",
       "source": "pdf",
