@@ -223,7 +223,36 @@ export class ItinerariesService {
     });
   }
 
-    /**
+  /**
+   * ITN-07: delete one day of an own itinerary together with that day's activities, budget entries and transport costs.
+   * The other days keep their IDs; their numbers and dates are derived again. Everything happens in one transaction,
+   * and a concurrent change to the itinerary answers 409 instead of deleting from an out-of-date picture.
+   */
+  async deleteDay(actor: Actor, itineraryId: string, dayId: string): Promise<ItineraryView> {
+    assertTraveller(actor);
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const targetDayId: Types.ObjectId = new Types.ObjectId(dayId);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<ItineraryView> => {
+      const session = transactionSession(this.connection, scope);
+      const current: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ownerId }).session(session).lean<ItineraryRecord>().exec();
+      if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+      if (!current.days.some((day: ItineraryDayRecord): boolean => day._id.equals(targetDayId))) throw new ApiException(404, 'NOT_FOUND', 'Day not found');
+      const remainingDays: ItineraryDayRecord[] = current.days.filter((day: ItineraryDayRecord): boolean => !day._id.equals(targetDayId));
+      const updated: ItineraryRecord | null = await this.itineraries.findOneAndUpdate(
+        { _id: id, ownerId, revision: current.revision },
+        { $set: { days: remainingDays }, $inc: { revision: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      ).lean<ItineraryRecord>().exec();
+      if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while the day was being deleted; retry the request');
+      await this.activities.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
+      await this.budgetEntries.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
+      await this.transportCosts.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
+      return toItineraryView(updated, { id: actor.id, name: actor.name });
+    });
+  }
+
+  /**
    * ITN-05 (C-05): edit the city and notes of one day of an own itinerary.
    * The city must exist and belong to a selected country. The day keeps its ID; its number and date stay derived.
    * Empty notes clear them, omitted fields stay unchanged, and a concurrent change to the itinerary answers 409.

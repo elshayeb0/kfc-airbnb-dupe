@@ -57,6 +57,13 @@ export class ItinerariesController {
   updateDay(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Body() input: UpdateDayDto): Promise<DayView> {
     return this.itineraries.updateDay(actor, params.id, params.dayId, input);
   }
+  @Delete(':id/days/:dayId')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'ITN-07: delete a day and its activities, budget entries and transport costs after explicit confirmation' })
+  @ApiOkResponse({ description: 'The updated itinerary; the remaining days are renumbered and re-dated' })
+  deleteDay(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Body() _confirmation: ConfirmedActionDto): Promise<ItineraryView> {
+    return this.itineraries.deleteDay(actor, params.id, params.dayId);
+  }
 
   @Delete(':id')
   @HttpCode(204)
