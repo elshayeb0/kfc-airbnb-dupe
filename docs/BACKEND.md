@@ -165,11 +165,11 @@ Use domain-owned collections for independently queried or potentially growing re
 | [Flights](BACKEND.md#flights) | airlines, flights, flightBookings | Flight embeds at most four cabins. Booking embeds one/two segment snapshots and passenger charges; no separate inventory/passenger-profile collection. |
 | [Hotels](BACKEND.md#hotels) | hotels, rooms, roomAvailabilityRanges, roomNightInventory, hotelBookings, reviews | Separate physical rooms and sparse room/night claims; reservation embeds its accepted room/guest/price/policy facts. |
 | [Payments](BACKEND.md#payments) | payments, paymentIntentAttempts, refunds, stripeEventReceipts, pendingPaymentActions | One logical payment per typed booking; provider-intent generations retain identities for safe retries. Safe non-card operational metadata is user-approved under C-03; authoritative course confirmation remains outstanding. |
-| [Itineraries](BACKEND.md#itineraries) | itineraries, activities, budgetEntries, transportCosts, exchangeRateSnapshots, fxRefreshClaims | Itinerary embeds at most 60 ordered stable-ID days; growing child records and daily rate/refresh coordination stay separate. |
+| [Itineraries](BACKEND.md#itineraries) | itineraries, activities, budgetEntries, transportCosts, exchangeRateSnapshots, fxRefreshClaims, itineraryCreationRecords | Itinerary embeds at most 60 ordered stable-ID days; growing child records and daily rate/refresh coordination and creation-idempotency records stay separate. |
 | [Community](BACKEND.md#community) | posts, comments, likes, reports | Tags/images are bounded Post arrays. Comments/likes/reports are separate so posts cannot grow without bound. |
 | [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
 
-The expanded foundation contains36 domain-owned collection definitions. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
+The expanded foundation contains 37 domain-owned collection definitions. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
 
 ### Why these choices
 
@@ -463,7 +463,8 @@ Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/21/25/26; relate
 
 #### Current implementation
 
-Private itinerary/activity/budget/transport/exchangeRateSnapshot/fxRefreshClaim definitions exist, with bounded ordered days, exact source amounts and root/immediate clone provenance. [Narrow contracts/pure rules](../apps/api/src/modules/itineraries/contracts.ts) provide approved foundation types. No itinerary mutation/search/clone/budget/FX business endpoints are implemented by these structures. Source: [itineraries](../apps/api/src/modules/itineraries).
+Private itinerary/activity/budget/transport/exchangeRateSnapshot/fxRefreshClaim definitions exist, with bounded ordered days, exact source amounts and root/immediate clone provenance. [Narrow contracts/pure rules](../apps/api/src/modules/itineraries/contracts.ts) provide approved foundation types. Implemented: owner-private create (Idempotency-Key, 30-day creation record), list, open, edit and delete of itineraries (ITN-01/03/20); day, activity, budget, transport, FX, public search and clone endpoints remain sprint work.
+ Source: [itineraries](../apps/api/src/modules/itineraries).
 
 #### Approved business and integration rules
 

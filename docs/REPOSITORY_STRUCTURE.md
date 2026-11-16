@@ -104,9 +104,14 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Itineraries and budgets
 
-- `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence.
+- `modules/itineraries/registers itinerary and FX persistence and, as a dynamic module, receives the shared Accounts registration`: registers itinerary and FX persistence.
+- `modules/itineraries/itineraries.controller.ts`: owner-only itinerary HTTP routes guarded by Accounts' `AuthGuard` and `RolesGuard`.
+- `modules/itineraries/itineraries.service.ts`: owning operations for create, list, open, edit and delete, including ownership, country checks and creation idempotency.
+- `modules/itineraries/itineraries.dto.ts`: request validation classes for those routes.
+- `modules/itineraries/itinerary-rules.ts`: pure rules for derived day dates, reorder and country-in-use checks, and the creation fingerprint and retry decision.
+- `modules/itineraries/itinerary-view.ts`: maps stored itineraries to API responses, deriving day numbers and dates.
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
-- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims.
+- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and creation-idempotency records.
 
 #### Community
 
@@ -129,7 +134,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `context.ts`: loads ignored local environment, connects for explicit owner setup, retries transient connection errors and safely reports failures.
 - `collection-validator.ts`: turns Mongoose definitions plus domain backstops into MongoDB server validators.
-- `model-registry.ts`: central setup-only list of all 36 models; applies validators/indexes explicitly and checks runtime readiness.
+- `model-registry.ts`: central setup-only list of all 37 models; applies validators/indexes explicitly and checks runtime readiness.
 - `migration.ts`: read-only preflight and transactional compatible-record adoption; blocks on duplicates, incompatible validators or records requiring deliberate repair.
 - `preflight.ts`: CLI entry point that prints the no-write migration report.
 - `migrate.ts`: CLI entry point that adopts compatible data and applies reviewed collection/index setup.
