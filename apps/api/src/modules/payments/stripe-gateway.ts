@@ -32,8 +32,7 @@ export interface CreatePaymentIntentCommand {
 
 /**
  * PAY-01: provider port for Stripe test-mode PaymentIntents used with Stripe Elements, so card data
- * never reaches the backend. No concrete adapter exists yet: the client choice (REST via fetch or the
- * official SDK) awaits Ziad's approval.
+ * never reaches the backend. Implemented by the fetch-based StripeRestGateway (Option A, approved by Ziad).
  */
 export interface StripePaymentGateway {
   createPaymentIntent(command: CreatePaymentIntentCommand): Promise<ProviderPaymentIntent>;

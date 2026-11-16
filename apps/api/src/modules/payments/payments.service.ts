@@ -96,12 +96,12 @@ function acceptanceFailure(result: Extract<PolicyAcceptanceResult, { accepted: f
  * Flow: (1) a database transaction reads trusted booking facts, checks eligibility and records the
  * logical payment, intent generation and durable CreateIntent action; (2) the provider call runs
  * outside any transaction with the generation's stored idempotency key; (3) a second transaction
- * links the provider intent. An interruption between (2) and (3) is recovered by repeating (2) with
- * the same key, which returns the same intent, so no second charge can be created. Stripe keeps
- * idempotency keys for at least 24 hours, far longer than the fixed ten-minute hold.
+ * links the provider intent. An interruption between (2) and (3) is recovered by repeating (2) with the
+ * same key inside the safe resend window; an uncertain outcome (cached 500, rejection, elapsed window) is
+ * flagged and never resent. HTTP mutations are also deduplicated by actor-scoped Idempotency-Key records.
+ * The PAY-SETTLE handoff rule lives in docs/BACKEND.md (Payments, "PAY-INTENT to PAY-SETTLE handoff").
  *
- * Not yet registered in PaymentsModule: wiring, the controller and the concrete Stripe adapter await
- * Ziad's approval, and PaymentBookingSource awaits approved Flights/Hotels operations.
+ * PaymentBookingSource fails closed until approved Flights/Hotels operations exist.
  */
 @Injectable()
 export class PaymentsService implements PaymentOperations {

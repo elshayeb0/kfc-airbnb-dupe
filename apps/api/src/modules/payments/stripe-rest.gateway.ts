@@ -85,7 +85,7 @@ function formBody(command: CreatePaymentIntentCommand): string {
 }
 
 /**
- * PAY-01 (Option A, pending Ziad's approval): Stripe test-mode PaymentIntent adapter over the REST API
+ * PAY-01 (Option A, approved by Ziad in the PR #32 review): Stripe test-mode PaymentIntent adapter over the REST API
  * using built-in fetch, so no SDK dependency is added. Card data never reaches the backend: the
  * browser confirms the intent with Stripe Elements using the transient client secret.
  *
