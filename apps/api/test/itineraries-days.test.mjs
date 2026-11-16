@@ -353,3 +353,124 @@ test('ITN-07: two simultaneous deletes of the same day remove it only once', asy
   assert.equal(await dayChildCount(first), 0);
   assert.equal(await dayChildCount(second), 3);
 });
+const dayRecords = () => connection.collection('itineraryDayCreationRecords');
+const dayRecordCount = filter => dayRecords().countDocuments(filter);
+const newKey = () => `add-day-${randomUUID()}`;
+function addDay(itineraryId, body, key, cookie) {
+  return fetch(`${base}/api/itineraries/${itineraryId}/days`, {
+    method: 'POST',
+    headers: { ...headers, ...(key === undefined ? {} : { 'Idempotency-Key': key }), ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+}
+
+test('ITN-05: anonymous requests, administrators and bad Idempotency-Keys cannot add a day', async () => {
+  const trip = await createItinerary(owner, 'Add access');
+  const body = { cityId: 'cairo' };
+  assert.equal((await addDay(trip.id, body, newKey())).status, 401);
+  assert.equal((await addDay(trip.id, body, newKey(), admin.cookie)).status, 403);
+  assert.equal((await addDay(trip.id, body, undefined, owner.cookie)).status, 400);
+  assert.equal((await addDay(trip.id, body, '   ', owner.cookie)).status, 400);
+  assert.equal((await addDay(trip.id, body, 'k'.repeat(129), owner.cookie)).status, 400);
+  assert.deepEqual(await storedDayIds(trip.id), []);
+  assert.equal((await stored(trip.id)).revision, 0);
+  assert.equal(await dayRecordCount({ itineraryId: objectId(trip.id) }), 0);
+});
+
+test('ITN-05: the owner adds a day with a stable ID, derived position and date; empty notes are not stored', async () => {
+  const trip = await createItinerary(owner, 'Add trip');
+  const [first] = await seedDays(trip.id, ['cairo']);
+  const response = await addDay(trip.id, { cityId: 'paris', notes: '  Louvre  ' }, newKey(), owner.cookie);
+  assert.equal(response.status, 201);
+  const day = await response.json();
+  assert.match(day.id, /^[a-f0-9]{24}$/);
+  assert.deepEqual([day.position, day.date, day.cityId, day.notes], [2, '2026-12-02', 'paris', 'Louvre']);
+  assert.deepEqual(day.activities, []);
+  assert.deepEqual(await storedDayIds(trip.id), [first, day.id]);
+  assert.equal((await stored(trip.id)).revision, 1);
+  assert.equal(await dayRecordCount({ itineraryId: objectId(trip.id) }), 1);
+  const plain = await (await addDay(trip.id, { cityId: 'cairo', notes: '' }, newKey(), owner.cookie)).json();
+  assert.equal('notes' in plain, false);
+  assert.equal('notes' in (await stored(trip.id)).days[2], false);
+});
+
+test('ITN-05: invalid new days return 400 and change nothing', async () => {
+  const trip = await createItinerary(owner, 'Add invalid');
+  const bodies = [{}, { cityId: '' }, { cityId: 5 }, { cityId: null }, { cityId: 'cairo', notes: null }, { cityId: 'cairo', notes: 'x'.repeat(1001) }, { cityId: 'cairo', extra: true }];
+  for (const body of bodies) assert.equal((await addDay(trip.id, body, newKey(), owner.cookie)).status, 400);
+  const unknown = await addDay(trip.id, { cityId: 'atlantis' }, newKey(), owner.cookie);
+  assert.equal(unknown.status, 400);
+  assert.deepEqual((await unknown.json()).fieldErrors.map(error => error.field), ['cityId']);
+  assert.equal((await send('PATCH', `/${trip.id}`, { countryCodes: ['EG'] }, owner.cookie)).status, 200);
+  const outside = await addDay(trip.id, { cityId: 'paris' }, newKey(), owner.cookie);
+  assert.equal(outside.status, 400);
+  assert.deepEqual((await outside.json()).fieldErrors.map(error => error.field), ['cityId']);
+  assert.deepEqual(await storedDayIds(trip.id), []);
+  assert.equal(await dayRecordCount({ itineraryId: objectId(trip.id) }), 0);
+});
+
+test('ITN-05: an itinerary holds at most 60 days', async () => {
+  const trip = await createItinerary(owner, 'Add limit');
+  await seedDays(trip.id, Array.from({ length: 59 }, () => 'cairo'));
+  const sixtieth = await addDay(trip.id, { cityId: 'paris' }, newKey(), owner.cookie);
+  assert.equal(sixtieth.status, 201);
+  assert.equal((await sixtieth.json()).position, 60);
+  const overflow = await addDay(trip.id, { cityId: 'paris' }, newKey(), owner.cookie);
+  assert.equal(overflow.status, 409);
+  assert.equal((await storedDayIds(trip.id)).length, 60);
+  assert.equal(await dayRecordCount({ itineraryId: objectId(trip.id) }), 1);
+});
+
+test('ITN-05: repeating an add with the same key and input returns the same day without adding another', async () => {
+  const trip = await createItinerary(owner, 'Add retry');
+  const key = newKey();
+  const first = await addDay(trip.id, { cityId: 'cairo', notes: 'Pyramids' }, key, owner.cookie);
+  assert.equal(first.status, 201);
+  const day = await first.json();
+  const again = await addDay(trip.id, { cityId: 'cairo', notes: ' Pyramids ' }, key, owner.cookie);
+  assert.equal(again.status, 201);
+  assert.deepEqual(await again.json(), day);
+  assert.deepEqual(await storedDayIds(trip.id), [day.id]);
+  assert.equal((await stored(trip.id)).revision, 1);
+  assert.equal(await dayRecordCount({ itineraryId: objectId(trip.id) }), 1);
+  assert.equal((await send('PATCH', `/${trip.id}/days/${day.id}`, { notes: 'Giza' }, owner.cookie)).status, 200);
+  const current = await (await addDay(trip.id, { cityId: 'cairo', notes: 'Pyramids' }, key, owner.cookie)).json();
+  assert.equal(current.id, day.id);
+  assert.equal(current.notes, 'Giza');
+  assert.deepEqual(await storedDayIds(trip.id), [day.id]);
+});
+
+test('ITN-05: a retry still succeeds after the itinerary has become full', async () => {
+  const trip = await createItinerary(owner, 'Add retry full');
+  await seedDays(trip.id, Array.from({ length: 59 }, () => 'cairo'));
+  const key = newKey();
+  const added = await (await addDay(trip.id, { cityId: 'paris' }, key, owner.cookie)).json();
+  assert.equal(added.position, 60);
+  const again = await addDay(trip.id, { cityId: 'paris' }, key, owner.cookie);
+  assert.equal(again.status, 201);
+  assert.equal((await again.json()).id, added.id);
+  assert.equal((await storedDayIds(trip.id)).length, 60);
+});
+
+test('ITN-05: reusing a key with different input or another itinerary answers 409 and adds nothing', async () => {
+  const trip = await createItinerary(owner, 'Add conflict');
+  const second = await createItinerary(owner, 'Add conflict other');
+  const key = newKey();
+  const day = await (await addDay(trip.id, { cityId: 'cairo' }, key, owner.cookie)).json();
+  assert.equal((await addDay(trip.id, { cityId: 'paris' }, key, owner.cookie)).status, 409);
+  assert.equal((await addDay(trip.id, { cityId: 'cairo', notes: 'new' }, key, owner.cookie)).status, 409);
+  assert.equal((await addDay(second.id, { cityId: 'cairo' }, key, owner.cookie)).status, 409);
+  assert.deepEqual(await storedDayIds(trip.id), [day.id]);
+  assert.deepEqual(await storedDayIds(second.id), []);
+});
+
+test('ITN-05: the same key used by two different users is independent', async () => {
+  const mine = await createItinerary(owner, 'Add shared key mine');
+  const theirs = await createItinerary(other, 'Add shared key theirs');
+  const key = newKey();
+  const first = await addDay(mine.id, { cityId: 'cairo' }, key, owner.cookie);
+  const second = await addDay(theirs.id, { cityId: 'cairo' }, key, other.cookie);
+  assert.equal(first.status, 201);
+  assert.equal(second.status, 201);
+  assert.notEqual((await first.json()).id, (await second.json()).id);
+});
