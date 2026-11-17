@@ -98,7 +98,10 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Hotels
 
-- `modules/hotels/hotels.module.ts`: registers hotel-domain models; booking/search workflows remain sprint work.
+- `modules/hotels/hotels.module.ts`: registers hotel-domain models, services and the controller; receives the shared Accounts registration for its guards.
+- `modules/hotels/hotels.controller.ts`: HTL-CATALOG HTTP routes (profile, policies, rooms, calendar ranges, moderator calendar, free rooms and search).
+- `modules/hotels/hotels.service.ts`, `rooms.service.ts`: owning operations for hotel profiles/policies/search and rooms/calendars.
+- `modules/hotels/hotel-availability.ts`, `hotel-inventory.reader.ts`, `hotel-records.ts`: pure half-open availability rules, inventory reads and private record mapping.
 - `modules/hotels/contracts.ts`: typed hotel booking read facts and provider-readiness rules.
 - `modules/hotels/persistence/hotels.schemas.ts`: hotels, rooms, availability ranges, per-room-night inventory, reviews and hotel booking snapshots.
 

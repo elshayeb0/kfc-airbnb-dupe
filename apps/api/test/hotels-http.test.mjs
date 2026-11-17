@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import { before, after, test } from 'node:test';
+import { getConnectionToken } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
+import { createApplication } from '../dist/bootstrap.js';
+import { readConfig } from '../dist/platform/config.js';
+import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { hashPassword } from '../dist/modules/accounts/passwords.js';
+import { startTestDatabase, testEnvironment } from './helpers.mjs';
+
+// HTL-CATALOG HTTP scenarios: real cookies, real guards and an isolated, disposable MongoDB replica set.
+// Hold/confirmation rows are inserted directly because HTL-HOLD does not exist yet; they stand in for its output.
+let database, app, base, connection, adminCookie, travellerCookie;
+const ORIGIN = 'http://localhost:3000';
+const PASSWORD = 'travel12345';
+const profile = { name: 'Nile View', address: '1 Corniche', description: 'River hotel', cityId: 'CAI', countryCode: 'EG', starClass: 4, amenities: ['WiFi'] };
+const policies = { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 7, refundPercentage: 100 }] };
+
+function cookies(response) { return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); }
+
+async function call(method, path, options = {}) {
+  const headers = { ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(options.origin === false ? {} : { Origin: ORIGIN }), ...(options.cookie ? { Cookie: options.cookie } : {}) };
+  const response = await fetch(`${base}/api${path}`, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+async function login(email) {
+  const response = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify({ email, password: PASSWORD }) });
+  assert.equal(response.status, 200, `login ${email}`);
+  return cookies(response);
+}
+
+async function moderatorFor(hotelId) {
+  const email = `moderator-${new Types.ObjectId()}@example.com`;
+  const now = new Date();
+  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  return login(email);
+}
+
+/** Creates a hotel through the API and returns its id plus a cookie for its assigned moderator. */
+async function hotelWithModerator(overrides, configure) {
+  const created = await call('POST', '/hotels', { cookie: adminCookie, body: { ...profile, ...overrides } });
+  assert.equal(created.status, 201);
+  const moderator = await moderatorFor(created.body.id);
+  if (configure) assert.equal((await call('PUT', `/hotels/${created.body.id}/policies`, { cookie: moderator, body: policies })).status, 200);
+  return { id: created.body.id, moderator };
+}
+
+async function roomIn(hotel, body, ranges) {
+  const created = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, body });
+  assert.equal(created.status, 201);
+  if (ranges.length > 0) assert.equal((await call('POST', `/hotels/${hotel.id}/rooms/${created.body.id}/availability`, { cookie: hotel.moderator, body: { ranges } })).status, 201);
+  return created.body.id;
+}
+
+/** Stand-in for HTL-HOLD output: a booking plus its room-night claims. */
+async function claim(roomId, status, state, nights, reference) {
+  const bookingId = new Types.ObjectId();
+  await connection.collection('hotelBookings').insertOne({ _id: bookingId, ownerId: new Types.ObjectId(), clientRequestKey: bookingId.toString(), status, ...(reference ? { reference } : {}), rooms: [{ roomId: new Types.ObjectId(roomId) }] });
+  const holdExpiresAt = state === 'Held' ? new Date(Date.now() + 10 * 60 * 1000) : null;
+  await connection.collection('roomNightInventory').insertMany(nights.map(stayDate => ({ roomId: new Types.ObjectId(roomId), bookingId, stayDate, state, holdExpiresAt })));
+}
+
+before(async () => {
+  database = await startTestDatabase();
+  app = await createApplication(readConfig(testEnvironment(database)));
+  await app.listen(0, '127.0.0.1'); base = await app.getUrl();
+  connection = app.get(getConnectionToken());
+  for (const model of Object.values(connection.models)) await model.createIndexes();
+  await connection.collection('countries').insertOne({ _id: 'EG', name: 'Egypt', currencyCode: 'EGP' });
+  await connection.collection('cities').insertMany([{ _id: 'CAI', name: 'Cairo', countryCode: 'EG' }, { _id: 'ALX', name: 'Alexandria', countryCode: 'EG' }]);
+  await connection.collection('airports').insertOne({ _id: 'CAI', name: 'Cairo International', cityId: 'CAI', countryCode: 'EG', timeZone: 'Africa/Cairo' });
+  await app.get(AccountsService).seedAdministrator('hotel-admin@example.com', PASSWORD);
+  adminCookie = await login('hotel-admin@example.com');
+  const registered = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify({ name: 'Traveller', email: 'hotel-traveller@example.com', password: PASSWORD, consent: true }) });
+  assert.equal(registered.status, 201);
+  travellerCookie = await login('hotel-traveller@example.com');
+});
+after(async () => { if (app) await app.close(); if (database) await database.server.stop(); });
+
+test('HTL-01/02/09/10 hotel profile and policies over HTTP with guards and public reads', async () => {
+  assert.equal((await call('POST', '/hotels', { body: profile })).status, 401);
+  const noOrigin = await call('POST', '/hotels', { cookie: adminCookie, body: profile, origin: false });
+  assert.deepEqual([noOrigin.status, noOrigin.body.code], [403, 'ORIGIN_REJECTED']);
+  const traveller = await call('POST', '/hotels', { cookie: travellerCookie, body: profile });
+  assert.deepEqual([traveller.status, traveller.body.code], [403, 'ROLE_FORBIDDEN']);
+  const unknownField = await call('POST', '/hotels', { cookie: adminCookie, body: { ...profile, status: 'Deactivated' } });
+  assert.equal(unknownField.status, 400); assert.ok(unknownField.body.fieldErrors.some(error => error.field === 'status'));
+  const created = await call('POST', '/hotels', { cookie: adminCookie, body: profile });
+  assert.equal(created.status, 201); assert.equal(created.body.policies, null); assert.equal(created.body.bookable, false);
+  const hotelId = created.body.id;
+
+  const publicRead = await call('GET', `/hotels/${hotelId}`);
+  assert.equal(publicRead.status, 200); assert.equal(publicRead.body.name, 'Nile View'); assert.equal(publicRead.body.averageRating, null);
+  assert.deepEqual([(await call('GET', '/hotels/not-an-id')).status, (await call('GET', '/hotels/not-an-id')).body.code], [404, 'HOTEL_NOT_FOUND']);
+
+  const moderator = await moderatorFor(hotelId);
+  const other = await moderatorFor(new Types.ObjectId().toString());
+  assert.equal((await call('PATCH', `/hotels/${hotelId}`, { cookie: moderator, body: { name: 'Renamed' } })).body.name, 'Renamed');
+  assert.equal((await call('PATCH', `/hotels/${hotelId}`, { cookie: other, body: { name: 'Stolen' } })).body.code, 'PROVIDER_FORBIDDEN');
+  assert.equal((await call('PATCH', `/hotels/${hotelId}`, { cookie: adminCookie, body: { name: 'Admin' } })).body.code, 'ROLE_FORBIDDEN');
+  assert.equal((await call('PATCH', `/hotels/${hotelId}`, { cookie: moderator, body: {} })).body.code, 'HOTEL_PATCH_EMPTY');
+
+  const configured = await call('PUT', `/hotels/${hotelId}/policies`, { cookie: moderator, body: policies });
+  assert.equal(configured.status, 200); assert.equal(configured.body.policies.version, 1); assert.equal(configured.body.bookable, true);
+  assert.equal((await call('PUT', `/hotels/${hotelId}/policies`, { cookie: moderator, body: policies })).body.policies.version, 1);
+  const badTime = await call('PUT', `/hotels/${hotelId}/policies`, { cookie: moderator, body: { ...policies, checkInTime: '25:00' } });
+  assert.equal(badTime.status, 400); assert.ok(badTime.body.fieldErrors.some(error => error.field === 'checkInTime'));
+
+  await connection.collection('reviews').insertMany([
+    { hotelId: new Types.ObjectId(hotelId), hotelBookingId: new Types.ObjectId(), authorId: new Types.ObjectId(), rating: 4, moderationState: 'Visible', deletedAt: null },
+    { hotelId: new Types.ObjectId(hotelId), hotelBookingId: new Types.ObjectId(), authorId: new Types.ObjectId(), rating: 5, moderationState: 'Visible', deletedAt: null },
+    { hotelId: new Types.ObjectId(hotelId), hotelBookingId: new Types.ObjectId(), authorId: new Types.ObjectId(), rating: 1, moderationState: 'Hidden', deletedAt: null },
+  ]);
+  const rated = (await call('GET', `/hotels/${hotelId}`)).body;
+  assert.deepEqual([rated.averageRating, rated.ratingCount], [4.5, 2]);
+
+  await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotelId) }, { $set: { status: 'Deactivated' } });
+  assert.equal((await call('GET', `/hotels/${hotelId}`)).status, 404);
+});
+
+test('HTL-03/04/05/06/08 rooms, calendar ranges and the moderator calendar respect reservations', async () => {
+  const hotel = await hotelWithModerator({ name: 'Calendar Inn' }, true);
+  const roomId = await roomIn(hotel, { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 10000 }, [{ startDate: '2030-01-01', endDate: '2030-01-11' }]);
+  const duplicate = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, body: { roomNumber: '101', type: 'Single', bedCount: 1, maxOccupancy: 1, nightlyPriceUsdMinor: 5000 } });
+  assert.deepEqual([duplicate.status, duplicate.body.code], [409, 'HOTEL_ROOM_NUMBER_TAKEN']);
+  assert.equal((await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, body: { roomNumber: '102', type: 'Single', bedCount: 1, maxOccupancy: 1, nightlyPriceUsdMinor: 0 } })).status, 400);
+  assert.equal((await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: travellerCookie, body: { roomNumber: '103', type: 'Single', bedCount: 1, maxOccupancy: 1, nightlyPriceUsdMinor: 100 } })).body.code, 'ROLE_FORBIDDEN');
+
+  const rangePath = `/hotels/${hotel.id}/rooms/${roomId}/availability`;
+  const overlap = await call('POST', rangePath, { cookie: hotel.moderator, body: { ranges: [{ startDate: '2030-01-10', endDate: '2030-01-12' }] } });
+  assert.deepEqual([overlap.status, overlap.body.code], [409, 'HOTEL_AVAILABILITY_OVERLAP']);
+  assert.equal((await call('POST', rangePath, { cookie: hotel.moderator, body: { ranges: [{ startDate: '2030-01-12', endDate: '2030-01-12' }] } })).body.code, 'HOTEL_DATE_RANGE_INVALID');
+  assert.equal((await call('POST', rangePath, { cookie: hotel.moderator, body: { ranges: [{ startDate: '2030-02-30', endDate: '2030-03-02' }] } })).status, 400);
+  const touching = await call('POST', rangePath, { cookie: hotel.moderator, body: { ranges: [{ startDate: '2030-01-11', endDate: '2030-01-13' }] } });
+  assert.equal(touching.status, 201); assert.equal(touching.body.bookableRanges.length, 2);
+
+  await claim(roomId, 'Confirmed', 'Booked', ['2030-01-03', '2030-01-04'], 'HTL-TEST-0001');
+  await claim(roomId, 'PendingPayment', 'Held', ['2030-01-06'], null);
+  const removeConfirmed = await call('PATCH', rangePath, { cookie: hotel.moderator, body: { bookableRanges: [{ startDate: '2030-01-05', endDate: '2030-01-13' }], blockedRanges: [] } });
+  assert.deepEqual([removeConfirmed.status, removeConfirmed.body.code], [409, 'HOTEL_AVAILABILITY_CONFIRMED_REMOVAL']);
+  const blockHeld = await call('PATCH', rangePath, { cookie: hotel.moderator, body: { bookableRanges: [{ startDate: '2030-01-01', endDate: '2030-01-13' }], blockedRanges: [{ startDate: '2030-01-06', endDate: '2030-01-07' }] } });
+  assert.deepEqual([blockHeld.status, blockHeld.body.code], [409, 'HOTEL_BLOCK_OVERLAPS_RESERVATION']);
+  // Removing bookability under the live hold is allowed; the hold itself stays.
+  const replaced = await call('PATCH', rangePath, { cookie: hotel.moderator, body: { bookableRanges: [{ startDate: '2030-01-01', endDate: '2030-01-06' }, { startDate: '2030-01-07', endDate: '2030-01-11' }], blockedRanges: [{ startDate: '2030-01-09', endDate: '2030-01-10' }] } });
+  assert.equal(replaced.status, 200);
+  assert.deepEqual(replaced.body.blockedRanges, [{ startDate: '2030-01-09', endDate: '2030-01-10' }]);
+
+  const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-01-03&endDate=2030-01-11`, { cookie: hotel.moderator });
+  assert.equal(calendar.status, 200); assert.equal(calendar.body.total, 8); assert.equal(calendar.body.pageSize, 10);
+  assert.deepEqual(calendar.body.items.map(cell => cell.status), ['Booked', 'Booked', 'Available', 'Held', 'Available', 'Available', 'Blocked', 'Available']);
+  assert.equal(calendar.body.items[0].reservationReference, 'HTL-TEST-0001');
+  assert.equal(calendar.body.items[3].reservationReference, null); assert.ok(calendar.body.items[3].holdExpiresAt);
+  const outside = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-01-13&endDate=2030-01-14`, { cookie: hotel.moderator });
+  assert.equal(outside.body.items[0].status, 'Unavailable');
+  assert.equal((await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-01-03&endDate=2030-01-11`)).status, 401);
+  assert.equal((await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-01-03&endDate=2030-01-11`, { cookie: await moderatorFor(new Types.ObjectId().toString()) })).body.code, 'PROVIDER_FORBIDDEN');
+
+  const roomPath = `/hotels/${hotel.id}/rooms/${roomId}`;
+  assert.equal((await call('PATCH', roomPath, { cookie: hotel.moderator, body: { status: 'Deactivated' } })).body.code, 'HOTEL_ROOM_RESERVED');
+  assert.equal((await call('DELETE', roomPath, { cookie: hotel.moderator, body: { confirmed: true } })).body.code, 'HOTEL_ROOM_HAS_RESERVATIONS');
+  const repriced = await call('PATCH', roomPath, { cookie: hotel.moderator, body: { nightlyPriceUsdMinor: 12000, maxOccupancy: 3 } });
+  assert.deepEqual([repriced.status, repriced.body.nightlyPriceUsdMinor, repriced.body.maxOccupancy], [200, 12000, 3]);
+  assert.equal((await connection.collection('rooms').findOne({ _id: new Types.ObjectId(roomId) })).priceVersion, 1);
+  assert.equal((await call('PATCH', roomPath, { cookie: hotel.moderator, body: {} })).body.code, 'HOTEL_ROOM_PATCH_EMPTY');
+
+  const spareId = await roomIn(hotel, { roomNumber: '102', type: 'Single', bedCount: 1, maxOccupancy: 1, nightlyPriceUsdMinor: 5000 }, [{ startDate: '2030-01-01', endDate: '2030-01-05' }]);
+  assert.equal((await call('DELETE', `/hotels/${hotel.id}/rooms/${spareId}`, { cookie: hotel.moderator, body: { confirmed: false } })).status, 400);
+  assert.equal((await call('DELETE', `/hotels/${hotel.id}/rooms/${spareId}`, { cookie: hotel.moderator, body: { confirmed: true } })).status, 204);
+  assert.equal(await connection.collection('roomAvailabilityRanges').countDocuments({ roomId: new Types.ObjectId(spareId) }), 0);
+  assert.equal((await call('PATCH', `/hotels/${hotel.id}/rooms/${spareId}`, { cookie: hotel.moderator, body: { type: 'Gone' } })).status, 404);
+});
+
+test('HTL-11/12/15 search counts whole-stay free rooms, capacity, price, rating and sorting', async () => {
+  const nile = await hotelWithModerator({ name: 'Search Nile', cityId: 'CAI' }, true);
+  const twin = await roomIn(nile, { roomNumber: 'A1', type: 'Twin', bedCount: 2, maxOccupancy: 2, nightlyPriceUsdMinor: 10000 }, [{ startDate: '2030-02-01', endDate: '2030-03-01' }]);
+  await roomIn(nile, { roomNumber: 'A2', type: 'Family', bedCount: 3, maxOccupancy: 4, nightlyPriceUsdMinor: 25000 }, [{ startDate: '2030-02-01', endDate: '2030-03-01' }]);
+  const budget = await hotelWithModerator({ name: 'Search Budget', cityId: 'CAI' }, true);
+  const budgetRoom = await roomIn(budget, { roomNumber: 'B1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 8000 }, [{ startDate: '2030-02-01', endDate: '2030-02-10' }]);
+  assert.equal((await call('PATCH', `/hotels/${budget.id}/rooms/${budgetRoom}/availability`, { cookie: budget.moderator, body: { bookableRanges: [{ startDate: '2030-02-01', endDate: '2030-02-10' }], blockedRanges: [{ startDate: '2030-02-05', endDate: '2030-02-06' }] } })).status, 200);
+  const unconfigured = await hotelWithModerator({ name: 'Search Unconfigured', cityId: 'CAI' }, false);
+  await roomIn(unconfigured, { roomNumber: 'C1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 1000 }, [{ startDate: '2030-02-01', endDate: '2030-03-01' }]);
+  await connection.collection('reviews').insertOne({ hotelId: new Types.ObjectId(nile.id), hotelBookingId: new Types.ObjectId(), authorId: new Types.ObjectId(), rating: 5, moderationState: 'Visible', deletedAt: null });
+
+  const search = async query => call('GET', `/hotels/search?${new URLSearchParams(query)}`);
+  const stay = { cityId: 'CAI', checkInDate: '2030-02-02', checkOutDate: '2030-02-04' };
+  const names = page => page.body.items.map(hotel => hotel.name);
+
+  const byPrice = await search({ ...stay, guests: '2', sort: 'PriceAsc' });
+  assert.equal(byPrice.status, 200); assert.deepEqual(names(byPrice), ['Search Budget', 'Search Nile']);
+  assert.deepEqual(byPrice.body.items.map(hotel => hotel.cheapestQualifyingNightlyPriceUsdMinor), [8000, 10000]);
+  assert.deepEqual(names(await search({ ...stay, guests: '2', sort: 'PriceDesc' })), ['Search Nile', 'Search Budget']);
+  assert.deepEqual(names(await search({ ...stay, guests: '5' })), []);
+  assert.deepEqual(names(await search({ ...stay, guests: '5', rooms: '2' })), ['Search Nile']);
+  assert.deepEqual(names(await search({ cityId: 'CAI', checkInDate: '2030-02-04', checkOutDate: '2030-02-07', guests: '1' })), ['Search Nile']);
+  assert.deepEqual(names(await search({ ...stay, guests: '1', minNightlyPriceUsdMinor: '9000' })), ['Search Nile']);
+  assert.deepEqual(names(await search({ ...stay, guests: '1', maxNightlyPriceUsdMinor: '8000' })), ['Search Budget']);
+  assert.deepEqual(names(await search({ ...stay, guests: '1', minRating: '4' })), ['Search Nile']);
+  assert.deepEqual(names(await search({ countryCode: 'EG', checkInDate: '2030-02-02', checkOutDate: '2030-02-04', guests: '1', sort: 'RatingDesc' })), ['Search Nile', 'Search Budget']);
+
+  assert.equal((await search({ checkInDate: '2030-02-02', checkOutDate: '2030-02-04', guests: '1' })).body.code, 'HOTEL_SEARCH_LOCATION_REQUIRED');
+  assert.equal((await search({ ...stay, checkOutDate: '2030-02-02', guests: '1' })).body.code, 'HOTEL_STAY_DATES_INVALID');
+  assert.equal((await search({ ...stay, checkInDate: '2020-01-01', guests: '1' })).body.code, 'HOTEL_STAY_IN_PAST');
+  assert.equal((await search({ ...stay, guests: '1', minNightlyPriceUsdMinor: '9000', maxNightlyPriceUsdMinor: '100' })).body.code, 'HOTEL_SEARCH_PRICE_RANGE_INVALID');
+  assert.equal((await search({ ...stay, checkInDate: '2030-02-30', guests: '1' })).status, 400);
+  assert.equal((await search({ ...stay, guests: '1', unexpected: 'x' })).status, 400);
+
+  const listed = await call('GET', `/hotels/${nile.id}/rooms/available?checkInDate=2030-02-02&checkOutDate=2030-02-04`);
+  assert.equal(listed.status, 200); assert.equal(listed.body.total, 2);
+  assert.deepEqual(listed.body.items.map(room => [room.roomNumber, room.stayTotalUsdMinor]), [['A1', 20000], ['A2', 50000]]);
+
+  // A live hold on one night of A1 makes it unavailable for the whole stay; A2 now sets the cheapest price.
+  await claim(twin, 'PendingPayment', 'Held', ['2030-02-03'], null);
+  const afterHold = await call('GET', `/hotels/${nile.id}/rooms/available?checkInDate=2030-02-02&checkOutDate=2030-02-04`);
+  assert.deepEqual(afterHold.body.items.map(room => room.roomNumber), ['A2']);
+  const detail = await call('GET', `/hotels/${nile.id}?checkInDate=2030-02-02&checkOutDate=2030-02-04&guests=2`);
+  assert.equal(detail.body.cheapestQualifyingNightlyPriceUsdMinor, 25000);
+  assert.equal((await call('GET', `/hotels/${nile.id}?checkInDate=2030-02-02`)).status, 400);
+  assert.equal((await call('GET', `/hotels/${unconfigured.id}/rooms/available?checkInDate=2030-02-02&checkOutDate=2030-02-04`)).body.total, 0);
+  assert.equal((await call('GET', `/hotels/${nile.id}/rooms/available?checkInDate=2020-02-02&checkOutDate=2020-02-04`)).body.code, 'HOTEL_STAY_IN_PAST');
+});
+
+test('HTL-05/06 concurrent calendar replacements serialize on the room guard and never mix ranges', async () => {
+  const hotel = await hotelWithModerator({ name: 'Race Inn' }, true);
+  const roomId = await roomIn(hotel, { roomNumber: 'R1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 9000 }, [{ startDate: '2030-04-01', endDate: '2030-04-30' }]);
+  await claim(roomId, 'Confirmed', 'Booked', ['2030-04-10'], 'HTL-RACE-0001');
+  const path = `/hotels/${hotel.id}/rooms/${roomId}/availability`;
+  const first = { bookableRanges: [{ startDate: '2030-04-01', endDate: '2030-04-15' }], blockedRanges: [{ startDate: '2030-04-02', endDate: '2030-04-03' }] };
+  const second = { bookableRanges: [{ startDate: '2030-04-05', endDate: '2030-04-20' }, { startDate: '2030-05-01', endDate: '2030-05-05' }], blockedRanges: [] };
+  const results = await Promise.all([call('PATCH', path, { cookie: hotel.moderator, body: first }), call('PATCH', path, { cookie: hotel.moderator, body: second })]);
+  assert.deepEqual(results.map(result => result.status), [200, 200]);
+  const stored = await connection.collection('roomAvailabilityRanges').find({ roomId: new Types.ObjectId(roomId) }).sort({ kind: 1, startDate: 1 }).toArray();
+  const shape = stored.map(range => ({ kind: range.kind, startDate: range.startDate, endDate: range.endDate }));
+  const asStored = change => [...change.blockedRanges.map(range => ({ kind: 'Blocked', ...range })), ...change.bookableRanges.map(range => ({ kind: 'Bookable', ...range }))];
+  assert.ok([JSON.stringify(asStored(first)), JSON.stringify(asStored(second))].includes(JSON.stringify(shape)), `ranges are exactly one request's calendar: ${JSON.stringify(shape)}`);
+  // Whichever request won, the confirmed night is still bookable.
+  assert.ok(stored.some(range => range.kind === 'Bookable' && range.startDate <= '2030-04-10' && '2030-04-10' < range.endDate));
+});
+
+test('HTL catalog routes are documented in Swagger with requirement IDs', async () => {
+  const document = await (await fetch(`${base}/api/openapi.json`)).json();
+  const expected = {
+    '/api/hotels': ['post', 'HTL-01'], '/api/hotels/search': ['get', 'HTL-11'], '/api/hotels/{id}': ['get', 'HTL-02'],
+    '/api/hotels/{id}/policies': ['put', 'HTL-09'], '/api/hotels/{id}/rooms': ['post', 'HTL-03'], '/api/hotels/{id}/rooms/{roomId}': ['patch', 'HTL-05'],
+    '/api/hotels/{id}/rooms/available': ['get', 'HTL-15'], '/api/hotels/{id}/rooms/{roomId}/availability': ['post', 'HTL-04'], '/api/hotels/{id}/availability': ['get', 'HTL-08'],
+  };
+  for (const [path, [method, requirement]] of Object.entries(expected)) {
+    assert.ok(document.paths[path]?.[method]?.summary.includes(requirement), `${method.toUpperCase()} ${path} documents ${requirement}`);
+  }
+  assert.ok(document.paths['/api/hotels/{id}'].patch.summary.includes('HTL-01'));
+  assert.ok(document.paths['/api/hotels/{id}/rooms/{roomId}'].delete.summary.includes('HTL-06'));
+});

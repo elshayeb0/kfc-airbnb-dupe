@@ -413,7 +413,7 @@ Requirement references: HTL-01/02/03/04/05/06/08/09/10/11/12/15/16/17/18/20/21/2
 
 #### Current implementation
 
-Hotel/Room/RoomAvailabilityRange/RoomNightInventory/HotelBooking/Review private schemas and local constraints exist, including explicit unconfigured policies/times, eligibility epochs, accepted entitlement, fixed hold clocks and lifetime review tombstone. [Narrow contracts/pure rules](../apps/api/src/modules/hotels/contracts.ts) do not establish implemented business routes. Search/calendar/holds/settlement/cancellation/review operations remain sprint work. Source: [hotels](../apps/api/src/modules/hotels).
+Hotel/Room/RoomAvailabilityRange/RoomNightInventory/HotelBooking/Review private schemas and local constraints exist, including explicit unconfigured policies/times, eligibility epochs, accepted entitlement, fixed hold clocks and lifetime review tombstone. [Narrow contracts/pure rules](../apps/api/src/modules/hotels/contracts.ts) do not establish implemented business routes. HTL-CATALOG routes exist for hotel profile/policies, rooms, bookable/blocked ranges, the moderator calendar, free-room listing and available-stay search, with HTTP scenarios in [hotels-http.test.mjs](../apps/api/test/hotels-http.test.mjs); hold/confirmation claims in those scenarios are test stand-ins until HTL-HOLD exists. Calendar writes bump the room `revision` inside a transaction as the shared room guard, which HTL-HOLD must also bump. Idempotency-Key on the catalog POST routes and hotel photos (GEN-08) are not implemented. Holds/settlement/cancellation/review operations remain sprint work. Source: [hotels](../apps/api/src/modules/hotels).
 
 #### Approved business and integration rules
 

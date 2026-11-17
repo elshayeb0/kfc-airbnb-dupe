@@ -4,30 +4,34 @@ import { Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
-import { hotelReadiness } from './contracts';
-import type { HotelInputDto, HotelPatchDto, HotelPoliciesInputDto, HotelPoliciesView, HotelTierView, HotelView } from './hotels.dto';
+import { cheapestNightlyPrice, DateRange, FreeRoom, hotelQualifies, localToday } from './hotel-availability';
+import { HotelInventoryReader, toFreeRoom } from './hotel-inventory.reader';
+import { assertStayDates, HotelRecord, isHotelBookable, NO_RATING, parseObjectId, RatingSummary, RoomRecord, StoredPolicy, StoredTier, toHotelView } from './hotel-records';
+import type { HotelInputDto, HotelPage, HotelPatchDto, HotelPoliciesInputDto, HotelSort, HotelView } from './hotels.dto';
 
-interface StoredTier { readonly daysBeforeCheckIn: number; readonly refundPercentage: number }
-interface StoredPolicy { readonly version: number; readonly tiers: readonly StoredTier[] }
-interface HotelRecord {
-  readonly _id: Types.ObjectId;
-  readonly name: string;
-  readonly address: string;
-  readonly description: string;
-  readonly cityId: string;
-  readonly countryCode: string;
-  readonly timeZone: string;
-  readonly starClass: number;
-  readonly amenities: readonly string[];
-  readonly photoAssetIds: readonly Types.ObjectId[];
-  readonly status: 'Active' | 'Deactivated';
-  readonly checkInTime: string | null;
-  readonly checkOutTime: string | null;
-  readonly cancellationPolicy: StoredPolicy | null;
-  readonly revision: number;
-  readonly eligibilityEpoch: number;
-  readonly eligibilityChangedAt: Date;
+/** HTL-02/11: a stay plus the party it must hold. */
+export interface StayRequest {
+  readonly stay: DateRange;
+  readonly guests: number;
+  readonly rooms: number;
 }
+
+/** HTL-11/12: normalized search criteria; the HTTP layer turns omitted values into explicit nulls/ones. */
+export interface HotelSearchCriteria extends StayRequest {
+  readonly cityId: string | null;
+  readonly countryCode: string | null;
+  readonly minNightlyPriceUsdMinor: number | null;
+  readonly maxNightlyPriceUsdMinor: number | null;
+  readonly minRating: number | null;
+  readonly sort: HotelSort | null;
+  readonly page: number;
+}
+
+interface SearchResult { readonly hotel: HotelRecord; readonly price: number; readonly rating: RatingSummary }
+
+const PAGE_SIZE = 10 as const;
+/** The westernmost civil time zone: a date before its "today" is in the past everywhere on Earth. */
+const EARLIEST_TIME_ZONE: string = 'Etc/GMT+12';
 
 /** HTL-01: only an active administrator may create hotel profiles. */
 function assertAdministrator(actor: Actor): void {
@@ -40,14 +44,6 @@ function assertAdministrator(actor: Actor): void {
 function isAssignedModerator(actor: Actor | null, hotelId: string): boolean {
   return actor !== null && actor.status === 'Active' && !actor.mustChangePassword && actor.role === 'HotelModerator'
     && actor.moderatorAssignment?.kind === 'Hotel' && actor.moderatorAssignment.providerId === hotelId;
-}
-
-/** Reject anything that is not a canonical 24-character hotel identifier with the same 404 as a missing hotel. */
-function parseHotelId(hotelId: string): Types.ObjectId {
-  if (!Types.ObjectId.isValid(hotelId) || new Types.ObjectId(hotelId).toString() !== hotelId.toLowerCase()) {
-    throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
-  }
-  return new Types.ObjectId(hotelId);
 }
 
 /** HTL-10: every cancellation threshold must be unique, whoever calls the operation. */
@@ -65,20 +61,33 @@ function samePolicies(record: HotelRecord, input: HotelPoliciesInputDto): boolea
     stored.tiers.some((saved: StoredTier): boolean => saved.daysBeforeCheckIn === tier.daysBefore && saved.refundPercentage === tier.refundPercentage));
 }
 
-/** HTL-01/02/09/10: map a stored hotel to the agreed API shape; ratings, prices and photos arrive with later slices. */
-function toHotelView(record: HotelRecord): HotelView {
-  const policy: StoredPolicy | null = record.cancellationPolicy;
-  const policies: HotelPoliciesView | null = policy !== null && record.checkInTime !== null && record.checkOutTime !== null
-    ? {
-      version: policy.version, timeZone: record.timeZone, checkInTime: record.checkInTime, checkOutTime: record.checkOutTime,
-      tiers: policy.tiers.map((tier: StoredTier): HotelTierView => ({ daysBefore: tier.daysBeforeCheckIn, refundPercentage: tier.refundPercentage })),
-    }
-    : null;
-  return {
-    id: record._id.toString(), name: record.name, address: record.address, cityId: record.cityId, countryCode: record.countryCode,
-    description: record.description, starClass: record.starClass, amenities: [...record.amenities], photos: [],
-    status: record.status, policies, averageRating: null, ratingCount: 0, cheapestQualifyingNightlyPriceUsdMinor: null,
-    bookable: record.status === 'Active' && hotelReadiness(record).ready,
+/** HTL-11/12: validate search inputs every caller must respect. */
+function assertSearchCriteria(criteria: HotelSearchCriteria, now: Date): void {
+  if (criteria.cityId === null && criteria.countryCode === null) {
+    throw new ApiException(400, 'HOTEL_SEARCH_LOCATION_REQUIRED', 'Search by city or by country');
+  }
+  assertStayDates(criteria.stay, localToday(EARLIEST_TIME_ZONE, now));
+  if (criteria.minNightlyPriceUsdMinor !== null && criteria.maxNightlyPriceUsdMinor !== null && criteria.minNightlyPriceUsdMinor > criteria.maxNightlyPriceUsdMinor) {
+    throw new ApiException(400, 'HOTEL_SEARCH_PRICE_RANGE_INVALID', 'The minimum nightly price cannot exceed the maximum');
+  }
+}
+
+/** HTL-12: inclusive price bounds and a minimum rating that excludes unrated hotels. */
+function passesFilters(result: SearchResult, criteria: HotelSearchCriteria): boolean {
+  if (criteria.minNightlyPriceUsdMinor !== null && result.price < criteria.minNightlyPriceUsdMinor) return false;
+  if (criteria.maxNightlyPriceUsdMinor !== null && result.price > criteria.maxNightlyPriceUsdMinor) return false;
+  if (criteria.minRating === null) return true;
+  return result.rating.averageRating !== null && result.rating.averageRating >= criteria.minRating;
+}
+
+/** HTL-12: requested ordering with the hotel id as the stable tie-breaker; unrated hotels sort last by rating. */
+function compareResults(sort: HotelSort | null): (left: SearchResult, right: SearchResult) => number {
+  return (left: SearchResult, right: SearchResult): number => {
+    const byId: number = left.hotel._id.toString().localeCompare(right.hotel._id.toString());
+    if (sort === 'PriceAsc') return left.price - right.price || byId;
+    if (sort === 'PriceDesc') return right.price - left.price || byId;
+    if (sort === 'RatingDesc') return (right.rating.averageRating ?? 0) - (left.rating.averageRating ?? 0) || byId;
+    return byId;
   };
 }
 
@@ -86,7 +95,9 @@ function toHotelView(record: HotelRecord): HotelView {
 export class HotelsService {
   constructor(
     @InjectModel('Hotel') private readonly hotels: Model<HotelRecord>,
+    @InjectModel('Room') private readonly rooms: Model<RoomRecord>,
     private readonly references: ReferenceService,
+    private readonly inventory: HotelInventoryReader,
   ) {}
 
   /** HTL-01: an administrator creates an unconfigured profile; the zone comes from the reference city. */
@@ -99,14 +110,25 @@ export class HotelsService {
       photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null,
       revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now,
     });
-    return toHotelView(created.toObject<HotelRecord>());
+    return toHotelView(created.toObject<HotelRecord>(), NO_RATING, null);
   }
 
   /** HTL-02: public details of an active hotel; the assigned moderator may also see an inactive one. */
   async getHotel(actor: Actor | null, hotelId: string): Promise<HotelView> {
-    const record: HotelRecord = await this.loadHotel(hotelId);
-    if (record.status !== 'Active' && !isAssignedModerator(actor, hotelId)) throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
-    return toHotelView(record);
+    const record: HotelRecord = await this.loadVisibleHotel(actor, hotelId);
+    return toHotelView(record, await this.ratingOf(record), null);
+  }
+
+  /**
+   * HTL-02/12: details for a searched stay. The cheapest qualifying nightly price is the cheapest free room,
+   * reported only when the hotel can hold the party in the requested number of rooms; otherwise it is null.
+   */
+  async getHotelForStay(actor: Actor | null, hotelId: string, request: StayRequest, now: Date): Promise<HotelView> {
+    const record: HotelRecord = await this.loadVisibleHotel(actor, hotelId);
+    assertStayDates(request.stay, localToday(record.timeZone, now));
+    const freeRooms: FreeRoom[] = isHotelBookable(record) ? (await this.freeRoomsByHotel([record], request.stay, now)).get(record._id.toString()) ?? [] : [];
+    const price: number | null = hotelQualifies(freeRooms, request.rooms, request.guests) ? cheapestNightlyPrice(freeRooms) : null;
+    return toHotelView(record, await this.ratingOf(record), price);
   }
 
   /** HTL-01: the assigned moderator edits the profile; a changed city or country is re-verified. */
@@ -127,7 +149,7 @@ export class HotelsService {
     assertHotelScope(actor, hotelId);
     assertUniqueThresholds(input.tiers);
     const current: HotelRecord = await this.loadHotel(hotelId);
-    if (samePolicies(current, input)) return toHotelView(current);
+    if (samePolicies(current, input)) return toHotelView(current, await this.ratingOf(current), null);
     const timeZone: string = await this.verifiedZone(current.cityId, current.countryCode);
     return this.saveChanges(current, {
       timeZone, checkInTime: input.checkInTime, checkOutTime: input.checkOutTime,
@@ -138,6 +160,54 @@ export class HotelsService {
     });
   }
 
+  /**
+   * HTL-11/12: active, fully configured hotels in the city/country that have enough free rooms for the whole
+   * stay to hold every guest. Filters run before stable ten-item paging. A hotel whose local "today" is
+   * already past the check-in date is excluded, so time zones never let a past stay through.
+   */
+  async searchHotels(criteria: HotelSearchCriteria, now: Date): Promise<HotelPage> {
+    assertSearchCriteria(criteria, now);
+    const candidates: HotelRecord[] = (await this.hotels.find({
+      status: 'Active', checkInTime: { $ne: null }, checkOutTime: { $ne: null }, cancellationPolicy: { $ne: null },
+      ...(criteria.cityId === null ? {} : { cityId: criteria.cityId }),
+      ...(criteria.countryCode === null ? {} : { countryCode: criteria.countryCode }),
+    }).lean<HotelRecord[]>().exec()).filter((hotel: HotelRecord): boolean => criteria.stay.startDate >= localToday(hotel.timeZone, now));
+    const freeByHotel: Map<string, FreeRoom[]> = await this.freeRoomsByHotel(candidates, criteria.stay, now);
+    const ratings: Map<string, RatingSummary> = await this.inventory.ratings(candidates.map((hotel: HotelRecord): Types.ObjectId => hotel._id));
+    const results: SearchResult[] = candidates.flatMap((hotel: HotelRecord): SearchResult[] => {
+      const freeRooms: FreeRoom[] = freeByHotel.get(hotel._id.toString()) ?? [];
+      const price: number | null = cheapestNightlyPrice(freeRooms);
+      if (price === null || !hotelQualifies(freeRooms, criteria.rooms, criteria.guests)) return [];
+      return [{ hotel, price, rating: ratings.get(hotel._id.toString()) ?? NO_RATING }];
+    }).filter((result: SearchResult): boolean => passesFilters(result, criteria)).sort(compareResults(criteria.sort));
+    const pageItems: SearchResult[] = results.slice((criteria.page - 1) * PAGE_SIZE, criteria.page * PAGE_SIZE);
+    return {
+      items: pageItems.map((result: SearchResult): HotelView => toHotelView(result.hotel, result.rating, result.price)),
+      page: criteria.page, pageSize: PAGE_SIZE, total: results.length,
+    };
+  }
+
+  /** HTL-11/15: free rooms of each hotel for the stay, grouped by hotel id. */
+  private async freeRoomsByHotel(hotels: readonly HotelRecord[], stay: DateRange, now: Date): Promise<Map<string, FreeRoom[]>> {
+    if (hotels.length === 0) return new Map();
+    const rooms: RoomRecord[] = await this.rooms.find({ hotelId: { $in: hotels.map((hotel: HotelRecord): Types.ObjectId => hotel._id) }, status: 'Active' }).lean<RoomRecord[]>().exec();
+    const free: RoomRecord[] = await this.inventory.freeRooms(rooms, stay, now);
+    const grouped: Map<string, FreeRoom[]> = new Map();
+    for (const room of free) grouped.set(room.hotelId.toString(), [...(grouped.get(room.hotelId.toString()) ?? []), toFreeRoom(room)]);
+    return grouped;
+  }
+
+  /** HTL-02: hide a deactivated hotel from everyone except its assigned moderator. */
+  private async loadVisibleHotel(actor: Actor | null, hotelId: string): Promise<HotelRecord> {
+    const record: HotelRecord = await this.loadHotel(hotelId);
+    if (record.status !== 'Active' && !isAssignedModerator(actor, hotelId)) throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
+    return record;
+  }
+
+  private async ratingOf(record: HotelRecord): Promise<RatingSummary> {
+    return (await this.inventory.ratings([record._id])).get(record._id.toString()) ?? NO_RATING;
+  }
+
   /** HTL-01: the reference city must exist, agree with the country and have one authoritative zone. */
   private async verifiedZone(cityId: string, countryCode: string): Promise<string> {
     const city = await this.references.hotelCityFacts(cityId, null);
@@ -146,7 +216,7 @@ export class HotelsService {
   }
 
   private async loadHotel(hotelId: string): Promise<HotelRecord> {
-    const record: HotelRecord | null = await this.hotels.findById(parseHotelId(hotelId)).lean<HotelRecord>().exec();
+    const record: HotelRecord | null = await this.hotels.findById(parseObjectId(hotelId, 'HOTEL_NOT_FOUND', 'Hotel not found')).lean<HotelRecord>().exec();
     if (record === null) throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
     return record;
   }
@@ -157,6 +227,6 @@ export class HotelsService {
       .findOneAndUpdate({ _id: current._id, revision: current.revision }, { $set: changes, $inc: { revision: 1 } }, { returnDocument: 'after' })
       .lean<HotelRecord>().exec();
     if (updated === null) throw new ApiException(409, 'HOTEL_REVISION_CONFLICT', 'The hotel changed while you were editing; reload it and retry');
-    return toHotelView(updated);
+    return toHotelView(updated, await this.ratingOf(updated), null);
   }
 }
