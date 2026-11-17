@@ -14427,7 +14427,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner city group resolves first day to day-after-last; reuse Hotels search and caller guest/room values."
+        "Owner city group resolves first day to day-after-last; reuse Hotels search and caller guest/room values.",
+        "groupFirstDayId must be the first day of a run of consecutive days in one city (otherwise 400 notGroupStart; a day not in the itinerary is 400 unknownDay). Check-in is that day's date and check-out the day after the group's last day; rooms default to 1; guests and rooms pass through unchanged.",
+        "Proposed integration: Itineraries passes the derived inputs to an exported Hotels/Flights search operation and returns its result unchanged; until the owner exports it the route answers 503. The interface shape awaits the owner (see apps/api/src/modules/itineraries/travel-search.ports.ts)."
       ],
       "errors": [
         {
@@ -14454,6 +14456,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "HOTEL_SEARCH_UNAVAILABLE",
+          "when": "Hotels has not yet exported the search operation Itineraries reuses (HTL-11)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -14498,7 +14505,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search."
+        "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search.",
+        "Destinations are every reference airport of the first day's city (sorted by code); an itinerary without days, or whose first-day city has no airport, is 409. The origin must be a reference airport (400 unknownAirport).",
+        "outboundDate defaults to the start date; for RoundTrip returnDate defaults to the last day's date and may not be before the outbound date; OneWay takes no returnDate (400 oneWayReturn).",
+        "Proposed integration: Itineraries passes the derived inputs to an exported Hotels/Flights search operation and returns its result unchanged; until the owner exports it the route answers 503. The interface shape awaits the owner (see apps/api/src/modules/itineraries/travel-search.ports.ts)."
       ],
       "errors": [
         {
@@ -14525,6 +14535,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "FLIGHT_SEARCH_UNAVAILABLE",
+          "when": "Flights has not yet exported the search operation Itineraries reuses (FLT-11/12)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
