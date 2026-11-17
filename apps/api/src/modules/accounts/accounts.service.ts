@@ -15,6 +15,8 @@ import { AccountRequestRecord } from './persistence/account-request.schema';
 import { AccountAuditWriter } from '../shared/account-audit.writer';
 import { AirlineAssignmentService } from '../flights/airline-assignment.service';
 import { HotelAssignmentService } from '../hotels/hotel-assignment.service';
+import { AuditReader } from '../shared/audit.reader';
+import { AuditPageDto, AuditQueryDto } from '../shared/audit.dto';
 import { ReferenceService } from '../reference/reference.service';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
@@ -47,7 +49,15 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader) {}
+
+  /** GEN-07: recheck the administrator before reading sanitized audit records. */
+  async listAudit(actorId: string, query: AuditQueryDto): Promise<AuditPageDto> {
+    if (!Types.ObjectId.isValid(actorId)) throw new BadRequestException('Invalid administrator identity');
+    const actor = await this.users.findOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }).select('_id').exec();
+    if (!actor) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Audit reads require an active administrator');
+    return this.auditReader.list(actorId, query);
+  }
 
   /** ACC-13: create an audited moderator only for an existing provider of the matching type. */
   async createModerator(actorId: string, input: ModeratorCreateDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
@@ -75,7 +85,9 @@ export class AccountsService implements AccountReadOperations {
         await this.users.collection.insertOne(user.toObject(), { session });
         await this.audit.append({ actorId, targetId: user._id.toHexString(), action: 'AccountCreated', occurredAt: now, correlationId }, scope);
         const response: AccountProfileDto = profileOf(user);
-        await this.requests.create([{ ...identity, fingerprint, response }], { session });
+        const request = new this.requests({ ...identity, fingerprint, response, createdAt: now, updatedAt: now });
+        await request.validate();
+        await this.requests.collection.insertOne(request.toObject(), { session });
         return response;
       });
     } catch (error: unknown) {
@@ -107,7 +119,9 @@ export class AccountsService implements AccountReadOperations {
         await this.sessions.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
         await this.audit.append({ actorId, targetId, action: 'TemporaryPasswordIssued', occurredAt: now, correlationId }, scope);
         const response: AccountProfileDto = profileOf(user);
-        await this.requests.create([{ ...identity, fingerprint, response }], { session });
+        const request = new this.requests({ ...identity, fingerprint, response, createdAt: now, updatedAt: now });
+        await request.validate();
+        await this.requests.collection.insertOne(request.toObject(), { session });
         return response;
       });
     } catch (error: unknown) {

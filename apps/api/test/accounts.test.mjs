@@ -65,7 +65,8 @@ test('ACC-07a administrator reset revokes sessions, audits once and replays the 
   const admin = cookies(await post('login', { email: 'reset-admin@example.com', password: 'AdminPassword123' }, ''));
   const reset = (cookie, password) => fetch(`${base}/api/admin/users/${actor.id}/reset-password`, { method: 'POST', headers: { ...headers, Cookie: cookie, 'Idempotency-Key': 'reset-key-1' }, body: JSON.stringify({ temporaryPassword: password }) });
   assert.equal((await reset(old, 'temporary123')).status, 403);
-  assert.equal((await reset(admin, 'temporary123')).status, 200);
+  const firstResets = await Promise.all([reset(admin, 'temporary123'), reset(admin, 'temporary123')]);
+  assert.deepEqual(firstResets.map(response => response.status), [200, 200]);
   assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: old } })).status, 401);
   const temporary = cookies(await post('login', { email: user.email, password: 'temporary123' }, ''));
   assert.equal((await fetch(`${base}/api/admin/foundation`, { headers: { Cookie: temporary } })).status, 403);
@@ -94,8 +95,22 @@ test('ACC-13 creates a moderator only for a matching provider and records audit 
   const profile = await created.json(); assert.equal(profile.role, 'AirlineModerator');
   assert.equal((await create(data)).status, 201);
   assert.equal((await create({ ...data, name: 'Changed' })).status, 409);
+  const airlineBefore = await connection.collection('airlines').findOne({ _id: airline._id });
+  const duplicate = await fetch(`${base}/api/admin/moderators`, { method: 'POST', headers: { ...headers, Cookie: admin, 'Idempotency-Key': 'duplicate-email-key' }, body: JSON.stringify(data) });
+  assert.equal(duplicate.status, 409);
+  assert.equal((await connection.collection('airlines').findOne({ _id: airline._id })).revision, airlineBefore.revision);
+  const adminRecord = await connection.collection('users').findOne({ emailNormalized: 'moderator-admin@example.com' });
+  await assert.rejects(app.get(AccountsService).createModerator(adminRecord._id.toString(), { ...data, email: 'rolled-back@example.com' }, 'rollback-key', ''), /audit/i);
+  assert.equal(await connection.collection('users').findOne({ emailNormalized: 'rolled-back@example.com' }), null);
+  assert.equal((await connection.collection('airlines').findOne({ _id: airline._id })).revision, airlineBefore.revision);
   const login = await post('login', { email: data.email, password: data.temporaryPassword }, '');
   assert.equal((await login.json()).mustChangePassword, true);
+  const moderatorSession = cookies(login);
+  const changed = await fetch(`${base}/api/auth/change-password`, { method: 'PATCH', headers: { ...headers, Cookie: moderatorSession }, body: JSON.stringify({ currentPassword: data.temporaryPassword, newPassword: 'replacement123' }) });
+  assert.equal(changed.status, 204);
+  assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: moderatorSession } })).status, 401);
+  const freshLogin = await post('login', { email: data.email, password: 'replacement123' }, '');
+  assert.equal((await freshLogin.json()).mustChangePassword, false);
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(profile.id), action: 'AccountCreated' }), 1);
   const hotel = await connection.model('Hotel').create({ eligibilityEpoch: 0, eligibilityChangedAt: now, name: 'Moderator hotel', address: 'Address', description: 'Description', cityId: 'cairo', countryCode: 'EG', timeZone: 'Africa/Cairo', starClass: 3, amenities: [], photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null, revision: 0 });
   const hotelResponse = await fetch(`${base}/api/admin/moderators`, { method: 'POST', headers: { ...headers, Cookie: admin, 'Idempotency-Key': 'hotel-moderator-key' }, body: JSON.stringify({ ...data, email: 'hotel-moderator@example.com', role: 'HotelModerator', providerId: hotel._id.toString() }) });
@@ -134,6 +149,25 @@ test('ACC-14 limits account search and filters to administrators', async () => {
   assert.equal(page.total, 1); assert.equal(page.pageSize, 10); assert.equal(page.items[0].email, 'list-user@example.com');
   assert.equal(page.items[0].passwordHash, undefined);
   assert.equal((await (await list('?keyword=%5Bacc14%5D&role=Administrator', admin)).json()).total, 0);
+});
+test('GEN-07 audit reads reject other roles and filter sanitized records for administrators', async () => {
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  const { AccountAuditWriter } = await import('../dist/modules/shared/account-audit.writer.js');
+  const { runDatabaseTransaction } = await import('../dist/database/transaction.js');
+  const service = app.get(AccountsService);
+  const adminActor = await service.seedAdministrator('audit-admin@example.com', 'AdminPassword123');
+  const target = await (await post('register', { name: 'Audit reader', email: 'audit-reader@example.com', password: 'travel12345', consent: true }, '')).json();
+  const admin = cookies(await post('login', { email: 'audit-admin@example.com', password: 'AdminPassword123' }, ''));
+  const user = cookies(await post('login', { email: 'audit-reader@example.com', password: 'travel12345' }, ''));
+  await runDatabaseTransaction(connection, scope => app.get(AccountAuditWriter).append({ actorId: adminActor.id, targetId: target.id, action: 'TemporaryPasswordIssued', occurredAt: new Date(), correlationId: 'audit-read-test' }, scope));
+  const read = (cookie, query) => fetch(`${base}/api/admin/audit-logs${query}`, { headers: { Cookie: cookie } });
+  assert.equal((await read(user, '')).status, 403);
+  const { AuditReader } = await import('../dist/modules/shared/audit.reader.js');
+  await assert.rejects(app.get(AuditReader).list(target.id, {}), /administrator/);
+  assert.equal((await read(admin, '?from=invalid')).status, 400);
+  const page = await (await read(admin, `?actorId=${adminActor.id}&action=TemporaryPasswordIssued`)).json();
+  assert.equal(page.total, 1); assert.equal(page.items[0].targetId, target.id); assert.equal(page.items[0].correlationId, 'audit-read-test');
+  assert.equal(page.items[0].context, undefined);
 });
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');

@@ -8529,10 +8529,16 @@
       "requirementIds": [
         "GEN-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/shared/audit.reader.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }

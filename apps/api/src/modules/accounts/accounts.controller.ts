@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { AccountsService } from './accounts.service';
 import { AccountListQueryDto, AccountPageDto, AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { CorrelatedRequest } from '../../platform/http';
+import { AuditPageDto, AuditQueryDto } from '../shared/audit.dto';
 import { Actor, ActorParam } from './actor';
 import { AllowTemporaryPassword, AuthGuard } from './auth.guard';
 import { RequireRoles, RolesGuard } from './roles.guard';
@@ -48,6 +49,8 @@ export class ProfileController {
 @Controller('admin')
 export class FoundationAdminController {
   constructor(private readonly accounts: AccountsService) {}
+  @Get('audit-logs') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth() @ApiOkResponse({ type: AuditPageDto }) @ApiOperation({ summary: 'GEN-07: read administrative audit evidence' })
+  auditLogs(@ActorParam() actor: Actor, @Query() query: AuditQueryDto): Promise<AuditPageDto> { return this.accounts.listAudit(actor.id, query); }
   @Post('moderators') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth() @ApiHeader({ name: 'Idempotency-Key', required: true }) @ApiCreatedResponse({ type: AccountProfileDto }) @ApiOperation({ summary: 'ACC-13: create an assigned moderator' })
   createModerator(@ActorParam() actor: Actor, @Body() input: ModeratorCreateDto, @Headers('idempotency-key') key: string | undefined, @Req() request: CorrelatedRequest): Promise<AccountProfileDto> {
     return this.accounts.createModerator(actor.id, input, key ?? '', request.requestId);
