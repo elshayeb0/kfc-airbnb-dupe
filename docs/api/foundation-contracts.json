@@ -3283,7 +3283,8 @@
           "$ref": "#/$defs/ReferenceId"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3298,7 +3299,8 @@
           "$ref": "#/$defs/ReferenceId"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [],
@@ -12889,7 +12891,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Guard parent; valid city belongs selected country; max60; stable day id, derived position/date."
+        "Guard parent; valid city belongs selected country; max60; stable day id, derived position/date.",
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected.",
+        "The 61st day answers 409 STATE_CONFLICT and adds nothing."
       ],
       "errors": [
         {
@@ -12921,9 +12925,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a day that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and POST /api/itineraries/:id/days. An Itineraries-owned itineraryDayCreationRecords record stores the key, a canonical SHA-256 fingerprint of the itinerary ID, city and normalized notes, and the day ID for 30 days; no response body snapshot is kept. While the day exists, the same key and input returns 201 with the day as it is now, even when the itinerary has since reached 60 days. The same key with changed input or another itinerary returns 409 STATE_CONFLICT. If the day was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code, not left to TTL cleanup. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days",
       "source": "pdf",
@@ -12965,7 +12974,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups."
+        "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups.",
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected."
       ],
       "errors": [
         {

@@ -106,12 +106,12 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence and, as a dynamic module, receives the shared Accounts registration.
 - `modules/itineraries/itineraries.controller.ts`: owner-only itinerary HTTP routes guarded by Accounts' `AuthGuard` and `RolesGuard`.
-- `modules/itineraries/itineraries.service.ts`: owning operations for create, list, open, edit and delete, including ownership, country checks and creation idempotency.
+- `modules/itineraries/itineraries.service.ts`: owning operations for itinerary create, list, open, edit and delete and for day add, edit, reorder and delete, including ownership, country and city checks, revision guards and creation idempotency.
 - `modules/itineraries/itineraries.dto.ts`: request validation classes for those routes.
-- `modules/itineraries/itinerary-rules.ts`: pure rules for derived day dates, reorder and country-in-use checks, and the creation fingerprint and retry decision.
+- `modules/itineraries/itinerary-rules.ts`: pure rules for derived day dates, reorder and country-in-use checks, day changes, and the itinerary and day creation fingerprints and retry decisions.
 - `modules/itineraries/itinerary-view.ts`: maps stored itineraries to API responses, deriving day numbers and dates.
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
-- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and creation-idempotency records.
+- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary and day creation-idempotency records.
 
 #### Community
 
