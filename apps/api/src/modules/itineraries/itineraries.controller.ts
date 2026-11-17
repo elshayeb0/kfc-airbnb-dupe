@@ -76,7 +76,7 @@ export class ItinerariesController {
   @HttpCode(204)
   @ApiOperation({ summary: 'ITN-01: delete your own itinerary and its children after explicit confirmation' })
   @ApiNoContentResponse({ description: 'Deleted; clones already made by other users are unaffected' })
-  async remove(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() _confirmation: ConfirmedActionDto): Promise<void> {
-    await this.itineraries.remove(actor, params.id);
+  async remove(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() confirmation: ConfirmedActionDto): Promise<void> {
+    await this.itineraries.remove(actor, params.id, confirmation);
   }
 }
