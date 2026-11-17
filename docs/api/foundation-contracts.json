@@ -12386,13 +12386,18 @@
       ],
       "rules": [
         "Verify raw bytes with configured Stripe signature before durable safe receipt; deduplicate receipt and outcome, handle reordered events; acknowledge only after durable acceptance.",
-        "Foundation currently captures raw bytes and verifies HMAC-SHA256 signature timestamp tolerance300 seconds before trusting parsed event. Valid signed request reaches404 until this planned controller exists; no payment settlement success is implemented."
+        "PR #33 (planned, pending review): the controller re-verifies the HMAC-SHA256 signature over the raw bytes (300-second tolerance), parses only the verified bytes, stores a durable receipt, answers { received: true } and processes in the background; signed live-mode events are stored without effect. Settlement re-verifies every outcome with Stripe before any effect."
       ],
       "errors": [
         {
           "status": 400,
           "code": "STRIPE_SIGNATURE_INVALID",
           "when": "Signature missing, expired, mismatched or malformed payload."
+        },
+        {
+          "status": 400,
+          "code": "STRIPE_EVENT_INVALID",
+          "when": "The signature is valid but the body is not a recognizable Stripe event (missing id, type, creation time or object reference)."
         },
         {
           "status": 503,

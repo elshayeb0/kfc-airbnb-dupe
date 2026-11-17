@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
@@ -149,6 +151,16 @@ test('PAY-01/03 real application: signed webhook, durable receipt, refund route 
     assert.ok(openapi.paths['/api/refunds/{id}'].get.responses['200']);
     assert.ok(openapi.components.schemas.RefundDto.properties.status.enum.includes('Refunded'));
     assert.ok(!JSON.stringify(openapi).includes(webhookSecret));
+    // The owning API catalog, the DTOs and Swagger agree on the PAY-SETTLE response shapes.
+    const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/api/foundation-contracts.json', import.meta.url)), 'utf8'));
+    for (const [catalogShape, swaggerShape] of [['Refund', 'RefundDto'], ['WebhookAccepted', 'WebhookAcceptedDto']]) {
+      const contract = catalog.$defs[catalogShape];
+      const generated = openapi.components.schemas[swaggerShape];
+      assert.deepEqual(Object.keys(generated.properties).sort(), Object.keys(contract.properties).sort(), `${swaggerShape} fields match catalog ${catalogShape}`);
+      assert.deepEqual([...(generated.required ?? [])].sort(), [...contract.required].sort(), `${swaggerShape} required fields match catalog ${catalogShape}`);
+    }
+    const webhookContract = catalog.operations.find(operation => operation.id === 'POST /api/payments/webhook');
+    for (const code of ['STRIPE_SIGNATURE_INVALID', 'STRIPE_EVENT_INVALID', 'STRIPE_WEBHOOK_UNAVAILABLE']) assert.ok(webhookContract.errors.some(error => error.code === code), `catalog lists ${code}`);
   } finally {
     await app.close();
     await database.server.stop();
