@@ -378,3 +378,12 @@ Prompt summary: Asked how to expose the airline and policy operations over HTTP 
 Output and review: Added airline create/get/edit service operations, an AirlinesController with Swagger decorators, a dynamic FlightsModule importing AccountsModule, a unique index on airline code, and an HTTP integration test. Fixed a truncated app.module.ts and a type error found by the build. Reviewed behavior against the API contract and docs/BACKEND.md.
 Verification: node --test test\flights-airlines-http.test.mjs test\flights-catalog.test.mjs passes 7 of 7; typecheck, lint and check:boundaries pass. Not verified: Idempotency-Key replay (not implemented), the unique code index on the shared Atlas database (applied only when db:setup is run), full npm test (3 reference tests fail on this machine because the repo path contains a space).
 ================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-04, FLT-30, GEN-06 (issue #4, FLT-CATALOG)
+Prompt summary: Asked how to create flights from airport-local times and manage cabins, including daylight-saving edge cases and ownership checks.
+Output and review: Added a pure local-time to UTC converter (gap and repeated-time handling), a flights service/controller for flight creation and cabin add/edit with scope, duplicate, capacity and editability rules, DTOs and Swagger decorators. Tests were written for the converter and the HTTP flows. Reviewed rules against docs/BACKEND.md and the API contract.
+Verification: node --test for flights-time, flights-flights-http, flights-airlines-http and flights-catalog passes 18 of 18; typecheck, lint and check:boundaries pass. Not verified: seed airports on Atlas (tests insert airports directly), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================

@@ -1,0 +1,82 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import type { FlightCabinClass } from './contracts';
+import { AirlineResponseDto, CancellationPolicyViewDto } from './flights.dto';
+import { cabinClasses } from './flight-catalog.rules';
+
+/** FLT-03: airport-local date and time; the offset is needed only when the local time occurs twice. */
+export class LocalFlightTimeDto {
+  @ApiProperty({ example: '2030-01-15' }) @Matches(/^\d{4}-\d{2}-\d{2}$/) date!: string;
+  @ApiProperty({ example: '10:00' }) @Matches(/^\d{2}:\d{2}$/) time!: string;
+  @ApiPropertyOptional({ example: '+02:00' }) @IsOptional() @Matches(/^[+-]\d{2}:\d{2}$/) utcOffset?: string;
+}
+
+/** FLT-03: flight creation. The airline is derived from the moderator assignment, never supplied. */
+export class FlightCreateDto {
+  @ApiProperty({ example: 'MS777' }) @IsString() @MinLength(1) @MaxLength(20) flightNumber!: string;
+  @ApiProperty({ example: 'CAI' }) @IsString() @MinLength(1) @MaxLength(20) departureAirportCode!: string;
+  @ApiProperty({ example: 'LHR' }) @IsString() @MinLength(1) @MaxLength(20) arrivalAirportCode!: string;
+  @ApiProperty({ type: () => LocalFlightTimeDto }) @ValidateNested() @Type(() => LocalFlightTimeDto) departureLocal!: LocalFlightTimeDto;
+  @ApiProperty({ type: () => LocalFlightTimeDto }) @ValidateNested() @Type(() => LocalFlightTimeDto) arrivalLocal!: LocalFlightTimeDto;
+}
+
+/** FLT-04: one cabin category for a flight. */
+export class CabinInputDto {
+  @ApiProperty({ enum: cabinClasses }) @IsIn(cabinClasses) cabinClass!: FlightCabinClass;
+  @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) capacity!: number;
+  @ApiProperty({ minimum: 1, description: 'Fare in USD cents' }) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareUsdMinor!: number;
+  @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) freeBagCount!: number;
+  @ApiProperty({ description: 'Maximum weight per bag in kg' }) @IsNumber() @IsPositive() maxBagWeightKg!: number;
+}
+
+/** FLT-04/05: partial cabin edit; at least one field is required (checked by the owning operation). */
+export class CabinPatchDto {
+  @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) capacity?: number;
+  @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareUsdMinor?: number;
+  @ApiPropertyOptional({ minimum: 0 }) @IsOptional() @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) freeBagCount?: number;
+  @ApiPropertyOptional() @IsOptional() @IsNumber() @IsPositive() maxBagWeightKg?: number;
+}
+
+/** Swagger documentation of an airport in a flight response. */
+export class AirportViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() cityId!: string;
+  @ApiProperty() countryCode!: string;
+  @ApiProperty() timeZone!: string;
+}
+
+/** Swagger documentation of an airport-local time. */
+export class LocalFlightTimeViewDto {
+  @ApiProperty() date!: string;
+  @ApiProperty() time!: string;
+  @ApiProperty() utcOffset!: string;
+}
+
+/** Swagger documentation of a cabin in a flight response. */
+export class CabinViewDto {
+  @ApiProperty({ enum: cabinClasses }) cabinClass!: FlightCabinClass;
+  @ApiProperty() capacity!: number;
+  @ApiProperty() availableSeats!: number;
+  @ApiProperty() fareUsdMinor!: number;
+  @ApiProperty() freeBagCount!: number;
+  @ApiProperty() maxBagWeightKg!: number;
+}
+
+/** Swagger documentation of the flight response contract. */
+export class FlightResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ type: AirlineResponseDto }) airline!: AirlineResponseDto;
+  @ApiProperty() flightNumber!: string;
+  @ApiProperty({ type: AirportViewDto }) departureAirport!: AirportViewDto;
+  @ApiProperty({ type: AirportViewDto }) arrivalAirport!: AirportViewDto;
+  @ApiProperty({ description: 'UTC instant' }) departureAt!: string;
+  @ApiProperty({ description: 'UTC instant' }) arrivalAt!: string;
+  @ApiProperty({ type: LocalFlightTimeViewDto }) departureLocal!: LocalFlightTimeViewDto;
+  @ApiProperty({ type: LocalFlightTimeViewDto }) arrivalLocal!: LocalFlightTimeViewDto;
+  @ApiProperty() durationMinutes!: number;
+  @ApiProperty({ enum: ['Scheduled', 'Cancelled', 'Departed'] }) status!: 'Scheduled' | 'Cancelled' | 'Departed';
+  @ApiProperty({ type: CabinViewDto, isArray: true }) cabins!: CabinViewDto[];
+  @ApiProperty({ type: CancellationPolicyViewDto, nullable: true }) cancellationPolicy!: CancellationPolicyViewDto | null;
+}

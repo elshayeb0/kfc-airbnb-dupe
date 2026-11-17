@@ -9,7 +9,8 @@ import { assertBaggagePolicyValues, StoredTier, TierView, toStoredTiers, toTierV
 
 interface StoredBaggagePolicy { readonly version: number; readonly extraBagUnitPriceUsdMinor: number; readonly maxExtraBagCount: number }
 interface StoredCancellationPolicy { readonly version: number; readonly tiers: readonly StoredTier[] }
-interface AirlineRecord {
+
+export interface AirlineRecord {
   readonly _id: Types.ObjectId; readonly name: string; readonly code: string;
   readonly status: 'Active' | 'Deactivated';
   readonly extraBaggagePolicy: StoredBaggagePolicy | null;
@@ -18,7 +19,7 @@ interface AirlineRecord {
   readonly revision: number;
 }
 
-type AirlineViewSource = Pick<AirlineRecord, '_id' | 'name' | 'code' | 'status' | 'extraBaggagePolicy' | 'cancellationPolicy' | 'revision'>;
+export type AirlineViewSource = Pick<AirlineRecord, '_id' | 'name' | 'code' | 'status' | 'extraBaggagePolicy' | 'cancellationPolicy' | 'revision'>;
 
 export interface AirlineView {
   readonly id: string; readonly name: string; readonly code: string; readonly logo: null;
@@ -29,7 +30,7 @@ export interface AirlineView {
 }
 
 /** FLT-01/08/09: airline response contract. Logo stays null until the media capability exists. */
-function toAirlineView(record: AirlineViewSource): AirlineView {
+export function toAirlineView(record: AirlineViewSource): AirlineView {
   const readiness = airlineReadiness({ extraBaggagePolicy: record.extraBaggagePolicy, cancellationPolicy: record.cancellationPolicy });
   return {
     id: record._id.toHexString(), name: record.name, code: record.code, logo: null, status: record.status,
