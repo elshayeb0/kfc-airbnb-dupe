@@ -6,6 +6,7 @@ import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
+import { HOTEL_SEARCH_OPERATIONS } from '../dist/modules/hotels/contracts.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 // HTL-CATALOG HTTP scenarios: real cookies, real guards and an isolated, disposable MongoDB replica set.
@@ -205,6 +206,13 @@ test('HTL-11/12/15 search counts whole-stay free rooms, capacity, price, rating 
   assert.equal((await search({ ...stay, guests: '1', minNightlyPriceUsdMinor: '9000', maxNightlyPriceUsdMinor: '100' })).body.code, 'HOTEL_SEARCH_PRICE_RANGE_INVALID');
   assert.equal((await search({ ...stay, checkInDate: '2030-02-30', guests: '1' })).status, 400);
   assert.equal((await search({ ...stay, guests: '1', unexpected: 'x' })).status, 400);
+
+  // ITN-25: the exported operation gives other domains the same results as the HTTP search, through the token only.
+  const exported = app.get(HOTEL_SEARCH_OPERATIONS, { strict: false });
+  const crossDomain = await exported.searchStays({ cityId: 'CAI', checkInDate: '2030-02-02', checkOutDate: '2030-02-04', guests: 2, rooms: 1, page: 1 }, new Date());
+  assert.deepEqual(crossDomain, (await search({ ...stay, guests: '2' })).body);
+  await assert.rejects(exported.searchStays({ cityId: 'CAI', checkInDate: '2020-02-02', checkOutDate: '2020-02-04', guests: 1, rooms: 1, page: 1 }, new Date()),
+    error => error.getResponse().code === 'HOTEL_STAY_IN_PAST');
 
   const listed = await call('GET', `/hotels/${nile.id}/rooms/available?checkInDate=2030-02-02&checkOutDate=2030-02-04`);
   assert.equal(listed.status, 200); assert.equal(listed.body.total, 2);

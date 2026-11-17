@@ -7,6 +7,7 @@ import { ReferenceService } from '../reference/reference.service';
 import { cheapestNightlyPrice, DateRange, FreeRoom, hotelQualifies, localToday } from './hotel-availability';
 import { HotelInventoryReader, toFreeRoom } from './hotel-inventory.reader';
 import { assertStayDates, HotelRecord, isHotelBookable, NO_RATING, parseObjectId, RatingSummary, RoomRecord, StoredPolicy, StoredTier, toHotelView } from './hotel-records';
+import type { HotelSearchOperations, HotelStaySearch } from './contracts';
 import type { HotelInputDto, HotelPage, HotelPatchDto, HotelPoliciesInputDto, HotelSort, HotelView } from './hotels.dto';
 
 /** HTL-02/11: a stay plus the party it must hold. */
@@ -92,7 +93,7 @@ function compareResults(sort: HotelSort | null): (left: SearchResult, right: Sea
 }
 
 @Injectable()
-export class HotelsService {
+export class HotelsService implements HotelSearchOperations {
   constructor(
     @InjectModel('Hotel') private readonly hotels: Model<HotelRecord>,
     @InjectModel('Room') private readonly rooms: Model<RoomRecord>,
@@ -158,6 +159,18 @@ export class HotelsService {
         tiers: input.tiers.map((tier: { daysBefore: number; refundPercentage: number }): StoredTier => ({ daysBeforeCheckIn: tier.daysBefore, refundPercentage: tier.refundPercentage })),
       },
     });
+  }
+
+  /**
+   * HTL-11/ITN-25: the exported cross-domain search. It is the same search as GET /hotels/search for one city,
+   * with no price, rating or sort filters, so every availability and date rule stays in this domain.
+   */
+  async searchStays(request: HotelStaySearch, now: Date): Promise<HotelPage> {
+    return this.searchHotels({
+      cityId: request.cityId, countryCode: null, stay: { startDate: request.checkInDate, endDate: request.checkOutDate },
+      guests: request.guests, rooms: request.rooms, minNightlyPriceUsdMinor: null, maxNightlyPriceUsdMinor: null,
+      minRating: null, sort: null, page: request.page,
+    }, now);
   }
 
   /**
