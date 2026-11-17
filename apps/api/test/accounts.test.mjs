@@ -40,6 +40,20 @@ test('ACC-01/04/19 rejects privileged inputs, registers uniquely and creates saf
   assert.equal((await post('logout', {}, fresh)).status, 204);
   assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: fresh } })).status, 401);
 });
+test('GEN-07 account audit participates in the caller transaction', async () => {
+  const { AccountAuditWriter } = await import('../dist/modules/shared/account-audit.writer.js');
+  const { runDatabaseTransaction } = await import('../dist/database/transaction.js');
+  const { Types } = await import('mongoose');
+  const writer = app.get(AccountAuditWriter);
+  const actorId = new Types.ObjectId().toString(); const targetId = new Types.ObjectId().toString();
+  const entry = { actorId, targetId, action: 'TemporaryPasswordIssued', correlationId: 'audit-test', occurredAt: new Date() };
+  await assert.rejects(runDatabaseTransaction(connection, async scope => { await writer.append(entry, scope); throw new Error('abort'); }), /abort/);
+  assert.equal(await connection.collection('auditRecords').countDocuments({ correlationId: 'audit-test' }), 0);
+  await runDatabaseTransaction(connection, scope => writer.append(entry, scope));
+  const stored = await connection.collection('auditRecords').findOne({ correlationId: 'audit-test' });
+  assert.equal(stored.action, 'TemporaryPasswordIssued'); assert.equal(stored.targetId.toString(), targetId);
+  assert.equal(JSON.stringify(stored).includes('passwordHash'), false);
+});
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');
   await Promise.all(Array.from({ length: 5 }, () => post('login', { email: 'lock@example.com', password: 'incorrect123' }, '')));

@@ -408,3 +408,12 @@ Related task: Issue #8, PR #32 (PAY-01, PAY-02)
 Prompt summary: Address the final review with controlled deadline, provider mismatch and concurrency tests; align Swagger payment errors with the catalog and keep Atlas and live Stripe untouched.
 Output and review: Rechecked the original deadline before provider submissions and after recording responses; preserved late provider identities or flagged unresolved submitted outcomes. Kept amount/currency mismatches visible for reconciliation, including concurrent provider outcomes, and aligned Swagger 409/502 codes with the catalog. A flag check cannot atomically cancel an external call that has already passed it; such a result must be linked or reconciled. Verification results and remaining integration limitations are reported with the work.
 Verification: Eleven focused scenarios passed on isolated MongoDB and local payment stand-ins; npm run check passed with 72 tests and zero failures. Live Stripe and shared Atlas were not accessed.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: GEN-07 account audit dependency for ACC-CORE issue #3
+Prompt summary: Complete the remaining backend work for issue #3 against current integration.
+Output and review: Added a narrow shared account-audit writer that validates sanitized evidence and participates in the source transaction. Audit reads and other audit actions remain with SHR-AUDIT. The isolated scenario verifies rollback and committed evidence.
+Verification: Focused isolated MongoDB transaction scenario passed; see task report for full checks.
