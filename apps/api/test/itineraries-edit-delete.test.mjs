@@ -113,7 +113,6 @@ test('ITN-01: direct service deletion requires explicit confirmation', async () 
   assert.equal(await childCount(trip.id), 0);
 });
 
-
 test('ITN-01: anonymous requests and administrators cannot edit or delete itineraries', async () => {
   const trip = await createItinerary(owner, 'Access trip');
   for (const [method, body] of [['PATCH', { title: 'Hacked' }], ['DELETE', { confirmed: true }]]) {
