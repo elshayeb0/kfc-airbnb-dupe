@@ -8,7 +8,7 @@ import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
 import { configureApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsModule } from '../dist/modules/accounts/accounts.module.js';
-import { ItinerariesModule } from '../dist/modules/itineraries/itineraries.module.js';
+import { ItinerariesModule, unavailableTravelSearch } from '../dist/modules/itineraries/itineraries.module.js';
 import { FxRatesApiProvider } from '../dist/modules/itineraries/fx-rates.provider.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
@@ -50,7 +50,7 @@ async function startInstance() {
   const itineraries = ItinerariesModule.compose(accounts, {
     provider: new FxRatesApiProvider({ apiKey: fakeKey, baseUrl: provider.url, timeoutMilliseconds: 2_000 }),
     clock, retryPolicy: { maxAttempts: 3, delayMilliseconds: 1, maxDelayMilliseconds: 2_000 },
-  });
+  }, unavailableTravelSearch);
   class TestRootModule {}
   Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, itineraries] })(TestRootModule);
   const app = await NestFactory.create(TestRootModule, { logger: ['error'], abortOnError: false, rawBody: true, bodyParser: false });
