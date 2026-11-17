@@ -4,9 +4,8 @@ import { Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { Actor, assertAirlineScope } from '../accounts/actor';
 import { airlineReadiness } from './contracts';
-import { BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
+import { AirlineInputDto, AirlinePatchDto, BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
 import { assertBaggagePolicyValues, StoredTier, TierView, toStoredTiers, toTierViews } from './flights.rules';
-
 
 interface StoredBaggagePolicy { readonly version: number; readonly extraBagUnitPriceUsdMinor: number; readonly maxExtraBagCount: number }
 interface StoredCancellationPolicy { readonly version: number; readonly tiers: readonly StoredTier[] }
@@ -15,8 +14,12 @@ interface AirlineRecord {
   readonly status: 'Active' | 'Deactivated';
   readonly extraBaggagePolicy: StoredBaggagePolicy | null;
   readonly cancellationPolicy: StoredCancellationPolicy | null;
+  readonly eligibilityEpoch: number; readonly eligibilityChangedAt: Date;
   readonly revision: number;
 }
+
+type AirlineViewSource = Pick<AirlineRecord, '_id' | 'name' | 'code' | 'status' | 'extraBaggagePolicy' | 'cancellationPolicy' | 'revision'>;
+
 export interface AirlineView {
   readonly id: string; readonly name: string; readonly code: string; readonly logo: null;
   readonly status: 'Active' | 'Deactivated';
@@ -26,7 +29,7 @@ export interface AirlineView {
 }
 
 /** FLT-01/08/09: airline response contract. Logo stays null until the media capability exists. */
-function toAirlineView(record: AirlineRecord): AirlineView {
+function toAirlineView(record: AirlineViewSource): AirlineView {
   const readiness = airlineReadiness({ extraBaggagePolicy: record.extraBaggagePolicy, cancellationPolicy: record.cancellationPolicy });
   return {
     id: record._id.toHexString(), name: record.name, code: record.code, logo: null, status: record.status,
@@ -36,12 +39,52 @@ function toAirlineView(record: AirlineRecord): AirlineView {
   };
 }
 
+/** FLT-01: only an active administrator without a pending password change may create providers. */
+function assertAdministrator(actor: Actor): void {
+  if (actor.role !== 'Administrator' || actor.status !== 'Active' || actor.mustChangePassword) throw new ApiException(403, 'ROLE_FORBIDDEN', 'This operation requires an administrator');
+}
+
+function requireText(value: string, field: string): string {
+  const trimmed: string = value.trim();
+  if (trimmed.length === 0) throw new ApiException(400, 'BLANK_TEXT', `${field} must not be blank`);
+  return trimmed;
+}
+
 @Injectable()
 export class AirlinesService {
   constructor(@InjectModel('Airline') private readonly airlines: Model<AirlineRecord>) {}
 
+  /** FLT-01: an administrator creates an active airline whose policies are explicitly unconfigured. */
+  async create(actor: Actor, input: AirlineInputDto): Promise<AirlineView> {
+    assertAdministrator(actor);
+    const name: string = requireText(input.name, 'Airline name');
+    const code: string = requireText(input.code, 'Airline code').toUpperCase();
+    if (await this.airlines.exists({ code })) throw new ApiException(409, 'DUPLICATE_AIRLINE_CODE', `An airline with code ${code} already exists`);
+    const created = await this.airlines.create({ eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name, code, status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
+    return toAirlineView({ _id: created._id, name, code, status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
+  }
+
+  /** FLT-01: the public profile is visible only while the airline is Active. */
+  async readPublic(airlineId: string): Promise<AirlineView> {
+    if (!Types.ObjectId.isValid(airlineId)) throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
+    const airline: AirlineRecord | null = await this.airlines.findById(airlineId).lean<AirlineRecord>().exec();
+    if (!airline || airline.status !== 'Active') throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
+    return toAirlineView(airline);
+  }
+
+  /** FLT-01: the assigned moderator edits name and/or code of their own airline. */
+  async updateProfile(actor: Actor, airlineId: string, input: AirlinePatchDto): Promise<AirlineView> {
+    const airline: AirlineRecord = await this.loadForModerator(actor, airlineId);
+    if (input.name === undefined && input.code === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
+    const name: string = input.name === undefined ? airline.name : requireText(input.name, 'Airline name');
+    const code: string = input.code === undefined ? airline.code : requireText(input.code, 'Airline code').toUpperCase();
+    if (code !== airline.code && await this.airlines.exists({ code, _id: { $ne: airline._id } })) throw new ApiException(409, 'DUPLICATE_AIRLINE_CODE', `An airline with code ${code} already exists`);
+    await this.commit(airline, { name, code });
+    return toAirlineView({ ...airline, name, code, revision: airline.revision + 1 });
+  }
+
   /** FLT-04/08: the assigned moderator replaces the complete extra-baggage policy; the server assigns the next version. */
-    async setBaggagePolicy(actor: Actor, airlineId: string, input: BaggagePolicyInputDto): Promise<AirlineView> {
+  async setBaggagePolicy(actor: Actor, airlineId: string, input: BaggagePolicyInputDto): Promise<AirlineView> {
     assertBaggagePolicyValues(input.extraBagUnitPriceUsdMinor, input.maxExtraBagCount);
     const airline: AirlineRecord = await this.loadForModerator(actor, airlineId);
     const policy: StoredBaggagePolicy = { version: (airline.extraBaggagePolicy?.version ?? 0) + 1, extraBagUnitPriceUsdMinor: input.extraBagUnitPriceUsdMinor, maxExtraBagCount: input.maxExtraBagCount };
@@ -66,7 +109,7 @@ export class AirlinesService {
   }
 
   /** Conditional write on the revision read: a concurrent edit gives a conflict instead of a silent overwrite. */
-  private async commit(airline: AirlineRecord, changes: Record<string, StoredBaggagePolicy | StoredCancellationPolicy>): Promise<void> {
+  private async commit(airline: AirlineRecord, changes: Record<string, StoredBaggagePolicy | StoredCancellationPolicy | string>): Promise<void> {
     const result = await this.airlines.updateOne({ _id: airline._id, revision: airline.revision }, { $set: changes, $inc: { revision: 1 } }).exec();
     if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The airline changed while it was being edited; reload and retry');
   }

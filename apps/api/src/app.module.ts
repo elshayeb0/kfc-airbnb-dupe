@@ -21,7 +21,7 @@ export class AppModule {
         maxPoolSize: 10, minPoolSize: 0,
         serverSelectionTimeoutMS: 5000, retryAttempts: 2, retryDelay: 500,
         connectionErrorFactory: (): MongooseError => new MongooseError('Database connection failed; check Atlas access, network settings and local MONGODB_URI configuration'),
-      }), AccountsModule.register(config), ReferenceModule, FlightsModule, HotelsModule, ItinerariesModule, CommunityModule, SharedModule, PaymentsModule] : [],
+      }), AccountsModule.register(config), ReferenceModule, FlightsModule.register(config), HotelsModule, ItinerariesModule, CommunityModule, SharedModule, PaymentsModule] : [],
       providers: [{ provide: APP_CONFIG, useValue: config }],
       controllers: [HealthController],
     };

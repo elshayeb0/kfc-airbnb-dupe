@@ -1,6 +1,24 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsNumber, Max, Min, ValidateNested } from 'class-validator';
+import { IsArray, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+
+/** FLT-01: airline profile created by an administrator. Policies stay unconfigured until the moderator sets them. */
+export class AirlineInputDto {
+  @ApiProperty({ maxLength: 100 }) @IsString() @MinLength(1) @MaxLength(100) @Matches(/\S/)
+  name!: string;
+
+  @ApiProperty({ maxLength: 10, description: 'Airline code, stored in uppercase' }) @IsString() @MinLength(1) @MaxLength(10) @Matches(/\S/)
+  code!: string;
+}
+
+/** FLT-01: moderator profile edit; at least one field is required (checked by the owning operation). */
+export class AirlinePatchDto {
+  @ApiPropertyOptional({ maxLength: 100 }) @IsOptional() @IsString() @MinLength(1) @MaxLength(100) @Matches(/\S/)
+  name?: string;
+
+  @ApiPropertyOptional({ maxLength: 10 }) @IsOptional() @IsString() @MinLength(1) @MaxLength(10) @Matches(/\S/)
+  code?: string;
+}
 
 /** FLT-08: complete extra-baggage policy input. The version is server-owned and never client-supplied. */
 export class BaggagePolicyInputDto {
@@ -29,4 +47,29 @@ export class CancellationPolicyInputDto {
   @ApiProperty({ type: () => CancellationTierDto, isArray: true })
   @IsArray() @ValidateNested({ each: true }) @Type(() => CancellationTierDto)
   tiers!: CancellationTierDto[];
+}
+
+/** Swagger documentation of the stored extra-baggage policy. */
+export class BaggagePolicyViewDto {
+  @ApiProperty() version!: number;
+  @ApiProperty() extraBagUnitPriceUsdMinor!: number;
+  @ApiProperty() maxExtraBagCount!: number;
+}
+
+/** Swagger documentation of the stored cancellation policy. */
+export class CancellationPolicyViewDto {
+  @ApiProperty() version!: number;
+  @ApiProperty({ type: () => CancellationTierDto, isArray: true }) tiers!: CancellationTierDto[];
+}
+
+/** Swagger documentation of the airline response contract. */
+export class AirlineResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() code!: string;
+  @ApiProperty({ type: String, nullable: true }) logo!: null;
+  @ApiProperty({ enum: ['Active', 'Deactivated'] }) status!: 'Active' | 'Deactivated';
+  @ApiProperty({ type: BaggagePolicyViewDto, nullable: true }) baggagePolicy!: BaggagePolicyViewDto | null;
+  @ApiProperty({ type: CancellationPolicyViewDto, nullable: true }) cancellationPolicy!: CancellationPolicyViewDto | null;
+  @ApiProperty({ description: 'True only for an Active airline with both policies configured' }) bookable!: boolean;
 }

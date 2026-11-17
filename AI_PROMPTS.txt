@@ -370,3 +370,11 @@ Prompt summary: Asked for an explanation of the project, my flights ownership an
 Output and review: Used the explanation to understand the module layout and rules. Created DTOs, pure tier/baggage validation rules and an AirlinesService that sets versioned baggage and cancellation policies with a scope check and a conditional (revision) write. Wrote an integration scenario first and watched it fail, then fixed a missing price check it exposed. Reviewed the code against docs/BACKEND.md and the API contract.
 Verification: node --test test\flights-catalog.test.mjs passes 4 of 4 against the in-memory database; npm run typecheck, lint and check:boundaries pass. Not verified: HTTP controller/Swagger routes (not built yet), full npm test (3 reference tests fail on this machine because the repo path contains a space).
 ================================================
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-08, FLT-09 (issue #4, FLT-CATALOG)
+Prompt summary: Asked how to expose the airline and policy operations over HTTP with the existing account guards, and how to wire the flights module without editing shared account code.
+Output and review: Added airline create/get/edit service operations, an AirlinesController with Swagger decorators, a dynamic FlightsModule importing AccountsModule, a unique index on airline code, and an HTTP integration test. Fixed a truncated app.module.ts and a type error found by the build. Reviewed behavior against the API contract and docs/BACKEND.md.
+Verification: node --test test\flights-airlines-http.test.mjs test\flights-catalog.test.mjs passes 7 of 7; typecheck, lint and check:boundaries pass. Not verified: Idempotency-Key replay (not implemented), the unique code index on the shared Atlas database (applied only when db:setup is run), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================

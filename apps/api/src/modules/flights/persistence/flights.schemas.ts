@@ -36,6 +36,7 @@ const airlineSchema = new Schema({
 }, {
     collection: 'airlines', timestamps: true, strict: 'throw'
 });
+airlineSchema.index({ code: 1 }, { unique: true });
 const flightSchema = new Schema({
     ...eligibilityFields,
     airlineId: { type: Schema.Types.ObjectId, required: true }, flightNumber: { ...text, uppercase: true }, departureAirportCode: text,
