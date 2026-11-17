@@ -62,14 +62,17 @@ test('ACC-07a administrator reset revokes sessions, audits once and replays the 
   const user = { name: 'Reset user', email: 'reset-user@example.com', password: 'travel12345', consent: true };
   const actor = await (await post('register', user, '')).json();
   const old = cookies(await post('login', { email: user.email, password: user.password }, ''));
+  const oldSecond = cookies(await post('login', { email: user.email, password: user.password }, ''));
   const admin = cookies(await post('login', { email: 'reset-admin@example.com', password: 'AdminPassword123' }, ''));
   const reset = (cookie, password) => fetch(`${base}/api/admin/users/${actor.id}/reset-password`, { method: 'POST', headers: { ...headers, Cookie: cookie, 'Idempotency-Key': 'reset-key-1' }, body: JSON.stringify({ temporaryPassword: password }) });
   assert.equal((await reset(old, 'temporary123')).status, 403);
   const firstResets = await Promise.all([reset(admin, 'temporary123'), reset(admin, 'temporary123')]);
   assert.deepEqual(firstResets.map(response => response.status), [200, 200]);
   assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: old } })).status, 401);
+  assert.equal((await post('refresh', {}, oldSecond)).status, 401);
   const temporary = cookies(await post('login', { email: user.email, password: 'temporary123' }, ''));
   assert.equal((await fetch(`${base}/api/admin/foundation`, { headers: { Cookie: temporary } })).status, 403);
+  assert.equal((await fetch(`${base}/api/users/me`, { headers: { Cookie: temporary } })).status, 403);
   assert.equal((await reset(admin, 'temporary123')).status, 200);
   assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: temporary } })).status, 200);
   assert.equal((await reset(admin, 'different123')).status, 409);
@@ -111,6 +114,7 @@ test('ACC-13 creates a moderator only for a matching provider and records audit 
   assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: moderatorSession } })).status, 401);
   const freshLogin = await post('login', { email: data.email, password: 'replacement123' }, '');
   assert.equal((await freshLogin.json()).mustChangePassword, false);
+  assert.equal((await fetch(`${base}/api/admin/audit-logs`, { headers: { Cookie: cookies(freshLogin) } })).status, 403);
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(profile.id), action: 'AccountCreated' }), 1);
   const hotel = await connection.model('Hotel').create({ eligibilityEpoch: 0, eligibilityChangedAt: now, name: 'Moderator hotel', address: 'Address', description: 'Description', cityId: 'cairo', countryCode: 'EG', timeZone: 'Africa/Cairo', starClass: 3, amenities: [], photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null, revision: 0 });
   const hotelResponse = await fetch(`${base}/api/admin/moderators`, { method: 'POST', headers: { ...headers, Cookie: admin, 'Idempotency-Key': 'hotel-moderator-key' }, body: JSON.stringify({ ...data, email: 'hotel-moderator@example.com', role: 'HotelModerator', providerId: hotel._id.toString() }) });
