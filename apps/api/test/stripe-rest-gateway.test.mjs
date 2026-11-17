@@ -147,7 +147,7 @@ test('PAY-01/03 adapter cancels intents and creates/retrieves refunds with idemp
     assert.equal(failed.failureReason, 'expired_or_canceled_card');
     assert.equal(requests[2].method, 'GET');
     assert.equal(requests[2].url, '/v1/refunds/re_local_1');
-    await assert.rejects(gateway.retrieveRefund('re_local_1'), gatewayError('invalid_provider_response', false));
+    assert.equal((await gateway.retrieveRefund('re_local_1')).currency, 'EUR', 'preserve the refund currency so settlement can flag a mismatch');
     await assert.rejects(gateway.retrieveRefund('../v1/charges'), gatewayError('invalid_request', false));
     await assert.rejects(gateway.createRefund({ idempotencyKey: 'k', paymentIntentId: 'pi_local_1', amountUsdMinor: 0, currency: 'USD', metadata: {} }), gatewayError('invalid_request', false));
     assert.ok(!JSON.stringify(logged).includes(secretKey));

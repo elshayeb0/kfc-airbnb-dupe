@@ -23,7 +23,8 @@ export interface ProviderRefund {
   readonly id: string;
   readonly status: ProviderRefundStatus;
   readonly amountUsdMinor: number;
-  readonly currency: 'USD';
+  /** Uppercased ISO currency as Stripe reports it; settlement flags anything other than USD for reconciliation. */
+  readonly currency: string;
   readonly paymentIntentId: string;
   /** `metadata.refundId` set at creation; links a refund whose id was never recorded (crash recovery). */
   readonly refundIdFromMetadata: string | null;

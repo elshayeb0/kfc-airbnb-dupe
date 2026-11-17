@@ -540,7 +540,11 @@ export class PaymentSettlementService implements RefundOperations {
    * notification in the same transaction (distinct source event per verified change).
    */
   private async recordRefundOutcome(refund: Stored<RefundRecord>, intentId: string, provider: ProviderRefund, correlationId: string): Promise<RefundStatus> {
-    if (provider.amountUsdMinor !== refund.amountUsdMinor || provider.paymentIntentId !== intentId) throw new SettlementIntegrityError('provider_refund_mismatch', 'The verified refund differs from the recorded refund');
+    if (provider.amountUsdMinor !== refund.amountUsdMinor || provider.currency !== 'USD' || provider.paymentIntentId !== intentId) {
+      const mismatch: SettlementIntegrityError = new SettlementIntegrityError('provider_refund_mismatch', 'The verified refund amount, currency or intent differs from the recorded refund');
+      await this.flagRefundMismatch(refund._id, mismatch, correlationId);
+      throw mismatch;
+    }
     const status: RefundStatus = refundStatusFromProvider(provider.status);
     // Persist the provider refund id first, so retries reconcile this refund (retrieve) even while the status +
     // notification write below cannot commit (for example while the notification writer is unavailable).
@@ -570,6 +574,18 @@ export class PaymentSettlementService implements RefundOperations {
     });
     this.logger.log({ event: 'refund_outcome_recorded', correlationId, refundId: refund._id.toHexString(), status });
     return status;
+  }
+
+  /**
+   * PAY-03: a provider refund whose amount, currency or intent differs from the recorded refund is never applied.
+   * The refund stays Pending (never Refunded, no notification) and its unleased refund action is flagged for manual
+   * reconciliation; a leased action is flagged by its own worker when the integrity error reaches it.
+   */
+  private async flagRefundMismatch(refundId: Types.ObjectId, mismatch: SettlementIntegrityError, correlationId: string): Promise<void> {
+    await this.actions.updateOne({ kind: 'IssueRefund', refundId, state: { $in: ['Pending', 'Failed'] } }, { $set: {
+      state: 'Failed', nextAttemptAt: null, reconciliationRequired: true, lastErrorCode: errorCode(mismatch),
+    } }).exec();
+    this.logger.warn({ event: 'refund_provider_mismatch_needs_reconciliation', correlationId, refundId: refundId.toHexString() });
   }
 
   /**

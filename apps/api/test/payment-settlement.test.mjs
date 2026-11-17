@@ -71,7 +71,7 @@ function createFakeStripe() {
       if (!refundId) {
         refundId = `re_test_${refunds.size + 1}`;
         refundByKey.set(command.idempotencyKey, refundId);
-        refunds.set(refundId, { id: refundId, status: this.refundCreateStatus, amountUsdMinor: command.amountUsdMinor, currency: 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null });
+        refunds.set(refundId, { id: refundId, status: this.refundCreateStatus, amountUsdMinor: command.amountUsdMinor, currency: refundFault === 'wrong-currency' ? 'EUR' : 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null });
       }
       if (refundFault === 'uncertain-after-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 after the refund was created', null);
       if (this.loseNextRefundResponse) { this.loseNextRefundResponse = false; throw new StripeGatewayError('api_timeout', true, 'Simulated timeout after Stripe created the refund', null); }
@@ -748,5 +748,51 @@ test('PAY-01 integration: after webhook reconciliation the original request key 
     assert.equal(replay.payment.stripePaymentId, 'pi_test_1');
     assert.equal(stripe.calls.createIntent, 1, 'one provider create in total');
     assert.ok((await connection.collection('paymentRequestKeys').findOne({ requestKey: 'bound-key' })).completedAt instanceof Date);
+  });
+});
+
+test('PAY-03 a provider refund in another currency is flagged for reconciliation and never marked Refunded', async () => {
+  await withSettlement(async ({ clock, stripe, settlement, paidBooking, deliver, doc, notifications }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    stripe.faults.createRefund.push('wrong-currency');
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
+    const refund = await doc('refunds', { paymentId: oid(paymentId) });
+    assert.equal(refund.status, 'Pending', 'a currency mismatch is never applied');
+    assert.equal(refund.completedAt, null);
+    const flagged = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(flagged.state, 'Failed');
+    assert.equal(flagged.reconciliationRequired, true);
+    assert.equal(flagged.lastErrorCode, 'integrity:provider_refund_mismatch');
+    assert.equal(notifications.entries.length, 0, 'no refund notification for an unverified outcome');
+    clock.current = new Date(clock.current.getTime() + 3_600_000);
+    await settlement.runRecovery(10);
+    assert.equal(stripe.calls.createRefund.length, 1, 'a flagged refund is not resubmitted');
+    await deliver('refund.updated', 're_test_1', start + 5_000);
+    assert.equal((await doc('refunds', { paymentId: oid(paymentId) })).status, 'Pending', 'nor applied by a later webhook');
+    assert.equal((await doc('pendingPaymentActions', { kind: 'IssueRefund' })).reconciliationRequired, true);
+  });
+});
+
+test('PAY-03 a verified refund webhook with a different amount flags the refund action instead of completing it', async () => {
+  await withSettlement(async ({ stripe, paidBooking, deliver, doc, notifications }) => {
+    const { booking, paymentId, intentId } = await paidBooking({ totalUsdMinor: 50_000 });
+    stripe.refundCreateStatus = 'pending';
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
+    assert.equal((await doc('pendingPaymentActions', { kind: 'IssueRefund' })).state, 'Pending', 'a pending provider refund keeps the action scheduled');
+    stripe.setRefund('re_test_1', { status: 'succeeded', amountUsdMinor: 49_999 });
+    const outcome = await deliver('refund.updated', 're_test_1', start + 5_000);
+    assert.equal(outcome.outcome, 'Failed');
+    const receipt = await doc('stripeEventReceipts', { providerObjectId: 're_test_1' });
+    assert.equal(receipt.lastErrorCode, 'integrity:provider_refund_mismatch');
+    const refund = await doc('refunds', { paymentId: oid(paymentId) });
+    assert.equal(refund.status, 'Pending');
+    assert.equal(refund.completedAt, null);
+    const flagged = await doc('pendingPaymentActions', { kind: 'IssueRefund' });
+    assert.equal(flagged.state, 'Failed');
+    assert.equal(flagged.reconciliationRequired, true);
+    assert.equal(flagged.lastErrorCode, 'integrity:provider_refund_mismatch');
+    assert.equal(notifications.entries.length, 0);
   });
 });

@@ -101,11 +101,12 @@ function toProviderRefund(payload: unknown): ProviderRefund {
   if (!isRecord(payload)) throw invalidResponse('Stripe returned a non-object Refund');
   const { id, status, amount, currency, payment_intent: paymentIntent } = payload;
   if (typeof id !== 'string' || !refundIdPattern.test(id) || !isRefundStatus(status) || typeof amount !== 'number' || !Number.isSafeInteger(amount)
-    || currency !== 'usd' || typeof paymentIntent !== 'string' || !intentIdPattern.test(paymentIntent)) {
-    throw invalidResponse('Stripe returned an incomplete or non-USD Refund');
+    || typeof currency !== 'string' || !/^[a-z]{3}$/.test(currency) || typeof paymentIntent !== 'string' || !intentIdPattern.test(paymentIntent)) {
+    throw invalidResponse('Stripe returned an incomplete Refund');
   }
+  // As for PaymentIntents, any valid currency is surfaced (uppercased) so settlement can flag a mismatch for reconciliation.
   return {
-    id, status, amountUsdMinor: amount, currency: 'USD', paymentIntentId: paymentIntent,
+    id, status, amountUsdMinor: amount, currency: currency.toUpperCase(), paymentIntentId: paymentIntent,
     refundIdFromMetadata: metadataId(payload, 'refundId'), failureReason: safeCode(payload['failure_reason']),
   };
 }
