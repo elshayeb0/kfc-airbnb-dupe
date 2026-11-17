@@ -9,6 +9,15 @@ import { AppConfig } from './platform/config';
 import { correlate, createRequestValidationPipe, HttpErrorFilter, verifyOrigin } from './platform/http';
 export async function createApplication(config: AppConfig): Promise<INestApplication> {
   const app: NestExpressApplication = await NestFactory.create<NestExpressApplication>(AppModule.register(config), { logger: ['error', 'warn'], abortOnError: false, rawBody: true, bodyParser: false });
+  configureApplication(app, config);
+  return app;
+}
+/**
+ * Shared HTTP pipeline (prefix, correlation, body limits, cookies, Origin/webhook checks, CORS,
+ * validation, error format, Swagger). Tests reuse it for modules composed with test-only providers.
+ * The application must be created with `rawBody: true, bodyParser: false`.
+ */
+export function configureApplication(app: NestExpressApplication, config: AppConfig): void {
   app.setGlobalPrefix('api');
   app.use(correlate);
   app.useBodyParser('json', { limit: '100kb' });
@@ -22,5 +31,4 @@ export async function createApplication(config: AppConfig): Promise<INestApplica
   const swagger = new DocumentBuilder().setTitle('GIU Airbnb API').setDescription('Foundation contracts; unfinished domain workflows are not exposed.').setVersion('0.1.0').addCookieAuth('__Host-travel_access').build();
   const document = SwaggerModule.createDocument(app, swagger);
   SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/openapi.json' });
-  return app;
 }

@@ -104,9 +104,14 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Itineraries and budgets
 
-- `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence.
+- `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence and, as a dynamic module, receives the shared Accounts registration.
+- `modules/itineraries/itineraries.controller.ts`: owner-only itinerary HTTP routes guarded by Accounts' `AuthGuard` and `RolesGuard`.
+- `modules/itineraries/itineraries.service.ts`: owning operations for create, list, open, edit and delete, including ownership, country checks and creation idempotency.
+- `modules/itineraries/itineraries.dto.ts`: request validation classes for those routes.
+- `modules/itineraries/itinerary-rules.ts`: pure rules for derived day dates, reorder and country-in-use checks, and the creation fingerprint and retry decision.
+- `modules/itineraries/itinerary-view.ts`: maps stored itineraries to API responses, deriving day numbers and dates.
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
-- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims.
+- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and creation-idempotency records.
 
 #### Community
 
@@ -116,9 +121,13 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Payments and shared services
 
-- `modules/payments/payments.module.ts`: registers private payment and financial recovery collections.
+- `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
+- `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
+- `modules/payments/payments.service.ts`, `payment-rules.ts`: payment creation/retry/read and policy acceptance; pure eligibility rules.
+- `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and bounded retries.
+- `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.
 - `modules/payments/payment.types.ts`: persisted payment, intent-attempt, refund, Stripe receipt and recovery-action types/enums.
-- `modules/payments/payment.contracts.ts`: typed payment/refund operations for future owning-domain and Stripe orchestration; no live Stripe adapter is registered.
+- `modules/payments/payment.contracts.ts`: typed payment/refund operations; refund and webhook settlement remain PAY-SETTLE work.
 - `modules/payments/persistence/payments.schemas.ts`: payments, intent attempts, refunds, webhook receipts and pending financial actions with idempotency/lease indexes.
 - `modules/shared/shared.module.ts`: registers notifications, audit, media and durable integration-task models.
 - `modules/shared/shared.types.ts`: discriminated payload and persisted-record types for shared services/tasks.
@@ -129,7 +138,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `context.ts`: loads ignored local environment, connects for explicit owner setup, retries transient connection errors and safely reports failures.
 - `collection-validator.ts`: turns Mongoose definitions plus domain backstops into MongoDB server validators.
-- `model-registry.ts`: central setup-only list of all 36 models; applies validators/indexes explicitly and checks runtime readiness.
+- `model-registry.ts`: central setup-only list of all 37 models; applies validators/indexes explicitly and checks runtime readiness.
 - `migration.ts`: read-only preflight and transactional compatible-record adoption; blocks on duplicates, incompatible validators or records requiring deliberate repair.
 - `preflight.ts`: CLI entry point that prints the no-write migration report.
 - `migrate.ts`: CLI entry point that adopts compatible data and applies reviewed collection/index setup.

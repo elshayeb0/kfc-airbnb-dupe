@@ -1,0 +1,211 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
+import type { Actor } from '../accounts/actor';
+import { ReferenceService } from '../reference/reference.service';
+import type { CreateItineraryDto, ItineraryVisibility, UpdateItineraryDto } from './itineraries.dto';
+import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput } from './itinerary-rules';
+import { itineraryPageSize, toItineraryView, type AuthorView, type ItineraryPageView, type ItineraryView } from './itinerary-view';
+import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord } from './persistence/itinerary.records';
+
+/** ITN-01/GEN-13: only an active registered traveller owns itineraries; an administrator role grants nothing here. */
+function assertTraveller(actor: Actor): void {
+  if (actor.role !== 'RegisteredUser' || actor.status !== 'Active' || actor.mustChangePassword) {
+    throw new ApiException(403, 'ROLE_FORBIDDEN', 'Only a registered traveller can manage itineraries');
+  }
+}
+
+/** ITN-01: the contract allows an Idempotency-Key of 1 to 128 characters after trimming. */
+function normalizeIdempotencyKey(value: string): string {
+  const key: string = value.trim();
+  if (key.length < 1 || key.length > 128) {
+    throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'Idempotency-Key', code: 'length', message: 'Idempotency-Key must be 1 to 128 characters' }] });
+  }
+  return key;
+}
+
+function isDuplicateKey(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
+
+/** The owner-editable itinerary fields; only the supplied ones are written. */
+interface ItineraryChanges {
+  title?: string;
+  countryCodes?: string[];
+  startDate?: string;
+  visibility?: ItineraryVisibility;
+}
+
+@Injectable()
+export class ItinerariesService {
+  constructor(
+    @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
+    @InjectModel('ItineraryCreationRecord') private readonly creationRecords: Model<CreationRecordRecord>,
+    @InjectModel('Activity') private readonly activities: Model<ItineraryChildRecord>,
+    @InjectModel('BudgetEntry') private readonly budgetEntries: Model<ItineraryChildRecord>,
+    @InjectModel('TransportCost') private readonly transportCosts: Model<ItineraryChildRecord>,
+    @InjectConnection() private readonly connection: Connection,
+    private readonly reference: ReferenceService,
+  ) {}
+
+  /**
+   * ITN-01: create an owner-private itinerary exactly once per owner and Idempotency-Key.
+   * A concurrent identical request can lose the unique-index race; it then reruns once and returns the winner's itinerary.
+   */
+  async create(actor: Actor, idempotencyKey: string, input: CreateItineraryDto): Promise<ItineraryView> {
+    assertTraveller(actor);
+    const key: string = normalizeIdempotencyKey(idempotencyKey);
+    const normalized: ItineraryCreationInput = { title: input.title.trim(), countryCodes: [...input.countryCodes], startDate: input.startDate };
+    await this.assertKnownCountries(normalized.countryCodes);
+    try {
+      return await this.createOnce(actor, key, normalized);
+    } catch (error: unknown) {
+      if (!isDuplicateKey(error)) throw error;
+      return this.createOnce(actor, key, normalized);
+    }
+  }
+
+  /** ITN-01/GEN-12: every selected country must exist in the shared reference list; submitted values are not echoed back. */
+  private async assertKnownCountries(countryCodes: readonly string[]): Promise<void> {
+    const fieldErrors: { field: string; code: string; message: string }[] = [];
+    for (const [index, countryCode] of countryCodes.entries()) {
+      try {
+        await this.reference.countryFacts(countryCode, null);
+      } catch (error: unknown) {
+        if (!(error instanceof ApiException) || error.getStatus() !== 404) throw error;
+        fieldErrors.push({ field: `countryCodes.${index}`, code: 'unknownCountry', message: 'The country is not in the supported reference list' });
+      }
+    }
+    if (fieldErrors.length > 0) throw new BadRequestException({ message: 'Request validation failed', fieldErrors });
+  }
+
+  private createOnce(actor: Actor, key: string, input: ItineraryCreationInput): Promise<ItineraryView> {
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const fingerprint: string = itineraryCreationFingerprint(input);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<ItineraryView> => {
+      const session = transactionSession(this.connection, scope);
+      const now: Date = new Date();
+      const record: CreationRecordRecord | null = await this.creationRecords.findOne({ ownerId, idempotencyKey: key }).session(session).lean<CreationRecordRecord>().exec();
+      const current: ItineraryRecord | null = record === null ? null
+        : await this.itineraries.findOne({ _id: record.itineraryId, ownerId }).session(session).lean<ItineraryRecord>().exec();
+      const decision: CreationDecision = decideItineraryCreation(
+        record === null ? null : { fingerprint: record.fingerprint, expiresAt: record.expiresAt, itineraryId: record.itineraryId.toHexString() },
+        fingerprint, current !== null, now,
+      );
+      if (decision.kind === 'Conflict') throw new ApiException(409, 'STATE_CONFLICT', 'This Idempotency-Key was already used with different itinerary details');
+      if (decision.kind === 'Gone') throw new ApiException(410, 'GONE', 'The itinerary created with this Idempotency-Key was deleted');
+      if (decision.kind === 'ReturnExisting') {
+        if (current === null) throw new ApiException(410, 'GONE', 'The itinerary created with this Idempotency-Key was deleted');
+        return toItineraryView(current, { id: actor.id, name: actor.name });
+      }
+      // 'Create': a record that is still stored here has expired, so it is replaced.
+      if (record !== null) await this.creationRecords.deleteOne({ _id: record._id }).session(session).exec();
+      const created = await new this.itineraries({
+        ownerId, title: input.title, countryCodes: [...input.countryCodes], startDate: input.startDate, days: [],
+        visibility: 'Private', moderationState: 'Visible', cloneAttribution: null, revision: 0,
+      }).save({ session });
+      await new this.creationRecords({ ownerId, idempotencyKey: key, fingerprint, itineraryId: created._id, expiresAt: creationRecordExpiry(now) }).save({ session });
+      return toItineraryView(created.toObject<ItineraryRecord>(), { id: actor.id, name: actor.name });
+    });
+  }
+
+  /** ITN-03: the owner's own itineraries (any visibility or moderation state), most recently updated first, ten per page. */
+  async list(actor: Actor, page: number): Promise<ItineraryPageView> {
+    assertTraveller(actor);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const [records, total] = await Promise.all([
+      this.itineraries.find({ ownerId }).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * itineraryPageSize).limit(itineraryPageSize).lean<ItineraryRecord[]>().exec(),
+      this.itineraries.countDocuments({ ownerId }).exec(),
+    ]);
+    const owner: AuthorView = { id: actor.id, name: actor.name };
+    return { items: records.map((record: ItineraryRecord): ItineraryView => toItineraryView(record, owner)), page, pageSize: itineraryPageSize, total };
+  }
+
+  /** ITN-03: open one itinerary; another user's itinerary is indistinguishable from a missing one. */
+  async get(actor: Actor, itineraryId: string): Promise<ItineraryView> {
+    assertTraveller(actor);
+    const record: ItineraryRecord | null = await this.itineraries.findOne({ _id: new Types.ObjectId(itineraryId), ownerId: new Types.ObjectId(actor.id) }).lean<ItineraryRecord>().exec();
+    if (record === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+    return toItineraryView(record, { id: actor.id, name: actor.name });
+  }
+
+  /**
+   * ITN-01/ITN-20 (C-05): edit title, countries, start date and visibility of an own itinerary.
+   * A country that a day's city still belongs to cannot be removed, and editing never changes the moderation state.
+   */
+  async update(actor: Actor, itineraryId: string, input: UpdateItineraryDto): Promise<ItineraryView> {
+    assertTraveller(actor);
+    const changes: ItineraryChanges = {
+      ...(input.title === undefined ? {} : { title: input.title.trim() }),
+      ...(input.countryCodes === undefined ? {} : { countryCodes: [...input.countryCodes] }),
+      ...(input.startDate === undefined ? {} : { startDate: input.startDate }),
+      ...(input.visibility === undefined ? {} : { visibility: input.visibility }),
+    };
+    if (Object.keys(changes).length === 0) {
+      throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'body', code: 'minProperties', message: 'Supply at least one of title, countryCodes, startDate or visibility' }] });
+    }
+    if (changes.countryCodes !== undefined) await this.assertKnownCountries(changes.countryCodes);
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<ItineraryView> => {
+      const session = transactionSession(this.connection, scope);
+      const current: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ownerId }).session(session).lean<ItineraryRecord>().exec();
+      if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+      if (changes.countryCodes !== undefined) await this.assertNoUsedCountryRemoved(current, changes.countryCodes, scope);
+      const updated: ItineraryRecord | null = await this.itineraries.findOneAndUpdate(
+        { _id: id, ownerId, revision: current.revision },
+        { $set: changes, $inc: { revision: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      ).lean<ItineraryRecord>().exec();
+      if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while it was being edited; retry the edit');
+      return toItineraryView(updated, { id: actor.id, name: actor.name });
+    });
+  }
+
+  /** ITN-05 (C-05): the new country list must still cover the country of every day's city. */
+  private async assertNoUsedCountryRemoved(current: ItineraryRecord, nextCountryCodes: readonly string[], scope: TransactionScope): Promise<void> {
+    const cityIds: readonly string[] = [...new Set(current.days.map((day): string => day.cityId))];
+    const dayCountryCodes: string[] = [];
+    for (const cityId of cityIds) dayCountryCodes.push((await this.reference.cityFacts(cityId, scope)).countryCode);
+    if (countriesRemovedWhileInUse(nextCountryCodes, dayCountryCodes).length > 0) {
+      throw new ApiException(409, 'STATE_CONFLICT', 'A country cannot be removed while a day in this itinerary is in one of its cities');
+    }
+  }
+
+  /**
+   * ITN-01: delete an own itinerary together with its activities, budget entries and transport costs, all or nothing.
+   * Explicit confirmation is enforced by the owning operation, including for non-HTTP callers.
+   * The creation record is kept so a retry of the original request answers 410 instead of creating another itinerary.
+   */
+  async remove(
+    actor: Actor,
+    itineraryId: string,
+    confirmation: { readonly confirmed: boolean },
+  ): Promise<void> {
+    assertTraveller(actor);
+
+    if (confirmation?.confirmed !== true) {
+      throw new BadRequestException({
+        message: 'Request validation failed',
+        fieldErrors: [{
+          field: 'confirmed',
+          code: 'required',
+          message: 'Explicit confirmation is required to delete an itinerary',
+        }],
+      });
+    }
+
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
+      const session = transactionSession(this.connection, scope);
+      const deleted = await this.itineraries.deleteOne({ _id: id, ownerId }).session(session).exec();
+      if (deleted.deletedCount !== 1) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+      await this.activities.deleteMany({ itineraryId: id }).session(session).exec();
+      await this.budgetEntries.deleteMany({ itineraryId: id }).session(session).exec();
+      await this.transportCosts.deleteMany({ itineraryId: id }).session(session).exec();
+    });
+  }
+}
