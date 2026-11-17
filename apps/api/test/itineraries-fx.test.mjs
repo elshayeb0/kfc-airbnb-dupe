@@ -18,19 +18,22 @@ const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:
 
 /** A local stand-in for FXRatesAPI's documented `GET /latest`; it counts calls and records what each call sent. */
 function startFakeProvider() {
-  const state = { mode: 'ok', calls: [], delayMilliseconds: 0, rates: { USD: 1, EUR: 0.5, EGP: 50 }, date: '2030-01-01T00:00:00.000Z' };
+  // replies: optional per-call answers [{ delayMilliseconds, rates }] used in order before falling back to the defaults.
+  const state = { mode: 'ok', calls: [], delayMilliseconds: 0, rates: { USD: 1, EUR: 0.5, EGP: 50 }, date: '2030-01-01T00:00:00.000Z', replies: [] };
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://fake');
     state.calls.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), authorization: req.headers.authorization });
+    const scripted = state.replies.shift();
     const reply = () => {
       if (state.mode === 'down') { res.writeHead(503); res.end('{}'); return; }
       if (state.mode === 'limited') { res.writeHead(429, { 'Retry-After': '3600' }); res.end('{}'); return; }
       if (state.mode === 'rejected') { res.writeHead(401); res.end('{"success":false}'); return; }
-      const rates = state.mode === 'incomplete' ? { USD: 1, EUR: state.rates.EUR } : state.rates;
+      const chosen = scripted?.rates ?? state.rates;
+      const rates = state.mode === 'incomplete' ? { USD: 1, EUR: chosen.EUR } : chosen;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, timestamp: 0, date: state.date, base: 'USD', rates }));
     };
-    setTimeout(reply, state.delayMilliseconds);
+    setTimeout(reply, scripted?.delayMilliseconds ?? state.delayMilliseconds);
   });
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ state, url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise(done => server.close(done)) })));
 }
@@ -195,16 +198,44 @@ test('ITN-18: an expired lease of a crashed instance is taken over and counts as
   assert.equal(provider.state.calls.length, 1);
 });
 
+test('ITN-18: a holder whose lease expired mid-refresh cannot publish over the instance that took the claim over', async () => {
+  startDay('2030-01-09');
+  provider.state.calls = [];
+  provider.state.mode = 'ok';
+  provider.state.date = '2030-01-09T00:00:00.000Z';
+  provider.state.replies = [
+    { delayMilliseconds: 600, rates: { USD: 1, EUR: 9, EGP: 99 } },
+    { delayMilliseconds: 1_500, rates: { USD: 1, EUR: 0.2, EGP: 20 } },
+  ];
+  const stale = rates(first, cookie);
+  while (provider.state.calls.length < 1) await new Promise(resolve => setTimeout(resolve, 10));
+  advance(3 * minute);
+  const takeover = rates(second, cookie);
+  const [staleResponse, takeoverResponse] = await Promise.all([stale, takeover]);
+  const [staleBody, takeoverBody] = await Promise.all([staleResponse.json(), takeoverResponse.json()]);
+  assert.equal(provider.state.calls.length, 2);
+  const published = await snapshots().find({ cacheDay: '2030-01-09' }).toArray();
+  assert.equal(published.length, 1);
+  assert.deepEqual([published[0].rates.EGP.toString(), published[0].rates.EUR.toString()], ['20', '0.2'], 'only the takeover holder publishes');
+  const claim = await claims().findOne({ _id: 'FXRatesAPI:USD:2030-01-09' });
+  assert.deepEqual([claim.state, claim.attemptCount, claim.snapshotId.toHexString()], ['Succeeded', 2, published[0]._id.toHexString()]);
+  assert.deepEqual([takeoverBody.usingCachedRates, takeoverBody.rates.find(rate => rate.currency === 'EGP').rate], [false, '20']);
+  // Fenced out, the stale holder serves whatever complete snapshot exists at that moment (an older cache), or 503 with none;
+  // it never serves its own unpublished rates.
+  if (staleResponse.status === 200) assert.notEqual(staleBody.rates.find(rate => rate.currency === 'EGP').rate, '99');
+  else assert.deepEqual([staleResponse.status, staleBody.code], [503, 'FX_RATES_UNAVAILABLE']);
+});
+
 test('ITN-18/ITN-14: the first budget summary of a day refreshes the rates and converts with them', async () => {
-  startDay('2030-01-08');
+  startDay('2030-01-10');
   provider.state.calls = [];
   provider.state.rates = { USD: 1, EUR: 0.25, EGP: 40 };
-  provider.state.date = '2030-01-08T00:00:00.000Z';
+  provider.state.date = '2030-01-10T00:00:00.000Z';
   const send = (method, path, body) => fetch(`${first.base}/api${path}`, { method, headers: { ...headers, Cookie: cookie, 'Idempotency-Key': `fx-${randomUUID()}` }, body: body === undefined ? undefined : JSON.stringify(body) });
   const trip = await (await send('POST', '/itineraries', { title: 'Paris', countryCodes: ['FR'], startDate: '2030-02-01' })).json();
   const day = await (await send('POST', `/itineraries/${trip.id}/days`, { cityId: 'paris' })).json();
   assert.equal((await send('POST', `/itineraries/${trip.id}/days/${day.id}/budgets`, { category: 'Food', amount: '10', currency: 'EUR' })).status, 201);
   const summary = await (await fetch(`${first.base}/api/itineraries/${trip.id}/budget-summary`, { headers: { ...headers, Cookie: cookie } })).json();
-  assert.deepEqual([summary.currency, summary.total, summary.rateDate, summary.usingCachedRates], ['USD', '40.00', '2030-01-08T00:00:00.000Z', false]);
+  assert.deepEqual([summary.currency, summary.total, summary.rateDate, summary.usingCachedRates], ['USD', '40.00', '2030-01-10T00:00:00.000Z', false]);
   assert.equal(provider.state.calls.length, 1);
 });
