@@ -4,7 +4,10 @@ import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { ConfirmedActionDto, CreateDayDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto, ItineraryDayParamDto, UpdateDayDto } from './itineraries.dto';
+import { CreateActivityDto } from './activities.dto';
+import { ActivitiesService, type ActivityView } from './activities.service';
 import { ItinerariesService } from './itineraries.service';
+import type { ChildPage } from './itinerary-access';
 import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
 @ApiTags('itineraries')
@@ -13,7 +16,7 @@ import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view
 @RequireRoles(['RegisteredUser'])
 @Controller('itineraries')
 export class ItinerariesController {
-  constructor(private readonly itineraries: ItinerariesService) {}
+  constructor(private readonly itineraries: ItinerariesService, private readonly activities: ActivitiesService) {}
 
   /** ITN-01: the guards establish identity and role only; the service enforces ownership and every business rule. */
   @Post()
@@ -64,6 +67,21 @@ export class ItinerariesController {
   updateDay(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Body() input: UpdateDayDto): Promise<DayView> {
     return this.itineraries.updateDay(actor, params.id, params.dayId, input);
   }
+  @Post(':id/days/:dayId/activities')
+  @ApiOperation({ summary: 'ITN-10: add an activity to a day of your own itinerary exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same activity; different input answers 409; a deleted activity answers 410.' })
+  @ApiCreatedResponse({ description: 'The new activity, or the existing one for a repeated key with identical input' })
+  addActivity(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateActivityDto): Promise<ActivityView> {
+    return this.activities.add(actor, params.id, params.dayId, idempotencyKey ?? '', input);
+  }
+
+  @Get(':id/days/:dayId/activities')
+  @ApiOperation({ summary: 'ITN-10: list the activities of one day of your own itinerary, ten per page' })
+  @ApiOkResponse({ description: 'A page of the day\'s activities, oldest first' })
+  listActivities(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<ActivityView>> {
+    return this.activities.list(actor, params.id, params.dayId, query.page ?? 1);
+  }
+
   @Delete(':id/days/:dayId')
   @HttpCode(200)
   @ApiOperation({ summary: 'ITN-07: delete a day and its activities, budget entries and transport costs after explicit confirmation' })

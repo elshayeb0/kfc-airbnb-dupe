@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, type Model } from 'mongoose';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
-import type { AirportFacts, CityFacts, CountryFacts, SupportedCurrencyFacts, HotelCityFacts, ReferenceReadOperations } from './contracts';
+import type { AirportFacts, AttractionFacts, CityFacts, CountryFacts, SupportedCurrencyFacts, HotelCityFacts, ReferenceReadOperations } from './contracts';
 import { referenceKinds, type ReferenceItem, type ReferenceKind, type ReferencePage } from './reference.dto';
 
 import type { AirportRecord, AttractionRecord, CityRecord, CountryRecord, ReferenceRecord, SupportedCurrencyRecord } from './reference.schemas';
@@ -71,6 +71,13 @@ export class ReferenceService implements ReferenceReadOperations {
     const record: CountryRecord | null = await this.countries.findById(countryCode).session(scope === null ? null : transactionSession(this.connection, scope)).lean<CountryRecord>().exec();
     if (!record) throw new ApiException(404, 'COUNTRY_NOT_FOUND', `Unknown reference country: ${countryCode}`);
     return { countryCode: record._id, name: record.name, currencyCode: record.currencyCode };
+  }
+
+  /** GEN-12, ITN-10: an activity's optional attraction must exist and agree with its day's city. */
+  async attractionFacts(attractionId: string, scope: TransactionScope | null): Promise<AttractionFacts> {
+    const record: AttractionRecord | null = await this.attractions.findById(attractionId).session(scope === null ? null : transactionSession(this.connection, scope)).lean<AttractionRecord>().exec();
+    if (!record) throw new ApiException(404, 'ATTRACTION_NOT_FOUND', `Unknown reference attraction: ${attractionId}`);
+    return { attractionId: record._id, name: record.name, cityId: record.cityId };
   }
 
   /** GEN-12, ITN-14: return the seeded currency precision used for half-up budget conversion. */
