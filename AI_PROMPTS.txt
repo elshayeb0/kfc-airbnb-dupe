@@ -445,3 +445,12 @@ Related task: Issue #8, PR #32 (PAY-01, PAY-02)
 Prompt summary: Address the final review with controlled deadline, provider mismatch and concurrency tests; align Swagger payment errors with the catalog and keep Atlas and live Stripe untouched.
 Output and review: Rechecked the original deadline before provider submissions and after recording responses; preserved late provider identities or flagged unresolved submitted outcomes. Kept amount/currency mismatches visible for reconciliation, including concurrent provider outcomes, and aligned Swagger 409/502 codes with the catalog. A flag check cannot atomically cancel an external call that has already passed it; such a result must be linked or reconciled. Verification results and remaining integration limitations are reported with the work.
 Verification: Eleven focused scenarios passed on isolated MongoDB and local payment stand-ins; npm run check passed with 72 tests and zero failures. Live Stripe and shared Atlas were not accessed.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
+Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
+Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
+Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
