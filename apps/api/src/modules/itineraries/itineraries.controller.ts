@@ -10,6 +10,7 @@ import { BudgetSummaryService, type BudgetSummaryView } from './budget-summary.s
 import { CreateBudgetDto, CreateTransportDto } from './expenses.dto';
 import { BudgetsService, TransportCostsService, type BudgetView, type TransportView } from './expenses.service';
 import { ItinerariesService } from './itineraries.service';
+import { PublicItinerariesService } from './public-itineraries.service';
 import type { ChildPage } from './itinerary-access';
 import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
@@ -25,6 +26,7 @@ export class ItinerariesController {
     private readonly budgets: BudgetsService,
     private readonly transports: TransportCostsService,
     private readonly summaries: BudgetSummaryService,
+    private readonly publicItineraries: PublicItinerariesService,
   ) {}
 
   /** ITN-01: the guards establish identity and role only; the service enforces ownership and every business rule. */
@@ -119,6 +121,21 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'A page of the itinerary\'s transport costs, oldest first' })
   listTransports(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<TransportView>> {
     return this.transports.list(actor, params.id, query.page ?? 1);
+  }
+
+  @Post(':id/clone')
+  @ApiOperation({ summary: 'ITN-21: clone a public itinerary into a new private itinerary, exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat for the same source returns the same clone; another source answers 409; a deleted clone answers 410.' })
+  @ApiCreatedResponse({ description: 'The private clone with independent days and children, crediting the root creator and the immediate source' })
+  clone(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined): Promise<ItineraryView> {
+    return this.publicItineraries.clone(actor, params.id, idempotencyKey ?? '');
+  }
+
+  @Get(':id/clones')
+  @ApiOperation({ summary: 'ITN-21: your own clones of an itinerary (immediate source), ten per page' })
+  @ApiOkResponse({ description: 'A page of the caller\'s own clones; other users\' clones are never listed' })
+  clones(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ListItinerariesQueryDto): Promise<ItineraryPageView> {
+    return this.publicItineraries.clones(actor, params.id, query.page ?? 1);
   }
 
   @Get(':id/budget-summary')
