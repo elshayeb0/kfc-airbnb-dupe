@@ -37,7 +37,7 @@ DATABASE_NAME=giu_airbnb_dev
 MONGODB_URI=<your personal Atlas driver URI>
 ```
 
-This is **one URI plus one target database name** for application development. `DATABASE_NAME` selects the database even if the URI has another/default path. `APP_DATABASE_NAME` and `TEST_DATABASE_NAME` are test-isolation configuration only, not required teammate development variables. Use the privately supplied shared development `AUTH_SECRET` so sessions work across local instances; preserve explicit origins/ports. The generated local secret must be replaced for shared development. Server-only web `API_INTERNAL_URL` points to Nest. No secrets belong in `NEXT_PUBLIC_` variables.
+This is **one URI plus one target database name** for application development. `DATABASE_NAME` selects the database even if the URI has another/default path. `APP_DATABASE_NAME` and `TEST_DATABASE_NAME` are test-isolation configuration only, not required teammate development variables. Use the privately supplied shared development `AUTH_SECRET` so sessions work across local instances; preserve explicit origins/ports. The generated local secret must be replaced for shared development. Server-only web `API_INTERNAL_URL` points to Nest. No secrets belong in `NEXT_PUBLIC_` variables. Optional `FX_RATES_API_KEY` (server-only, kept only in the ignored `apps/api/.env`) enables the daily FXRatesAPI refresh; without it budget summaries and `GET /api/fx/rates` use the newest stored complete snapshot or answer 503.
 
 ```sh
 npm run check:config
