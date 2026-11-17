@@ -20,6 +20,19 @@ export function normalizeIdempotencyKey(value: string): string {
   return key;
 }
 
+/**
+ * ITN-07/10/14/16 (Ziad's PR #42 rule): a delete needs explicit confirmation, enforced by the owning operation so that
+ * non-HTTP callers cannot skip it. `subject` names what is deleted, for example "an activity".
+ */
+export function assertDeletionConfirmed(confirmation: { readonly confirmed: boolean } | undefined, subject: string): void {
+  if (confirmation?.confirmed !== true) {
+    throw new BadRequestException({
+      message: 'Request validation failed',
+      fieldErrors: [{ field: 'confirmed', code: 'required', message: `Explicit confirmation is required to delete ${subject}` }],
+    });
+  }
+}
+
 /** MongoDB reports a unique-index violation with code 11000. */
 export function isDuplicateKey(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;

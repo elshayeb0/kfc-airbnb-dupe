@@ -6,6 +6,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { ItinerariesService } from '../dist/modules/itineraries/itineraries.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, owner, other, admin;
@@ -274,6 +275,23 @@ async function dayChildCount(dayId) {
   for (const name of childCollections) total += await connection.collection(name).countDocuments({ dayId: objectId(dayId) });
   return total;
 }
+
+test('ITN-07: direct service day deletion requires explicit confirmation', async () => {
+  const trip = await createItinerary(owner, 'Day service confirmation');
+  const [day, kept] = await seedDays(trip.id, ['cairo', 'paris']);
+  await addDayChildren(trip.id, day);
+  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', mustChangePassword: false };
+  const service = app.get(ItinerariesService);
+  for (const confirmation of [undefined, { confirmed: false }]) {
+    await assert.rejects(service.deleteDay(actor, trip.id, day, confirmation), error => error?.getStatus?.() === 400);
+    assert.deepEqual(await storedDayIds(trip.id), [day, kept], 'the day must still exist');
+    assert.equal(await dayChildCount(day), 3, 'its children must remain untouched');
+    assert.equal((await stored(trip.id)).revision, 0);
+  }
+  await service.deleteDay(actor, trip.id, day, { confirmed: true });
+  assert.deepEqual(await storedDayIds(trip.id), [kept]);
+  assert.equal(await dayChildCount(day), 0);
+});
 
 test('ITN-07: anonymous requests and administrators cannot delete days', async () => {
   const trip = await createItinerary(owner, 'Delete access');

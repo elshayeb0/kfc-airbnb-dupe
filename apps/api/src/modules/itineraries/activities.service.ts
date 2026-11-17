@@ -7,7 +7,7 @@ import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
 import type { CostDto, CreateActivityDto, UpdateActivityDto } from './activities.dto';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision } from './child-creation';
-import { assertTraveller, childPageSize, guardOwnedParent, isDuplicateKey, normalizeIdempotencyKey, readOwnedParent, type ChildPage } from './itinerary-access';
+import { assertDeletionConfirmed, assertTraveller, childPageSize, guardOwnedParent, isDuplicateKey, normalizeIdempotencyKey, readOwnedParent, type ChildPage } from './itinerary-access';
 import { creationRecordExpiry } from './itinerary-rules';
 import type { ActivityRecord, ChildCreationRecordRecord, ItineraryDayRecord, ItineraryRecord } from './persistence/itinerary.records';
 
@@ -169,9 +169,13 @@ export class ActivitiesService {
     });
   }
 
-  /** ITN-10: delete an activity of an own itinerary after explicit confirmation; budget totals stop counting its cost. */
-  async remove(actor: Actor, activityId: string): Promise<void> {
+  /**
+   * ITN-10: delete an activity of an own itinerary after explicit confirmation; budget totals stop counting its cost.
+   * Confirmation is enforced here for every caller, not only by the HTTP body validation.
+   */
+  async remove(actor: Actor, activityId: string, confirmation: { readonly confirmed: boolean }): Promise<void> {
     assertTraveller(actor);
+    assertDeletionConfirmed(confirmation, 'an activity');
     const id: Types.ObjectId = new Types.ObjectId(activityId);
     const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
