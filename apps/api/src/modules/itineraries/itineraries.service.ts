@@ -246,9 +246,16 @@ export class ItinerariesService {
    * ITN-07: delete one day of an own itinerary together with that day's activities, budget entries and transport costs.
    * The other days keep their IDs; their numbers and dates are derived again. Everything happens in one transaction,
    * and a concurrent change to the itinerary answers 409 instead of deleting from an out-of-date picture.
+   * Explicit confirmation is enforced by the owning operation, including for non-HTTP callers.
    */
-  async deleteDay(actor: Actor, itineraryId: string, dayId: string): Promise<ItineraryView> {
+  async deleteDay(actor: Actor, itineraryId: string, dayId: string, confirmation: { readonly confirmed: boolean }): Promise<ItineraryView> {
     assertTraveller(actor);
+    if (confirmation?.confirmed !== true) {
+      throw new BadRequestException({
+        message: 'Request validation failed',
+        fieldErrors: [{ field: 'confirmed', code: 'required', message: 'Explicit confirmation is required to delete a day' }],
+      });
+    }
     const id: Types.ObjectId = new Types.ObjectId(itineraryId);
     const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     const targetDayId: Types.ObjectId = new Types.ObjectId(dayId);
