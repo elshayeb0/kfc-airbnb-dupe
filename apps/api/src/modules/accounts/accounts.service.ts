@@ -9,10 +9,12 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
-import { AccountProfileDto, ChangePasswordDto, RegisterDto, TemporaryPasswordDto } from './accounts.dto';
+import { AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, RegisterDto, TemporaryPasswordDto } from './accounts.dto';
 import { ACCOUNT_REQUEST_SECRET } from './account-request.token';
 import { AccountRequestRecord } from './persistence/account-request.schema';
 import { AccountAuditWriter } from '../shared/account-audit.writer';
+import { AirlineAssignmentService } from '../flights/airline-assignment.service';
+import { HotelAssignmentService } from '../hotels/hotel-assignment.service';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
@@ -44,7 +46,42 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService) {}
+
+  /** ACC-13: create an audited moderator only for an existing provider of the matching type. */
+  async createModerator(actorId: string, input: ModeratorCreateDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
+    const candidate: ModeratorCreateDto = plainToInstance(ModeratorCreateDto, input);
+    if (!Types.ObjectId.isValid(actorId) || !/^[\x21-\x7e]{1,128}$/.test(requestKey) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Invalid moderator fields or Idempotency-Key');
+    const name: string = candidate.name.trim(); const email: string = candidate.email.trim(); const providerId: string = new Types.ObjectId(candidate.providerId).toHexString();
+    const fingerprint: string = createHmac('sha256', this.requestSecret).update(JSON.stringify(['CreateModerator', name, email, candidate.role, providerId, candidate.temporaryPassword])).digest('hex');
+    const passwordHash: string = await hashPassword(candidate.temporaryPassword);
+    const identity = { actorId: new Types.ObjectId(actorId), operation: 'CreateModerator' as const, requestKey };
+    try {
+      return await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AccountProfileDto> => {
+        const session = transactionSession(this.connection, scope);
+        const admin = await this.users.updateOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
+        if (admin.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Moderator creation requires an active administrator');
+        const previous = await this.requests.findOne(identity).session(session).lean<AccountRequestRecord>().exec();
+        if (previous) {
+          if (previous.fingerprint !== fingerprint) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
+          return previous.response;
+        }
+        if (candidate.role === 'AirlineModerator') await this.airlines.guardAssignment(providerId, scope);
+        else await this.hotels.guardAssignment(providerId, scope);
+        const now: Date = new Date();
+        const user = new this.users({ eligibilityEpoch: 0, eligibilityChangedAt: now, name, email, emailNormalized: email.toLowerCase(), passwordHash, phone: null, preferredCurrency: 'USD', role: candidate.role, status: 'Active', moderatorAssignment: { kind: candidate.role === 'AirlineModerator' ? 'Airline' : 'Hotel', providerId: new Types.ObjectId(providerId) }, registrationConsent: null, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: now, updatedAt: now });
+        await user.validate();
+        await this.users.collection.insertOne(user.toObject(), { session });
+        await this.audit.append({ actorId, targetId: user._id.toHexString(), action: 'AccountCreated', occurredAt: now, correlationId }, scope);
+        const response: AccountProfileDto = profileOf(user);
+        await this.requests.create([{ ...identity, fingerprint, response }], { session });
+        return response;
+      });
+    } catch (error: unknown) {
+      if (error instanceof mongo.MongoServerError && error.code === 11000) throw new ApiException(409, 'STATE_CONFLICT', 'Account email or Idempotency-Key conflicts with an existing request');
+      throw error;
+    }
+  }
 
   /** ACC-07a: reset a non-administrator credential, revoke sessions and audit atomically with replay protection. */
   async resetPassword(actorId: string, targetId: string, input: TemporaryPasswordDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {

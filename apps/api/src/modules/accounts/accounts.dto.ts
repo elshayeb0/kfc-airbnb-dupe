@@ -1,7 +1,7 @@
 import { Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { Actor, AccountStatus, ProviderAssignment, Role, roles } from './actor';
-import { Equals, IsEmail, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Equals, IsEmail, IsIn, IsMongoId, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 export class RegisterDto {
   @ApiProperty({ maxLength: 100 }) @IsString() @MinLength(1) @MaxLength(100) @Matches(/\S/) name!: string;
   @ApiProperty({ format: 'email' }) @Transform(({ value }: TransformFnParams): unknown => typeof value === 'string' ? value.trim() : value) @IsEmail() @MaxLength(254) email!: string;
@@ -18,6 +18,13 @@ export class ChangePasswordDto {
 }
 export class TemporaryPasswordDto {
   @ApiProperty({ minLength: 8, maxLength: 128, writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) @Matches(/^(?=.*[A-Za-z])(?=.*\d)[\s\S]+$/) temporaryPassword!: string;
+}
+export class ModeratorCreateDto {
+  @ApiProperty({ maxLength: 100 }) @IsString() @MinLength(1) @MaxLength(100) @Matches(/\S/) name!: string;
+  @ApiProperty() @IsEmail() @MaxLength(254) email!: string;
+  @ApiProperty({ enum: ['AirlineModerator', 'HotelModerator'] }) @IsIn(['AirlineModerator', 'HotelModerator']) role!: 'AirlineModerator' | 'HotelModerator';
+  @ApiProperty() @IsMongoId() providerId!: string;
+  @ApiProperty({ writeOnly: true }) @IsString() @MinLength(8) @MaxLength(128) @Matches(/^(?=.*[A-Za-z])(?=.*\d)[\s\S]+$/) temporaryPassword!: string;
 }
 export class AccountProfileDto {
   @ApiProperty() id!: string;

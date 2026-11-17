@@ -433,3 +433,12 @@ Related task: ACC-07a, issue #3
 Prompt summary: Complete remaining backend work, preserving focused branches and current integrations.
 Output and review: Added administrator password reset with transactionally coupled session revocation and account audit. Account-owned request records use a keyed fingerprint and store no password; same-key replay returns the recorded safe response. The new collection and index require explicit owner setup, not startup mutation. Reset branch depends on GEN-07 account audit and ACC-08.
 Verification: Isolated HTTP/MongoDB scenario passed with explicit production collection validators, replay and session checks; see task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-13, issue #3
+Prompt summary: Complete the backend issue with focused branches and current domain integration.
+Output and review: Added audited, idempotent moderator creation. Airline and hotel ownership modules guard provider identity within the same transaction, preserving foreign-model boundaries. The branch depends on ACC-07a account idempotency, the GEN-07 writer and ACC-08.
+Verification: Isolated HTTP/MongoDB scenarios with production validators passed for airline and hotel assignment, wrong provider type and replay; see task report for full checks. Provider-domain owner coordination remains necessary before integration.

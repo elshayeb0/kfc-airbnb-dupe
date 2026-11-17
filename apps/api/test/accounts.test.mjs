@@ -79,6 +79,31 @@ test('ACC-07a administrator reset revokes sessions, audits once and replays the 
   assert.deepEqual(racing.map(response => response.status), [200, 200]);
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);
 });
+test('ACC-13 creates a moderator only for a matching provider and records audit once', async () => {
+  const { setupCollections } = await import('../dist/setup/model-registry.js');
+  await setupCollections(connection);
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  await app.get(AccountsService).seedAdministrator('moderator-admin@example.com', 'AdminPassword123');
+  const admin = cookies(await post('login', { email: 'moderator-admin@example.com', password: 'AdminPassword123' }, ''));
+  const now = new Date();
+  const airline = await connection.model('Airline').create({ eligibilityEpoch: 0, eligibilityChangedAt: now, name: 'Moderator airline', code: 'MOD', status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
+  const data = { name: 'Airline moderator', email: 'moderator@example.com', role: 'AirlineModerator', providerId: airline._id.toString(), temporaryPassword: 'temporary123' };
+  const create = body => fetch(`${base}/api/admin/moderators`, { method: 'POST', headers: { ...headers, Cookie: admin, 'Idempotency-Key': 'moderator-key-1' }, body: JSON.stringify(body) });
+  assert.equal((await create({ ...data, role: 'HotelModerator' })).status, 404);
+  const created = await create(data); assert.equal(created.status, 201);
+  const profile = await created.json(); assert.equal(profile.role, 'AirlineModerator');
+  assert.equal((await create(data)).status, 201);
+  assert.equal((await create({ ...data, name: 'Changed' })).status, 409);
+  const login = await post('login', { email: data.email, password: data.temporaryPassword }, '');
+  assert.equal((await login.json()).mustChangePassword, true);
+  assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(profile.id), action: 'AccountCreated' }), 1);
+  const hotel = await connection.model('Hotel').create({ eligibilityEpoch: 0, eligibilityChangedAt: now, name: 'Moderator hotel', address: 'Address', description: 'Description', cityId: 'cairo', countryCode: 'EG', timeZone: 'Africa/Cairo', starClass: 3, amenities: [], photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null, revision: 0 });
+  const hotelResponse = await fetch(`${base}/api/admin/moderators`, { method: 'POST', headers: { ...headers, Cookie: admin, 'Idempotency-Key': 'hotel-moderator-key' }, body: JSON.stringify({ ...data, email: 'hotel-moderator@example.com', role: 'HotelModerator', providerId: hotel._id.toString() }) });
+  assert.equal(hotelResponse.status, 201);
+  const hotelProfile = await hotelResponse.json();
+  const stored = await connection.collection('users').findOne({ _id: new (await import('mongoose')).Types.ObjectId(hotelProfile.id) });
+  assert.equal(stored.moderatorAssignment.kind, 'Hotel'); assert.equal(stored.moderatorAssignment.providerId.toString(), hotel._id.toString());
+});
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');
   await Promise.all(Array.from({ length: 5 }, () => post('login', { email: 'lock@example.com', password: 'incorrect123' }, '')));
