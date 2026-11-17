@@ -1,6 +1,20 @@
-import { Module } from '@nestjs/common';
+import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ReferenceModule } from '../reference/reference.module';
+import { ItinerariesController } from './itineraries.controller';
+import { ItinerariesService } from './itineraries.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
 
-@Module({ imports: [MongooseModule.forFeature(itineraryDefinitions)], exports: [] })
-export class ItinerariesModule {}
+@Module({})
+export class ItinerariesModule {
+  /** ITN-01: reuses the application's single configured Accounts registration, so authentication stays owned by Accounts. */
+  static register(accounts: DynamicModule): DynamicModule {
+    return {
+      module: ItinerariesModule,
+      imports: [MongooseModule.forFeature(itineraryDefinitions), accounts, ReferenceModule],
+      controllers: [ItinerariesController],
+      providers: [ItinerariesService],
+      exports: [],
+    };
+  }
+}

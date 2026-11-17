@@ -1,0 +1,55 @@
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Actor, ActorParam } from '../accounts/actor';
+import { AuthGuard } from '../accounts/auth.guard';
+import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
+import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto } from './itineraries.dto';
+import { ItinerariesService } from './itineraries.service';
+import type { ItineraryPageView, ItineraryView } from './itinerary-view';
+
+@ApiTags('itineraries')
+@ApiCookieAuth()
+@UseGuards(AuthGuard, RolesGuard)
+@RequireRoles(['RegisteredUser'])
+@Controller('itineraries')
+export class ItinerariesController {
+  constructor(private readonly itineraries: ItinerariesService) {}
+
+  /** ITN-01: the guards establish identity and role only; the service enforces ownership and every business rule. */
+  @Post()
+  @ApiOperation({ summary: 'ITN-01: create an owner-private itinerary exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same itinerary; changed input returns 409; a deleted itinerary returns 410.' })
+  @ApiCreatedResponse({ description: 'The created itinerary, or the existing one for a repeated key with identical input' })
+  create(@ActorParam() actor: Actor, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateItineraryDto): Promise<ItineraryView> {
+    return this.itineraries.create(actor, idempotencyKey ?? '', input);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'ITN-03: list your own itineraries, most recently updated first, ten per page' })
+  @ApiOkResponse({ description: 'A page of the caller\'s own itineraries' })
+  list(@ActorParam() actor: Actor, @Query() query: ListItinerariesQueryDto): Promise<ItineraryPageView> {
+    return this.itineraries.list(actor, query.page ?? 1);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'ITN-03: open one of your own itineraries; another user\'s itinerary returns 404' })
+  @ApiOkResponse({ description: 'The itinerary with its derived day numbers and dates' })
+  get(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto): Promise<ItineraryView> {
+    return this.itineraries.get(actor, params.id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'ITN-01/ITN-20: edit title, countries, start date or visibility; a used country cannot be removed' })
+  @ApiOkResponse({ description: 'The updated itinerary; a hidden itinerary stays hidden' })
+  update(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: UpdateItineraryDto): Promise<ItineraryView> {
+    return this.itineraries.update(actor, params.id, input);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'ITN-01: delete your own itinerary and its children after explicit confirmation' })
+  @ApiNoContentResponse({ description: 'Deleted; clones already made by other users are unaffected' })
+  async remove(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() confirmation: ConfirmedActionDto): Promise<void> {
+    await this.itineraries.remove(actor, params.id, confirmation);
+  }
+}
