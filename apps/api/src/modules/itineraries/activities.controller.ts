@@ -27,7 +27,7 @@ export class ActivitiesController {
   @HttpCode(204)
   @ApiOperation({ summary: 'ITN-10: delete an activity of your own itinerary after explicit confirmation' })
   @ApiNoContentResponse({ description: 'Deleted; budget totals no longer count its cost' })
-  async remove(@ActorParam() actor: Actor, @Param() params: ActivityIdParamDto, @Body() _confirmation: ConfirmedActionDto): Promise<void> {
-    await this.activities.remove(actor, params.id);
+  async remove(@ActorParam() actor: Actor, @Param() params: ActivityIdParamDto, @Body() confirmation: ConfirmedActionDto): Promise<void> {
+    await this.activities.remove(actor, params.id, confirmation);
   }
 }

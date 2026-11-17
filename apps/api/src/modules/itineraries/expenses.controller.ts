@@ -27,8 +27,8 @@ export class BudgetsController {
   @HttpCode(204)
   @ApiOperation({ summary: 'ITN-14: delete a budget entry of your own itinerary after explicit confirmation' })
   @ApiNoContentResponse({ description: 'Deleted; totals no longer count it' })
-  async remove(@ActorParam() actor: Actor, @Param() params: ExpenseIdParamDto, @Body() _confirmation: ConfirmedActionDto): Promise<void> {
-    await this.budgets.remove(actor, params.id);
+  async remove(@ActorParam() actor: Actor, @Param() params: ExpenseIdParamDto, @Body() confirmation: ConfirmedActionDto): Promise<void> {
+    await this.budgets.remove(actor, params.id, confirmation);
   }
 }
 
@@ -52,7 +52,7 @@ export class TransportCostsController {
   @HttpCode(204)
   @ApiOperation({ summary: 'ITN-16: delete a transport cost of your own itinerary after explicit confirmation' })
   @ApiNoContentResponse({ description: 'Deleted; totals no longer count it' })
-  async remove(@ActorParam() actor: Actor, @Param() params: ExpenseIdParamDto, @Body() _confirmation: ConfirmedActionDto): Promise<void> {
-    await this.transports.remove(actor, params.id);
+  async remove(@ActorParam() actor: Actor, @Param() params: ExpenseIdParamDto, @Body() confirmation: ConfirmedActionDto): Promise<void> {
+    await this.transports.remove(actor, params.id, confirmation);
   }
 }

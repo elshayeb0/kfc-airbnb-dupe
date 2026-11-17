@@ -7,7 +7,7 @@ import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision, type ItineraryChildKind } from './child-creation';
 import type { CreateBudgetDto, CreateTransportDto, UpdateBudgetDto, UpdateTransportDto } from './expenses.dto';
-import { assertTraveller, childPageSize, guardOwnedParent, isDuplicateKey, normalizeIdempotencyKey, readOwnedParent, type ChildPage } from './itinerary-access';
+import { assertDeletionConfirmed, assertTraveller, childPageSize, guardOwnedParent, isDuplicateKey, normalizeIdempotencyKey, readOwnedParent, type ChildPage } from './itinerary-access';
 import { creationRecordExpiry } from './itinerary-rules';
 import type { BudgetCategory, BudgetRecord, ChildCreationRecordRecord, ItineraryChildRecord, ItineraryRecord, TransportRecord } from './persistence/itinerary.records';
 
@@ -298,9 +298,10 @@ export class BudgetsService {
     return toBudgetView(updated);
   }
 
-  /** ITN-14: delete a budget entry after explicit confirmation; totals stop counting it at once. */
-  async remove(actor: Actor, budgetId: string): Promise<void> {
+  /** ITN-14: delete a budget entry after explicit confirmation, enforced here for every caller; totals stop counting it at once. */
+  async remove(actor: Actor, budgetId: string, confirmation: { readonly confirmed: boolean }): Promise<void> {
     assertTraveller(actor);
+    assertDeletionConfirmed(confirmation, 'a budget entry');
     await this.store.delete(actor, budgetId);
   }
 }
@@ -367,9 +368,10 @@ export class TransportCostsService {
     return toTransportView(updated);
   }
 
-  /** ITN-16: delete a transport cost after explicit confirmation; totals stop counting it at once. */
-  async remove(actor: Actor, transportId: string): Promise<void> {
+  /** ITN-16: delete a transport cost after explicit confirmation, enforced here for every caller; totals stop counting it at once. */
+  async remove(actor: Actor, transportId: string, confirmation: { readonly confirmed: boolean }): Promise<void> {
     assertTraveller(actor);
+    assertDeletionConfirmed(confirmation, 'a transport cost');
     await this.store.delete(actor, transportId);
   }
 

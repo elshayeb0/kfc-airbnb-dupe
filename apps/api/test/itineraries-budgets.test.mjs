@@ -6,6 +6,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { BudgetsService, TransportCostsService } from '../dist/modules/itineraries/expenses.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, owner, other, admin;
@@ -182,6 +183,26 @@ test('ITN-16: the owner adds, edits and deletes transport costs on a day of the 
   assert.deepEqual([listed.total, listed.items.map(item => item.id)], [1, [cost.id]]);
   assert.equal((await call('DELETE', `/transport-costs/${cost.id}`, confirmed, owner.cookie)).status, 204);
   assert.equal((await call('GET', `/itineraries/${trip.id}/transport-costs`, undefined, owner.cookie).then(response => response.json())).total, 0);
+});
+
+test('ITN-14/ITN-16: direct service budget and transport deletion requires explicit confirmation', async () => {
+  const trip = await createItinerary(owner, 'Expense service confirmation');
+  const [day] = await seedDays(trip.id, ['cairo']);
+  const budget = await (await addBudget(trip.id, day, food, owner.cookie)).json();
+  const transport = await (await addTransport(trip.id, train(day), owner.cookie)).json();
+  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', mustChangePassword: false };
+  const cases = [
+    [app.get(BudgetsService), budget.id, 'budgetEntries'],
+    [app.get(TransportCostsService), transport.id, 'transportCosts'],
+  ];
+  for (const [service, id, collection] of cases) {
+    for (const confirmation of [undefined, { confirmed: false }]) {
+      await assert.rejects(service.remove(actor, id, confirmation), error => error?.getStatus?.() === 400, collection);
+      assert.ok(await connection.collection(collection).findOne({ _id: objectId(id) }), `${collection} entry must still exist`);
+    }
+    await service.remove(actor, id, { confirmed: true });
+    assert.equal(await connection.collection(collection).findOne({ _id: objectId(id) }), null);
+  }
 });
 
 test('ITN-09/ITN-14: the summary converts each entry half-up, counts activities and transport once, and groups consecutive cities', async () => {
