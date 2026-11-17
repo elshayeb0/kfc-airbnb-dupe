@@ -3027,6 +3027,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "policyFingerprint": {
+          "$ref": "#/$defs/Text"
+        },
         "flightPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
         },
@@ -3054,6 +3057,7 @@
         "bookingKind",
         "bookingId",
         "version",
+        "policyFingerprint",
         "acceptedAt"
       ],
       "additionalProperties": false
@@ -11963,6 +11967,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12039,6 +12048,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12109,15 +12123,45 @@
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Booking or payment state, eligibility, hold deadline or idempotency conflicts with the requested mutation; a key bound to a cancelled, replaced or otherwise unusable generation can return 409. A new key may request a replacement only after verified cancellation and while the original hold remains valid; a succeeded payment cannot be replaced."
         },
         {
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier provider outcome is uncertain or the stored provider key is past the 23-hour safe resend window; do not submit with the old or a new key until reconciled. Automatic reconciliation requires verified evidence; unresolved outcomes require manual investigation before another payment attempt."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same provider key; a later request may reuse that key only within the safe resend window, while the hold is valid and reconciliation is not required."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Actor/operation-scoped Idempotency-Key and canonical request fingerprint; changed input returns 409. Each key binds to one intent generation before provider work; replay rechecks eligibility and the original hold deadline. A cancelled, replaced or otherwise unusable bound generation returns 409; a new key is required to request a replacement, only after verified cancellation and while the hold remains valid.",
       "timeBoundary": "Create/retry only while server now < original holdExpiresAt; no client-provided amount or success state; no external Stripe call inside DB transaction.",
       "id": "POST /api/payments",
       "source": "pdf",
@@ -12185,15 +12229,45 @@
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Booking or payment state, eligibility, hold deadline or idempotency conflicts with the requested mutation; a key bound to a cancelled, replaced or otherwise unusable generation can return 409. A new key may request a replacement only after verified cancellation and while the original hold remains valid; a succeeded payment cannot be replaced."
         },
         {
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier provider outcome is uncertain or the stored provider key is past the 23-hour safe resend window; do not submit with the old or a new key until reconciled. Automatic reconciliation requires verified evidence; unresolved outcomes require manual investigation before another payment attempt."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same provider key; a later request may reuse that key only within the safe resend window, while the hold is valid and reconciliation is not required."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Actor/operation-scoped Idempotency-Key and canonical request fingerprint; changed input returns 409. Each key binds to one intent generation before provider work; replay rechecks eligibility and the original hold deadline. A cancelled, replaced or otherwise unusable bound generation returns 409; a new key is required to request a replacement, only after verified cancellation and while the hold remains valid.",
       "timeBoundary": "Retry never restarts hold; at deadline reject and arrange cancellation; only verified succeeded-event time strictly before deadline may confirm still-owned claims.",
       "id": "POST /api/payments/:id/retry",
       "source": "pdf",
@@ -12262,6 +12336,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
