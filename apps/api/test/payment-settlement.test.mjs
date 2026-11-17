@@ -34,7 +34,7 @@ function createFakeStripe() {
   const fault = list => { if (list.shift() === 'recoverable') throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe outage', null); };
   const copy = value => ({ ...value });
   return {
-    intents, refunds, calls, faults, refundCreateStatus: 'succeeded', loseNextRefundResponse: false,
+    intents, refunds, calls, faults, refundCreateStatus: 'succeeded', loseNextRefundResponse: false, onCreateIntent: null,
     setIntent(intentId, changes) { intents.set(intentId, { ...intents.get(intentId), ...changes }); },
     setRefund(refundId, changes) { refunds.set(refundId, { ...refunds.get(refundId), ...changes }); },
     async createPaymentIntent(command) {
@@ -46,6 +46,8 @@ function createFakeStripe() {
         intentByKey.set(command.idempotencyKey, intentId);
         intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor, currency: 'USD', clientSecret: `${intentId}_secret_x`, lastPaymentErrorCode: null, attemptIdFromMetadata: command.metadata.paymentIntentAttemptId });
       }
+      if (createFault === 'wrong-amount') intents.set(intentId, { ...intents.get(intentId), amountUsdMinor: command.amountUsdMinor + 1 });
+      if (typeof this.onCreateIntent === 'function') this.onCreateIntent();
       if (createFault === 'cached-500-after-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 after the intent was created', null);
       return copy(intents.get(intentId));
     },
@@ -694,5 +696,57 @@ test('PAY-01 handoff rule 3: a CreateIntent left uncertain by a cached 500 is re
     const continued = await create();
     assert.equal(continued.payment.stripePaymentId, 'pi_test_1', 'the payer continues with the same intent');
     assert.equal(stripe.calls.createIntent, 1, 'no second create and no new key');
+  });
+});
+
+test('PAY-01 integration: a Stripe response arriving after the hold deadline is linked without a client secret, then the expiry sweep cancels it', async () => {
+  await withSettlement(async ({ clock, stripe, payments, settlement, bookings, doc, bookingOf }) => {
+    const booking = bookings.hold({});
+    // The provider answers only after the original hold deadline (a slow network or retry).
+    stripe.onCreateIntent = () => { clock.current = new Date((booking.holdExpiresAtEpochSeconds + 2) * 1000); };
+    await assert.rejects(payments.createBookingPayment({ actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, requestKey: randomUUID(), correlationId: randomUUID() }),
+      error => error.getStatus() === 409 && /expired/.test(error.getResponse().message), 'no client secret is returned after the deadline');
+    stripe.onCreateIntent = null;
+    const attempt = await doc('paymentIntentAttempts', {});
+    assert.equal(attempt.stripePaymentIntentId, 'pi_test_1', 'the late intent is linked so it can be cancelled');
+    await settlement.runRecovery(10);
+    assert.equal(stripe.intents.get('pi_test_1').status, 'canceled', 'the sweep cancels the late intent with Stripe');
+    assert.deepEqual(stripe.calls.cancelIntent, [`cancel-intent:${attempt._id}`]);
+    assert.equal(bookingOf(booking).status, 'Expired', 'and only then asks the owner to expire the hold');
+  });
+});
+
+test('PAY-01 integration: a provider amount mismatch flagged by PAY-INTENT is never cleared by a later webhook', async () => {
+  await withSettlement(async ({ stripe, payments, bookings, deliver, doc }) => {
+    const booking = bookings.hold({});
+    stripe.faults.createIntent.push('wrong-amount');
+    await assert.rejects(payments.createBookingPayment({ actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, requestKey: randomUUID(), correlationId: randomUUID() }),
+      error => error.getStatus() === 502 && error.getResponse().code === 'PAYMENT_PROVIDER_MISMATCH');
+    const flagged = await doc('pendingPaymentActions', { kind: 'CreateIntent' });
+    assert.equal(flagged.reconciliationRequired, true);
+    assert.equal(flagged.lastErrorCode, 'provider_amount_mismatch');
+    const outcome = await deliver('payment_intent.created', 'pi_test_1', start + 5);
+    assert.equal(outcome.outcome, 'Failed');
+    assert.equal((await doc('stripeEventReceipts', {})).lastErrorCode, 'integrity:provider_amount_mismatch');
+    const still = await doc('pendingPaymentActions', { kind: 'CreateIntent' });
+    assert.equal(still.reconciliationRequired, true, 'the mismatch stays flagged for manual reconciliation');
+    assert.equal(still.state, 'Pending');
+  });
+});
+
+test('PAY-01 integration: after webhook reconciliation the original request key replays its bound generation', async () => {
+  await withSettlement(async ({ connection, stripe, payments, bookings, deliver }) => {
+    const booking = bookings.hold({});
+    const keyed = { actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId, requestKey: 'bound-key', correlationId: randomUUID() };
+    stripe.faults.createIntent.push('cached-500-after-create');
+    await assert.rejects(payments.createBookingPayment(keyed), error => error.getResponse().code === 'PAYMENT_RECONCILIATION_REQUIRED');
+    const record = await connection.collection('paymentRequestKeys').findOne({ requestKey: 'bound-key' });
+    assert.ok(record.paymentIntentAttemptId, 'the key was bound to its generation before provider work');
+    await assert.rejects(payments.createBookingPayment({ ...keyed }), error => error.getResponse().code === 'PAYMENT_RECONCILIATION_REQUIRED', 'still refused before reconciliation');
+    await deliver('payment_intent.created', 'pi_test_1', start + 5);
+    const replay = await payments.createBookingPayment({ ...keyed, correlationId: randomUUID() });
+    assert.equal(replay.payment.stripePaymentId, 'pi_test_1');
+    assert.equal(stripe.calls.createIntent, 1, 'one provider create in total');
+    assert.ok((await connection.collection('paymentRequestKeys').findOne({ requestKey: 'bound-key' })).completedAt instanceof Date);
   });
 });
