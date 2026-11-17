@@ -1,6 +1,8 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ReferenceModule } from '../reference/reference.module';
+import { HotelBookingsController } from './hotel-bookings.controller';
+import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelInventoryReader } from './hotel-inventory.reader';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
@@ -18,8 +20,8 @@ export class HotelsModule {
     return {
       module: HotelsModule,
       imports: [MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
-      controllers: [HotelsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader],
+      controllers: [HotelsController, HotelBookingsController],
+      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelBookingsService],
       exports: [],
     };
   }
