@@ -54,6 +54,31 @@ test('GEN-07 account audit participates in the caller transaction', async () => 
   assert.equal(stored.action, 'TemporaryPasswordIssued'); assert.equal(stored.targetId.toString(), targetId);
   assert.equal(JSON.stringify(stored).includes('passwordHash'), false);
 });
+test('ACC-07a administrator reset revokes sessions, audits once and replays the same key', async () => {
+  const { setupCollections } = await import('../dist/setup/model-registry.js');
+  await setupCollections(connection);
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  await app.get(AccountsService).seedAdministrator('reset-admin@example.com', 'AdminPassword123');
+  const user = { name: 'Reset user', email: 'reset-user@example.com', password: 'travel12345', consent: true };
+  const actor = await (await post('register', user, '')).json();
+  const old = cookies(await post('login', { email: user.email, password: user.password }, ''));
+  const admin = cookies(await post('login', { email: 'reset-admin@example.com', password: 'AdminPassword123' }, ''));
+  const reset = (cookie, password) => fetch(`${base}/api/admin/users/${actor.id}/reset-password`, { method: 'POST', headers: { ...headers, Cookie: cookie, 'Idempotency-Key': 'reset-key-1' }, body: JSON.stringify({ temporaryPassword: password }) });
+  assert.equal((await reset(old, 'temporary123')).status, 403);
+  assert.equal((await reset(admin, 'temporary123')).status, 200);
+  assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: old } })).status, 401);
+  const temporary = cookies(await post('login', { email: user.email, password: 'temporary123' }, ''));
+  assert.equal((await fetch(`${base}/api/admin/foundation`, { headers: { Cookie: temporary } })).status, 403);
+  assert.equal((await reset(admin, 'temporary123')).status, 200);
+  assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: temporary } })).status, 200);
+  assert.equal((await reset(admin, 'different123')).status, 409);
+  assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);
+  const request = await connection.collection('accountRequestKeys').findOne({ requestKey: 'reset-key-1' });
+  assert.equal(JSON.stringify(request).includes('temporary123'), false);
+  const racing = await Promise.all([reset(admin, 'temporary123'), reset(admin, 'temporary123')]);
+  assert.deepEqual(racing.map(response => response.status), [200, 200]);
+  assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);
+});
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');
   await Promise.all(Array.from({ length: 5 }, () => post('login', { email: 'lock@example.com', password: 'incorrect123' }, '')));

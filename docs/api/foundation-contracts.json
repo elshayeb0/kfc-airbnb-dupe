@@ -7296,10 +7296,15 @@
       "requirementIds": [
         "ACC-07a"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }

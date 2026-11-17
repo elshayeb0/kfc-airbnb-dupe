@@ -1,15 +1,18 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { isEmail, validateSync } from 'class-validator';
-import { randomBytes } from 'node:crypto';
-import { Connection, Model, Types } from 'mongoose';
-import { TransactionScope, transactionSession } from '../../database/transaction';
+import { createHmac, randomBytes } from 'node:crypto';
+import { Connection, Model, Types, mongo } from 'mongoose';
+import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
-import { ChangePasswordDto, RegisterDto } from './accounts.dto';
+import { AccountProfileDto, ChangePasswordDto, RegisterDto, TemporaryPasswordDto } from './accounts.dto';
+import { ACCOUNT_REQUEST_SECRET } from './account-request.token';
+import { AccountRequestRecord } from './persistence/account-request.schema';
+import { AccountAuditWriter } from '../shared/account-audit.writer';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
@@ -26,6 +29,9 @@ function actorOf(user: UserRecord): Actor {
   return { id: user._id.toHexString(), name: user.name, role: user.role, status: user.status, preferredCurrency: user.preferredCurrency,
     moderatorAssignment: user.moderatorAssignment ? { kind: user.moderatorAssignment.kind, providerId: user.moderatorAssignment.providerId.toHexString() } : null, mustChangePassword: user.mustChangePassword };
 }
+function profileOf(user: UserRecord): AccountProfileDto {
+  return { id: user._id.toHexString(), name: user.name, email: user.email, phone: user.phone, preferredCurrency: user.preferredCurrency, role: user.role, status: user.status, registeredAt: user.createdAt };
+}
 function requireActive(user: UserRecord | null): UserRecord {
   if (user?.status === 'Suspended') throw new ApiException(403, 'ACCOUNT_SUSPENDED', 'Account suspended');
   if (!user || user.status !== 'Active') throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
@@ -38,7 +44,39 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string) {}
+
+  /** ACC-07a: reset a non-administrator credential, revoke sessions and audit atomically with replay protection. */
+  async resetPassword(actorId: string, targetId: string, input: TemporaryPasswordDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
+    const candidate: TemporaryPasswordDto = plainToInstance(TemporaryPasswordDto, input);
+    if (!Types.ObjectId.isValid(actorId) || !Types.ObjectId.isValid(targetId) || !/^[\x21-\x7e]{1,128}$/.test(requestKey) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Invalid reset identity, password or Idempotency-Key');
+    const fingerprint: string = createHmac('sha256', this.requestSecret).update(JSON.stringify(['ResetPassword', targetId.toLowerCase(), candidate.temporaryPassword])).digest('hex');
+    const passwordHash: string = await hashPassword(candidate.temporaryPassword);
+    const identity = { actorId: new Types.ObjectId(actorId), operation: 'ResetPassword' as const, requestKey };
+    try {
+      return await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AccountProfileDto> => {
+        const session = transactionSession(this.connection, scope);
+        const admin = await this.users.updateOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
+        if (admin.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Password reset requires an active administrator');
+        const previous = await this.requests.findOne(identity).session(session).lean<AccountRequestRecord>().exec();
+        if (previous) {
+          if (previous.fingerprint !== fingerprint) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
+          return previous.response;
+        }
+        const user = await this.users.findOneAndUpdate({ _id: targetId, role: { $in: ['RegisteredUser', 'AirlineModerator', 'HotelModerator'] } }, { $set: { passwordHash, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session, returnDocument: 'after' }).exec();
+        if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'User or moderator account not found');
+        const now: Date = new Date();
+        await this.sessions.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
+        await this.audit.append({ actorId, targetId, action: 'TemporaryPasswordIssued', occurredAt: now, correlationId }, scope);
+        const response: AccountProfileDto = profileOf(user);
+        await this.requests.create([{ ...identity, fingerprint, response }], { session });
+        return response;
+      });
+    } catch (error: unknown) {
+      if (error instanceof mongo.MongoServerError && error.code === 11000) throw new ApiException(409, 'STATE_CONFLICT', 'Concurrent reset is in progress; retry with the same Idempotency-Key');
+      throw error;
+    }
+  }
 
   /** ACC-01/GEN-13: owning registration operation ignores no privilege fields and never accepts roles. */
   async register(input: RegisterDto): Promise<Actor> {

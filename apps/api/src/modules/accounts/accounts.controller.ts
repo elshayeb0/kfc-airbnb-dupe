@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AccountsService } from './accounts.service';
-import { ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, RegisterDto } from './accounts.dto';
+import { AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, RegisterDto, TemporaryPasswordDto } from './accounts.dto';
+import { CorrelatedRequest } from '../../platform/http';
 import { Actor, ActorParam } from './actor';
 import { AllowTemporaryPassword, AuthGuard } from './auth.guard';
 import { RequireRoles, RolesGuard } from './roles.guard';
@@ -35,6 +36,11 @@ export class AccountsController {
 @ApiTags('administration')
 @Controller('admin')
 export class FoundationAdminController {
+  constructor(private readonly accounts: AccountsService) {}
+  @Post('users/:id/reset-password') @HttpCode(200) @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth() @ApiHeader({ name: 'Idempotency-Key', required: true }) @ApiOkResponse({ type: AccountProfileDto }) @ApiOperation({ summary: 'ACC-07a: reset a user or moderator password' })
+  reset(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: TemporaryPasswordDto, @Headers('idempotency-key') key: string | undefined, @Req() request: CorrelatedRequest): Promise<AccountProfileDto> {
+    return this.accounts.resetPassword(actor.id, id, input, key ?? '', request.requestId);
+  }
   @Get('foundation') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth()
   foundation(): { status: string } { return { status: 'authorized' }; }
 }
