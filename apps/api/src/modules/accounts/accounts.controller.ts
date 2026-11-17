@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AccountsService } from './accounts.service';
-import { AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
+import { AccountListQueryDto, AccountPageDto, AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { CorrelatedRequest } from '../../platform/http';
 import { Actor, ActorParam } from './actor';
 import { AllowTemporaryPassword, AuthGuard } from './auth.guard';
@@ -56,6 +56,8 @@ export class FoundationAdminController {
   reset(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: TemporaryPasswordDto, @Headers('idempotency-key') key: string | undefined, @Req() request: CorrelatedRequest): Promise<AccountProfileDto> {
     return this.accounts.resetPassword(actor.id, id, input, key ?? '', request.requestId);
   }
+  @Get('accounts') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth() @ApiOkResponse({ type: AccountPageDto }) @ApiOperation({ summary: 'ACC-14: search accounts' })
+  list(@ActorParam() actor: Actor, @Query() query: AccountListQueryDto): Promise<AccountPageDto> { return this.accounts.listAccounts(actor.id, query); }
   @Get('foundation') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth()
   foundation(): { status: string } { return { status: 'authorized' }; }
 }

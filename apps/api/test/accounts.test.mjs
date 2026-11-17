@@ -119,6 +119,22 @@ test('ACC-09 validates and saves only the authenticated user profile', async () 
   assert.equal(profile.passwordHash, undefined);
   assert.equal((await (await fetch(`${base}/api/users/me`, { headers: { Cookie: cookie } })).json()).name, 'Updated');
 });
+test('ACC-14 limits account search and filters to administrators', async () => {
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  await app.get(AccountsService).seedAdministrator('list-admin@example.com', 'AdminPassword123');
+  await post('register', { name: 'List [acc14]', email: 'list-user@example.com', password: 'travel12345', consent: true }, '');
+  const admin = cookies(await post('login', { email: 'list-admin@example.com', password: 'AdminPassword123' }, ''));
+  const user = cookies(await post('login', { email: 'list-user@example.com', password: 'travel12345' }, ''));
+  const list = (query, cookie) => fetch(`${base}/api/admin/accounts${query}`, { headers: { Cookie: cookie } });
+  assert.equal((await list('', user)).status, 403);
+  assert.equal((await list('?role=Invalid', admin)).status, 400);
+  const result = await list('?keyword=%5Bacc14%5D&role=RegisteredUser&status=Active', admin);
+  assert.equal(result.status, 200);
+  const page = await result.json();
+  assert.equal(page.total, 1); assert.equal(page.pageSize, 10); assert.equal(page.items[0].email, 'list-user@example.com');
+  assert.equal(page.items[0].passwordHash, undefined);
+  assert.equal((await (await list('?keyword=%5Bacc14%5D&role=Administrator', admin)).json()).total, 0);
+});
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');
   await Promise.all(Array.from({ length: 5 }, () => post('login', { email: 'lock@example.com', password: 'incorrect123' }, '')));

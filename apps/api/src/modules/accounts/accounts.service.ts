@@ -4,12 +4,12 @@ import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { isEmail, validateSync } from 'class-validator';
 import { createHmac, randomBytes } from 'node:crypto';
-import { Connection, Model, Types, mongo } from 'mongoose';
+import { Connection, Model, QueryFilter, Types, mongo } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
-import { AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
+import { AccountListItemDto, AccountListQueryDto, AccountPageDto, AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { ACCOUNT_REQUEST_SECRET } from './account-request.token';
 import { AccountRequestRecord } from './persistence/account-request.schema';
 import { AccountAuditWriter } from '../shared/account-audit.writer';
@@ -136,6 +136,26 @@ export class AccountsService implements AccountReadOperations {
     const user = await this.users.findOneAndUpdate({ _id: accountId, status: 'Active', mustChangePassword: false }, { $set: { name: candidate.name.trim(), phone: candidate.phone, preferredCurrency: candidate.preferredCurrency }, $inc: { revision: 1 } }, { returnDocument: 'after', runValidators: true }).exec();
     if (!user) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account is no longer eligible for a profile update');
     return profileOf(user);
+  }
+
+  /** ACC-14: authorize and filter accounts before calculating the page and total. */
+  async listAccounts(actorId: string, input: AccountListQueryDto): Promise<AccountPageDto> {
+    const candidate: AccountListQueryDto = plainToInstance(AccountListQueryDto, input);
+    if (!Types.ObjectId.isValid(actorId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Account list query is invalid');
+    const actor = await this.users.findOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }).select('_id').exec();
+    if (!actor) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Account listing requires an active administrator');
+    const filter: QueryFilter<UserRecord> = {};
+    if (candidate.role !== undefined) filter.role = candidate.role;
+    if (candidate.status !== undefined) filter.status = candidate.status;
+    if (candidate.keyword !== undefined && candidate.keyword.trim() !== '') {
+      const literal: string = candidate.keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [{ name: { $regex: literal, $options: 'i' } }, { emailNormalized: { $regex: literal, $options: 'i' } }];
+    }
+    const page: number = candidate.page ?? 1;
+    const total: number = await this.users.countDocuments(filter).exec();
+    const records: UserRecord[] = page > Math.ceil(total / 10) ? [] : await this.users.find(filter).select('_id name email phone preferredCurrency role status createdAt').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 10).limit(10).lean<UserRecord[]>().exec();
+    const items: AccountListItemDto[] = records.map((user: UserRecord): AccountListItemDto => ({ id: user._id.toHexString(), name: user.name, email: user.email, phone: user.phone, preferredCurrency: user.preferredCurrency, role: user.role, status: user.status, registeredAt: user.createdAt }));
+    return { items, page, pageSize: 10, total };
   }
 
   /** ACC-01/GEN-13: owning registration operation ignores no privilege fields and never accepts roles. */
