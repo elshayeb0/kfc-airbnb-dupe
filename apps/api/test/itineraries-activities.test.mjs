@@ -6,6 +6,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { ActivitiesService } from '../dist/modules/itineraries/activities.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, owner, other, admin;
@@ -198,6 +199,22 @@ test('ITN-10: editing an activity keeps omitted fields, and explicit null clears
   assert.equal((await call('PATCH', `/activities/${activity.id}`, { attractionId: 'louvre' }, owner.cookie)).status, 400);
   assert.equal((await call('PATCH', `/activities/${activity.id}`, { cost: { amount: '1', currency: 'XYZ' } }, owner.cookie)).status, 400);
   assert.equal((await activityRecords().findOne({ _id: objectId(activity.id) })).name, 'Sunrise');
+});
+
+test('ITN-10: direct service activity deletion requires explicit confirmation', async () => {
+  const trip = await createItinerary(owner, 'Activity service confirmation');
+  const [day] = await seedDays(trip.id, ['cairo']);
+  const activity = await (await addActivity(trip.id, day, visit, owner.cookie)).json();
+  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', mustChangePassword: false };
+  const service = app.get(ActivitiesService);
+  const revision = (await itineraries().findOne({ _id: objectId(trip.id) })).revision;
+  for (const confirmation of [undefined, { confirmed: false }]) {
+    await assert.rejects(service.remove(actor, activity.id, confirmation), error => error?.getStatus?.() === 400);
+    assert.ok(await activityRecords().findOne({ _id: objectId(activity.id) }), 'the activity must still exist');
+    assert.equal((await itineraries().findOne({ _id: objectId(trip.id) })).revision, revision, 'the parent must be untouched');
+  }
+  await service.remove(actor, activity.id, { confirmed: true });
+  assert.equal(await activityRecords().findOne({ _id: objectId(activity.id) }), null);
 });
 
 test('ITN-10: deleting an activity needs confirmation and removes it from the day and its list', async () => {
