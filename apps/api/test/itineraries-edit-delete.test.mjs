@@ -6,6 +6,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { ItinerariesService } from '../dist/modules/itineraries/itineraries.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, owner, other, admin;
@@ -77,6 +78,40 @@ before(async () => {
   admin = { cookie: cookies(login) };
 });
 after(async () => { if (app) await app.close(); if (database) await database.server.stop(); });
+
+test('ITN-01: direct service deletion requires explicit confirmation', async () => {
+  const trip = await createItinerary(owner, 'Service confirmation trip');
+  await addChildren(trip.id);
+
+  const actor = {
+    id: owner.id,
+    name: 'Owner',
+    role: 'RegisteredUser',
+    status: 'Active',
+    mustChangePassword: false,
+  };
+
+  const service = app.get(ItinerariesService);
+
+  for (const confirmation of [undefined, { confirmed: false }]) {
+    await assert.rejects(
+      service.remove(actor, trip.id, confirmation),
+      error => error?.getStatus?.() === 400,
+    );
+
+    assert.ok(await stored(trip.id), 'The itinerary must still exist');
+    assert.equal(
+      await childCount(trip.id),
+      6,
+      'The itinerary children must remain untouched',
+    );
+  }
+
+  await service.remove(actor, trip.id, { confirmed: true });
+
+  assert.equal(await stored(trip.id), null);
+  assert.equal(await childCount(trip.id), 0);
+});
 
 test('ITN-01: anonymous requests and administrators cannot edit or delete itineraries', async () => {
   const trip = await createItinerary(owner, 'Access trip');
