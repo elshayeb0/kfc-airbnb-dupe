@@ -7,7 +7,8 @@ import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
 import { qualifiesAdultSeatPrice } from './contracts';
-import { BookingClaimRecord, readOverdueHeldSeats } from './flight-inventory';
+import type { FlightBookingRecord } from './flight-booking.records';
+import { readOverdueHeldSeats } from './flight-inventory';
 import { assertSearchCriteria, FlightSearchCriteria, PageSlice, RankedFlight, returnLegCriteria, sortAndPage } from './flight-search.rules';
 import { airportOrBadRequest, availableSeats, CabinRecord, durationMinutes, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
 
@@ -47,7 +48,7 @@ export class FlightSearchService {
   constructor(
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
-    @InjectModel('FlightBooking') private readonly bookings: Model<BookingClaimRecord>,
+    @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
     private readonly reference: ReferenceService,
   ) {}
 
@@ -76,7 +77,7 @@ export class FlightSearchService {
     const departure: AirportFacts = await this.reference.airportFacts(flight.departureAirportCode, null);
     const arrival: AirportFacts = await this.reference.airportFacts(flight.arrivalAirportCode, null);
     const overdue: OverdueHeldSeats = await readOverdueHeldSeats(this.bookings, [flight._id], now);
-    return toFlightView(flight, flight.cabins, airline, departure, arrival, overdue);
+    return toFlightView(flight, flight.cabins, airline, departure, arrival, overdue, now);
   }
 
   /** Candidates come from the route/date/status index; eligibility, seats and price are then checked per cabin. */
@@ -102,7 +103,7 @@ export class FlightSearchService {
     const items: FlightView[] = page.items.map((ranked: RankedFlight): FlightView => {
       const match: LegMatch | undefined = byId.get(ranked.flightId);
       if (match === undefined) throw new Error(`Ranked flight ${ranked.flightId} has no match`);
-      return toFlightView(match.flight, match.cabins, match.airline, departure, arrival, overdue);
+      return toFlightView(match.flight, match.cabins, match.airline, departure, arrival, overdue, now);
     });
     return { items, page: page.page, pageSize: page.pageSize, total: page.total };
   }

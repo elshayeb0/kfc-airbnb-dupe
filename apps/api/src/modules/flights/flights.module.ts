@@ -5,6 +5,9 @@ import { AccountsModule } from '../accounts/accounts.module';
 import { ReferenceModule } from '../reference/reference.module';
 import { AirlinesController } from './airlines.controller';
 import { AirlinesService } from './airlines.service';
+import { FlightBookingPresenter } from './flight-booking.presenter';
+import { FlightBookingsController } from './flight-bookings.controller';
+import { FlightHoldsService } from './flight-holds.service';
 import { FlightSearchService } from './flight-search.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
@@ -18,8 +21,8 @@ export class FlightsModule {
     return {
       module: FlightsModule,
       imports: [MongooseModule.forFeature(flightDefinitions), AccountsModule.register(config), ReferenceModule],
-      controllers: [AirlinesController, FlightsController],
-      providers: [AirlinesService, FlightsService, FlightSearchService, OptionalActorGuard],
+      controllers: [AirlinesController, FlightsController, FlightBookingsController],
+      providers: [AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, OptionalActorGuard],
       exports: [],
     };
   }

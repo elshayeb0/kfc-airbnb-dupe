@@ -8,7 +8,8 @@ import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, toAirlineView } from './airlines.service';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto } from './flight-catalog.dto';
 import { assertCabinValues, isCabinClass, normalizeFlightNumber } from './flight-catalog.rules';
-import { BookingClaimRecord, readOverdueHeldSeats } from './flight-inventory';
+import type { FlightBookingRecord } from './flight-booking.records';
+import { readOverdueHeldSeats } from './flight-inventory';
 import { airportOrBadRequest, CabinRecord, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
 import { resolveLocalFlightTime } from './flights.time';
 
@@ -22,7 +23,7 @@ export class FlightsService {
   constructor(
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
-    @InjectModel('FlightBooking') private readonly bookings: Model<BookingClaimRecord>,
+    @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
     private readonly reference: ReferenceService,
   ) {}
 
@@ -47,7 +48,7 @@ export class FlightsService {
       departureAt, arrivalAt, departureLocalDate, status: 'Scheduled', cabins: [], eligibilityEpoch: 0, eligibilityChangedAt: new Date(), revision: 0,
     };
     await this.flights.create(record);
-    return toFlightView(record, record.cabins, toAirlineView(airline), departure, arrival, new Map<string, number>());
+    return toFlightView(record, record.cabins, toAirlineView(airline), departure, arrival, new Map<string, number>(), new Date());
   }
 
   /** FLT-04: add one of the four cabin classes to an editable flight. */
@@ -106,7 +107,7 @@ export class FlightsService {
     const departure: AirportFacts = await this.reference.airportFacts(flight.departureAirportCode, null);
     const arrival: AirportFacts = await this.reference.airportFacts(flight.arrivalAirportCode, null);
     const overdue: OverdueHeldSeats = await readOverdueHeldSeats(this.bookings, [flight._id], new Date());
-    return toFlightView(flight, flight.cabins, toAirlineView(airline), departure, arrival, overdue);
+    return toFlightView(flight, flight.cabins, toAirlineView(airline), departure, arrival, overdue, new Date());
   }
 
   /** Conditional write on the revision read: a concurrent edit gives a conflict instead of a silent overwrite. */

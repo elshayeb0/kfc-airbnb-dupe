@@ -59,15 +59,20 @@ function toCabinView(flightId: string, cabin: CabinRecord, overdue: OverdueHeldS
   };
 }
 
+/** FLT-30: a Scheduled flight whose departure instant has passed is Departed, even before a status job records it. */
+export function effectiveFlightStatus(flight: Pick<FlightRecord, 'status' | 'departureAt'>, now: Date): FlightStatus {
+  return flight.status === 'Scheduled' && flight.departureAt.getTime() <= now.getTime() ? 'Departed' : flight.status;
+}
+
 /** FLT-03/17/GEN-06: flights are shown in UTC and in each airport's own local time, with the listed cabins only. */
-export function toFlightView(flight: FlightRecord, cabins: readonly CabinRecord[], airline: AirlineView, departure: AirportFacts, arrival: AirportFacts, overdue: OverdueHeldSeats): FlightView {
+export function toFlightView(flight: FlightRecord, cabins: readonly CabinRecord[], airline: AirlineView, departure: AirportFacts, arrival: AirportFacts, overdue: OverdueHeldSeats, now: Date): FlightView {
   const flightId: string = flight._id.toHexString();
   return {
     id: flightId, airline, flightNumber: flight.flightNumber,
     departureAirport: toAirportView(departure), arrivalAirport: toAirportView(arrival),
     departureAt: flight.departureAt.toISOString(), arrivalAt: flight.arrivalAt.toISOString(),
     departureLocal: utcToLocalFlightTime(flight.departureAt, departure.timeZone), arrivalLocal: utcToLocalFlightTime(flight.arrivalAt, arrival.timeZone),
-    durationMinutes: durationMinutes(flight), status: flight.status,
+    durationMinutes: durationMinutes(flight), status: effectiveFlightStatus(flight, now),
     cabins: cabins.map((cabin: CabinRecord): CabinView => toCabinView(flightId, cabin, overdue)), cancellationPolicy: airline.cancellationPolicy,
   };
 }
