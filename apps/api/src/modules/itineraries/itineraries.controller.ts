@@ -11,6 +11,9 @@ import { CreateBudgetDto, CreateTransportDto } from './expenses.dto';
 import { BudgetsService, TransportCostsService, type BudgetView, type TransportView } from './expenses.service';
 import { ItinerariesService } from './itineraries.service';
 import { PublicItinerariesService } from './public-itineraries.service';
+import { ItineraryFlightQueryDto, ItineraryHotelQueryDto } from './travel-search.dto';
+import type { OwnerFlightSearchResult, OwnerSearchPage } from './travel-search.ports';
+import { TravelSearchService } from './travel-search.service';
 import type { ChildPage } from './itinerary-access';
 import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
@@ -27,6 +30,7 @@ export class ItinerariesController {
     private readonly transports: TransportCostsService,
     private readonly summaries: BudgetSummaryService,
     private readonly publicItineraries: PublicItinerariesService,
+    private readonly travel: TravelSearchService,
   ) {}
 
   /** ITN-01: the guards establish identity and role only; the service enforces ownership and every business rule. */
@@ -121,6 +125,20 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'A page of the itinerary\'s transport costs, oldest first' })
   listTransports(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<TransportView>> {
     return this.transports.list(actor, params.id, query.page ?? 1);
+  }
+
+  @Get(':id/hotels')
+  @ApiOperation({ summary: 'ITN-25: hotels for a city group of your itinerary (check-in its first day, check-out the day after its last day)' })
+  @ApiOkResponse({ description: 'The Hotels search page for the derived city and dates; 503 HOTEL_SEARCH_UNAVAILABLE until Hotels exports its search' })
+  hotels(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ItineraryHotelQueryDto): Promise<OwnerSearchPage> {
+    return this.travel.hotelsForGroup(actor, params.id, query);
+  }
+
+  @Get(':id/flights')
+  @ApiOperation({ summary: 'ITN-26: one-way or round-trip flights from your origin airport to the city of the first day' })
+  @ApiOkResponse({ description: 'The Flights search result for the derived airports and dates; 503 FLIGHT_SEARCH_UNAVAILABLE until Flights exports its search' })
+  flights(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ItineraryFlightQueryDto): Promise<OwnerFlightSearchResult> {
+    return this.travel.flightsToStart(actor, params.id, query);
   }
 
   @Post(':id/clone')
