@@ -87,11 +87,12 @@ function toProviderIntent(payload: unknown): ProviderPaymentIntent {
   if (!isRecord(payload)) throw invalidResponse('Stripe returned a non-object PaymentIntent');
   const { id, status, amount, currency, client_secret: clientSecret } = payload;
   if (typeof id !== 'string' || !intentIdPattern.test(id) || !isIntentStatus(status) || typeof amount !== 'number' || !Number.isSafeInteger(amount)
-    || currency !== 'usd' || typeof clientSecret !== 'string' || clientSecret.length === 0) {
-    throw invalidResponse('Stripe returned an incomplete or non-USD PaymentIntent');
+    || typeof currency !== 'string' || !/^[a-z]{3}$/.test(currency) || typeof clientSecret !== 'string' || clientSecret.length === 0) {
+    throw invalidResponse('Stripe returned an incomplete PaymentIntent');
   }
+  // Any valid currency is surfaced (uppercased) so the service can flag a provider mismatch instead of rejecting it here.
   return {
-    id, status, amountUsdMinor: amount, currency: 'USD', clientSecret,
+    id, status, amountUsdMinor: amount, currency: currency.toUpperCase(), clientSecret,
     lastPaymentErrorCode: lastPaymentErrorCode(payload['last_payment_error']), attemptIdFromMetadata: metadataId(payload, 'paymentIntentAttemptId'),
   };
 }

@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Header, Headers, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
 import {
-  ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse,
+  ApiBadGatewayResponse, ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse,
   ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { ApiException, CorrelatedRequest } from '../../platform/http';
@@ -72,7 +72,8 @@ export class PaymentsController {
   @ApiHeader(idempotencyHeader)
   @ApiCreatedResponse({ type: PaymentSessionDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
-  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: not Pending Payment, policies not accepted, hold expired or already paid' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: ineligible hold, conflicting key or unusable generation; PAYMENT_RECONCILIATION_REQUIRED: provider outcome requires reconciliation' })
+  @ApiBadGatewayResponse({ type: ErrorResponseDto, description: 'PAYMENT_PROVIDER_REJECTED or PAYMENT_PROVIDER_MISMATCH' })
   createPayment(@Body() body: PaymentCreateDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor, @Req() req: CorrelatedRequest): Promise<PaymentSetup> {
     return this.payments.createBookingPayment({ actorId: actor.id, bookingKind: body.bookingKind, bookingId: body.bookingId, requestKey: requireIdempotencyKey(key), correlationId: req.requestId });
   }
@@ -84,7 +85,8 @@ export class PaymentsController {
   @ApiHeader(idempotencyHeader)
   @ApiOkResponse({ type: PaymentSessionDto })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
-  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: hold expired, already succeeded or reconciliation required' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: expired hold, succeeded payment, conflicting key or unusable generation; PAYMENT_RECONCILIATION_REQUIRED: provider outcome requires reconciliation' })
+  @ApiBadGatewayResponse({ type: ErrorResponseDto, description: 'PAYMENT_PROVIDER_REJECTED or PAYMENT_PROVIDER_MISMATCH' })
   retryPayment(@Param() params: PaymentParamsDto, @Body() _body: EmptyPaymentBodyDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor, @Req() req: CorrelatedRequest): Promise<PaymentSetup> {
     return this.payments.retryBookingPayment({ actorId: actor.id, paymentId: params.id, requestKey: requireIdempotencyKey(key), correlationId: req.requestId });
   }

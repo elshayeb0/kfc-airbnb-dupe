@@ -93,7 +93,7 @@ test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-pr
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('resource_already_exists', false), 'other 409 conflicts are not retried');
     await assert.rejects(new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 300 }).createPaymentIntent(command), gatewayError('api_timeout', true), 'a deliberately short timeout still classifies as recoverable');
     await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
-    await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
+    assert.equal((await gateway.retrievePaymentIntent('pi_local_1')).currency, 'EUR', 'preserve the provider currency so Payments can flag a mismatch');
     await assert.rejects(gateway.retrievePaymentIntent('../v1/charges'), gatewayError('invalid_request', false));
     const text = JSON.stringify(logged);
     assert.ok(logged.some(entry => entry.level === 'warn'), 'failures produce structured warnings');

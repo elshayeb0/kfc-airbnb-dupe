@@ -8,7 +8,7 @@ export interface ProviderPaymentIntent {
   readonly id: string;
   readonly status: PaymentIntentStatus;
   readonly amountUsdMinor: number;
-  readonly currency: 'USD';
+  readonly currency: string;
   readonly clientSecret: string;
   /** Safe provider decline/error code of the last confirmation attempt (for example `card_declined`); never card data. */
   readonly lastPaymentErrorCode: string | null;

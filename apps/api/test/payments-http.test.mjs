@@ -152,6 +152,15 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and f
       assert.deepEqual(Object.keys(generated.properties).sort(), Object.keys(contract.properties).sort(), `${swaggerShape} fields match catalog ${catalogShape}`);
       assert.deepEqual([...(generated.required ?? [])].sort(), [...contract.required].sort(), `${swaggerShape} required fields match catalog ${catalogShape}`);
     }
+    for (const [catalogPath, swaggerPath] of [['/api/payments', '/api/payments'], ['/api/payments/:id/retry', '/api/payments/{id}/retry']]) {
+      const operation = catalog.operations.find(item => item.method === 'POST' && item.path === catalogPath);
+      for (const status of [409, 502]) {
+        const description = openapi.paths[swaggerPath].post.responses[String(status)].description;
+        for (const error of operation.errors.filter(item => item.status === status)) {
+          assert.ok(description.includes(error.code), `${swaggerPath} ${status} documents ${error.code}`);
+        }
+      }
+    }
     assert.ok(catalog.$defs.BookingPolicies.required.includes('policyFingerprint'), 'the catalog exposes the fingerprint that acceptance needs');
   } finally {
     await app.close();
