@@ -9,12 +9,13 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
-import { AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, RegisterDto, TemporaryPasswordDto } from './accounts.dto';
+import { AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { ACCOUNT_REQUEST_SECRET } from './account-request.token';
 import { AccountRequestRecord } from './persistence/account-request.schema';
 import { AccountAuditWriter } from '../shared/account-audit.writer';
 import { AirlineAssignmentService } from '../flights/airline-assignment.service';
 import { HotelAssignmentService } from '../hotels/hotel-assignment.service';
+import { ReferenceService } from '../reference/reference.service';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
@@ -46,7 +47,7 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService) {}
 
   /** ACC-13: create an audited moderator only for an existing provider of the matching type. */
   async createModerator(actorId: string, input: ModeratorCreateDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
@@ -113,6 +114,28 @@ export class AccountsService implements AccountReadOperations {
       if (error instanceof mongo.MongoServerError && error.code === 11000) throw new ApiException(409, 'STATE_CONFLICT', 'Concurrent reset is in progress; retry with the same Idempotency-Key');
       throw error;
     }
+  }
+
+  /** ACC-09: return only the authenticated account's safe profile. */
+  async readProfile(accountId: string): Promise<UserProfileDto> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Invalid account identity');
+    const user = requireActive(await this.users.findById(accountId).exec());
+    if (user.mustChangePassword) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+    return profileOf(user);
+  }
+
+  /** ACC-09: validate the complete profile before saving any field. */
+  async updateProfile(accountId: string, input: ProfileUpdateDto): Promise<UserProfileDto> {
+    const candidate: ProfileUpdateDto = plainToInstance(ProfileUpdateDto, input);
+    if (!Types.ObjectId.isValid(accountId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Profile fields are invalid');
+    try { await this.reference.supportedCurrencyFacts(candidate.preferredCurrency, null); }
+    catch (error: unknown) {
+      if (error instanceof ApiException && error.getStatus() === 404) throw new BadRequestException('Preferred currency is not supported');
+      throw error;
+    }
+    const user = await this.users.findOneAndUpdate({ _id: accountId, status: 'Active', mustChangePassword: false }, { $set: { name: candidate.name.trim(), phone: candidate.phone, preferredCurrency: candidate.preferredCurrency }, $inc: { revision: 1 } }, { returnDocument: 'after', runValidators: true }).exec();
+    if (!user) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account is no longer eligible for a profile update');
+    return profileOf(user);
   }
 
   /** ACC-01/GEN-13: owning registration operation ignores no privilege fields and never accepts roles. */

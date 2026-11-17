@@ -104,6 +104,21 @@ test('ACC-13 creates a moderator only for a matching provider and records audit 
   const stored = await connection.collection('users').findOne({ _id: new (await import('mongoose')).Types.ObjectId(hotelProfile.id) });
   assert.equal(stored.moderatorAssignment.kind, 'Hotel'); assert.equal(stored.moderatorAssignment.providerId.toString(), hotel._id.toString());
 });
+test('ACC-09 validates and saves only the authenticated user profile', async () => {
+  await connection.collection('supportedCurrencies').insertOne({ _id: 'USD', name: 'US Dollar', fractionDigits: 2 });
+  const user = { name: 'Profile user', email: 'profile@example.com', password: 'travel12345', consent: true };
+  await post('register', user, '');
+  const cookie = cookies(await post('login', { email: user.email, password: user.password }, ''));
+  const update = body => fetch(`${base}/api/users/me`, { method: 'PATCH', headers: { ...headers, Cookie: cookie }, body: JSON.stringify(body) });
+  assert.equal((await update({ name: 'Updated', phone: null, preferredCurrency: 'ZZZ' })).status, 400);
+  assert.equal((await update({ name: 'Updated', phone: null, preferredCurrency: 'USD', role: 'Administrator' })).status, 400);
+  const changed = await update({ name: 'Updated', phone: '+20 12345678', preferredCurrency: 'USD' });
+  assert.equal(changed.status, 200);
+  const profile = await changed.json();
+  assert.equal(profile.name, 'Updated'); assert.equal(profile.email, user.email); assert.equal(profile.phone, '+20 12345678');
+  assert.equal(profile.passwordHash, undefined);
+  assert.equal((await (await fetch(`${base}/api/users/me`, { headers: { Cookie: cookie } })).json()).name, 'Updated');
+});
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');
   await Promise.all(Array.from({ length: 5 }, () => post('login', { email: 'lock@example.com', password: 'incorrect123' }, '')));

@@ -2,7 +2,8 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule, ModelDefinition } from '@nestjs/mongoose';
 import { JwtModule } from '@nestjs/jwt';
 import { AppConfig } from '../../platform/config';
-import { AccountsController, FoundationAdminController } from './accounts.controller';
+import { AccountsController, FoundationAdminController, ProfileController } from './accounts.controller';
+import { ReferenceModule } from '../reference/reference.module';
 import { AccountsService } from './accounts.service';
 import { AuthGuard } from './auth.guard';
 import { RolesGuard } from './roles.guard';
@@ -18,7 +19,7 @@ export const accountDefinitions: ModelDefinition[] = [{ name: 'User', schema: Us
 export class AccountsModule {
   static register(config: AppConfig): DynamicModule {
     if (!config.authSecret) throw new Error('Accounts require configured AUTH_SECRET and database');
-    return { module: AccountsModule, imports: [SharedModule, FlightsModule, HotelsModule, MongooseModule.forFeature(accountDefinitions), JwtModule.register({ secret: config.authSecret, signOptions: { expiresIn: 300, algorithm: 'HS256', issuer: 'giu-airbnb', audience: 'giu-airbnb-web' }, verifyOptions: { algorithms: ['HS256'], issuer: 'giu-airbnb', audience: 'giu-airbnb-web' } })],
-      providers: [AccountsService, AuthGuard, RolesGuard, { provide: ACCOUNT_REQUEST_SECRET, useValue: config.authSecret }], controllers: [AccountsController, FoundationAdminController], exports: [AccountsService, AuthGuard, RolesGuard] };
+    return { module: AccountsModule, imports: [ReferenceModule, SharedModule, FlightsModule, HotelsModule, MongooseModule.forFeature(accountDefinitions), JwtModule.register({ secret: config.authSecret, signOptions: { expiresIn: 300, algorithm: 'HS256', issuer: 'giu-airbnb', audience: 'giu-airbnb-web' }, verifyOptions: { algorithms: ['HS256'], issuer: 'giu-airbnb', audience: 'giu-airbnb-web' } })],
+      providers: [AccountsService, AuthGuard, RolesGuard, { provide: ACCOUNT_REQUEST_SECRET, useValue: config.authSecret }], controllers: [AccountsController, ProfileController, FoundationAdminController], exports: [AccountsService, AuthGuard, RolesGuard] };
   }
 }

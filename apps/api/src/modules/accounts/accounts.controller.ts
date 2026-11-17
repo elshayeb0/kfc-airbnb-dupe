@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Req, Res,
 import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AccountsService } from './accounts.service';
-import { AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, RegisterDto, TemporaryPasswordDto } from './accounts.dto';
+import { AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { CorrelatedRequest } from '../../platform/http';
 import { Actor, ActorParam } from './actor';
 import { AllowTemporaryPassword, AuthGuard } from './auth.guard';
@@ -32,6 +32,17 @@ export class AccountsController {
   async logout(@Body() _input: EmptyBodyDto, @Req() req: Request, @Res({ passthrough: true }) response: Response): Promise<void> {
     await this.accounts.logout(readCookie(req, REFRESH_COOKIE)); clearCredentials(response);
   }
+}
+@ApiTags('accounts')
+@Controller('users')
+@UseGuards(AuthGuard)
+@ApiCookieAuth()
+export class ProfileController {
+  constructor(private readonly accounts: AccountsService) {}
+  @Get('me') @ApiOkResponse({ type: UserProfileDto }) @ApiOperation({ summary: 'ACC-09: read own profile' })
+  read(@ActorParam() actor: Actor): Promise<UserProfileDto> { return this.accounts.readProfile(actor.id); }
+  @Patch('me') @ApiOkResponse({ type: UserProfileDto }) @ApiOperation({ summary: 'ACC-09: update own profile' })
+  update(@ActorParam() actor: Actor, @Body() input: ProfileUpdateDto): Promise<UserProfileDto> { return this.accounts.updateProfile(actor.id, input); }
 }
 @ApiTags('administration')
 @Controller('admin')

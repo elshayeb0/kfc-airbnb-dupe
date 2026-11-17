@@ -442,3 +442,12 @@ Related task: ACC-13, issue #3
 Prompt summary: Complete the backend issue with focused branches and current domain integration.
 Output and review: Added audited, idempotent moderator creation. Airline and hotel ownership modules guard provider identity within the same transaction, preserving foreign-model boundaries. The branch depends on ACC-07a account idempotency, the GEN-07 writer and ACC-08.
 Verification: Isolated HTTP/MongoDB scenarios with production validators passed for airline and hotel assignment, wrong provider type and replay; see task report for full checks. Provider-domain owner coordination remains necessary before integration.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-09, issue #3
+Prompt summary: Continue the unimplemented work on separate requirement branches.
+Output and review: Implemented own profile read and update with validation against the reference currency capability and an isolated HTTP/MongoDB scenario. Remaining issue #3 requirements require separate implementation and integration.
+Verification: Focused ACC-09 integration scenario passed; see the task report for full checks.

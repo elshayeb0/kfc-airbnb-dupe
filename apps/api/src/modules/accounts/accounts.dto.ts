@@ -1,7 +1,22 @@
 import { Transform, TransformFnParams } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { Actor, AccountStatus, ProviderAssignment, Role, roles } from './actor';
-import { Equals, IsEmail, IsIn, IsMongoId, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { Equals, IsEmail, IsIn, IsMongoId, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
+export class ProfileUpdateDto {
+  @ApiProperty({ maxLength: 100 }) @IsString() @MinLength(1) @MaxLength(100) @Matches(/\S/) name!: string;
+  @ApiProperty({ nullable: true, type: String }) @ValidateIf((_object: ProfileUpdateDto, value: unknown): boolean => value !== null) @IsString() @Matches(/^\+?[0-9 ()-]{6,30}$/) phone!: string | null;
+  @ApiProperty() @IsString() @Matches(/^[A-Z]{3}$/) preferredCurrency!: string;
+}
+export class UserProfileDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty({ nullable: true, type: String }) phone!: string | null;
+  @ApiProperty() preferredCurrency!: string;
+  @ApiProperty({ enum: roles }) role!: Role;
+  @ApiProperty({ enum: ['Active', 'Suspended', 'Deactivated'] }) status!: AccountStatus;
+  @ApiProperty() registeredAt!: Date;
+}
 export class RegisterDto {
   @ApiProperty({ maxLength: 100 }) @IsString() @MinLength(1) @MaxLength(100) @Matches(/\S/) name!: string;
   @ApiProperty({ format: 'email' }) @Transform(({ value }: TransformFnParams): unknown => typeof value === 'string' ? value.trim() : value) @IsEmail() @MaxLength(254) email!: string;
