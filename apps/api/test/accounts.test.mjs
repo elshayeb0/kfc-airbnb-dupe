@@ -79,6 +79,10 @@ test('ACC-07a administrator reset revokes sessions, audits once and replays the 
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);
   const request = await connection.collection('accountRequestKeys').findOne({ requestKey: 'reset-key-1' });
   assert.equal(JSON.stringify(request).includes('temporary123'), false);
+  assert.match(request.passwordVerifier, /^scrypt-v1\$/);
+  const { createHmac } = await import('node:crypto');
+  const oldFastFingerprint = createHmac('sha256', testEnvironment(database).AUTH_SECRET).update(JSON.stringify(['ResetPassword', actor.id, 'temporary123'])).digest('hex');
+  assert.equal(JSON.stringify(request).includes(oldFastFingerprint), false);
   const racing = await Promise.all([reset(admin, 'temporary123'), reset(admin, 'temporary123')]);
   assert.deepEqual(racing.map(response => response.status), [200, 200]);
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);

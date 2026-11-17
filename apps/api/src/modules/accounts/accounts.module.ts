@@ -11,7 +11,6 @@ import { UserSchema } from './persistence/user.schema';
 import { SessionSchema } from './persistence/session.schema';
 import { AccountRequestSchema } from './persistence/account-request.schema';
 import { SharedModule } from '../shared/shared.module';
-import { ACCOUNT_REQUEST_SECRET } from './account-request.token';
 import { FlightsModule } from '../flights/flights.module';
 import { HotelsModule } from '../hotels/hotels.module';
 export const accountDefinitions: ModelDefinition[] = [{ name: 'User', schema: UserSchema, collection: 'users' }, { name: 'AuthSession', schema: SessionSchema, collection: 'authSessions' }, { name: 'AccountRequestKey', schema: AccountRequestSchema, collection: 'accountRequestKeys' }];
@@ -20,6 +19,6 @@ export class AccountsModule {
   static register(config: AppConfig): DynamicModule {
     if (!config.authSecret) throw new Error('Accounts require configured AUTH_SECRET and database');
     return { module: AccountsModule, imports: [ReferenceModule, SharedModule, FlightsModule, HotelsModule, MongooseModule.forFeature(accountDefinitions), JwtModule.register({ secret: config.authSecret, signOptions: { expiresIn: 300, algorithm: 'HS256', issuer: 'giu-airbnb', audience: 'giu-airbnb-web' }, verifyOptions: { algorithms: ['HS256'], issuer: 'giu-airbnb', audience: 'giu-airbnb-web' } })],
-      providers: [AccountsService, AuthGuard, RolesGuard, { provide: ACCOUNT_REQUEST_SECRET, useValue: config.authSecret }], controllers: [AccountsController, ProfileController, FoundationAdminController], exports: [AccountsService, AuthGuard, RolesGuard] };
+      providers: [AccountsService, AuthGuard, RolesGuard], controllers: [AccountsController, ProfileController, FoundationAdminController], exports: [AccountsService, AuthGuard, RolesGuard] };
   }
 }

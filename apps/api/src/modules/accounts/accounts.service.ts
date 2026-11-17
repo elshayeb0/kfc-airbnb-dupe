@@ -1,16 +1,15 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { isEmail, validateSync } from 'class-validator';
-import { createHmac, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Connection, Model, QueryFilter, Types, mongo } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
 import { AccountListItemDto, AccountListQueryDto, AccountPageDto, AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
-import { ACCOUNT_REQUEST_SECRET } from './account-request.token';
 import { AccountRequestRecord } from './persistence/account-request.schema';
 import { AccountAuditWriter } from '../shared/account-audit.writer';
 import { AirlineAssignmentService } from '../flights/airline-assignment.service';
@@ -49,7 +48,7 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, @Inject(ACCOUNT_REQUEST_SECRET) private readonly requestSecret: string, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader) {}
 
   /** GEN-07: recheck the administrator before reading sanitized audit records. */
   async listAudit(actorId: string, query: AuditQueryDto): Promise<AuditPageDto> {
@@ -64,7 +63,7 @@ export class AccountsService implements AccountReadOperations {
     const candidate: ModeratorCreateDto = plainToInstance(ModeratorCreateDto, input);
     if (!Types.ObjectId.isValid(actorId) || !/^[\x21-\x7e]{1,128}$/.test(requestKey) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Invalid moderator fields or Idempotency-Key');
     const name: string = candidate.name.trim(); const email: string = candidate.email.trim(); const providerId: string = new Types.ObjectId(candidate.providerId).toHexString();
-    const fingerprint: string = createHmac('sha256', this.requestSecret).update(JSON.stringify(['CreateModerator', name, email, candidate.role, providerId, candidate.temporaryPassword])).digest('hex');
+    const fingerprint: string = hashCredential(JSON.stringify(['CreateModerator', name, email, candidate.role, providerId]));
     const passwordHash: string = await hashPassword(candidate.temporaryPassword);
     const identity = { actorId: new Types.ObjectId(actorId), operation: 'CreateModerator' as const, requestKey };
     try {
@@ -72,9 +71,9 @@ export class AccountsService implements AccountReadOperations {
         const session = transactionSession(this.connection, scope);
         const admin = await this.users.updateOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
         if (admin.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Moderator creation requires an active administrator');
-        const previous = await this.requests.findOne(identity).session(session).lean<AccountRequestRecord>().exec();
+        const previous = await this.requests.findOne(identity).select('+passwordVerifier').session(session).lean<AccountRequestRecord>().exec();
         if (previous) {
-          if (previous.fingerprint !== fingerprint) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
+          if (previous.fingerprint !== fingerprint || !await verifyPassword(candidate.temporaryPassword, previous.passwordVerifier)) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
           return previous.response;
         }
         if (candidate.role === 'AirlineModerator') await this.airlines.guardAssignment(providerId, scope);
@@ -85,7 +84,7 @@ export class AccountsService implements AccountReadOperations {
         await this.users.collection.insertOne(user.toObject(), { session });
         await this.audit.append({ actorId, targetId: user._id.toHexString(), action: 'AccountCreated', occurredAt: now, correlationId }, scope);
         const response: AccountProfileDto = profileOf(user);
-        const request = new this.requests({ ...identity, fingerprint, response, createdAt: now, updatedAt: now });
+        const request = new this.requests({ ...identity, fingerprint, passwordVerifier: passwordHash, response, createdAt: now, updatedAt: now });
         await request.validate();
         await this.requests.collection.insertOne(request.toObject(), { session });
         return response;
@@ -100,7 +99,7 @@ export class AccountsService implements AccountReadOperations {
   async resetPassword(actorId: string, targetId: string, input: TemporaryPasswordDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
     const candidate: TemporaryPasswordDto = plainToInstance(TemporaryPasswordDto, input);
     if (!Types.ObjectId.isValid(actorId) || !Types.ObjectId.isValid(targetId) || !/^[\x21-\x7e]{1,128}$/.test(requestKey) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Invalid reset identity, password or Idempotency-Key');
-    const fingerprint: string = createHmac('sha256', this.requestSecret).update(JSON.stringify(['ResetPassword', targetId.toLowerCase(), candidate.temporaryPassword])).digest('hex');
+    const fingerprint: string = hashCredential(JSON.stringify(['ResetPassword', targetId.toLowerCase()]));
     const passwordHash: string = await hashPassword(candidate.temporaryPassword);
     const identity = { actorId: new Types.ObjectId(actorId), operation: 'ResetPassword' as const, requestKey };
     try {
@@ -108,9 +107,9 @@ export class AccountsService implements AccountReadOperations {
         const session = transactionSession(this.connection, scope);
         const admin = await this.users.updateOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
         if (admin.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Password reset requires an active administrator');
-        const previous = await this.requests.findOne(identity).session(session).lean<AccountRequestRecord>().exec();
+        const previous = await this.requests.findOne(identity).select('+passwordVerifier').session(session).lean<AccountRequestRecord>().exec();
         if (previous) {
-          if (previous.fingerprint !== fingerprint) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
+          if (previous.fingerprint !== fingerprint || !await verifyPassword(candidate.temporaryPassword, previous.passwordVerifier)) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
           return previous.response;
         }
         const user = await this.users.findOneAndUpdate({ _id: targetId, role: { $in: ['RegisteredUser', 'AirlineModerator', 'HotelModerator'] } }, { $set: { passwordHash, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session, returnDocument: 'after' }).exec();
@@ -119,7 +118,7 @@ export class AccountsService implements AccountReadOperations {
         await this.sessions.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
         await this.audit.append({ actorId, targetId, action: 'TemporaryPasswordIssued', occurredAt: now, correlationId }, scope);
         const response: AccountProfileDto = profileOf(user);
-        const request = new this.requests({ ...identity, fingerprint, response, createdAt: now, updatedAt: now });
+        const request = new this.requests({ ...identity, fingerprint, passwordVerifier: passwordHash, response, createdAt: now, updatedAt: now });
         await request.validate();
         await this.requests.collection.insertOne(request.toObject(), { session });
         return response;
