@@ -387,3 +387,12 @@ Prompt summary: Asked how to create flights from airport-local times and manage 
 Output and review: Added a pure local-time to UTC converter (gap and repeated-time handling), a flights service/controller for flight creation and cabin add/edit with scope, duplicate, capacity and editability rules, DTOs and Swagger decorators. Tests were written for the converter and the HTTP flows. Reviewed rules against docs/BACKEND.md and the API contract.
 Verification: node --test for flights-time, flights-flights-http, flights-airlines-http and flights-catalog passes 18 of 18; typecheck, lint and check:boundaries pass. Not verified: seed airports on Atlas (tests insert airports directly), full npm test (3 reference tests fail on this machine because the repo path contains a space).
 ================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-11, FLT-12, FLT-15, FLT-17 (issue #4, FLT-CATALOG)
+Prompt summary: Asked to continue FLT-CATALOG with public flight search and flight details in the same test-first pattern.
+Output and review: Wrote the HTTP integration scenario first and watched it fail (404). Added GET /flights/search (departure-local date, enough seats per passenger, Scheduled flights of active fully configured airlines, round trip as independent outbound/return pages, cabin filter, inclusive adult-fare range with min > max error, PriceAsc/PriceDesc/DurationAsc/DepartureAsc stable sort, pages of 10) and GET /flights/:id (public only when bookable, any state for the assigned airline moderator via an optional session guard). Availability ignores seats of PendingPayment holds whose deadline has passed, without changing stored counters. Moved flight view mapping into a shared module file. Reviewed against docs/BACKEND.md and the GET /api/flights/search and GET /api/flights/:id contracts.
+Verification: node --test for the five flights test files passes 25 of 25; npm run typecheck, lint, check:boundaries and check:repo pass; npm test passes 50 of 53 (the 3 reference tests still fail on this machine because the repo path contains a space). Not verified: search performance on the shared Atlas data, one shared page number for outbound and return (contract has a single page field), the web search page.
+================================================

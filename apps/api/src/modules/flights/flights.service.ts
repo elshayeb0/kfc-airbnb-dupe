@@ -5,61 +5,12 @@ import { ApiException } from '../../platform/http';
 import { Actor, assertAirlineScope } from '../accounts/actor';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
-import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
-import type { FlightCabinClass } from './contracts';
+import { AirlineRecord, toAirlineView } from './airlines.service';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto } from './flight-catalog.dto';
 import { assertCabinValues, isCabinClass, normalizeFlightNumber } from './flight-catalog.rules';
-import { LocalFlightTimeView, resolveLocalFlightTime, utcToLocalFlightTime } from './flights.time';
-
-type FlightStatus = 'Scheduled' | 'Cancelled' | 'Departed';
-interface CabinRecord {
-  readonly cabinClass: FlightCabinClass; readonly capacity: number; readonly heldSeats: number; readonly bookedSeats: number;
-  readonly fareUsdMinor: number; readonly freeBagCount: number; readonly maxBagWeightKg: number; readonly priceVersion: number;
-}
-interface FlightRecord {
-  readonly _id: Types.ObjectId; readonly airlineId: Types.ObjectId; readonly flightNumber: string;
-  readonly departureAirportCode: string; readonly arrivalAirportCode: string;
-  readonly departureAt: Date; readonly arrivalAt: Date; readonly departureLocalDate: string;
-  readonly status: FlightStatus; readonly cabins: readonly CabinRecord[];
-  readonly eligibilityEpoch: number; readonly eligibilityChangedAt: Date; readonly revision: number;
-}
-export interface AirportView { readonly id: string; readonly name: string; readonly cityId: string; readonly countryCode: string; readonly timeZone: string }
-export interface CabinView {
-  readonly cabinClass: FlightCabinClass; readonly capacity: number; readonly availableSeats: number;
-  readonly fareUsdMinor: number; readonly freeBagCount: number; readonly maxBagWeightKg: number;
-}
-export interface FlightView {
-  readonly id: string; readonly airline: AirlineView; readonly flightNumber: string;
-  readonly departureAirport: AirportView; readonly arrivalAirport: AirportView;
-  readonly departureAt: string; readonly arrivalAt: string;
-  readonly departureLocal: LocalFlightTimeView; readonly arrivalLocal: LocalFlightTimeView;
-  readonly durationMinutes: number; readonly status: FlightStatus;
-  readonly cabins: readonly CabinView[]; readonly cancellationPolicy: AirlineView['cancellationPolicy'];
-}
-
-function toAirportView(facts: AirportFacts): AirportView {
-  return { id: facts.airportCode, name: facts.name, cityId: facts.cityId, countryCode: facts.countryCode, timeZone: facts.timeZone };
-}
-
-/** FLT-17: seats shown here use the stored counters; reconciliation of expired holds is a separate step. */
-function toCabinView(cabin: CabinRecord): CabinView {
-  return {
-    cabinClass: cabin.cabinClass, capacity: cabin.capacity, availableSeats: Math.max(0, cabin.capacity - cabin.heldSeats - cabin.bookedSeats),
-    fareUsdMinor: cabin.fareUsdMinor, freeBagCount: cabin.freeBagCount, maxBagWeightKg: cabin.maxBagWeightKg,
-  };
-}
-
-/** FLT-03/GEN-06: flights are shown in UTC and in each airport's own local time. */
-function toFlightView(flight: FlightRecord, airline: AirlineView, departure: AirportFacts, arrival: AirportFacts): FlightView {
-  return {
-    id: flight._id.toHexString(), airline, flightNumber: flight.flightNumber,
-    departureAirport: toAirportView(departure), arrivalAirport: toAirportView(arrival),
-    departureAt: flight.departureAt.toISOString(), arrivalAt: flight.arrivalAt.toISOString(),
-    departureLocal: utcToLocalFlightTime(flight.departureAt, departure.timeZone), arrivalLocal: utcToLocalFlightTime(flight.arrivalAt, arrival.timeZone),
-    durationMinutes: Math.round((flight.arrivalAt.getTime() - flight.departureAt.getTime()) / 60_000), status: flight.status,
-    cabins: flight.cabins.map(toCabinView), cancellationPolicy: airline.cancellationPolicy,
-  };
-}
+import { BookingClaimRecord, readOverdueHeldSeats } from './flight-inventory';
+import { airportOrBadRequest, CabinRecord, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
+import { resolveLocalFlightTime } from './flights.time';
 
 /** FLT-30: only Scheduled flights that have not yet departed can be edited. */
 function assertEditable(flight: FlightRecord): void {
@@ -71,6 +22,7 @@ export class FlightsService {
   constructor(
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
+    @InjectModel('FlightBooking') private readonly bookings: Model<BookingClaimRecord>,
     private readonly reference: ReferenceService,
   ) {}
 
@@ -82,8 +34,8 @@ export class FlightsService {
     const departureCode: string = input.departureAirportCode.trim();
     const arrivalCode: string = input.arrivalAirportCode.trim();
     if (departureCode === arrivalCode) throw new ApiException(400, 'SAME_AIRPORTS', 'Departure and arrival airports must differ');
-    const departure: AirportFacts = await this.airportOrBadRequest(departureCode);
-    const arrival: AirportFacts = await this.airportOrBadRequest(arrivalCode);
+    const departure: AirportFacts = await airportOrBadRequest(this.reference, departureCode);
+    const arrival: AirportFacts = await airportOrBadRequest(this.reference, arrivalCode);
     const departureAt: Date = resolveLocalFlightTime({ date: input.departureLocal.date, time: input.departureLocal.time, utcOffset: input.departureLocal.utcOffset ?? null }, departure.timeZone).instant;
     const arrivalAt: Date = resolveLocalFlightTime({ date: input.arrivalLocal.date, time: input.arrivalLocal.time, utcOffset: input.arrivalLocal.utcOffset ?? null }, arrival.timeZone).instant;
     if (arrivalAt.getTime() <= departureAt.getTime()) throw new ApiException(400, 'ARRIVAL_NOT_AFTER_DEPARTURE', 'Arrival must be after departure, compared in UTC');
@@ -95,7 +47,7 @@ export class FlightsService {
       departureAt, arrivalAt, departureLocalDate, status: 'Scheduled', cabins: [], eligibilityEpoch: 0, eligibilityChangedAt: new Date(), revision: 0,
     };
     await this.flights.create(record);
-    return toFlightView(record, toAirlineView(airline), departure, arrival);
+    return toFlightView(record, record.cabins, toAirlineView(airline), departure, arrival, new Map<string, number>());
   }
 
   /** FLT-04: add one of the four cabin classes to an editable flight. */
@@ -148,21 +100,13 @@ export class FlightsService {
     return flight;
   }
 
-  /** FLT-02/03: only reference airports are accepted; unknown codes are a client error. */
-  private async airportOrBadRequest(code: string): Promise<AirportFacts> {
-    try { return await this.reference.airportFacts(code, null); }
-    catch (error: unknown) {
-      if (error instanceof ApiException && error.getStatus() === 404) throw new ApiException(400, 'UNKNOWN_AIRPORT', `Unknown airport: ${code}`);
-      throw error;
-    }
-  }
-
   private async view(flight: FlightRecord): Promise<FlightView> {
     const airline: AirlineRecord | null = await this.airlines.findById(flight.airlineId).lean<AirlineRecord>().exec();
     if (!airline) throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
     const departure: AirportFacts = await this.reference.airportFacts(flight.departureAirportCode, null);
     const arrival: AirportFacts = await this.reference.airportFacts(flight.arrivalAirportCode, null);
-    return toFlightView(flight, toAirlineView(airline), departure, arrival);
+    const overdue: OverdueHeldSeats = await readOverdueHeldSeats(this.bookings, [flight._id], new Date());
+    return toFlightView(flight, flight.cabins, toAirlineView(airline), departure, arrival, overdue);
   }
 
   /** Conditional write on the revision read: a concurrent edit gives a conflict instead of a silent overwrite. */

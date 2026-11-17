@@ -5,8 +5,10 @@ import { AccountsModule } from '../accounts/accounts.module';
 import { ReferenceModule } from '../reference/reference.module';
 import { AirlinesController } from './airlines.controller';
 import { AirlinesService } from './airlines.service';
+import { FlightSearchService } from './flight-search.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
+import { OptionalActorGuard } from './optional-actor.guard';
 import { flightDefinitions } from './persistence/flights.schemas';
 
 /** Flights need the accounts guards and the reference airports, so the module is registered with the application configuration. */
@@ -17,7 +19,7 @@ export class FlightsModule {
       module: FlightsModule,
       imports: [MongooseModule.forFeature(flightDefinitions), AccountsModule.register(config), ReferenceModule],
       controllers: [AirlinesController, FlightsController],
-      providers: [AirlinesService, FlightsService],
+      providers: [AirlinesService, FlightsService, FlightSearchService, OptionalActorGuard],
       exports: [],
     };
   }

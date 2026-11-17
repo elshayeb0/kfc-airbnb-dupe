@@ -1,15 +1,36 @@
-import { Body, Controller, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightResponseDto } from './flight-catalog.dto';
-import { FlightsService, FlightView } from './flights.service';
+import { FlightSearchQueryDto, FlightSearchResultDto } from './flight-search.dto';
+import { FlightSearchResultView, FlightSearchService } from './flight-search.service';
+import type { FlightView } from './flight-views';
+import { FlightsService } from './flights.service';
+import { OptionalActorGuard, OptionalActorParam } from './optional-actor.guard';
 
 @ApiTags('flights')
 @Controller('flights')
 export class FlightsController {
-  constructor(private readonly flights: FlightsService) {}
+  constructor(private readonly flights: FlightsService, private readonly searches: FlightSearchService) {}
+
+  @Get('search')
+  @ApiOperation({ summary: 'FLT-11/12/15: search one-way or round-trip flights by departure-local date, passengers, cabin, inclusive adult-fare range and sort' })
+  @ApiOkResponse({ type: FlightSearchResultDto }) @ApiBadRequestResponse({ description: 'Invalid fields, unknown airports, return before departure or min > max' })
+  search(@Query() query: FlightSearchQueryDto): Promise<FlightSearchResultView> {
+    return this.searches.search({
+      departureAirportCode: query.departureAirportCode.trim(), arrivalAirportCode: query.arrivalAirportCode.trim(),
+      departureDate: query.departureDate, returnDate: query.returnDate ?? null, passengerCount: query.passengerCount,
+      cabinClass: query.cabinClass ?? null, minPriceUsdMinor: query.minPriceUsdMinor ?? null, maxPriceUsdMinor: query.maxPriceUsdMinor ?? null,
+      sort: query.sort ?? 'DepartureAsc', page: query.page ?? 1,
+    }, new Date());
+  }
+
+  @Get(':id') @UseGuards(OptionalActorGuard)
+  @ApiOperation({ summary: 'FLT-17: flight details; public for bookable flights, any state for the assigned airline moderator' })
+  @ApiOkResponse({ type: FlightResponseDto }) @ApiNotFoundResponse() @ApiUnauthorizedResponse({ description: 'A session cookie was sent but is no longer valid' })
+  read(@OptionalActorParam() actor: Actor | null, @Param('id') id: string): Promise<FlightView> { return this.searches.readDetail(actor, id, new Date()); }
 
   @Post() @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-03: assigned airline moderator schedules a flight using airport-local times' })
