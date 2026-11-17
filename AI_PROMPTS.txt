@@ -488,3 +488,12 @@ Related task: ACC-CORE security review and Atlas integration
 Prompt summary: Continue the backend issue and close it only after relevant work is complete.
 Output and review: A reviewer identified that the original fast HMAC of a temporary password was unsafe because AUTH_SECRET is shared with developers. Replaced it with the account password's salted scrypt verifier and a fingerprint of non-password fields; the retained verifier is required for exact replay and remains sensitive. Read-only inspection found no existing accountRequestKeys records in shared development. The initial shared migration applied 38 collection definitions with zero record updates; runtime metadata and health readiness subsequently passed. The revised request-key validator was subsequently applied after another clean preflight; the repeated migration made zero record updates and runtime metadata and health readiness passed.
 Verification: Focused isolated reset and moderator integration scenarios passed with the revised verifier; the final full-suite results are reported with the PR.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; independent review
+Related task: ACC-13 and hotel integration, issue #3
+Prompt summary: Continue the backend task through shared integration and current team work.
+Output and review: Inspected the live hotel PR #35 and identified that its HotelsModule imports Accounts, which would create a circular module dependency if Accounts imported the whole hotel module. Moved the existing airline and hotel assignment guards into narrow domain-owned capability modules and restored the main domain-module wiring. An independent reviewer found no actionable dependency-injection or concurrency issue by inspection. Hotel PR integration still requires its owner to reconcile and verify the combined work.
+Verification: Boundary, typecheck, lint, build and project-plan checks passed. Shared-development startup metadata validation passed and health readiness returned 200 after the refactor. See the final task report for the complete isolated-suite and GitHub results.

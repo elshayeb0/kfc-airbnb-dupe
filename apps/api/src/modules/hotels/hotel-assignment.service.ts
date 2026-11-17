@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Injectable, Module } from '@nestjs/common';
+import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
+import { hotelDefinitions } from './persistence/hotels.schemas';
 
 interface HotelAssignmentRecord { _id: Types.ObjectId; revision: number }
 @Injectable()
@@ -15,3 +16,5 @@ export class HotelAssignmentService {
     if (result.matchedCount !== 1) throw new ApiException(404, 'PROVIDER_NOT_FOUND', 'Hotel does not exist');
   }
 }
+@Module({ imports: [MongooseModule.forFeature(hotelDefinitions)], providers: [HotelAssignmentService], exports: [HotelAssignmentService] })
+export class HotelAssignmentModule {}
