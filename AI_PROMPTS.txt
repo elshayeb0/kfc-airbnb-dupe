@@ -360,3 +360,13 @@ Related task: Record user-verified Atlas setup and complete teammate handoff doc
 Prompt summary: Perform the necessary documentation work and commit after the owner manually initialized the replacement Atlas environment, verified the Administrator/runtime logins and enabled access from anywhere.
 Output and review: Updated developer setup with the selected development IPv4 rule, exact role scope and Atlas collection checkbox behavior, distinct personal logins, URI/authSource/username handling, private credential delivery and a concrete fresh-clone acceptance procedure. Replaced superseded live Atlas status with explicitly user-reported initialization, owner/Admin/runtime evidence; retained limitations for runtime writes, teammate machines and unimplemented business workflows. Updated BACKEND/AGENTS to link to the single evidence section. Preserved the pre-existing toolchain work separately; no credentials or live database operations were accessed/performed for this task.
 Verification: Environment checker matched committed pins. Repository source/contract/link/hygiene and whitespace checks were run for this documentation change. No live Atlas calls or application tests were performed by the assistant; the live outcomes recorded here were supplied by Ziad in chat.
+
+================================================
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-08, FLT-09 (issue #4, FLT-CATALOG)
+Prompt summary: Asked for an explanation of the project, my flights ownership and the workflow, then guidance to set up the repo on Windows and build the first FLT-CATALOG slice test-first.
+Output and review: Used the explanation to understand the module layout and rules. Created DTOs, pure tier/baggage validation rules and an AirlinesService that sets versioned baggage and cancellation policies with a scope check and a conditional (revision) write. Wrote an integration scenario first and watched it fail, then fixed a missing price check it exposed. Reviewed the code against docs/BACKEND.md and the API contract.
+Verification: node --test test\flights-catalog.test.mjs passes 4 of 4 against the in-memory database; npm run typecheck, lint and check:boundaries pass. Not verified: HTTP controller/Swagger routes (not built yet), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
