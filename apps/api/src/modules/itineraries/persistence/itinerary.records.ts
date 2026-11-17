@@ -113,6 +113,20 @@ export interface ExchangeRateSnapshotRecord {
   provider: 'FXRatesAPI';
 }
 
+/** ITN-18: the shared once-per-UTC-day refresh claim; the lease token fences a holder whose lease has expired. */
+export interface FxRefreshClaimRecord {
+  _id: string;
+  state: 'Ready' | 'Refreshing' | 'Succeeded' | 'Failed';
+  leaseToken?: string;
+  leaseUntil?: Date;
+  attemptCount: number;
+  nextAttemptAt?: Date;
+  snapshotId?: Types.ObjectId;
+  lastErrorCode?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 /** ITN-10: stored activity. Time, cost and attraction are optional; images are associated by the shared media capability. */
 export interface ActivityRecord extends ItineraryChildRecord {
   name: string;
