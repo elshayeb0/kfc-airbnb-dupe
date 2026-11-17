@@ -78,6 +78,41 @@ export interface CostRecord {
   currency: string;
 }
 
+/** ITN-14: the explicit budget categories; activity costs and intercity transport are separate records. */
+export type BudgetCategory = 'Food' | 'Accommodation' | 'LocalTransport' | 'Activities';
+
+/** ITN-14: stored budget entry with its original amount and currency. */
+export interface BudgetRecord extends ItineraryChildRecord {
+  category: BudgetCategory;
+  amount: Types.Decimal128;
+  currency: string;
+  description?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** ITN-16: stored intercity transport cost with its original amount and currency. */
+export interface TransportRecord extends ItineraryChildRecord {
+  mode: string;
+  fromCityId: string;
+  toCityId: string;
+  amount: Types.Decimal128;
+  currency: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** ITN-18: one cached USD-based rate snapshot; rates are units of each currency per one USD. */
+export interface ExchangeRateSnapshotRecord {
+  _id: Types.ObjectId;
+  baseCurrency: 'USD';
+  cacheDay: string;
+  rateDate: Date;
+  rates: Map<string, Types.Decimal128> | Record<string, Types.Decimal128>;
+  fetchedAt: Date;
+  provider: 'FXRatesAPI';
+}
+
 /** ITN-10: stored activity. Time, cost and attraction are optional; images are associated by the shared media capability. */
 export interface ActivityRecord extends ItineraryChildRecord {
   name: string;
