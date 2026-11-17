@@ -176,10 +176,27 @@ export class ItinerariesService {
 
   /**
    * ITN-01: delete an own itinerary together with its activities, budget entries and transport costs, all or nothing.
+   * Explicit confirmation is enforced by the owning operation, including for non-HTTP callers.
    * The creation record is kept so a retry of the original request answers 410 instead of creating another itinerary.
    */
-  async remove(actor: Actor, itineraryId: string): Promise<void> {
+  async remove(
+    actor: Actor,
+    itineraryId: string,
+    confirmation: { readonly confirmed: boolean },
+  ): Promise<void> {
     assertTraveller(actor);
+
+    if (confirmation?.confirmed !== true) {
+      throw new BadRequestException({
+        message: 'Request validation failed',
+        fieldErrors: [{
+          field: 'confirmed',
+          code: 'required',
+          message: 'Explicit confirmation is required to delete an itinerary',
+        }],
+      });
+    }
+
     const id: Types.ObjectId = new Types.ObjectId(itineraryId);
     const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
