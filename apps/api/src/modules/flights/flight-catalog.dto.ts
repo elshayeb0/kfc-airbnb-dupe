@@ -80,3 +80,10 @@ export class FlightResponseDto {
   @ApiProperty({ type: CabinViewDto, isArray: true }) cabins!: CabinViewDto[];
   @ApiProperty({ type: CancellationPolicyViewDto, nullable: true }) cancellationPolicy!: CancellationPolicyViewDto | null;
 }
+/** FLT-05: schedule edit; at least one field is required and airports lock once any booking exists (checked by the owning operation). */
+export class FlightPatchDto {
+  @ApiPropertyOptional({ type: () => LocalFlightTimeDto }) @IsOptional() @ValidateNested() @Type(() => LocalFlightTimeDto) departureLocal?: LocalFlightTimeDto;
+  @ApiPropertyOptional({ type: () => LocalFlightTimeDto }) @IsOptional() @ValidateNested() @Type(() => LocalFlightTimeDto) arrivalLocal?: LocalFlightTimeDto;
+  @ApiPropertyOptional({ example: 'CAI' }) @IsOptional() @IsString() @MinLength(1) @MaxLength(20) departureAirportCode?: string;
+  @ApiPropertyOptional({ example: 'LHR' }) @IsOptional() @IsString() @MinLength(1) @MaxLength(20) arrivalAirportCode?: string;
+}

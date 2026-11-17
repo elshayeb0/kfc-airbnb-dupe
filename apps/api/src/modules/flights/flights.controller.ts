@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightResponseDto } from './flight-catalog.dto';
+import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto, FlightResponseDto } from './flight-catalog.dto';
 import { FlightSearchQueryDto, FlightSearchResultDto } from './flight-search.dto';
 import { FlightSearchResultView, FlightSearchService } from './flight-search.service';
 import type { FlightView } from './flight-views';
@@ -36,6 +36,12 @@ export class FlightsController {
   @ApiOperation({ summary: 'FLT-03: assigned airline moderator schedules a flight using airport-local times' })
   @ApiCreatedResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiConflictResponse({ description: 'Duplicate flight or deactivated airline' })
   create(@ActorParam() actor: Actor, @Body() input: FlightCreateDto): Promise<FlightView> { return this.flights.createFlight(actor, input); }
+
+  @Patch(':id') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
+  @ApiOperation({ summary: 'FLT-05: edit times or airports of an own Scheduled flight; airports lock once any booking exists' })
+  @ApiOkResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Airports locked, incompatible with an existing booking, duplicate or concurrent edit' })
+  @ApiServiceUnavailableResponse({ description: 'A time change for Confirmed bookings needs notifications, which are not available yet' })
+  updateSchedule(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: FlightPatchDto): Promise<FlightView> { return this.flights.updateSchedule(actor, id, input, new Date()); }
 
   @Post(':id/cabins') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-04: add a cabin class (Economy, PremiumEconomy, Business, First) to a flight' })

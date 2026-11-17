@@ -405,3 +405,12 @@ Prompt summary: Asked to continue with the passenger preview and atomic one-way/
 Output and review: Wrote the integration scenario first. Added pure booking rules (passenger type from date of birth on each leg local departure date, at least one adult and no more infants than adults, infant 10% fare half-up, extra-bag count/weight limits, round-trip shape, canonical fingerprint), POST /flight-bookings (non-reserving summary) and POST /flight-bookings/hold (Idempotency-Key, stale-fingerprint 409, one transaction guarding traveler eligibility epoch, airline epoch/policy versions and exact cabin counters on every leg, fixed 600-second deadline). Added the hold expiry operation that marks overdue holds Expired and releases their seats; it runs before new claims and on replay. Reviewed against docs/BACKEND.md and the FlightSelection/FlightPreview/FlightHold/FlightBooking contracts.
 Verification: all flights test files pass 33 of 33 (8 new hold scenarios including a two-traveler last-seat race and a round trip that cannot hold one leg alone); typecheck, lint and check:boundaries pass. Not verified: a periodic expiry sweep (no scheduler exists; expiry runs during claims and reads), policy acceptance timestamp (PAY-02 belongs to payment), PaymentIntent cancellation on expiry (PAY-01).
 ================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-04, FLT-05, FLT-12, FLT-30, GEN-01 (FLT-CATALOG)
+Prompt summary: Asked to continue with flight schedule edits.
+Output and review: Wrote the integration scenario first. Added PATCH /flights/:id for times and airports of an own Scheduled flight: airports lock once any booking exists; time changes are checked against every existing booking including Expired/Cancelled history (passenger type on the new local departure date, round-trip order); duplicate number/date and past departure rejected. A time change affecting Confirmed bookings returns 503 SCHEDULE_NOTIFICATION_UNAVAILABLE because the required GEN-01 notification writer does not exist yet. Cabin capacity edits now release overdue holds first so capacity is compared with booked plus live held seats.
+Verification: all flights test files pass 39 of 39 (6 new schedule scenarios); typecheck, lint and check:boundaries pass. Not verified: notifying Confirmed travelers (needs SHR-NOTIFY).
+================================================

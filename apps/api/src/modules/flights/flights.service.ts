@@ -6,12 +6,14 @@ import { Actor, assertAirlineScope } from '../accounts/actor';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, toAirlineView } from './airlines.service';
-import { CabinInputDto, CabinPatchDto, FlightCreateDto } from './flight-catalog.dto';
+import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto } from './flight-catalog.dto';
 import { assertCabinValues, isCabinClass, normalizeFlightNumber } from './flight-catalog.rules';
-import type { FlightBookingRecord } from './flight-booking.records';
+import type { FlightBookingRecord, StoredSegment } from './flight-booking.records';
+import { FlightHoldsService } from './flight-holds.service';
 import { readOverdueHeldSeats } from './flight-inventory';
 import { airportOrBadRequest, CabinRecord, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
-import { resolveLocalFlightTime } from './flights.time';
+import { assertScheduleCompatible, OtherLegTimes } from './flight-schedule.rules';
+import { resolveLocalFlightTime, utcToLocalFlightTime } from './flights.time';
 
 /** FLT-30: only Scheduled flights that have not yet departed can be edited. */
 function assertEditable(flight: FlightRecord): void {
@@ -25,6 +27,7 @@ export class FlightsService {
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
     @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
     private readonly reference: ReferenceService,
+    private readonly holds: FlightHoldsService,
   ) {}
 
   /** FLT-03: the assigned airline moderator schedules a flight; local airport times are stored as UTC. */
@@ -68,6 +71,9 @@ export class FlightsService {
     if (!isCabinClass(cabinClass)) throw new ApiException(404, 'NOT_FOUND', 'Cabin not found');
     if (input.capacity === undefined && input.fareUsdMinor === undefined && input.freeBagCount === undefined && input.maxBagWeightKg === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
     assertCabinValues({ capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg });
+    const owned: FlightRecord = await this.loadOwnedFlight(actor, flightId);
+    // Seats of overdue holds are released first, so capacity is compared with booked plus live held seats.
+    await this.holds.expireOverdueHolds({ flightIds: [owned._id] }, new Date());
     const flight: FlightRecord = await this.loadOwnedFlight(actor, flightId);
     assertEditable(flight);
     const existing: CabinRecord | undefined = flight.cabins.find((cabin: CabinRecord): boolean => cabin.cabinClass === cabinClass);
@@ -81,6 +87,51 @@ export class FlightsService {
     const cabins: CabinRecord[] = flight.cabins.map((cabin: CabinRecord): CabinRecord => cabin.cabinClass === cabinClass ? updated : cabin);
     await this.commitCabins(flight, cabins);
     return this.view({ ...flight, cabins, revision: flight.revision + 1 });
+  }
+
+  /**
+   * FLT-05/30: the assigned moderator edits the times or airports of a Scheduled flight.
+   * Airports lock once any booking exists; time changes must keep every existing booking valid (FLT-12 types and round-trip order).
+   * Confirmed travelers must be notified of a time change (GEN-01); until notifications exist such an edit is refused rather than left silent.
+   */
+  async updateSchedule(actor: Actor, flightId: string, input: FlightPatchDto, now: Date): Promise<FlightView> {
+    if (input.departureLocal === undefined && input.arrivalLocal === undefined && input.departureAirportCode === undefined && input.arrivalAirportCode === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
+    const flight: FlightRecord = await this.loadOwnedFlight(actor, flightId);
+    assertEditable(flight);
+    const departureCode: string = input.departureAirportCode?.trim() ?? flight.departureAirportCode;
+    const arrivalCode: string = input.arrivalAirportCode?.trim() ?? flight.arrivalAirportCode;
+    const bookings: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id }).lean<FlightBookingRecord[]>().exec();
+    const airportsChanged: boolean = departureCode !== flight.departureAirportCode || arrivalCode !== flight.arrivalAirportCode;
+    if (airportsChanged && bookings.length > 0) throw new ApiException(409, 'AIRPORTS_LOCKED', 'Airports cannot change once the flight has any booking');
+    if (departureCode === arrivalCode) throw new ApiException(400, 'SAME_AIRPORTS', 'Departure and arrival airports must differ');
+    const departure: AirportFacts = await airportOrBadRequest(this.reference, departureCode);
+    const arrival: AirportFacts = await airportOrBadRequest(this.reference, arrivalCode);
+    const departureAt: Date = input.departureLocal === undefined ? flight.departureAt : resolveLocalFlightTime({ date: input.departureLocal.date, time: input.departureLocal.time, utcOffset: input.departureLocal.utcOffset ?? null }, departure.timeZone).instant;
+    const arrivalAt: Date = input.arrivalLocal === undefined ? flight.arrivalAt : resolveLocalFlightTime({ date: input.arrivalLocal.date, time: input.arrivalLocal.time, utcOffset: input.arrivalLocal.utcOffset ?? null }, arrival.timeZone).instant;
+    if (arrivalAt.getTime() <= departureAt.getTime()) throw new ApiException(400, 'ARRIVAL_NOT_AFTER_DEPARTURE', 'Arrival must be after departure, compared in UTC');
+    if (departureAt.getTime() <= now.getTime()) throw new ApiException(400, 'DEPARTURE_IN_PAST', 'Departure must be in the future');
+    const departureLocalDate: string = utcToLocalFlightTime(departureAt, departure.timeZone).date;
+    if (departureLocalDate !== flight.departureLocalDate && await this.flights.exists({ airlineId: flight.airlineId, flightNumber: flight.flightNumber, departureLocalDate, _id: { $ne: flight._id } })) {
+      throw new ApiException(409, 'DUPLICATE_FLIGHT', `Flight ${flight.flightNumber} already exists for ${departureLocalDate}`);
+    }
+    const timeChanged: boolean = departureAt.getTime() !== flight.departureAt.getTime() || arrivalAt.getTime() !== flight.arrivalAt.getTime();
+    if (timeChanged) {
+      assertScheduleCompatible(bookings, { flightId: flight._id.toHexString(), departureAt, arrivalAt, departureLocalDate }, await this.otherLegTimes(bookings, flight._id));
+      if (bookings.some((booking: FlightBookingRecord): boolean => booking.status === 'Confirmed')) {
+        throw new ApiException(503, 'SCHEDULE_NOTIFICATION_UNAVAILABLE', 'Confirmed travelers must be notified of a time change, and notifications are not available yet');
+      }
+    }
+    const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate }, $inc: { revision: 1 } }).exec();
+    if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being edited; reload and retry');
+    return this.view({ ...flight, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate, revision: flight.revision + 1 });
+  }
+
+  /** Current times of the other leg of every round-trip booking on this flight. */
+  private async otherLegTimes(bookings: readonly FlightBookingRecord[], flightId: Types.ObjectId): Promise<OtherLegTimes> {
+    const ids: Types.ObjectId[] = bookings.flatMap((booking: FlightBookingRecord): Types.ObjectId[] => booking.segments.map((segment: StoredSegment): Types.ObjectId => segment.flightId).filter((id: Types.ObjectId): boolean => !id.equals(flightId)));
+    if (ids.length === 0) return new Map();
+    const others: Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>[] = await this.flights.find({ _id: { $in: ids } }, { departureAt: 1, arrivalAt: 1 }).lean<Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>[]>().exec();
+    return new Map(others.map((other: Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>): [string, { departureAt: Date; arrivalAt: Date }] => [other._id.toHexString(), { departureAt: other.departureAt, arrivalAt: other.arrivalAt }]));
   }
 
   /** The moderator's airline comes from the account assignment, never from the request. */
