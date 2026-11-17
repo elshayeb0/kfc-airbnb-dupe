@@ -1,25 +1,71 @@
 import type { TransactionScope } from '../../database/transaction';
-import { BookingKind, HoldInvalidationCause, PaymentIntentStatus, RefundPolicyBasis, RefundReason, RefundStatus } from './payment.types';
+import type { BaggagePolicySnapshot, CancellationPolicySnapshot, HotelPolicySnapshot } from './payment-booking-source';
+import type { PaymentStatusView } from './payment-rules';
+import { BookingKind, HoldInvalidationCause, RefundPolicyBasis, RefundReason, RefundStatus } from './payment.types';
 
+/** PAY-01: create or reconcile payment for one held booking; the server derives owner, amount and deadline. */
 export interface BookingPaymentRequest {
     actorId: string;
     bookingKind: BookingKind;
     bookingId: string;
     requestKey: string;
+    correlationId: string;
 }
-export interface PaymentRead {
+/** PAY-01: retry the same logical payment; never restarts the original hold. */
+export interface PaymentRetryRequest {
+    actorId: string;
     paymentId: string;
+    requestKey: string;
+    correlationId: string;
+}
+export interface PaymentReadRequest {
+    actorId: string;
+    paymentId: string;
+}
+/** PAY-01: catalog `Payment` read shape; no card data or client secret. */
+export interface PaymentRead {
+    id: string;
     bookingKind: BookingKind;
     bookingId: string;
+    stripePaymentId: string | null;
     amountUsdMinor: number;
     currency: 'USD';
-    state: 'Pending' | 'Succeeded';
-    attemptStatus: PaymentIntentStatus | null;
+    status: PaymentStatusView;
+    holdExpiresAt: Date;
 }
 export interface PaymentSetup {
     payment: PaymentRead;
     /** PAY-01: transient provider response only; never persist or log this secret. */
     clientSecret: string;
+}
+/** PAY-02: explicit acceptance of the held policy snapshot identified by its fingerprint. */
+export interface PolicyAcceptanceRequest {
+    actorId: string;
+    bookingKind: BookingKind;
+    bookingId: string;
+    accepted: true;
+    policyFingerprint: string;
+    /** Actor- and operation-scoped Idempotency-Key (catalog `IdempotencyHeader`). */
+    requestKey: string;
+}
+export interface BookingPoliciesRequest {
+    actorId: string;
+    bookingKind: BookingKind;
+    bookingId: string;
+}
+/**
+ * PAY-02: catalog `BookingPolicies` plus `policyFingerprint`, which the client must echo when accepting
+ * (catalog gap noted for review). Flight bookings carry flight/baggage policies, hotel bookings the hotel policy.
+ */
+export interface BookingPoliciesRead {
+    bookingKind: BookingKind;
+    bookingId: string;
+    version: number;
+    policyFingerprint: string;
+    acceptedAt: string | null;
+    flightPolicy?: CancellationPolicySnapshot;
+    baggagePolicies?: readonly BaggagePolicySnapshot[];
+    hotelPolicy?: HotelPolicySnapshot;
 }
 export interface VerifiedPaymentSuccess {
     paymentId: string;
@@ -65,11 +111,13 @@ export interface TrustedRefundInstruction {
 /** Reuse the payment's one logical operation; conflicting immutable instructions require explicit reconciliation. */
 export interface RefundOperations {
     requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead>;
-}
-/** PAY-01/02/03: contracts for future owning operations; no Stripe adapter/handler is registered by this foundation. */
-export interface PaymentOperations {
-    createBookingPayment(request: BookingPaymentRequest): Promise<PaymentSetup>;
-    retryBookingPayment(request: BookingPaymentRequest): Promise<PaymentSetup>;
-    readPayment(request: AuthorizedFinancialRead): Promise<PaymentRead | null>;
     readRefund(request: AuthorizedFinancialRead): Promise<RefundRead | null>;
+}
+/** PAY-01/02/04: payment creation, retry, owner reads and policy acceptance (PAY-INTENT). */
+export interface PaymentOperations {
+    readBookingPolicies(request: BookingPoliciesRequest): Promise<BookingPoliciesRead | null>;
+    acceptBookingPolicies(request: PolicyAcceptanceRequest): Promise<BookingPoliciesRead>;
+    createBookingPayment(request: BookingPaymentRequest): Promise<PaymentSetup>;
+    retryBookingPayment(request: PaymentRetryRequest): Promise<PaymentSetup>;
+    readPayment(request: PaymentReadRequest): Promise<PaymentRead | null>;
 }

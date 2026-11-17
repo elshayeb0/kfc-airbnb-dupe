@@ -93,3 +93,20 @@ export interface PendingPaymentActionRecord {
     lastAttemptAt: Date | null;
     reconciliationRequired: boolean;
 }
+
+/** PAY-01/02: the three PAY-INTENT HTTP mutations that accept an actor-scoped Idempotency-Key. */
+export type IdempotentOperation = 'AcceptPolicies' | 'CreatePayment' | 'RetryPayment';
+/**
+ * Durable HTTP idempotency record, unique per (actor, operation, key). It stores only a fingerprint of the
+ * canonical request and, once the first execution finishes, the payment generation it resolved to, so a
+ * replay revisits the same generation. Responses (and client secrets) are never stored.
+ */
+export interface PaymentRequestKeyRecord {
+    actorId: Types.ObjectId;
+    operation: IdempotentOperation;
+    requestKey: string;
+    requestFingerprint: string;
+    paymentId: Types.ObjectId | null;
+    paymentIntentAttemptId: Types.ObjectId | null;
+    completedAt: Date | null;
+}
