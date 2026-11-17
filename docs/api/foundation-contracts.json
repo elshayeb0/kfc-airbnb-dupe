@@ -3695,7 +3695,8 @@
           "$ref": "#/$defs/Currency"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3724,7 +3725,8 @@
           "$ref": "#/$defs/Currency"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [],
@@ -13612,7 +13614,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day, nonnegative exact decimal and supported currency; category-specific explicit expense."
+        "Owner parent/day, nonnegative exact decimal and supported currency; category-specific explicit expense.",
+        "The amount is an exact nonnegative Decimal of at most 34 digits and is returned exactly as entered. Description is trimmed plain text of at most 1000 characters; empty is not stored. A missing day answers 404.",
+        "Every write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13644,9 +13648,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a budget entry that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Budget kind of POST /api/itineraries/:id/days/:dayId/budgets. The shared Itineraries-owned itineraryChildCreationRecords collection stores the key, a canonical SHA-256 fingerprint of the itinerary, day, category, amount, currency and normalized description, and the created ID for 30 days; no response body snapshot is kept. While the record exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If it was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days/:dayId/budgets",
       "source": "pdf",
@@ -13688,7 +13697,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent child edit; no double-count of activity costs, derived totals update."
+        "Owner parent child edit; no double-count of activity costs, derived totals update.",
+        "An empty description clears it. Another user's entry answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13840,7 +13850,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day, valid supplied cities, nonnegative original amount/currency, include under intercity transport."
+        "Owner parent/day, valid supplied cities, nonnegative original amount/currency, include under intercity transport.",
+        "dayId must be a day of this itinerary (otherwise 400 on dayId); fromCityId and toCityId must be reference cities. The amount is kept exactly as entered.",
+        "Every write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13872,9 +13884,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a transport cost that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Transport kind of POST /api/itineraries/:id/transport-costs. The shared Itineraries-owned itineraryChildCreationRecords collection stores the key, a canonical SHA-256 fingerprint of the itinerary, day, mode, cities, amount and currency, and the created ID for 30 days; no response body snapshot is kept. While the record exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If it was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/transport-costs",
       "source": "pdf",
@@ -13916,7 +13933,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day and cities revalidated; totals derived from updated original values."
+        "Owner parent/day and cities revalidated; totals derived from updated original values.",
+        "A new dayId must belong to the same itinerary (otherwise 400). Another user's cost answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -14068,7 +14086,11 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group."
+        "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group.",
+        "The target currency is the actor's preferredCurrency; an unsupported preference answers 409 STATE_CONFLICT.",
+        "Rates come from the newest stored USD exchangeRateSnapshot that contains every supported currency; a newer partial snapshot is never mixed in. usingCachedRates is true when that snapshot is not for the current UTC day. The daily provider refresh and shared claim are ITN-FX (issue 17).",
+        "All five categories (Food, Accommodation, LocalTransport, Activities, IntercityTransport) are always listed in that order, also per day. City groups are maximal runs of consecutive days in the same city; checkOutDate is the day after the group's last day.",
+        "Parent and every child are read in one snapshot transaction."
       ],
       "errors": [
         {
@@ -16898,7 +16920,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by ID."
       ],
       "errors": [
         {
@@ -16970,7 +16993,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by ID."
       ],
       "errors": [
         {
