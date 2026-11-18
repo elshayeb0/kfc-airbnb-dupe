@@ -34,3 +34,8 @@ export class PostFeedQueryDto {
   @ApiPropertyOptional({ maxLength: MAX_TAG_LENGTH, description: 'Exact tag after trimming and lowercasing' }) @ValidateIf(isSupplied) @IsString() tag?: string;
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: maximumFeedPage }) @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumFeedPage) page?: number;
 }
+
+/** BLG-03: query of GET /api/posts/mine; only the page can be chosen. */
+export class PostPageQueryDto {
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: maximumFeedPage }) @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumFeedPage) page?: number;
+}

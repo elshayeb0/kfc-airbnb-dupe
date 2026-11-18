@@ -3,7 +3,7 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperati
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { CreatePostDto, PostFeedQueryDto } from './post.dto';
+import { CreatePostDto, PostFeedQueryDto, PostPageQueryDto } from './post.dto';
 import { PostsService } from './posts.service';
 import type { PostPageView, PostView } from './post-view';
 
@@ -30,5 +30,16 @@ export class PostsController {
   @ApiOkResponse({ description: 'Ranked by visible likes plus comments, then newest first publication. An empty result is an empty page.' })
   list(@Query() query: PostFeedQueryDto): Promise<PostPageView> {
     return this.posts.listPublished(query);
+  }
+
+  /** BLG-03: must stay declared before any ':id' route, or "mine" would be read as a post ID. */
+  @Get('mine')
+  @UseGuards(AuthGuard, RolesGuard)
+  @RequireRoles(['RegisteredUser'])
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'BLG-03: own draft, published and hidden posts, newest update first, ten per page' })
+  @ApiOkResponse({ description: 'Own post summaries with visible like and comment counts. An empty result is an empty page.' })
+  listOwn(@ActorParam() actor: Actor, @Query() query: PostPageQueryDto): Promise<PostPageView> {
+    return this.posts.listOwn(actor, query);
   }
 }

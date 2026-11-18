@@ -1,13 +1,13 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, QueryFilter, Types } from 'mongoose';
+import { Connection, Model, PipelineStage, QueryFilter, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
 import type { CommentRecord, CreationRecordRecord, LikeRecord, PostRecord } from './persistence/post.records';
-import type { CreatePostDto, PostFeedQueryDto } from './post.dto';
+import type { CreatePostDto, PostFeedQueryDto, PostPageQueryDto } from './post.dto';
 import { creationRecordExpiry, decidePostCreation, postCreationFingerprint, type CreationDecision, type PostCreationInput } from './post-creation-rules';
 import {
   escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
@@ -29,9 +29,19 @@ interface RankedPostRecord extends PostRecord {
   commentCount: number;
 }
 
-interface FeedResult {
+interface PostPageResult {
   total: { count: number }[];
   items: RankedPostRecord[];
+}
+
+/** BLG-02/03/09: add current likeCount and visible commentCount to each post; likes have no hidden state. */
+function interactionCountStages(likesCollection: string, commentsCollection: string): PipelineStage.FacetPipelineStage[] {
+  return [
+    { $lookup: { from: likesCollection, localField: '_id', foreignField: 'postId', pipeline: [{ $count: 'count' }], as: 'likeTotals' } },
+    { $lookup: { from: commentsCollection, localField: '_id', foreignField: 'postId', pipeline: [{ $match: { moderationState: 'Visible' } }, { $count: 'count' }], as: 'commentTotals' } },
+    { $addFields: { likeCount: { $ifNull: [{ $first: '$likeTotals.count' }, 0] }, commentCount: { $ifNull: [{ $first: '$commentTotals.count' }, 0] } } },
+    { $project: { likeTotals: 0, commentTotals: 0 } },
+  ];
 }
 
 /** BLG-01: only an active registered traveller authors posts; an administrator role grants nothing here. */
@@ -108,29 +118,52 @@ export class PostsService {
     const conditions: QueryFilter<PostRecord>[] = [{ publicationStatus: 'Published', moderationState: 'Visible', authorId: { $in: eligibleIds } }];
     if (filter.tag !== null) conditions.push({ tags: filter.tag });
     if (filter.keyword !== null) conditions.push(keywordCondition(filter.keyword, await this.accounts.findPublicAuthorIdsByName(filter.keyword)));
-    const [result] = await this.posts.aggregate<FeedResult>([
-      { $match: { $and: conditions } },
-      { $facet: {
-        total: [{ $count: 'count' }],
-        items: [
-          { $lookup: { from: this.likes.collection.name, localField: '_id', foreignField: 'postId', pipeline: [{ $count: 'count' }], as: 'likeTotals' } },
-          { $lookup: { from: this.comments.collection.name, localField: '_id', foreignField: 'postId', pipeline: [{ $match: { moderationState: 'Visible' } }, { $count: 'count' }], as: 'commentTotals' } },
-          { $addFields: { likeCount: { $ifNull: [{ $first: '$likeTotals.count' }, 0] }, commentCount: { $ifNull: [{ $first: '$commentTotals.count' }, 0] } } },
-          { $addFields: { score: { $add: ['$likeCount', '$commentCount'] } } },
-          { $sort: { score: -1, publishedAt: -1, _id: -1 } },
-          { $skip: (page - 1) * postPageSize },
-          { $limit: postPageSize },
-          { $project: { likeTotals: 0, commentTotals: 0, score: 0 } },
-        ],
-      } },
-    ]).exec();
-    if (result === undefined) throw new Error('The feed aggregation returned no facet result');
+    const result: PostPageResult = await this.postPage({ $and: conditions }, [
+      ...this.countStages(),
+      { $addFields: { score: { $add: ['$likeCount', '$commentCount'] } } },
+      { $sort: { score: -1, publishedAt: -1, _id: -1 } },
+      { $skip: (page - 1) * postPageSize },
+      { $limit: postPageSize },
+      { $project: { score: 0 } },
+    ]);
     const items: PostSummaryView[] = result.items.map((record: RankedPostRecord): PostSummaryView => {
       const author: AuthorView | undefined = authors.get(record.authorId.toHexString());
       if (author === undefined) throw new Error('A feed post has an author outside the eligible author set');
       return toPostSummaryView(record, author, record.likeCount, record.commentCount);
     });
     return { items, page, pageSize: postPageSize, total: result.total[0]?.count ?? 0 };
+  }
+
+  /**
+   * BLG-03: the author's own Draft, Published and Hidden posts, newest update first, with visible interaction counts.
+   * The author always comes from the session, so another user's posts can never be listed here.
+   */
+  async listOwn(actor: Actor, query: PostPageQueryDto): Promise<PostPageView> {
+    assertRegisteredUser(actor);
+    const page: number = query.page ?? 1;
+    const result: PostPageResult = await this.postPage({ authorId: new Types.ObjectId(actor.id) }, [
+      { $sort: { updatedAt: -1, _id: -1 } },
+      { $skip: (page - 1) * postPageSize },
+      { $limit: postPageSize },
+      ...this.countStages(),
+    ]);
+    const author: AuthorView = { id: actor.id, name: actor.name };
+    const items: PostSummaryView[] = result.items.map((record: RankedPostRecord): PostSummaryView => toPostSummaryView(record, author, record.likeCount, record.commentCount));
+    return { items, page, pageSize: postPageSize, total: result.total[0]?.count ?? 0 };
+  }
+
+  private countStages(): PipelineStage.FacetPipelineStage[] {
+    return interactionCountStages(this.likes.collection.name, this.comments.collection.name);
+  }
+
+  /** Counts every post matching the filter and runs the item stages, which must sort, page and count, in one aggregation. */
+  private async postPage(match: QueryFilter<PostRecord>, itemStages: PipelineStage.FacetPipelineStage[]): Promise<PostPageResult> {
+    const [result] = await this.posts.aggregate<PostPageResult>([
+      { $match: match },
+      { $facet: { total: [{ $count: 'count' }], items: itemStages } },
+    ]).exec();
+    if (result === undefined) throw new Error('The post page aggregation returned no facet result');
+    return result;
   }
 
   /** BLG-02, ACC-16: authors of currently public posts whose accounts are not deactivated; suspended authors stay. */
