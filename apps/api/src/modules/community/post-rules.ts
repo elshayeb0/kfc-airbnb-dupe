@@ -27,6 +27,8 @@ export const MAX_KEYWORD_LENGTH: number = 100;
 export const EXCERPT_LENGTH: number = 200;
 /** BLG-05: the workbook limit for one comment. */
 export const MAX_COMMENT_LENGTH: number = 500;
+/** GEN-09: proposed limit awaiting Ziad's confirmation; the contract only requires a non-empty reason. */
+export const MAX_REPORT_REASON_LENGTH: number = 1000;
 
 /** BLG-08: trim and lowercase, then reject empty, over-long, duplicate or surplus tags without silently merging. */
 export function normalizeTags(rawTags: readonly string[]): NormalizedTags {
