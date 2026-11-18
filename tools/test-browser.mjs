@@ -125,6 +125,57 @@ try {
   await second.getByText('Not signed in', { exact: true }).waitFor();
   await page.reload(); await page.getByText('Not signed in', { exact: true }).waitFor();
   console.log('Browser smoke: concurrent refresh/sign-in passed');
+  // BLG-02/08/09: a guest browses travel stories created through the real API.
+  const apiHeaders = { 'Content-Type': 'application/json', Origin: webOrigin };
+  const storyRegistration = await fetch(`${apiOrigin}/api/auth/register`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ name: 'Story Author', email: 'story@example.com', password: 'Story12345', consent: true }) });
+  assert.equal(storyRegistration.status, 201);
+  const storyLogin = await fetch(`${apiOrigin}/api/auth/login`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ email: 'story@example.com', password: 'Story12345' }) });
+  assert.equal(storyLogin.status, 200);
+  const storyCookie = storyLogin.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  async function createStory(title, tags, publicationStatus) {
+    const response = await fetch(`${apiOrigin}/api/posts`, {
+      method: 'POST', headers: { ...apiHeaders, Cookie: storyCookie, 'Idempotency-Key': `browser-${title}` },
+      body: JSON.stringify({ title, body: `Story of ${title}.`, tags, publicationStatus }),
+    });
+    assert.equal(response.status, 201);
+    return (await response.json()).summary.id;
+  }
+  const nileId = await createStory('Nile sunrise', ['egypt', 'river'], 'Published');
+  await createStory('Alps hike', ['switzerland'], 'Published');
+  const draftId = await createStory('Secret plans', ['egypt'], 'Draft');
+  const guest = await (await browser.newContext()).newPage();
+  await guest.goto(webOrigin);
+  await guest.getByRole('link', { name: 'Travel stories', exact: false }).click();
+  await guest.waitForURL(`${webOrigin}/posts`);
+  await guest.getByRole('heading', { name: 'Travel stories', exact: true }).waitFor();
+  await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).waitFor();
+  await guest.getByRole('link', { name: 'Alps hike', exact: true }).waitFor();
+  assert.equal(await guest.getByText('Secret plans').count(), 0);
+  console.log('Browser smoke: guest feed lists published stories only');
+  await guest.getByRole('searchbox', { name: 'Search stories' }).fill('nile');
+  await guest.getByRole('button', { name: 'Search', exact: true }).click();
+  await guest.getByRole('link', { name: 'Alps hike', exact: true }).waitFor({ state: 'detached' });
+  await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).waitFor();
+  console.log('Browser smoke: keyword search narrows the feed');
+  await guest.getByRole('link', { name: '#river', exact: true }).first().click();
+  await guest.waitForURL(`${webOrigin}/tags/river`);
+  await guest.getByRole('heading', { name: '#river', exact: true }).waitFor();
+  await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).click();
+  await guest.waitForURL(`${webOrigin}/posts/${nileId}`);
+  await guest.getByRole('heading', { name: 'Nile sunrise', exact: true }).waitFor();
+  await guest.getByText('Story of Nile sunrise.', { exact: true }).waitFor();
+  await guest.getByText('Story Author', { exact: false }).first().waitFor();
+  console.log('Browser smoke: tag page and post page open from links');
+  await guest.goto(`${webOrigin}/posts/${draftId}`);
+  await guest.getByRole('heading', { name: 'Post not found', exact: true }).waitFor();
+  await guest.goto(`${webOrigin}/tags/no-such-tag`);
+  await guest.getByText('No stories yet', { exact: false }).waitFor();
+  await guest.setViewportSize({ width: 390, height: 844 });
+  await guest.goto(`${webOrigin}/posts`);
+  await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).waitFor();
+  assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  console.log('Browser smoke: hidden drafts are not found, empty tags are friendly and the feed fits a phone');
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
