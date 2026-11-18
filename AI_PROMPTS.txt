@@ -454,3 +454,12 @@ Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-08)
 Prompt summary: Implement GET /api/tags/:tag/posts as the public clickable-tag page: write a failing integration test first, then the code, reusing the public feed rules.
 Output and review: Added a public tag page that normalizes the path tag by trimming and lowercasing, rejects blank or over-long tags, and returns the same visibility, ranking and paging as the public feed filtered by that exact tag; both routes now share one private feed operation. An unknown tag returns an empty page, which is a proposal awaiting Ziad's confirmation.
 Verification: The five tag-page scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed, own-post and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04, BLG-08)
+Prompt summary: Implement PATCH /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code, reusing the creation validation rules.
+Output and review: Added an author-only edit that conceals other users' and missing posts as 404, validates supplied title, body and tags with the creation rules, rejects an empty body and server-owned fields, and writes only changed fields. A pure rule sets publishedAt only on first publication, so unpublishing and republishing keep it; likes, comments and moderation state are never touched. The approved contract has no client revision field, so the server reads the revision and writes only if it is unchanged, answering 409 STATE_CONFLICT otherwise; an edit that changes nothing writes nothing.
+Verification: The nine edit scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 151 of 154, the three failures being the unrelated Windows reference-data path in reference.test.mjs. Pinned Node 24.22.2 and npm 11.21.2 were run through fnm because tools/check-environment.mjs cannot spawn npm.cmd on Windows. Shared Atlas was not accessed.
