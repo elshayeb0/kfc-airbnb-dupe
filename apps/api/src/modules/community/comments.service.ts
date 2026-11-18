@@ -7,7 +7,7 @@ import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
 import { commentCreationFingerprint, decideCommentCreation, type CommentCreationDecision, type CommentCreationInput } from './comment-creation-rules';
-import type { CommentInputDto } from './comment.dto';
+import type { CommentInputDto, ConfirmCommentDeletionDto } from './comment.dto';
 import { assertRegisteredUser, isDuplicateKey, normalizeIdempotencyKey, throwIfProblems } from './community-checks';
 import type { CommentCreationRecordRecord, CommentRecord } from './persistence/post.records';
 import type { PostPageQueryDto } from './post.dto';
@@ -118,6 +118,59 @@ export class CommentsService {
       items.push(toCommentView(record, author));
     }
     return { items, page, pageSize: postPageSize, total };
+  }
+
+  /**
+   * BLG-07: the author's own comment, including a hidden one, whatever the state of its post.
+   * Only the comment itself is returned; the post is never read, so nothing about it is disclosed.
+   * Another user's comment and a missing comment are the same 404.
+   */
+  async readOwn(actor: Actor, commentId: string): Promise<CommentView> {
+    assertRegisteredUser(actor);
+    return toCommentView(await this.requireOwnComment(actor, new Types.ObjectId(commentId)), { id: actor.id, name: actor.name });
+  }
+
+  /**
+   * BLG-07: edit the own comment's text with the creation rules, whatever the state of its post.
+   * Moderation state is never changed, so a hidden comment stays hidden; the same text writes nothing.
+   * The write only applies if the stored text is still the one read, so a concurrent edit is 409 instead of being overwritten.
+   */
+  async updateOwn(actor: Actor, commentId: string, input: CommentInputDto): Promise<CommentView> {
+    assertRegisteredUser(actor);
+    const body: string = normalizeCommentBody(input.body);
+    const id: Types.ObjectId = new Types.ObjectId(commentId);
+    const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const author: AuthorView = { id: actor.id, name: actor.name };
+    const current: CommentRecord = await this.requireOwnComment(actor, id);
+    if (current.body === body) return toCommentView(current, author);
+    const updated: CommentRecord | null = await this.comments.findOneAndUpdate(
+      { _id: id, authorId, body: current.body },
+      { $set: { body } },
+      { returnDocument: 'after', runValidators: true },
+    ).lean<CommentRecord>().exec();
+    if (updated !== null) return toCommentView(updated, author);
+    if ((await this.comments.exists({ _id: id, authorId }).exec()) === null) throw new ApiException(404, 'NOT_FOUND', 'Comment not found');
+    throw new ApiException(409, 'STATE_CONFLICT', 'The comment changed while it was being edited; retry the edit');
+  }
+
+  /**
+   * BLG-07: delete the own comment after explicit confirmation, whatever the state of its post.
+   * Reports keep their target identity as moderation evidence, and the creation record is kept so a retry of the
+   * original request answers 410. Visible counts are computed on read, so they drop immediately.
+   */
+  async removeOwn(actor: Actor, commentId: string, confirmation: ConfirmCommentDeletionDto): Promise<void> {
+    assertRegisteredUser(actor);
+    if (confirmation.confirmed !== true) {
+      throwIfProblems([{ field: 'confirmed', code: 'required', message: 'Explicit confirmation is required to delete a comment' }]);
+    }
+    const deleted = await this.comments.deleteOne({ _id: new Types.ObjectId(commentId), authorId: new Types.ObjectId(actor.id) }).exec();
+    if (deleted.deletedCount !== 1) throw new ApiException(404, 'NOT_FOUND', 'Comment not found');
+  }
+
+  private async requireOwnComment(actor: Actor, commentId: Types.ObjectId): Promise<CommentRecord> {
+    const record: CommentRecord | null = await this.comments.findOne({ _id: commentId, authorId: new Types.ObjectId(actor.id) }).lean<CommentRecord>().exec();
+    if (record === null) throw new ApiException(404, 'NOT_FOUND', 'Comment not found');
+    return record;
   }
 
   private async commentAuthors(records: readonly CommentRecord[]): Promise<ReadonlyMap<string, AuthorView>> {
