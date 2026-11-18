@@ -11,6 +11,9 @@ import {
   HotelDetailQueryDto, HotelInputDto, HotelPage, HotelPatchDto, HotelPoliciesInputDto, HotelSearchQueryDto, HotelView, RoomInputDto, RoomPage,
   RoomPatchDto, RoomView,
 } from './hotels.dto';
+import { BookingListQueryDto, HotelBookingPage, PageQueryDto, ReviewPage } from './hotel-bookings.dto';
+import { HotelReservationsService } from './hotel-reservations.service';
+import { HotelReviewsService } from './hotel-reviews.service';
 import { HotelsService } from './hotels.service';
 import { RoomsService } from './rooms.service';
 
@@ -26,7 +29,12 @@ const NOT_IMPLEMENTED_IDEMPOTENCY: string = 'The catalog Idempotency-Key header 
 @ApiTags('hotels')
 @Controller('hotels')
 export class HotelsController {
-  constructor(private readonly hotels: HotelsService, private readonly rooms: RoomsService) {}
+  constructor(
+    private readonly hotels: HotelsService,
+    private readonly rooms: RoomsService,
+    private readonly reservations: HotelReservationsService,
+    private readonly reviews: HotelReviewsService,
+  ) {}
 
   /** HTL-01: an administrator creates an unconfigured hotel profile. */
   @Post()
@@ -113,6 +121,30 @@ export class HotelsController {
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
   readCalendar(@Param('id') hotelId: string, @Query() query: CalendarQueryDto, @ActorParam() actor: Actor): Promise<CalendarPage> {
     return this.rooms.readCalendar(actor, hotelId, { startDate: query.startDate, endDate: query.endDate }, query.page ?? 1, new Date());
+  }
+
+  /** HTL-22: reservations of the assigned hotel (guest, dates, status). */
+  @Get(':id/reservations')
+  @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['HotelModerator']) @ApiCookieAuth()
+  @ApiParam({ name: 'id', description: 'Hotel id' })
+  @ApiOperation({ summary: 'HTL-22: reservations of your assigned hotel by group, ten per page' })
+  @ApiOkResponse({ type: HotelBookingPage })
+  @ApiBadRequestResponse({ description: 'HTTP_400' })
+  @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
+  listReservations(@Param('id') hotelId: string, @Query() query: BookingListQueryDto, @ActorParam() actor: Actor): Promise<HotelBookingPage> {
+    return this.reservations.listHotelReservations(actor, hotelId, query.group ?? null, query.page ?? 1, new Date());
+  }
+
+  /** HTL-24: public reviews of an active hotel, newest first. */
+  @Get(':id/reviews')
+  @ApiParam({ name: 'id', description: 'Hotel id' })
+  @ApiOperation({ summary: 'HTL-24: visible reviews of a hotel, newest first, ten per page' })
+  @ApiOkResponse({ type: ReviewPage })
+  @ApiBadRequestResponse({ description: 'HTTP_400' })
+  @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
+  listReviews(@Param('id') hotelId: string, @Query() query: PageQueryDto): Promise<ReviewPage> {
+    return this.reviews.listHotelReviews(hotelId, query.page ?? 1);
   }
 
   /** HTL-15: public list of rooms free for the whole searched stay. */

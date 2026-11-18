@@ -2,9 +2,12 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ReferenceModule } from '../reference/reference.module';
 import { HOTEL_SEARCH_OPERATIONS } from './contracts';
-import { HotelBookingsController } from './hotel-bookings.controller';
+import { HotelBookingPresenter } from './hotel-booking.presenter';
+import { HotelBookingsController, ReviewsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelInventoryReader } from './hotel-inventory.reader';
+import { HotelReservationsService } from './hotel-reservations.service';
+import { HotelReviewsService } from './hotel-reviews.service';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
 import { hotelDefinitions } from './persistence/hotels.schemas';
@@ -22,8 +25,8 @@ export class HotelsModule {
     return {
       module: HotelsModule,
       imports: [MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
-      controllers: [HotelsController, HotelBookingsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelBookingsService, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
+      controllers: [HotelsController, HotelBookingsController, ReviewsController],
+      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
       exports: [HOTEL_SEARCH_OPERATIONS],
     };
   }

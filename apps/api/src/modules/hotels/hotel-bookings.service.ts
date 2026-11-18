@@ -5,60 +5,22 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import { Actor } from '../accounts/actor';
-import { AccountEligibility, isAcceptedTravellerEligible, PublicAuthorSummary } from '../accounts/contracts';
+import { AccountEligibility, isAcceptedTravellerEligible } from '../accounts/contracts';
 import { addDays, DateRange, isRoomFreeForStay, localToday, nightCount, RoomCalendarFacts } from './hotel-availability';
 import {
   assertGuestRules, HOLD_SECONDS, holdRequestFingerprint, HotelSelection, localTimeToInstant, PolicyFacts, previewFingerprint, QuoteFacts, quoteSelection,
   RoomPriceFacts, RoomQuoteFacts,
 } from './hotel-booking-rules';
 import type { HotelBookingView, HotelPreviewView, RoomQuoteView } from './hotel-bookings.dto';
+import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { HotelInventoryReader } from './hotel-inventory.reader';
-import { assertStayDates, ClaimRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, NO_RATING, parseObjectId, RoomRecord, StoredTier, toHotelView } from './hotel-records';
-import type { HotelPoliciesView, HotelView } from './hotels.dto';
+import { assertStayDates, ClaimRecord, HotelBookingRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, NO_RATING, parseObjectId, RoomRecord, toHotelView } from './hotel-records';
+import type { HotelPoliciesView } from './hotels.dto';
 
 /** HTL-18: the request to hold a previewed selection. */
 export interface HoldRequest {
   readonly selection: HotelSelection;
   readonly expectedPreviewFingerprint: string;
-}
-
-interface RoomSnapshotRecord {
-  readonly roomId: Types.ObjectId;
-  readonly roomNumber: string;
-  readonly type: string;
-  readonly bedCount: number;
-  readonly maxOccupancy: number;
-  readonly adultCount: number;
-  readonly childrenAges: readonly number[];
-  readonly nightlyPriceUsdMinor: number;
-  readonly priceVersion: number;
-  readonly stayTotalUsdMinor: number;
-}
-interface HotelBookingRecord {
-  readonly _id: Types.ObjectId;
-  readonly ownerId: Types.ObjectId;
-  readonly hotelId: Types.ObjectId;
-  readonly reference?: string;
-  readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly checkInDate: string;
-  readonly checkOutDate: string;
-  readonly rooms: readonly RoomSnapshotRecord[];
-  readonly nightCount: number;
-  readonly totalUsdMinor: number;
-  readonly policySnapshot: { readonly version: number; readonly timeZone: string; readonly checkInTime: string; readonly checkOutTime: string; readonly tiers: readonly StoredTier[] };
-  readonly policyAcceptedAt?: Date;
-  readonly holdExpiresAt: Date;
-  readonly holdCreatedAtEpochSeconds: number;
-  readonly holdExpiresAtEpochSeconds: number;
-  readonly ownerEligibilityEpoch: number;
-  readonly hotelEligibilityEpoch: number;
-  readonly effectiveCheckInAt: Date;
-  readonly effectiveCompletionAt: Date;
-  readonly invalidation: null;
-  readonly inventoryReleasedAt: Date | null;
-  readonly clientRequestKey: string;
-  readonly requestFingerprint: string;
-  readonly revision: number;
 }
 
 /** MongoDB codes meaning one transaction cannot hold the whole preplanned write (HTL-18, C-06). */
@@ -124,6 +86,7 @@ export class HotelBookingsService {
     @InjectModel('HotelBooking') private readonly bookings: Model<HotelBookingRecord>,
     private readonly inventory: HotelInventoryReader,
     private readonly accounts: AccountsService,
+    private readonly presenter: HotelBookingPresenter,
   ) {}
 
   /**
@@ -161,7 +124,7 @@ export class HotelBookingsService {
     assertTraveller(actor);
     const requestFingerprint: string = holdRequestFingerprint(request.selection, request.expectedPreviewFingerprint);
     const replay: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
-    if (replay !== null) return this.replayed(replay, requestFingerprint, actor);
+    if (replay !== null) return this.replayed(replay, requestFingerprint, now);
     const account: AccountEligibility = await this.accounts.readBookingEligibility(actor.id);
     if (!isAcceptedTravellerEligible(account, account.eligibilityEpoch)) {
       throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'This account cannot book right now');
@@ -169,11 +132,11 @@ export class HotelBookingsService {
     try {
       const bookingId: Types.ObjectId = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<Types.ObjectId> =>
         this.holdInTransaction(scope, actor, request, { requestKey, requestFingerprint, ownerEpoch: account.eligibilityEpoch }, now));
-      return this.view(await this.loadBooking(bookingId), actor);
+      return this.presentOne(await this.loadBooking(bookingId), now);
     } catch (error: unknown) {
       if (isDuplicateKeyError(error) && this.duplicateOn(error, 'clientRequestKey')) {
         const winner: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
-        if (winner !== null) return this.replayed(winner, requestFingerprint, actor);
+        if (winner !== null) return this.replayed(winner, requestFingerprint, now);
       }
       throw this.holdFailure(error);
     }
@@ -314,11 +277,16 @@ export class HotelBookingsService {
   }
 
   /** HTL-18 idempotency: same key and input replay the stored reservation; other input is a conflict. */
-  private async replayed(booking: HotelBookingRecord, requestFingerprint: string, actor: Actor): Promise<HotelBookingView> {
+  private async replayed(booking: HotelBookingRecord, requestFingerprint: string, now: Date): Promise<HotelBookingView> {
     if (booking.requestFingerprint !== requestFingerprint) {
       throw new ApiException(409, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different hold request');
     }
-    return this.view(booking, actor);
+    return this.presentOne(booking, now);
+  }
+
+  private async presentOne(booking: HotelBookingRecord, now: Date): Promise<HotelBookingView> {
+    const [view]: HotelBookingView[] = await this.presenter.present([booking], now);
+    return view as HotelBookingView;
   }
 
   private async loadBooking(bookingId: Types.ObjectId): Promise<HotelBookingRecord> {
@@ -340,35 +308,5 @@ export class HotelBookingsService {
       return new ApiException(503, 'ATOMIC_WORK_UNAVAILABLE', 'The reservation is too large to hold in one step; nothing was held');
     }
     return error;
-  }
-
-  /** HTL-16/18: reservation view built from the accepted snapshots, never from current room prices. */
-  private async view(booking: HotelBookingRecord, actor: Actor): Promise<HotelBookingView> {
-    const hotelRecord: HotelRecord | null = await this.hotels.findById(booking.hotelId).lean<HotelRecord>().exec();
-    if (hotelRecord === null) throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
-    const rating = (await this.inventory.ratings([hotelRecord._id])).get(hotelRecord._id.toString()) ?? NO_RATING;
-    const hotel: HotelView = toHotelView(hotelRecord, rating, null);
-    const currentRooms: RoomRecord[] = await this.rooms.find({ _id: { $in: booking.rooms.map((room: RoomSnapshotRecord): Types.ObjectId => room.roomId) } }).lean<RoomRecord[]>().exec();
-    const authors: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors([booking.ownerId.toString()]);
-    const policy = booking.policySnapshot;
-    const policies: HotelPoliciesView = {
-      version: policy.version, timeZone: policy.timeZone, checkInTime: policy.checkInTime, checkOutTime: policy.checkOutTime,
-      tiers: policy.tiers.map((tier: StoredTier) => ({ daysBefore: tier.daysBeforeCheckIn, refundPercentage: tier.refundPercentage })),
-    };
-    return {
-      summary: {
-        id: booking._id.toString(), kind: 'Hotel', reference: booking.reference ?? null,
-        owner: { id: authors[0]?.publicProfileVisible ? booking.ownerId.toString() : null, name: authors[0]?.displayName ?? actor.name },
-        providerName: hotel.name, travelStartDate: booking.checkInDate, travelEndDate: booking.checkOutDate,
-        totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
-        holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null, invalidationReason: null, refund: null,
-      },
-      hotel, checkInDate: booking.checkInDate, checkOutDate: booking.checkOutDate, policies,
-      rooms: booking.rooms.map((room: RoomSnapshotRecord): RoomQuoteView => quoteView({
-        room: { roomId: room.roomId.toString(), roomNumber: room.roomNumber, type: room.type, bedCount: room.bedCount, maxOccupancy: room.maxOccupancy, nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, priceVersion: room.priceVersion },
-        adultCount: room.adultCount, childrenAges: room.childrenAges, nightCount: booking.nightCount, stayTotalUsdMinor: room.stayTotalUsdMinor,
-      }, booking.hotelId.toString(), currentRooms.find((current: RoomRecord): boolean => current._id.equals(room.roomId))?.status ?? 'Deactivated')),
-      policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null, cancellation: null,
-    };
   }
 }
