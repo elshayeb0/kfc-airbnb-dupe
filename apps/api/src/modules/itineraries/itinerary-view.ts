@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import { deriveDayDate } from './itinerary-rules';
 import type { ItineraryDayRecord, ItineraryRecord } from './persistence/itinerary.records';
 
@@ -47,6 +48,13 @@ export function toItineraryView(record: ItineraryRecord, owner: AuthorView): Iti
     visibility: record.visibility, moderationState: record.moderationState, cloneAttribution: null,
     updatedAt: record.updatedAt.toISOString(),
   };
+}
+
+/** ITN-05: the representation of one day of an itinerary, or null when the itinerary has no such day. */
+export function toSingleDayView(record: ItineraryRecord, dayId: Types.ObjectId): DayView | null {
+  const index: number = record.days.findIndex((day: ItineraryDayRecord): boolean => day._id.equals(dayId));
+  const day: ItineraryDayRecord | undefined = record.days[index];
+  return day === undefined ? null : toDayView(day, record.startDate, index);
 }
 
 /** ITN-03: the contract fixes the list page size at ten. */

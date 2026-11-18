@@ -40,7 +40,17 @@ export interface CreationRecordRecord {
   expiresAt: Date;
   createdAt: Date;
 }
-
+/** ITN-05: one idempotency record per owner and Idempotency-Key for adding a day; it keeps no response body. */
+export interface DayCreationRecordRecord {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  idempotencyKey: string;
+  fingerprint: string;
+  itineraryId: Types.ObjectId;
+  dayId: Types.ObjectId;
+  expiresAt: Date;
+  createdAt: Date;
+}
 
 /** Activities, budget entries and transport costs all belong to one itinerary; this slice only needs that link. */
 export interface ItineraryChildRecord {
