@@ -7,17 +7,19 @@ import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
 import { assertRegisteredUser, isDuplicateKey, normalizeIdempotencyKey, throwIfProblems } from './community-checks';
+import { CommentsService } from './comments.service';
+import { PostAccess, type ReadablePost } from './post-access';
 import type { CommentRecord, CreationRecordRecord, LikeRecord, PostRecord } from './persistence/post.records';
 import type { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { decidePostEdit, type PostEditChanges, type PostEditInput } from './post-edit-rules';
 import { creationRecordExpiry, decidePostCreation, postCreationFingerprint, type CreationDecision, type PostCreationInput } from './post-creation-rules';
 import {
-  canReadPost, escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
+  escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
   type FieldProblem, type NormalizedKeyword, type NormalizedTagFilter, type NormalizedTags, type NormalizedText,
 } from './post-rules';
 import {
-  postPageSize, toCommentView, toPostSummaryView,
-  type AuthorView, type CommentPageView, type CommentView, type PostPageView, type PostSummaryView, type PostView,
+  postPageSize, toPostSummaryView,
+  type AuthorView, type PostPageView, type PostSummaryView, type PostView,
 } from './post-view';
 
 interface FeedFilter {
@@ -107,6 +109,8 @@ export class PostsService {
     @InjectModel('PostCreationRecord') private readonly creationRecords: Model<CreationRecordRecord>,
     @InjectConnection() private readonly connection: Connection,
     @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors' | 'findPublicAuthorIdsByName'>,
+    private readonly postAccess: PostAccess,
+    private readonly commentsService: CommentsService,
   ) {}
 
   /**
@@ -299,18 +303,8 @@ export class PostsService {
    * concealed as 404 unless canReadPost grants the author or an administrator access.
    */
   async read(viewer: Actor | null, postId: string): Promise<PostView> {
-    const record: PostRecord | null = await this.posts.findById(new Types.ObjectId(postId)).lean<PostRecord>().exec();
-    if (record === null) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
-    const authorId: string = record.authorId.toHexString();
-    const [author] = await this.accounts.readPublicAuthors([authorId]);
-    if (author === undefined) throw new Error('A stored post has an author that Accounts could not resolve');
-    const readable: boolean = canReadPost(
-      { authorId, publicationStatus: record.publicationStatus, moderationState: record.moderationState, authorDeactivated: !author.publicProfileVisible },
-      viewer === null ? null : { id: viewer.id, isAdministrator: viewer.role === 'Administrator' },
-    );
-    if (!readable) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
-    const authorView: AuthorView = { id: author.publicProfileVisible ? author.accountId : null, name: author.displayName };
-    return this.postView(record, authorView, viewer === null ? null : viewer.id);
+    const post: ReadablePost = await this.postAccess.requireReadablePost(new Types.ObjectId(postId), viewer);
+    return this.postView(post.record, post.author, viewer === null ? null : viewer.id);
   }
 
   /** BLG-01/02/04: the full post with visible counts and the first comment page; post images arrive with SHR-MEDIA. */
@@ -320,33 +314,8 @@ export class PostsService {
       this.likes.countDocuments({ postId }).exec(),
       this.comments.countDocuments({ postId, moderationState: 'Visible' }).exec(),
       viewerId === null ? Promise.resolve(null) : this.likes.exists({ postId, userId: new Types.ObjectId(viewerId) }).exec(),
-      this.firstCommentPage(postId),
+      this.commentsService.visiblePage(postId, 1),
     ]);
     return { summary: toPostSummaryView(record, author, likeCount, commentCount), body: record.body, images: [], comments, likedByMe: liked !== null };
-  }
-
-  /** BLG-02: the first chronological page of visible comments; deactivated authors show as "Deleted user". */
-  private async firstCommentPage(postId: Types.ObjectId): Promise<CommentPageView> {
-    const [records, total] = await Promise.all([
-      this.comments.find({ postId, moderationState: 'Visible' }).sort({ createdAt: 1, _id: 1 }).limit(postPageSize).lean<CommentRecord[]>().exec(),
-      this.comments.countDocuments({ postId, moderationState: 'Visible' }).exec(),
-    ]);
-    const authors: ReadonlyMap<string, AuthorView> = await this.commentAuthors(records);
-    const items: CommentView[] = [];
-    for (const record of records) {
-      const author: AuthorView | undefined = authors.get(record.authorId.toHexString());
-      if (author === undefined) throw new Error('A visible comment has an author that Accounts could not resolve');
-      items.push(toCommentView(record, author));
-    }
-    return { items, page: 1, pageSize: postPageSize, total };
-  }
-
-  private async commentAuthors(records: readonly CommentRecord[]): Promise<ReadonlyMap<string, AuthorView>> {
-    const byId: Map<string, AuthorView> = new Map<string, AuthorView>();
-    const ids: string[] = [...new Set(records.map((record: CommentRecord): string => record.authorId.toHexString()))];
-    if (ids.length === 0) return byId;
-    const authors: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors(ids);
-    for (const author of authors) byId.set(author.accountId, { id: author.publicProfileVisible ? author.accountId : null, name: author.displayName });
-    return byId;
   }
 }

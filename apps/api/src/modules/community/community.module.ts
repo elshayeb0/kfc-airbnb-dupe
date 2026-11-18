@@ -1,5 +1,7 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { CommentsController } from './comments.controller';
+import { CommentsService } from './comments.service';
 import { LikesController } from './likes.controller';
 import { LikesService } from './likes.service';
 import { communityDefinitions } from './persistence/community.schemas';
@@ -15,8 +17,8 @@ export class CommunityModule {
     return {
       module: CommunityModule,
       imports: [MongooseModule.forFeature(communityDefinitions), accounts],
-      controllers: [PostsController, TagsController, LikesController],
-      providers: [PostsService, PostAccess, LikesService],
+      controllers: [PostsController, TagsController, LikesController, CommentsController],
+      providers: [PostsService, PostAccess, LikesService, CommentsService],
       exports: [],
     };
   }
