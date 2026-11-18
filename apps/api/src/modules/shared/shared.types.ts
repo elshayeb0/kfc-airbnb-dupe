@@ -48,6 +48,26 @@ export interface StatusNotificationMessage {
 }
 export type NotificationMessage = BookingNotificationMessage | RefundNotificationMessage | FlightScheduleMessage | StatusNotificationMessage;
 
+export type NotificationSubjectKind =
+    | 'FlightBooking'
+    | 'HotelBooking'
+    | 'Flight'
+    | 'User'
+    | 'Airline'
+    | 'Hotel';
+
+export interface NotificationRecord {
+    _id: Types.ObjectId;
+    recipientId: Types.ObjectId;
+    sourceEventId: string;
+    kind: NotificationMessage['kind'];
+    subjectKind: NotificationSubjectKind;
+    subjectId: Types.ObjectId;
+    messageData: NotificationMessage;
+    readAt?: Date;
+    createdAt: Date;
+}
+
 export interface FlightScheduleTaskPayload {
     kind: 'FlightScheduleNotification';
     flightNumber: string;
@@ -99,4 +119,63 @@ export interface IntegrationTaskRecord {
     leaseGeneration: number;
     lastErrorCode: string | null;
     correlationId: string;
+}
+
+
+export const auditActions = [
+    'AccountCreated',
+    'AccountUpdated',
+    'TemporaryPasswordIssued',
+    'AccountSuspended',
+    'AccountReactivated',
+    'AccountDeactivated',
+    'ProviderCreated',
+    'ProviderStatusChanged',
+    'ProviderPoliciesChanged',
+    'ContentHidden',
+    'ContentDeleted',
+    'ReportDismissed',
+    'FlightCancelled',
+    'FlightScheduleChanged',
+    'RoomBlocked',
+    'RoomDeleted',
+] as const;
+
+export type AuditAction = typeof auditActions[number];
+
+export const auditTargetKinds = [
+    'User',
+    'Airline',
+    'Hotel',
+    'Flight',
+    'FlightBooking',
+    'HotelBooking',
+    'Room',
+    'Post',
+    'Comment',
+    'Review',
+    'Itinerary',
+    'Activity',
+    'Report',
+] as const;
+
+export type AuditTargetKind = typeof auditTargetKinds[number];
+
+
+export interface AuditContext {
+    reason: string;
+    previousStatus?: string;
+    nextStatus?: string;
+    sourceRevision?: number;
+    eligibilityEpoch?: number;
+}
+
+export interface AuditRecord {
+    actorId: Types.ObjectId;
+    action: AuditAction;
+    targetKind: AuditTargetKind;
+    targetId: Types.ObjectId;
+    occurredAt: Date;
+    correlationId: string;
+    context: AuditContext;
 }

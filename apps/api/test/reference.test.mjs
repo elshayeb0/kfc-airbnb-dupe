@@ -14,9 +14,9 @@ import { ReferenceService } from '../dist/modules/reference/reference.service.js
 import { referenceDefinitions } from '../dist/modules/reference/reference.schemas.js';
 import { seedReferenceData } from '../dist/setup/reference-seed.js';
 import { startTestDatabase } from './helpers.mjs';
+import { fileURLToPath } from 'node:url';
 
-const sourcePath = new URL('../../../docs/requirements/reference-data.json', import.meta.url).pathname;
-
+const sourcePath = fileURLToPath(new URL('../../../docs/requirements/reference-data.json', import.meta.url));
 test('reference seed preserves source records, reruns safely and exposes stable pages', async () => {
   const database = await startTestDatabase();
   const connection = await mongoose.createConnection(database.uri, {

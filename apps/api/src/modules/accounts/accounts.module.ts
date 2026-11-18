@@ -13,7 +13,7 @@ export const accountDefinitions: ModelDefinition[] = [{ name: 'User', schema: Us
 export class AccountsModule {
   static register(config: AppConfig): DynamicModule {
     if (!config.authSecret) throw new Error('Accounts require configured AUTH_SECRET and database');
-    return { module: AccountsModule, imports: [MongooseModule.forFeature(accountDefinitions), JwtModule.register({ secret: config.authSecret, signOptions: { expiresIn: 300, algorithm: 'HS256', issuer: 'giu-airbnb', audience: 'giu-airbnb-web' }, verifyOptions: { algorithms: ['HS256'], issuer: 'giu-airbnb', audience: 'giu-airbnb-web' } })],
+    return { module: AccountsModule, global: true, imports: [MongooseModule.forFeature(accountDefinitions), JwtModule.register({ secret: config.authSecret, signOptions: { expiresIn: 300, algorithm: 'HS256', issuer: 'giu-airbnb', audience: 'giu-airbnb-web' }, verifyOptions: { algorithms: ['HS256'], issuer: 'giu-airbnb', audience: 'giu-airbnb-web' } })],
       providers: [AccountsService, AuthGuard, RolesGuard], controllers: [AccountsController, FoundationAdminController], exports: [AccountsService, AuthGuard, RolesGuard] };
   }
 }
