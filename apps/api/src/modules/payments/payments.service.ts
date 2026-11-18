@@ -8,7 +8,8 @@ import { assessPaymentEligibility, decideAttemptAction, mayResendProviderKey, Pa
 import type { BookingPaymentRequest, BookingPoliciesRead, BookingPoliciesRequest, PaymentOperations, PaymentRead, PaymentReadRequest, PaymentRetryRequest, PaymentSetup, PolicyAcceptanceRequest } from './payment.contracts';
 import { isValidIdempotencyKey, requestFingerprint } from './payment-idempotency';
 import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, PaymentRecord, PaymentRequestKeyRecord, PendingPaymentActionRecord } from './payment.types';
-import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
+import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
+import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
 import { isRecoverableStripeFailure, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
