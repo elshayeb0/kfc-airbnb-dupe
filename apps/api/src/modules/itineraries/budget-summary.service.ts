@@ -6,7 +6,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import type { SupportedCurrencyFacts } from '../reference/contracts';
 import { ReferenceService, type ReferencePage } from '../reference/reference.service';
-import { convertToMinorUnits, parseDecimal, type ExactDecimal } from './budget-math';
+import { convertToMinorUnits, decimalToPlainString, parseDecimal, type ExactDecimal } from './budget-math';
 import { summarizeBudget, type BudgetBreakdown, type ConvertedEntry, type SummaryCategory, type SummaryDay } from './budget-summary';
 import { assertTraveller, readOwnedParent } from './itinerary-access';
 import { deriveDayDate } from './itinerary-rules';
@@ -27,12 +27,9 @@ interface OriginalEntry {
   readonly currency: string;
 }
 
-/** How many recent snapshots are inspected for the newest complete one. */
-const snapshotSearchLimit: number = 31;
-
 function ratesOf(snapshot: ExchangeRateSnapshotRecord): ReadonlyMap<string, ExactDecimal> {
   const entries: [string, Types.Decimal128][] = snapshot.rates instanceof Map ? [...snapshot.rates.entries()] : Object.entries(snapshot.rates);
-  return new Map(entries.map(([code, rate]: [string, Types.Decimal128]): [string, ExactDecimal] => [code, parseDecimal(rate.toString())]));
+  return new Map(entries.map(([code, rate]: [string, Types.Decimal128]): [string, ExactDecimal] => [code, parseDecimal(decimalToPlainString(rate.toString()))]));
 }
 
 @Injectable()
@@ -68,7 +65,7 @@ export class BudgetSummaryService {
       const entries: OriginalEntry[] = await this.originalEntries(id, session);
       const converted: ConvertedEntry[] = entries.map((entry: OriginalEntry): ConvertedEntry => ({
         dayId: entry.dayId, category: entry.category,
-        minorUnits: convertToMinorUnits(parseDecimal(entry.amount), this.rate(rates, entry.currency), this.rate(rates, target.currencyCode), target.fractionDigits),
+        minorUnits: convertToMinorUnits(parseDecimal(decimalToPlainString(entry.amount)), this.rate(rates, entry.currency), this.rate(rates, target.currencyCode), target.fractionDigits),
       }));
       const days: SummaryDay[] = parent.days.map((day: ItineraryDayRecord, index: number): SummaryDay => ({ id: day._id.toHexString(), cityId: day.cityId, date: deriveDayDate(parent.startDate, index + 1) }));
       return {
@@ -100,12 +97,13 @@ export class BudgetSummaryService {
 
   /** ITN-18: the newest stored USD snapshot that has a rate for every supported currency; partial snapshots are never mixed. */
   private async newestCompleteSnapshot(supported: readonly string[], session: ClientSession): Promise<ExchangeRateSnapshotRecord> {
-    const recent: ExchangeRateSnapshotRecord[] = await this.snapshots.find({ baseCurrency: 'USD' }).sort({ fetchedAt: -1, _id: -1 }).limit(snapshotSearchLimit).session(session).lean<ExchangeRateSnapshotRecord[]>().exec();
-    const complete: ExchangeRateSnapshotRecord | undefined = recent.find((snapshot: ExchangeRateSnapshotRecord): boolean => {
-      const rates: ReadonlyMap<string, ExactDecimal> = ratesOf(snapshot);
-      return supported.every((code: string): boolean => rates.has(code));
-    });
-    if (complete === undefined) throw new ApiException(503, 'FX_RATES_UNAVAILABLE', 'No complete exchange-rate snapshot is available; budget totals cannot be converted yet');
+    const requiredRates: Record<string, { $exists: true }> = {};
+    for (const code of supported) {
+      if (!/^[A-Z]{3}$/.test(code)) throw new Error('Supported currency identifiers must use three uppercase letters');
+      requiredRates[`rates.${code}`] = { $exists: true };
+    }
+    const complete: ExchangeRateSnapshotRecord | null = await this.snapshots.findOne({ baseCurrency: 'USD', ...requiredRates }).sort({ fetchedAt: -1, _id: -1 }).session(session).lean<ExchangeRateSnapshotRecord>().exec();
+    if (complete === null) throw new ApiException(503, 'FX_RATES_UNAVAILABLE', 'No complete exchange-rate snapshot is available; budget totals cannot be converted yet');
     return complete;
   }
 
