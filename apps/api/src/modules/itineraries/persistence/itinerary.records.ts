@@ -52,8 +52,40 @@ export interface DayCreationRecordRecord {
   createdAt: Date;
 }
 
-/** Activities, budget entries and transport costs all belong to one itinerary; this slice only needs that link. */
+/** ITN-10/14/16: one idempotency record per owner, child kind and Idempotency-Key; it keeps no response body. */
+export interface ChildCreationRecordRecord {
+  _id: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  kind: 'Activity' | 'Budget' | 'Transport';
+  idempotencyKey: string;
+  fingerprint: string;
+  itineraryId: Types.ObjectId;
+  childId: Types.ObjectId;
+  expiresAt: Date;
+  createdAt: Date;
+}
+
+/** Activities, budget entries and transport costs all belong to one itinerary and one of its days. */
 export interface ItineraryChildRecord {
   _id: Types.ObjectId;
   itineraryId: Types.ObjectId;
+  dayId: Types.ObjectId;
+}
+
+/** An original amount kept exactly as entered (ITN-14). */
+export interface CostRecord {
+  amount: Types.Decimal128;
+  currency: string;
+}
+
+/** ITN-10: stored activity. Time, cost and attraction are optional; images are associated by the shared media capability. */
+export interface ActivityRecord extends ItineraryChildRecord {
+  name: string;
+  description: string;
+  time?: string;
+  cost?: CostRecord;
+  attractionId?: string;
+  imageAssetIds: Types.ObjectId[];
+  createdAt: Date;
+  updatedAt: Date;
 }

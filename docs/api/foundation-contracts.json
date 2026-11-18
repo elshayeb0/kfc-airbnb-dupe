@@ -3493,7 +3493,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3527,7 +3527,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -3538,7 +3539,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3591,7 +3592,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3639,7 +3640,8 @@
         "time",
         "cost",
         "attractionId",
-        "images"
+        "images",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -13061,7 +13063,8 @@
       ],
       "rules": [
         "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups.",
-        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected."
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected.",
+        "A day's city cannot change while one of its activities names an attraction in another city (409 STATE_CONFLICT)."
       ],
       "errors": [
         {
@@ -13289,7 +13292,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent and day required; plain text, optional time/cost, supported currency and valid attraction relationship."
+        "Owner parent and day required; plain text, optional time/cost, supported currency and valid attraction relationship.",
+        "Name and description are required trimmed plain text (ITN-10). Cost is an exact nonnegative Decimal of at most 34 digits in a supported currency; the original amount and currency are kept unchanged.",
+        "An attraction must exist and be in the city of the activity's day; otherwise 400 with fieldErrors on attractionId.",
+        "Every activity write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13321,9 +13327,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for an activity that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Activity kind. An Itineraries-owned itineraryChildCreationRecords record stores the key, a canonical SHA-256 fingerprint of the itinerary, day and normalized activity fields, and the activity ID for 30 days; no response body snapshot is kept. While the activity exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If the activity was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary or day returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days/:dayId/activities",
       "source": "pdf",
@@ -13365,7 +13376,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Parent-owned update; explicit null clears optional time/cost/attraction; no unapproved implicit clear."
+        "Parent-owned update; explicit null clears optional time/cost/attraction; no unapproved implicit clear.",
+        "Description cannot be cleared. A new attraction must be in the day's city. Another user's activity answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13441,7 +13453,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner confirmation; remove independent attachment association and recalculate budget."
+        "Owner confirmation; remove independent attachment association and recalculate budget.",
+        "Image associations are delivered with SHR-MEDIA; until then activities carry no images."
       ],
       "errors": [
         {
@@ -16904,7 +16917,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by activity ID. Day.activities in itinerary and day responses lists the same IDs in the same order."
       ],
       "errors": [
         {
