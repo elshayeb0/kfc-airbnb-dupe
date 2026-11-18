@@ -1,9 +1,12 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { SharedModule } from '../shared/shared.module';
 import { CommentsController } from './comments.controller';
 import { CommentsService } from './comments.service';
 import { LikesController } from './likes.controller';
 import { LikesService } from './likes.service';
+import { ModerationController } from './moderation.controller';
+import { ModerationService } from './moderation.service';
 import { OwnCommentsController } from './own-comments.controller';
 import { communityDefinitions } from './persistence/community.schemas';
 import { PostAccess } from './post-access';
@@ -19,9 +22,9 @@ export class CommunityModule {
   static register(accounts: DynamicModule): DynamicModule {
     return {
       module: CommunityModule,
-      imports: [MongooseModule.forFeature(communityDefinitions), accounts],
-      controllers: [PostsController, TagsController, LikesController, CommentsController, OwnCommentsController, ReportsController],
-      providers: [PostsService, PostAccess, LikesService, CommentsService, ReportsService],
+      imports: [MongooseModule.forFeature(communityDefinitions), accounts, SharedModule],
+      controllers: [PostsController, TagsController, LikesController, CommentsController, OwnCommentsController, ReportsController, ModerationController],
+      providers: [PostsService, PostAccess, LikesService, CommentsService, ReportsService, ModerationService],
       exports: [],
     };
   }
