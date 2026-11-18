@@ -43,3 +43,14 @@ export interface CreationRecordRecord {
   expiresAt: Date;
   createdAt: Date;
 }
+
+/** BLG-05: one idempotency record per comment author and Idempotency-Key; it keeps no response body. */
+export interface CommentCreationRecordRecord {
+  _id: Types.ObjectId;
+  authorId: Types.ObjectId;
+  idempotencyKey: string;
+  fingerprint: string;
+  commentId: Types.ObjectId;
+  expiresAt: Date;
+  createdAt: Date;
+}
