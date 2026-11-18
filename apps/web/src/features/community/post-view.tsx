@@ -2,10 +2,13 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ApiError } from '../../lib/api';
 import { getPost, type PostComment, type PostDetail } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
+import { DeletePostButton } from './delete-post-button';
 import { formatDate, PostMeta, TagLinks } from './post-parts';
+import { useActor, type ActorState } from './use-actor';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -29,6 +32,8 @@ function CommentItem({ comment }: { comment: PostComment }): ReactElement {
 export function PostView({ id }: { id: string }): ReactElement {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [attempt, setAttempt] = useState<number>(0);
+  const session: ActorState = useActor();
+  const router = useRouter();
 
   useEffect((): (() => void) => {
     const controller: AbortController = new AbortController();
@@ -60,8 +65,13 @@ export function PostView({ id }: { id: string }): ReactElement {
     return <section className="panel"><ErrorMessage message={state.message} /><button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button></section>;
   }
   const { post } = state;
+  const isAuthor: boolean = session.kind === 'signedIn' && post.summary.author.id === session.actor.id;
   return <article className="panel post-detail" aria-labelledby="post-title">
     <Link className="back-link" href="/posts">← All stories</Link>
+    {isAuthor && <div className="action-row author-actions">
+      <Link className="button-link" href={`/posts/${post.summary.id}/edit`}>Edit</Link>
+      <DeletePostButton id={post.summary.id} title={post.summary.title} onDeleted={(): void => router.push('/posts/mine')} />
+    </div>}
     {post.summary.moderationState === 'Hidden' && <p className="notice">Hidden by moderation: only you and administrators can see this story.</p>}
     {post.summary.publicationStatus === 'Draft' && <p className="notice">Draft: only you can see this story.</p>}
     <h1 id="post-title" className="page-title">{post.summary.title}</h1>

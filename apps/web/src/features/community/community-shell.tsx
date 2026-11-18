@@ -6,7 +6,11 @@ export function CommunityShell({ children }: { children: ReactNode }): ReactElem
   return <>
     <header className="site-header">
       <Link className="wordmark" href="/" aria-label="Travel home"><span aria-hidden="true">↗</span> travel<span className="wordmark-dot">.</span></Link>
-      <Link className="environment-label" href="/posts">Travel stories</Link>
+      <nav className="community-nav" aria-label="Stories">
+        <Link href="/posts">Travel stories</Link>
+        <Link href="/posts/new">Write a story</Link>
+        <Link href="/posts/mine">My stories</Link>
+      </nav>
     </header>
     <main id="main" className="community-main">{children}</main>
     <footer><span className="wordmark">travel.</span><p>Stories from travellers, shared in plain text.</p><span>GIU · Software Project I</span></footer>

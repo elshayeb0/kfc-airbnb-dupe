@@ -77,12 +77,64 @@ export async function listTagPosts(tag: string, page: number, signal: AbortSigna
  * the shared session refresh runs once and the read is retried, never looped.
  */
 export async function getPost(id: string, signal: AbortSignal): Promise<PostDetail> {
-  const path: string = `/posts/${encodeURIComponent(id)}`;
+  return await withSession(() => getJson(`/posts/${encodeURIComponent(id)}`, signal)) as PostDetail;
+}
+
+export type PublicationStatus = 'Draft' | 'Published';
+
+export interface PostInput {
+  title: string;
+  body: string;
+  tags: string[];
+  publicationStatus: PublicationStatus;
+}
+
+export type PostChanges = Partial<PostInput>;
+
+/** The route rejected an expired access cookie before any effect, so one refresh and one retry are safe. */
+async function withSession<T>(request: () => Promise<T>): Promise<T> {
   try {
-    return await getJson(path, signal) as PostDetail;
+    return await request();
   } catch (error: unknown) {
     if (!(error instanceof ApiError) || error.code !== 'ACCESS_EXPIRED') throw error;
     await currentActor();
-    return await getJson(path, signal) as PostDetail;
+    return await request();
   }
+}
+
+async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, payload: object, headers: Record<string, string>): Promise<unknown> {
+  const response: Response = await fetch(`/api${path}`, {
+    method, credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(payload),
+  });
+  return readResponse(response);
+}
+
+/** BLG-08: comma-separated tags; empty pieces are dropped and the API trims, lowercases and checks the rest. */
+export function parseTags(text: string): string[] {
+  return text.split(',').map((tag: string): string => tag.trim()).filter((tag: string): boolean => tag !== '');
+}
+
+/**
+ * BLG-01: the caller keeps one Idempotency-Key per form until it succeeds,
+ * so a double submit or a retry after a lost response never creates a second post.
+ */
+export async function createPost(input: PostInput, idempotencyKey: string): Promise<PostDetail> {
+  return await withSession(() => send('POST', '/posts', input, { 'Idempotency-Key': idempotencyKey })) as PostDetail;
+}
+
+/** BLG-03: the signed-in author's own drafts, published and hidden posts. */
+export async function listMyPosts(page: number, signal: AbortSignal): Promise<PostPage> {
+  return await withSession(() => getJson(`/posts/mine?page=${page}`, signal)) as PostPage;
+}
+
+/** BLG-04/08: only changed fields are sent; the server keeps the first publication date and moderation state. */
+export async function updatePost(id: string, changes: PostChanges): Promise<PostDetail> {
+  return await withSession(() => send('PATCH', `/posts/${encodeURIComponent(id)}`, changes, {})) as PostDetail;
+}
+
+/** BLG-04: deletion needs the explicit confirmation the API requires. */
+export async function deletePost(id: string): Promise<void> {
+  await withSession(() => send('DELETE', `/posts/${encodeURIComponent(id)}`, { confirmed: true }, {}));
 }
