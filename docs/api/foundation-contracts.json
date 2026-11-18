@@ -14088,7 +14088,7 @@
       "rules": [
         "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group.",
         "The target currency is the actor's preferredCurrency; an unsupported preference answers 409 STATE_CONFLICT.",
-        "Rates come from the newest stored USD exchangeRateSnapshot that contains every supported currency; a newer partial snapshot is never mixed in. usingCachedRates is true when that snapshot is not for the current UTC day. The daily provider refresh and shared claim are ITN-FX (issue 17).",
+        "Before converting, the first request of a UTC day may refresh the rates under the shared daily claim (see GET /api/fx/rates). Rates then come from the newest stored USD exchangeRateSnapshot that contains every supported currency; a newer partial snapshot is never mixed in. usingCachedRates is true when that snapshot is not for the current UTC day.",
         "All five categories (Food, Accommodation, LocalTransport, Activities, IntercityTransport) are always listed in that order, also per day. City groups are maximal runs of consecutive days in the same city; checkOutDate is the day after the group's last day.",
         "Parent and every child are read in one snapshot transaction."
       ],
@@ -17137,7 +17137,11 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Current complete seven-currency snapshot/date with cache flag, no API credential or fabricated rate; same daily claim as conversion."
+        "Current complete seven-currency snapshot/date with cache flag, no API credential or fabricated rate; same daily claim as conversion.",
+        "The first read or conversion of a UTC day takes the shared fxRefreshClaims claim FXRatesAPI:USD:<day>; only the lease holder calls FXRatesAPI (latest, base USD, supported currencies, Bearer key) with a bounded retry, and it publishes a snapshot only if every supported currency has a positive rate and its lease is still its own.",
+        "While another instance refreshes, or after a failure, the newest complete snapshot is served immediately with its rate date and usingCachedRates true; with none, 503 FX_RATES_UNAVAILABLE.",
+        "After a failed claim the next claim is allowed 15 minutes later, or later if Retry-After requires it; at most three claims per UTC day across all instances, the first included. An expired lease may be taken over and counts as a claim.",
+        "Rates are listed for exactly the supported currencies, sorted by currency code, as exact decimal strings. FX_RATES_API_KEY is optional and server-only; without it every refresh fails visibly and cached rates are served."
       ],
       "errors": [
         {

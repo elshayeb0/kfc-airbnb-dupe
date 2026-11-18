@@ -5,8 +5,9 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import type { SupportedCurrencyFacts } from '../reference/contracts';
-import { ReferenceService, type ReferencePage } from '../reference/reference.service';
+import { ReferenceService } from '../reference/reference.service';
 import { convertToMinorUnits, decimalToPlainString, parseDecimal, type ExactDecimal } from './budget-math';
+import { FxRatesService, snapshotRates } from './fx-rates.service';
 import { summarizeBudget, type BudgetBreakdown, type ConvertedEntry, type SummaryCategory, type SummaryDay } from './budget-summary';
 import { assertTraveller, readOwnedParent } from './itinerary-access';
 import { deriveDayDate } from './itinerary-rules';
@@ -27,11 +28,6 @@ interface OriginalEntry {
   readonly currency: string;
 }
 
-function ratesOf(snapshot: ExchangeRateSnapshotRecord): ReadonlyMap<string, ExactDecimal> {
-  const entries: [string, Types.Decimal128][] = snapshot.rates instanceof Map ? [...snapshot.rates.entries()] : Object.entries(snapshot.rates);
-  return new Map(entries.map(([code, rate]: [string, Types.Decimal128]): [string, ExactDecimal] => [code, parseDecimal(decimalToPlainString(rate.toString()))]));
-}
-
 @Injectable()
 export class BudgetSummaryService {
   constructor(
@@ -39,29 +35,30 @@ export class BudgetSummaryService {
     @InjectModel('Activity') private readonly activities: Model<ActivityRecord>,
     @InjectModel('BudgetEntry') private readonly budgets: Model<BudgetRecord>,
     @InjectModel('TransportCost') private readonly transports: Model<TransportRecord>,
-    @InjectModel('ExchangeRateSnapshot') private readonly snapshots: Model<ExchangeRateSnapshotRecord>,
     @InjectConnection() private readonly connection: Connection,
     private readonly reference: ReferenceService,
+    private readonly fx: FxRatesService,
   ) {}
 
   /**
    * ITN-09/ITN-14 (rate source ITN-18): the owner's budget in their preferred currency. Budget entries, activity costs
    * (as Activities) and transport costs (as IntercityTransport) are each counted exactly once, independent of any paging.
    * Each entry is converted exactly with the newest complete stored rate snapshot, rounded half-up to the target minor
-   * unit, and only then summed. With no complete snapshot the request fails visibly; no rate is ever invented.
-   * Refreshing snapshots from the provider is ITN-FX (issue 17).
+   * unit, and only then summed. The first conversion of a UTC day may refresh the rates first (ITN-18); a failed or
+   * concurrent refresh falls back to the last complete snapshot, and with none the request fails visibly with 503.
    */
   async summary(actor: Actor, itineraryId: string): Promise<BudgetSummaryView> {
     assertTraveller(actor);
     const target: SupportedCurrencyFacts = await this.targetCurrency(actor.preferredCurrency);
-    const supported: readonly string[] = await this.supportedCurrencyCodes();
+    const supported: readonly string[] = await this.fx.supportedCurrencyCodes();
+    await this.fx.refreshTodayIfDue(supported);
     const id: Types.ObjectId = new Types.ObjectId(itineraryId);
     const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<BudgetSummaryView> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const parent: ItineraryRecord = await readOwnedParent(this.itineraries, ownerId, id, null, session);
-      const snapshot: ExchangeRateSnapshotRecord = await this.newestCompleteSnapshot(supported, session);
-      const rates: ReadonlyMap<string, ExactDecimal> = ratesOf(snapshot);
+      const snapshot: ExchangeRateSnapshotRecord = await this.fx.newestCompleteSnapshot(supported, session);
+      const rates: ReadonlyMap<string, ExactDecimal> = snapshotRates(snapshot);
       const entries: OriginalEntry[] = await this.originalEntries(id, session);
       const converted: ConvertedEntry[] = entries.map((entry: OriginalEntry): ConvertedEntry => ({
         dayId: entry.dayId, category: entry.category,
@@ -70,7 +67,7 @@ export class BudgetSummaryService {
       const days: SummaryDay[] = parent.days.map((day: ItineraryDayRecord, index: number): SummaryDay => ({ id: day._id.toHexString(), cityId: day.cityId, date: deriveDayDate(parent.startDate, index + 1) }));
       return {
         currency: target.currencyCode, rateDate: snapshot.rateDate.toISOString(),
-        usingCachedRates: snapshot.cacheDay !== new Date().toISOString().slice(0, 10),
+        usingCachedRates: this.fx.isCached(snapshot),
         ...summarizeBudget(days, converted, target.fractionDigits),
       };
     });
@@ -83,28 +80,6 @@ export class BudgetSummaryService {
       if (error instanceof ApiException && error.getStatus() === 404) throw new ApiException(409, 'STATE_CONFLICT', 'Your preferred currency is not supported; choose a supported currency in your profile');
       throw error;
     }
-  }
-
-  /** GEN-12: every supported currency; a complete snapshot must have a rate for each of them. */
-  private async supportedCurrencyCodes(): Promise<readonly string[]> {
-    const codes: string[] = [];
-    for (let page: number = 1; ; page += 1) {
-      const result: ReferencePage = await this.reference.list('currencies', page);
-      codes.push(...result.items.map((item): string => item.id));
-      if (result.items.length === 0 || codes.length >= result.total) return codes;
-    }
-  }
-
-  /** ITN-18: the newest stored USD snapshot that has a rate for every supported currency; partial snapshots are never mixed. */
-  private async newestCompleteSnapshot(supported: readonly string[], session: ClientSession): Promise<ExchangeRateSnapshotRecord> {
-    const requiredRates: Record<string, { $exists: true }> = {};
-    for (const code of supported) {
-      if (!/^[A-Z]{3}$/.test(code)) throw new Error('Supported currency identifiers must use three uppercase letters');
-      requiredRates[`rates.${code}`] = { $exists: true };
-    }
-    const complete: ExchangeRateSnapshotRecord | null = await this.snapshots.findOne({ baseCurrency: 'USD', ...requiredRates }).sort({ fetchedAt: -1, _id: -1 }).session(session).lean<ExchangeRateSnapshotRecord>().exec();
-    if (complete === null) throw new ApiException(503, 'FX_RATES_UNAVAILABLE', 'No complete exchange-rate snapshot is available; budget totals cannot be converted yet');
-    return complete;
   }
 
   private rate(rates: ReadonlyMap<string, ExactDecimal>, currency: string): ExactDecimal {
