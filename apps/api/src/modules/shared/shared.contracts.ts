@@ -50,6 +50,25 @@ export interface RequiredNotification {
 export interface NotificationWriter {
     append(request: RequiredNotification, scope: TransactionScope): Promise<string>;
 }
+export type AuditAction =
+    | 'AccountCreated' | 'AccountUpdated' | 'TemporaryPasswordIssued' | 'AccountSuspended' | 'AccountReactivated' | 'AccountDeactivated'
+    | 'ProviderCreated' | 'ProviderStatusChanged' | 'ProviderPoliciesChanged' | 'ContentHidden' | 'ContentDeleted' | 'ReportDismissed'
+    | 'FlightCancelled' | 'FlightScheduleChanged' | 'RoomBlocked' | 'RoomDeleted';
+export type AuditTargetKind = 'User' | 'Airline' | 'Hotel' | 'Flight' | 'FlightBooking' | 'HotelBooking' | 'Room' | 'Post' | 'Comment' | 'Review' | 'Itinerary' | 'Activity' | 'Report';
+/** GEN-10/12: one sanitized administrative fact; the reason is plain text of at most 250 characters and never a provider payload. */
+export interface AuditEntry {
+    actorId: string;
+    action: AuditAction;
+    targetKind: AuditTargetKind;
+    targetId: string;
+    occurredAt: Date;
+    correlationId: string;
+    reason: string;
+}
+/** GEN-10/12: append-only audit inside the owning state-change transaction, so the change and its audit commit together. */
+export interface AuditWriter {
+    append(entry: AuditEntry, scope: TransactionScope): Promise<string>;
+}
 /** GEN-01: recipient identity comes from authentication, never another recipient selected by the caller. */
 export interface NotificationOperations {
     list(request: NotificationPageRequest): Promise<readonly NotificationRead[]>;
