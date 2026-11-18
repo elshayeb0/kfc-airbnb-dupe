@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types, type QueryFilter } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
 import type { Actor } from '../accounts/actor';
 import { ReferenceService, type ReferencePage } from '../reference/reference.service';
-import { parseDecimal, type ExactDecimal } from './budget-math';
+import { decimalToPlainString, parseDecimal, type ExactDecimal } from './budget-math';
 import { FX_RATES_PROVIDER, FxProviderError, type FxRatesProvider, type ProviderRates } from './fx-rates.provider';
 import { completeSupportedRates, fxClaimId, maximumDailyRefreshClaims, nextRefreshAttemptAt, refreshLeaseMilliseconds, utcDay, type RateCompleteness } from './fx-refresh';
 import { assertTraveller, isDuplicateKey } from './itinerary-access';
@@ -30,13 +30,19 @@ export interface FxRatesView {
   readonly usingCachedRates: boolean;
 }
 
-/** How many recent snapshots are inspected for the newest complete one. */
-const snapshotSearchLimit: number = 31;
-
 /** ITN-18: rates of a stored snapshot as exact decimals, whether Mongoose returned a Map or a plain object. */
 export function snapshotRates(snapshot: ExchangeRateSnapshotRecord): ReadonlyMap<string, ExactDecimal> {
   const entries: [string, Types.Decimal128][] = snapshot.rates instanceof Map ? [...snapshot.rates.entries()] : Object.entries(snapshot.rates);
-  return new Map(entries.map(([code, rate]: [string, Types.Decimal128]): [string, ExactDecimal] => [code, parseDecimal(rate.toString())]));
+  return new Map(entries.map(([code, rate]: [string, Types.Decimal128]): [string, ExactDecimal] => [code, parseDecimal(decimalToPlainString(rate.toString()))]));
+}
+
+function requiredRates(supported: readonly string[]): Record<string, { $exists: true }> {
+  const required: Record<string, { $exists: true }> = {};
+  for (const code of supported) {
+    if (!/^[A-Z]{3}$/.test(code)) throw new Error('Supported currency identifiers must use three uppercase letters');
+    required[`rates.${code}`] = { $exists: true };
+  }
+  return required;
 }
 
 function errorCode(error: unknown): string {
@@ -95,12 +101,8 @@ export class FxRatesService {
 
   /** ITN-18: the newest stored USD snapshot with a rate for every supported currency; partial snapshots are never mixed. */
   async newestCompleteSnapshot(supported: readonly string[], session: ClientSession | null): Promise<ExchangeRateSnapshotRecord> {
-    const recent: ExchangeRateSnapshotRecord[] = await this.snapshots.find({ baseCurrency: 'USD' }).sort({ fetchedAt: -1, _id: -1 }).limit(snapshotSearchLimit).session(session).lean<ExchangeRateSnapshotRecord[]>().exec();
-    const complete: ExchangeRateSnapshotRecord | undefined = recent.find((snapshot: ExchangeRateSnapshotRecord): boolean => {
-      const rates: ReadonlyMap<string, ExactDecimal> = snapshotRates(snapshot);
-      return supported.every((code: string): boolean => rates.has(code));
-    });
-    if (complete === undefined) throw new ApiException(503, 'FX_RATES_UNAVAILABLE', 'No complete exchange-rate snapshot is available; budget totals cannot be converted yet');
+    const complete: ExchangeRateSnapshotRecord | null = await this.snapshots.findOne({ baseCurrency: 'USD', ...requiredRates(supported) }).sort({ fetchedAt: -1, _id: -1 }).session(session).lean<ExchangeRateSnapshotRecord>().exec();
+    if (complete === null) throw new ApiException(503, 'FX_RATES_UNAVAILABLE', 'No complete exchange-rate snapshot is available; budget totals cannot be converted yet');
     return complete;
   }
 
@@ -112,14 +114,16 @@ export class FxRatesService {
   async refreshTodayIfDue(supported: readonly string[]): Promise<void> {
     const now: Date = this.clock.now();
     const day: string = utcDay(now);
-    if (await this.snapshots.exists({ baseCurrency: 'USD', cacheDay: day }).exec()) return;
+    const today: ExchangeRateSnapshotRecord | null = await this.snapshots.findOne({ baseCurrency: 'USD', cacheDay: day }).lean<ExchangeRateSnapshotRecord>().exec();
+    if (today !== null && supported.every((code: string): boolean => snapshotRates(today).has(code))) return;
+    const incompleteId: Types.ObjectId | null = today?._id ?? null;
     const leaseToken: string = randomUUID();
-    if (!(await this.acquireClaim(day, now, leaseToken))) return;
-    await this.refreshUnderClaim(day, leaseToken, supported);
+    if (!(await this.acquireClaim(day, now, leaseToken, incompleteId))) return;
+    await this.refreshUnderClaim(day, leaseToken, supported, incompleteId);
   }
 
   /** Take today's claim: create it, or take it over when it is due again; at most three claims per day. */
-  private async acquireClaim(day: string, now: Date, leaseToken: string): Promise<boolean> {
+  private async acquireClaim(day: string, now: Date, leaseToken: string, incompleteId: Types.ObjectId | null): Promise<boolean> {
     const _id: string = fxClaimId(day);
     const leaseUntil: Date = new Date(now.getTime() + refreshLeaseMilliseconds);
     try {
@@ -128,10 +132,12 @@ export class FxRatesService {
     } catch (error: unknown) {
       if (!isDuplicateKey(error)) throw error;
     }
+    const eligible: QueryFilter<FxRefreshClaimRecord>[] = [{ state: 'Ready' }, { state: 'Failed', nextAttemptAt: { $lte: now } }, { state: 'Refreshing', leaseUntil: { $lte: now } }];
+    if (incompleteId !== null) eligible.push({ state: 'Succeeded', snapshotId: incompleteId });
     const taken: FxRefreshClaimRecord | null = await this.claims.findOneAndUpdate(
       {
         _id, attemptCount: { $lt: maximumDailyRefreshClaims },
-        $or: [{ state: 'Ready' }, { state: 'Failed', nextAttemptAt: { $lte: now } }, { state: 'Refreshing', leaseUntil: { $lte: now } }],
+        $or: eligible,
       },
       { $set: { state: 'Refreshing', leaseToken, leaseUntil }, $inc: { attemptCount: 1 }, $unset: { nextAttemptAt: '' } },
       { returnDocument: 'after' },
@@ -139,7 +145,7 @@ export class FxRatesService {
     return taken !== null;
   }
 
-  private async refreshUnderClaim(day: string, leaseToken: string, supported: readonly string[]): Promise<void> {
+  private async refreshUnderClaim(day: string, leaseToken: string, supported: readonly string[], incompleteId: Types.ObjectId | null): Promise<void> {
     const claimId: string = fxClaimId(day);
     let answer: ProviderRates;
     try {
@@ -162,11 +168,11 @@ export class FxRatesService {
       await this.recordFailure(claimId, leaseToken, 'incomplete_rates', null);
       return;
     }
-    await this.publish(day, leaseToken, answer.rateDate, completeness.rates);
+    await this.publish(day, leaseToken, answer.rateDate, completeness.rates, incompleteId);
   }
 
   /** Publish only while the lease is still ours, in one transaction with marking the claim Succeeded. */
-  private async publish(day: string, leaseToken: string, rateDate: Date, rates: ReadonlyMap<string, string>): Promise<void> {
+  private async publish(day: string, leaseToken: string, rateDate: Date, rates: ReadonlyMap<string, string>, incompleteId: Types.ObjectId | null): Promise<void> {
     const now: Date = this.clock.now();
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
       const session: ClientSession = transactionSession(this.connection, scope);
@@ -180,6 +186,7 @@ export class FxRatesService {
         this.logger.warn(JSON.stringify({ event: 'fx_refresh_lease_lost', claimId: fxClaimId(day) }));
         return;
       }
+      if (incompleteId !== null) await this.snapshots.deleteOne({ _id: incompleteId, baseCurrency: 'USD', cacheDay: day }).session(session).exec();
       await new this.snapshots({
         _id: snapshotId, baseCurrency: 'USD', cacheDay: day, rateDate, fetchedAt: now, provider: 'FXRatesAPI',
         rates: new Map([...rates.entries()].map(([code, rate]: [string, string]): [string, Types.Decimal128] => [code, Types.Decimal128.fromString(rate)])),

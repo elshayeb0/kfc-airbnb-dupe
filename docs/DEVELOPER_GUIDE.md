@@ -222,11 +222,11 @@ Do not convert the workbook's dependency column directly into blocking edges. It
 
 ## Project board and metadata
 
-Ziad retained the name `GIU Airbnb | Engineering Board`, removed inherited custom fields and milestone-filtered views, and disabled all inherited workflows.
+The project is `GIU Airbnb | Engineering Board`. Issues track accepted outcomes; pull requests track reviewable code changes.
 
 - Current fields: GitHub's Status and Sub-issues progress. Status values: Backlog, Ready, In Progress, In Review, Done, Blocked.
 - Current views: All Work | Board; All Work | Table; PR Review | Queue.
-- All Project workflows are off. Update statuses manually for now.
+- Auto-add includes repository issues and pull requests. Maintain issue and PR statuses according to actual work and acceptance; do not infer issue completion from a merged slice.
 - Keep assignees, domain labels and the two course milestones on repository issues; adding custom Project fields is not a prerequisite for assigning work.
 - Priority can be stated in the issue body as Critical, High or Normal until a field is useful.
 - **Deferred side note:** the Iteration field and richer views can be added later. The delivery windows below remain planning targets, not mandatory Project configuration or teammate-hour commitments.
@@ -237,16 +237,16 @@ Ziad retained the name `GIU Airbnb | Engineering Board`, removed inherited custo
 | --- | --- |
 | Backlog | Captured work awaiting scope, contract, prerequisite, or scheduling review. |
 | Ready | One accountable owner, clear scope and acceptance criteria, relevant requirement/contract references, and no unresolved blocker preventing the next work step. |
-| In Progress | The owner has started the task. |
-| In Review | A PR or design deliverable is awaiting Ziad's review. |
+| In Progress | The owner has started work, including draft changes or revisions. |
+| In Review | At least one reviewable slice or design deliverable awaits Ziad; other slices may remain unfinished. |
 | Done | Acceptance evidence is checked and the result is accepted; code/document changes are on the intended branch. Owner direct updates follow the bootstrap exception and do not require a PR. |
-| Blocked | An explicit external input or predecessor prevents progress; record the reason and linked blocker, then return to the appropriate status when cleared. |
+| Blocked | No meaningful next step can proceed without a specific input or predecessor; record the reason and link it. |
 
 Use native issue dependencies where available and retain explicit prerequisite links in the issue body. Coordination alone is not a blocker. Parent/sub-issue links describe a work breakdown; they do not establish execution order. Avoid treating issue closure or a green documentation check as proof of application completeness.
 
 ### View definitions
 
-Ziad reports the Project setup finalized. These are the agreed view definitions; current membership/status remains manual and has not been independently inspected through the UI.
+The board and table show issues; the PR queue shows open pull requests, including drafts. Check draft status, conflicts and base branches before review.
 
 | View | Layout and filter | Display |
 | --- | --- | --- |
@@ -254,7 +254,9 @@ Ziad reports the Project setup finalized. These are the agreed view definitions;
 | All Work \| Table | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:issue` | Title, Status, Assignees, Labels, Milestone; Sub-issues progress when useful. |
 | PR Review \| Queue | Table; filter `repo:elshayeb0/kfc-airbnb-dupe is:pr is:open` | Title, Status, Assignees and Reviewers where available. An empty queue is expected until PR items are added. |
 
-Keep existing cards and update status from actual issue acceptance; do not reset completed work to Backlog. Issue #1's backend starter exists. Replacement Atlas initialization and owner/runtime checks have user-reported evidence below; teammate-machine onboarding and issue acceptance remain separate checks. Add new issues and PRs manually while workflows are off. The issue remains the accountable work item. Area labels serve as components; no extra Component or Iteration field is required.
+Keep issue statuses aligned with the complete acceptance criteria, not just the latest PR. An open issue means its outcome remains unaccepted; an open PR means that particular change has not been merged or closed. One issue can have several PRs: each PR describes its own partial scope, targets the appropriate base, and references the same issue. Review and merge slices in dependency order; the issue stays open until all acceptance scenarios and integration evidence are complete.
+
+In each implementation PR, write `Related issue: #16` (replace 16 with the actual issue number) and specify whether the PR is partial or complete. For multiple issues, list each issue number on that line. This creates a non-closing reference and a cross-reference in the issue timeline; it is not the same as GitHub's Development sidebar link. Native Development links and `Closes`/`Fixes`/`Resolves` keywords can automatically close an issue when the PR reaches the default branch, so do not use them for partial work. Ziad closes the issue after acceptance. Auto-add tracks new or updated issues and PRs on the project; check the board if an older item is missing. Project status is separate from open/closed state and needs updating. Area labels serve as components.
 
 ### Label and issue metadata rules
 

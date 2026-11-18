@@ -6,7 +6,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import type { SupportedCurrencyFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
-import { convertToMinorUnits, parseDecimal, type ExactDecimal } from './budget-math';
+import { convertToMinorUnits, decimalToPlainString, parseDecimal, type ExactDecimal } from './budget-math';
 import { FxRatesService, snapshotRates } from './fx-rates.service';
 import { summarizeBudget, type BudgetBreakdown, type ConvertedEntry, type SummaryCategory, type SummaryDay } from './budget-summary';
 import { assertTraveller, readOwnedParent } from './itinerary-access';
@@ -62,7 +62,7 @@ export class BudgetSummaryService {
       const entries: OriginalEntry[] = await this.originalEntries(id, session);
       const converted: ConvertedEntry[] = entries.map((entry: OriginalEntry): ConvertedEntry => ({
         dayId: entry.dayId, category: entry.category,
-        minorUnits: convertToMinorUnits(parseDecimal(entry.amount), this.rate(rates, entry.currency), this.rate(rates, target.currencyCode), target.fractionDigits),
+        minorUnits: convertToMinorUnits(parseDecimal(decimalToPlainString(entry.amount)), this.rate(rates, entry.currency), this.rate(rates, target.currencyCode), target.fractionDigits),
       }));
       const days: SummaryDay[] = parent.days.map((day: ItineraryDayRecord, index: number): SummaryDay => ({ id: day._id.toHexString(), cityId: day.cityId, date: deriveDayDate(parent.startDate, index + 1) }));
       return {

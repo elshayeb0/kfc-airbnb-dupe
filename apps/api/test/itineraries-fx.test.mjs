@@ -239,3 +239,41 @@ test('ITN-18/ITN-14: the first budget summary of a day refreshes the rates and c
   assert.deepEqual([summary.currency, summary.total, summary.rateDate, summary.usingCachedRates], ['USD', '40.00', '2030-01-10T00:00:00.000Z', false]);
   assert.equal(provider.state.calls.length, 1);
 });
+
+test('ITN-18: a new supported currency makes today’s snapshot incomplete and triggers one complete refresh', async () => {
+  startDay('2030-01-11');
+  provider.state.calls = [];
+  provider.state.mode = 'ok';
+  provider.state.rates = { USD: 1, EUR: 0.5, EGP: 50 };
+  provider.state.date = '2030-01-11T00:00:00.000Z';
+  assert.equal((await rates(first, cookie)).status, 200);
+  await first.connection.models.SupportedCurrency.collection.insertOne({ _id: 'GBP', name: 'Pound Sterling', fractionDigits: 2 });
+  provider.state.rates = { USD: 1, EUR: 0.5, EGP: 50, GBP: 0.8 };
+  const response = await rates(second, cookie);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.rates.find(rate => rate.currency === 'GBP').rate, '0.8');
+  assert.equal(provider.state.calls.length, 2);
+  assert.equal(await snapshots().countDocuments({ cacheDay: '2030-01-11' }), 1);
+  assert.equal((await claims().findOne({ _id: 'FXRatesAPI:USD:2030-01-11' })).attemptCount, 2);
+});
+
+test('ITN-18: a failed refresh preserves the incomplete snapshot until a complete replacement succeeds', async () => {
+  startDay('2030-01-12');
+  provider.state.mode = 'ok';
+  provider.state.rates = { USD: 1, EUR: 0.5, EGP: 50, GBP: 0.8 };
+  provider.state.date = '2030-01-12T00:00:00.000Z';
+  assert.equal((await rates(first, cookie)).status, 200);
+  const original = await snapshots().findOne({ cacheDay: '2030-01-12' });
+  await first.connection.models.SupportedCurrency.collection.insertOne({ _id: 'JPY', name: 'Yen', fractionDigits: 0 });
+  provider.state.mode = 'down';
+  assert.equal((await rates(second, cookie)).status, 503);
+  assert.equal((await snapshots().findOne({ cacheDay: '2030-01-12' }))._id.toString(), original._id.toString());
+  advance(15 * minute);
+  provider.state.mode = 'ok';
+  provider.state.rates = { USD: 1, EUR: 0.5, EGP: 50, GBP: 0.8, JPY: 150 };
+  const response = await rates(first, cookie);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).rates.find(rate => rate.currency === 'JPY').rate, '150');
+  assert.equal(await snapshots().countDocuments({ cacheDay: '2030-01-12' }), 1);
+});

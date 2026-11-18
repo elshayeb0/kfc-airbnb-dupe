@@ -15,6 +15,20 @@ export interface ExactDecimal {
   readonly scale: number;
 }
 
+/** ITN-14: expand a stored Decimal128 string into the plain decimal required by the API contract. */
+export function decimalToPlainString(value: string): string {
+  const match: RegExpMatchArray | null = value.match(/^(\d+)(?:\.(\d+))?(?:E([+-]?\d+))?$/i);
+  if (match === null) throw new RangeError(`Not a nonnegative stored decimal: ${value}`);
+  const integer: string = match[1]!;
+  const fraction: string = match[2] ?? '';
+  const exponent: number = Number(match[3] ?? '0');
+  const digits: string = integer + fraction;
+  const point: number = integer.length + exponent;
+  if (point <= 0) return `0.${'0'.repeat(-point)}${digits}`;
+  if (point >= digits.length) return digits + '0'.repeat(point - digits.length);
+  return `${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
 /** ITN-14: parse a contract Decimal string exactly; no binary floating point is involved. */
 export function parseDecimal(value: string): ExactDecimal {
   if (!decimalPattern.test(value)) throw new RangeError(`Not a nonnegative decimal string: ${value}`);
