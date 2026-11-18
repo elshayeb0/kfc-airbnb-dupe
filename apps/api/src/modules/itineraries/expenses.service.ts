@@ -5,8 +5,9 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
+import { decimalToPlainString } from './budget-math';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision, type ItineraryChildKind } from './child-creation';
-import type { CreateBudgetDto, CreateTransportDto, UpdateBudgetDto, UpdateTransportDto } from './expenses.dto';
+import { maximumBudgetDescriptionLength, type CreateBudgetDto, type CreateTransportDto, type UpdateBudgetDto, type UpdateTransportDto } from './expenses.dto';
 import { assertDeletionConfirmed, assertTraveller, childPageSize, guardOwnedParent, isDuplicateKey, normalizeIdempotencyKey, readOwnedParent, type ChildPage } from './itinerary-access';
 import { creationRecordExpiry } from './itinerary-rules';
 import type { BudgetCategory, BudgetRecord, ChildCreationRecordRecord, ItineraryChildRecord, ItineraryRecord, TransportRecord } from './persistence/itinerary.records';
@@ -39,7 +40,7 @@ export interface TransportView {
 export function toBudgetView(record: BudgetRecord): BudgetView {
   return {
     id: record._id.toHexString(), itineraryId: record.itineraryId.toHexString(), dayId: record.dayId.toHexString(),
-    category: record.category, amount: record.amount.toString(), currency: record.currency,
+    category: record.category, amount: decimalToPlainString(record.amount.toString()), currency: record.currency,
     ...(record.description === undefined ? {} : { description: record.description }),
   };
 }
@@ -47,7 +48,7 @@ export function toBudgetView(record: BudgetRecord): BudgetView {
 export function toTransportView(record: TransportRecord): TransportView {
   return {
     id: record._id.toHexString(), itineraryId: record.itineraryId.toHexString(), dayId: record.dayId.toHexString(),
-    mode: record.mode, fromCityId: record.fromCityId, toCityId: record.toCityId, amount: record.amount.toString(), currency: record.currency,
+    mode: record.mode, fromCityId: record.fromCityId, toCityId: record.toCityId, amount: decimalToPlainString(record.amount.toString()), currency: record.currency,
   };
 }
 
@@ -236,6 +237,15 @@ function assertSomeField(input: object, names: string): void {
   }
 }
 
+/** ITN-14: enforce the approved description limit for HTTP and non-HTTP callers. */
+function normalizedBudgetDescription(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw validationFailed([{ field: 'description', code: 'type', message: 'Description must be text' }]);
+  const description: string = value.trim();
+  if (description.length > maximumBudgetDescriptionLength) throw validationFailed([{ field: 'description', code: 'maxLength', message: 'Description must be at most 1000 characters' }]);
+  return description;
+}
+
 function hasDay(parent: ItineraryRecord, dayId: Types.ObjectId): boolean {
   return parent.days.some((day): boolean => day._id.equals(dayId));
 }
@@ -257,7 +267,8 @@ export class BudgetsService {
   /** ITN-14: add a nonnegative budget entry in a supported currency to a day of an own itinerary, exactly once per key. */
   async add(actor: Actor, itineraryId: string, dayId: string, idempotencyKey: string, input: CreateBudgetDto): Promise<BudgetView> {
     assertTraveller(actor);
-    const description: string | undefined = input.description === undefined || input.description === '' ? undefined : input.description;
+    const normalized: string | undefined = normalizedBudgetDescription(input.description);
+    const description: string | undefined = normalized === '' ? undefined : normalized;
     const errors: FieldError[] = await this.store.currencyError(input.currency, 'currency');
     if (errors.length > 0) throw validationFailed(errors);
     const day: Types.ObjectId = new Types.ObjectId(dayId);
@@ -283,6 +294,7 @@ export class BudgetsService {
   async update(actor: Actor, budgetId: string, input: UpdateBudgetDto): Promise<BudgetView> {
     assertTraveller(actor);
     assertSomeField(input, 'category, amount, currency or description');
+    const description: string | undefined = normalizedBudgetDescription(input.description);
     const errors: FieldError[] = await this.store.currencyError(input.currency, 'currency');
     if (errors.length > 0) throw validationFailed(errors);
     const updated: BudgetRecord = await this.store.edit(actor, budgetId, (current: BudgetRecord): ChildChange => ({
@@ -291,9 +303,9 @@ export class BudgetsService {
         ...(input.category === undefined ? {} : { category: input.category }),
         ...(input.amount === undefined ? {} : { amount: Types.Decimal128.fromString(input.amount) }),
         ...(input.currency === undefined ? {} : { currency: input.currency }),
-        ...(input.description === undefined || input.description === '' ? {} : { description: input.description }),
+        ...(description === undefined || description === '' ? {} : { description }),
       },
-      unset: input.description === '' ? { description: '' } : {},
+      unset: description === '' ? { description: '' } : {},
     }));
     return toBudgetView(updated);
   }
