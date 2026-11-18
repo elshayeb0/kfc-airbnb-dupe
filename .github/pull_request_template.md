@@ -1,6 +1,7 @@
 ## Issue and requirements
 
-Closes #
+Related issue: #
+Scope: partial / complete
 Requirement IDs:
 
 ## Behavior
