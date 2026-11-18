@@ -35,7 +35,7 @@ test('read-only preflight and repeatable migration preserve credentials and init
     assert.equal((await migrateFoundation(connection, new Date('2030-01-02T00:00Z'))).appliedRecords, 0);
     assert.deepEqual((await inspectFoundationMigration(connection, adoptedAt)).issues, []);
     await assertSetupReady(connection);
-    assert.equal((await connection.db.listCollections().toArray()).length, 38);
+    assert.equal((await connection.db.listCollections().toArray()).length, 39);
   } finally { await connection.close(); await database.server.stop(); }
 });
 

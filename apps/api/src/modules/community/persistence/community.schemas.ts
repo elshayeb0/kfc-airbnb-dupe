@@ -55,8 +55,17 @@ reportSchema.index({
 reportSchema.index({
     status: 1, createdAt: 1, _id: 1
 });
+/** BLG-01: one record per author and Idempotency-Key for POST /api/posts; it survives post deletion and keeps no response body. */
+const postCreationRecordSchema = new Schema({
+    authorId: objectId, idempotencyKey: { ...text, maxlength: 128 }, fingerprint: { ...text, match: /^[0-9a-f]{64}$/ }, postId: objectId, expiresAt: { type: Date, required: true }
+}, {
+    collection: 'postCreationRecords', timestamps: { createdAt: true, updatedAt: false }, strict: 'throw'
+});
+postCreationRecordSchema.index({ authorId: 1, idempotencyKey: 1 }, { unique: true });
+/** Housekeeping only: the service compares expiresAt itself, because database TTL cleanup can run late. */
+postCreationRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 /** BLG-01/05/06/08, GEN-09: private content persistence; ownership, moderation and visibility operations remain feature work. */
-export const communityDefinitions: ModelDefinition[] = [{ name: 'Post', schema: postSchema }, { name: 'Comment', schema: commentSchema }, { name: 'Like', schema: likeSchema }, { name: 'Report', schema: reportSchema }];
+export const communityDefinitions: ModelDefinition[] = [{ name: 'Post', schema: postSchema }, { name: 'Comment', schema: commentSchema }, { name: 'Like', schema: likeSchema }, { name: 'Report', schema: reportSchema }, { name: 'PostCreationRecord', schema: postCreationRecordSchema }];
 
 /** BLG-01/08, GEN-09: publication, normalized tags and report evidence also hold for raw writes. */
 export const communityCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
