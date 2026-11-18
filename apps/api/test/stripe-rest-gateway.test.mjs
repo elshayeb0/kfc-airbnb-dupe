@@ -5,7 +5,7 @@ import test from 'node:test';
 import { Logger } from '@nestjs/common';
 import { STRIPE_API_VERSION, StripeRestGateway } from '../dist/modules/payments/stripe-rest.gateway.js';
 import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
-import { nextRetryDelay } from '../dist/modules/payments/provider-retry.js';
+import { nextRetryDelay } from '../dist/platform/provider-retry.js';
 
 /*
  * PAY-01 Option A adapter against a LOCAL fake HTTP server on 127.0.0.1. No real network calls and no

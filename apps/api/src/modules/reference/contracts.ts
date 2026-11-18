@@ -22,6 +22,11 @@ export interface SupportedCurrencyFacts {
   readonly name: string;
   readonly fractionDigits: number;
 }
+export interface AttractionFacts {
+  readonly attractionId: string;
+  readonly name: string;
+  readonly cityId: string;
+}
 export interface HotelCityFacts extends CityFacts {
   readonly timeZone: string;
 }
@@ -29,6 +34,7 @@ export interface ReferenceReadOperations {
   airportFacts(airportCode: string, scope: TransactionScope | null): Promise<AirportFacts>;
   cityFacts(cityId: string, scope: TransactionScope | null): Promise<CityFacts>;
   countryFacts(countryCode: string, scope: TransactionScope | null): Promise<CountryFacts>;
+  attractionFacts(attractionId: string, scope: TransactionScope | null): Promise<AttractionFacts>;
   supportedCurrencyFacts(currencyCode: string, scope: TransactionScope | null): Promise<SupportedCurrencyFacts>;
   hotelCityFacts(cityId: string, scope: TransactionScope | null): Promise<HotelCityFacts>;
 }
