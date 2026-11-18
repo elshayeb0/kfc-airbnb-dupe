@@ -498,7 +498,7 @@ Requirement references: BLG-01/02/03/04/05/06/07/08/09/10/12; GEN-09/10 and rela
 
 #### Current implementation
 
-Private Post/Comment/Like/Report definitions and local constraints exist, including explicit publication timestamps, immutable identity associations and complete report-resolution evidence. [Narrow contracts/pure rules](../apps/api/src/modules/community/contracts.ts) declare safe public data. Post/search/interactions/report/moderation business operations remain sprint work. Source: [community](../apps/api/src/modules/community).
+Private Post/Comment/Like/Report definitions and local constraints exist, including explicit publication timestamps, immutable identity associations and complete report-resolution evidence. [Narrow contracts/pure rules](../apps/api/src/modules/community/contracts.ts) declare safe public data. POST /api/posts (BLG-01) creates posts once per author and Idempotency-Key; GET /api/posts (BLG-02/09) serves the public ranked, keyword- and tag-filtered feed. Remaining post reads, edit/delete, interactions, report and moderation business operations remain sprint work. Source: [community](../apps/api/src/modules/community).
 
 #### Approved business and integration rules
 

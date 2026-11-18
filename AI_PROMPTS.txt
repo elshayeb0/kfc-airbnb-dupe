@@ -427,3 +427,12 @@ Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
 Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
 Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
 Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02, BLG-09)
+Prompt summary: Implement GET /api/posts as the public post feed: write a failing integration test first, then the code, using only existing Accounts read operations and without touching shared Atlas.
+Output and review: Added a public feed operation that keeps only Published and Visible posts of authors who are not deactivated, applies literal case-insensitive keyword search over title, tags and author name and an exact normalized tag filter before paging and the total, and ranks by visible likes plus visible comments, then newest first publication, then highest ID. Added the query DTO, a pure tag-filter rule, the page view and Swagger documentation. The ID tie-breaker direction and treating a blank tag as no filter are proposals awaiting Ziad's confirmation.
+Verification: The seven feed scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; typecheck, lint, boundary checks, API build and the create-post scenarios were run with the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
