@@ -12,5 +12,5 @@ function trimText({ value }: TransformFnParams): unknown {
 export class ReportInputDto {
   @ApiProperty({ enum: reportTargetKinds, description: 'Review and Itinerary reports answer 409 until their owners expose a read operation' }) @IsIn(reportTargetKinds) targetKind!: ReportTargetKind;
   @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) @Matches(/^[a-fA-F0-9]{24}$/) targetId!: string;
-  @ApiProperty({ minLength: 1, maxLength: MAX_REPORT_REASON_LENGTH }) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(MAX_REPORT_REASON_LENGTH) reason!: string;
+  @ApiProperty({ minLength: 1, maxLength: MAX_REPORT_REASON_LENGTH }) @Transform(trimText) @IsString() @MinLength(1, { message: 'Give a reason for the report' }) @MaxLength(MAX_REPORT_REASON_LENGTH, { message: `Keep the reason to ${MAX_REPORT_REASON_LENGTH} characters` }) reason!: string;
 }
