@@ -472,3 +472,12 @@ Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04)
 Prompt summary: Implement DELETE /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code.
 Output and review: Added an author-only delete that requires { confirmed: true } in the DTO and again in the owning operation, conceals other users' and missing posts as 404, and removes the post with its likes and comments in one transaction. Reports on the post and its comments are kept as moderation evidence with their target identities, and the creation record is kept so repeating the original create answers 410. Deleting other users' comments with the post was a choice Hana approved; post images await SHR-MEDIA.
 Verification: The seven delete scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 161 of 161 using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02)
+Prompt summary: Implement GET /api/posts/:id as the post page for guests and signed-in readers: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added OptionalAuthGuard and OptionalActorParam in Accounts, sharing the session check with AuthGuard: no cookie continues as a guest, while an invalid cookie is 401; this Accounts change awaits Ziad's review. Added a pure canReadPost rule reusing isContentPubliclyVisible: the author reads every own post, an administrator reads published posts including hidden and deactivated-author ones but not drafts, and everyone else gets 404 for non-public posts. The response reuses the post view of create and edit with likedByMe for the signed-in reader and visible comments oldest first. The administrator scope was Hana's approved choice.
+Verification: The eight read scenarios failed before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 169 of 169, and check:boundaries, typecheck and lint passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
