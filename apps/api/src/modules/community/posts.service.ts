@@ -7,7 +7,7 @@ import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
 import type { CommentRecord, CreationRecordRecord, LikeRecord, PostRecord } from './persistence/post.records';
-import type { CreatePostDto, PostFeedQueryDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
+import type { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { decidePostEdit, type PostEditChanges, type PostEditInput } from './post-edit-rules';
 import { creationRecordExpiry, decidePostCreation, postCreationFingerprint, type CreationDecision, type PostCreationInput } from './post-creation-rules';
 import {
@@ -287,6 +287,27 @@ export class PostsService {
       return updated;
     });
     return this.ownPostView(actor, record);
+  }
+
+  /**
+   * BLG-04: delete the author's own post with its likes and comments, all or nothing, after explicit confirmation.
+   * Another user's or a missing post is concealed as 404. Reports keep their target identities as moderation evidence,
+   * and the creation record is kept so a retry of the original create answers 410. Post images arrive with SHR-MEDIA.
+   */
+  async remove(actor: Actor, postId: string, confirmation: ConfirmPostDeletionDto): Promise<void> {
+    assertRegisteredUser(actor);
+    if (confirmation.confirmed !== true) {
+      throwIfProblems([{ field: 'confirmed', code: 'required', message: 'Explicit confirmation is required to delete a post' }]);
+    }
+    const id: Types.ObjectId = new Types.ObjectId(postId);
+    const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
+    await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
+      const session = transactionSession(this.connection, scope);
+      const deleted = await this.posts.deleteOne({ _id: id, authorId }).session(session).exec();
+      if (deleted.deletedCount !== 1) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+      await this.likes.deleteMany({ postId: id }).session(session).exec();
+      await this.comments.deleteMany({ postId: id }).session(session).exec();
+    });
   }
 
   /** BLG-01: the post just created by this request; a concurrent delete makes the key's post gone. */

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, Equals, IsArray, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { MAX_KEYWORD_LENGTH, MAX_TAG_LENGTH, MAX_TAGS } from './post-rules';
 
 /** Proposed limits; the contract has none yet, so they live here in one place until Ziad confirms them. */
@@ -42,6 +42,11 @@ export class UpdatePostDto {
 /** Path parameter of the single-post routes: an opaque 24-character identifier. */
 export class PostIdParamDto {
   @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) @Matches(/^[a-fA-F0-9]{24}$/) id!: string;
+}
+
+/** BLG-04: body of DELETE /api/posts/:id; the owning operation also requires the confirmation for every caller. */
+export class ConfirmPostDeletionDto {
+  @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
 }
 
 /** BLG-02/09: query of GET /api/posts. Trimming, lowercasing and length checks belong to the owning operation. */

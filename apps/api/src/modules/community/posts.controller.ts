@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { CreatePostDto, PostFeedQueryDto, PostIdParamDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
+import { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostIdParamDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { PostsService } from './posts.service';
 import type { PostPageView, PostView } from './post-view';
 
@@ -52,5 +52,17 @@ export class PostsController {
   @ApiOkResponse({ description: 'The updated post. A post of another user is 404; a concurrent change is 409 STATE_CONFLICT.' })
   update(@ActorParam() actor: Actor, @Param() params: PostIdParamDto, @Body() input: UpdatePostDto): Promise<PostView> {
     return this.posts.update(actor, params.id, input);
+  }
+
+  /** BLG-04: author only; the service conceals other users' posts and requires confirmation for every caller. */
+  @Delete(':id')
+  @HttpCode(204)
+  @UseGuards(AuthGuard, RolesGuard)
+  @RequireRoles(['RegisteredUser'])
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'BLG-04: delete an own post with its likes and comments after explicit confirmation' })
+  @ApiNoContentResponse({ description: 'Deleted; reports keep their target identities. A post of another user is 404.' })
+  async remove(@ActorParam() actor: Actor, @Param() params: PostIdParamDto, @Body() confirmation: ConfirmPostDeletionDto): Promise<void> {
+    await this.posts.remove(actor, params.id, confirmation);
   }
 }
