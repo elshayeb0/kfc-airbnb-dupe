@@ -176,6 +176,67 @@ try {
   assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   console.log('Browser smoke: hidden drafts are not found, empty tags are friendly and the feed fits a phone');
 
+  // BLG-01/03/04: the author writes, edits, unpublishes and deletes a story through the screens.
+  await guest.goto(`${webOrigin}/posts/${nileId}`);
+  await guest.getByRole('heading', { name: 'Nile sunrise', exact: true }).waitFor();
+  assert.equal(await guest.getByRole('link', { name: 'Edit', exact: true }).count(), 0);
+  assert.equal(await guest.getByRole('button', { name: 'Delete story', exact: true }).count(), 0);
+  await guest.goto(`${webOrigin}/posts/mine`);
+  await guest.getByText('Sign in to manage your stories', { exact: false }).waitFor();
+  const author = await (await browser.newContext()).newPage();
+  await author.goto(webOrigin);
+  await author.locator('#login-email').fill('story@example.com');
+  await author.locator('#login-password').fill('Story12345');
+  await author.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await author.getByText('Signed in as', { exact: false }).waitFor();
+  await author.goto(`${webOrigin}/posts`);
+  await author.getByRole('link', { name: 'Write a story', exact: true }).click();
+  await author.waitForURL(`${webOrigin}/posts/new`);
+  await author.getByLabel('Story', { exact: true }).fill('Stars over the White Desert.');
+  await author.getByLabel('Tags', { exact: true }).fill('egypt, Desert');
+  await author.getByRole('button', { name: 'Publish', exact: true }).click();
+  await author.locator('#post-title-error').waitFor();
+  assert.equal(await author.getByLabel('Story', { exact: true }).inputValue(), 'Stars over the White Desert.');
+  assert.equal(await author.getByLabel('Tags', { exact: true }).inputValue(), 'egypt, Desert');
+  assert.equal(await author.getByLabel('Title', { exact: true }).getAttribute('aria-invalid'), 'true');
+  console.log('Browser smoke: a missing title is shown at its field and the typed story is kept');
+  await author.getByLabel('Title', { exact: true }).fill('Desert night sky');
+  await author.getByRole('button', { name: 'Publish', exact: true }).click();
+  await author.waitForURL(/\/posts\/[0-9a-f]{24}$/);
+  const desertId = author.url().split('/').pop();
+  await author.getByRole('heading', { name: 'Desert night sky', exact: true }).waitFor();
+  await author.getByRole('link', { name: '#desert', exact: true }).waitFor();
+  console.log('Browser smoke: the author publishes a story');
+  await author.getByRole('link', { name: 'Edit', exact: true }).click();
+  await author.waitForURL(`${webOrigin}/posts/${desertId}/edit`);
+  await author.getByRole('heading', { name: 'Edit story', exact: true }).waitFor();
+  assert.equal(await author.getByLabel('Title', { exact: true }).inputValue(), 'Desert night sky');
+  await author.getByLabel('Title', { exact: true }).fill('Desert night skies');
+  await author.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  await author.waitForURL(`${webOrigin}/posts/${desertId}`);
+  await author.getByRole('heading', { name: 'Desert night skies', exact: true }).waitFor();
+  await author.getByText('Draft: only you can see this story.', { exact: true }).waitFor();
+  console.log('Browser smoke: the author edits and unpublishes the story');
+  await author.getByRole('link', { name: 'My stories', exact: true }).click();
+  await author.waitForURL(`${webOrigin}/posts/mine`);
+  const card = author.locator('article', { has: author.getByRole('link', { name: 'Desert night skies', exact: true }) });
+  await card.getByText('Draft', { exact: true }).waitFor();
+  await card.getByRole('button', { name: 'Delete story', exact: true }).click();
+  await card.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await card.getByRole('button', { name: 'Delete story', exact: true }).click();
+  await card.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+  await author.getByRole('link', { name: 'Desert night skies', exact: true }).waitFor({ state: 'detached' });
+  await author.goto(`${webOrigin}/posts/${desertId}`);
+  await author.getByRole('heading', { name: 'Post not found', exact: true }).waitFor();
+  console.log('Browser smoke: My stories shows the draft, and deleting needs a confirmation');
+  await author.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/posts/new', '/posts/mine']) {
+    await author.goto(`${webOrigin}${path}`);
+    await author.getByRole('heading', { name: path.endsWith('new') ? 'Write a story' : 'My stories', exact: true }).waitFor();
+    assert.ok(await author.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), path);
+  }
+  console.log('Browser smoke: the story form and My stories fit a phone');
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
