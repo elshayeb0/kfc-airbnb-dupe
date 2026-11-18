@@ -237,6 +237,96 @@ try {
   }
   console.log('Browser smoke: the story form and My stories fit a phone');
 
+  // BLG-05/06/07, GEN-09: a reader likes, comments on and reports a story; guests and drafts get no controls.
+  await guest.setViewportSize({ width: 1280, height: 900 });
+  await guest.goto(`${webOrigin}/posts/${nileId}`);
+  await guest.getByText('Sign in to like, comment or report', { exact: false }).waitFor();
+  assert.equal(await guest.getByRole('button', { name: 'Like', exact: true }).count(), 0);
+  assert.equal(await guest.getByRole('button', { name: 'Post comment', exact: true }).count(), 0);
+  await author.setViewportSize({ width: 1280, height: 900 });
+  await author.goto(`${webOrigin}/posts/${draftId}`);
+  await author.getByRole('heading', { name: 'Secret plans', exact: true }).waitFor();
+  assert.equal(await author.getByRole('button', { name: 'Like', exact: true }).count(), 0);
+  assert.equal(await author.getByRole('button', { name: 'Post comment', exact: true }).count(), 0);
+  console.log('Browser smoke: guests and drafts show counts without interaction controls');
+  const readerRegistration = await fetch(`${apiOrigin}/api/auth/register`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ name: 'Reader Rana', email: 'reader@example.com', password: 'Reader12345', consent: true }) });
+  assert.equal(readerRegistration.status, 201);
+  const readerLogin = await fetch(`${apiOrigin}/api/auth/login`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ email: 'reader@example.com', password: 'Reader12345' }) });
+  const readerCookie = readerLogin.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  const busyId = await createStory('Busy thread', ['egypt'], 'Published');
+  for (let index = 1; index <= 12; index += 1) {
+    const created = await fetch(`${apiOrigin}/api/posts/${busyId}/comments`, {
+      method: 'POST', headers: { ...apiHeaders, Cookie: readerCookie, 'Idempotency-Key': `busy-${index}` }, body: JSON.stringify({ body: `Thread comment ${String(index).padStart(2, '0')}` }),
+    });
+    assert.equal(created.status, 201);
+  }
+  const reader = await (await browser.newContext()).newPage();
+  await reader.goto(webOrigin);
+  await reader.locator('#login-email').fill('reader@example.com');
+  await reader.locator('#login-password').fill('Reader12345');
+  await reader.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await reader.getByText('Signed in as', { exact: false }).waitFor();
+  await reader.goto(`${webOrigin}/posts/${nileId}`);
+  const likeButton = reader.getByRole('button', { name: 'Like', exact: true });
+  await likeButton.click();
+  await reader.locator('[aria-pressed="true"]', { hasText: 'Like' }).waitFor();
+  await reader.getByText('1 like', { exact: true }).waitFor();
+  await likeButton.click();
+  await reader.locator('[aria-pressed="false"]', { hasText: 'Like' }).waitFor();
+  await reader.getByText('0 likes', { exact: true }).waitFor();
+  console.log('Browser smoke: the reader likes and unlikes a story');
+  await reader.getByRole('button', { name: 'Post comment', exact: true }).click();
+  await reader.locator('#comment-body-error').waitFor();
+  await reader.getByLabel('Your comment', { exact: true }).fill('What a sunrise!');
+  await reader.getByRole('button', { name: 'Post comment', exact: true }).click();
+  const ownComment = reader.locator('li', { hasText: 'What a sunrise!' });
+  await ownComment.waitFor();
+  assert.equal(await reader.getByLabel('Your comment', { exact: true }).inputValue(), '');
+  await ownComment.getByRole('button', { name: 'Edit comment', exact: true }).click();
+  await reader.getByLabel('Edit your comment', { exact: true }).fill('What a sunrise over Luxor!');
+  await reader.getByRole('button', { name: 'Save comment', exact: true }).click();
+  const editedComment = reader.locator('li', { hasText: 'What a sunrise over Luxor!' });
+  await editedComment.waitFor();
+  await editedComment.getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await editedComment.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+  await editedComment.waitFor({ state: 'detached' });
+  console.log('Browser smoke: the reader comments, edits and deletes the own comment');
+  await reader.getByRole('button', { name: 'Report story', exact: true }).click();
+  await reader.getByLabel('Reason', { exact: true }).fill('Copied from another site');
+  await reader.getByRole('button', { name: 'Send report', exact: true }).click();
+  await reader.getByText('Reported. Thank you.', { exact: true }).waitFor();
+  await reader.reload();
+  await reader.getByRole('button', { name: 'Report story', exact: true }).click();
+  await reader.getByLabel('Reason', { exact: true }).fill('Copied from another site');
+  await reader.getByRole('button', { name: 'Send report', exact: true }).click();
+  await reader.getByText('You already reported this.', { exact: true }).waitFor();
+  console.log('Browser smoke: the reader reports a story once');
+  await reader.goto(`${webOrigin}/posts/${busyId}`);
+  await reader.getByText('Thread comment 10', { exact: true }).waitFor();
+  assert.equal(await reader.getByText('Thread comment 11', { exact: true }).count(), 0);
+  await reader.getByRole('button', { name: 'Load more comments', exact: true }).click();
+  await reader.getByText('Thread comment 12', { exact: true }).waitFor();
+  assert.equal(await reader.getByRole('button', { name: 'Load more comments', exact: true }).count(), 0);
+  const othersComment = await (await browser.newContext()).newPage();
+  await othersComment.goto(webOrigin);
+  await othersComment.locator('#login-email').fill('story@example.com');
+  await othersComment.locator('#login-password').fill('Story12345');
+  await othersComment.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await othersComment.getByText('Signed in as', { exact: false }).waitFor();
+  await othersComment.goto(`${webOrigin}/posts/${busyId}`);
+  const firstThread = othersComment.locator('li', { hasText: 'Thread comment 01' });
+  assert.equal(await firstThread.getByRole('button', { name: 'Edit comment', exact: true }).count(), 0);
+  await firstThread.getByRole('button', { name: 'Report comment', exact: true }).click();
+  await othersComment.getByLabel('Reason', { exact: true }).fill('Off topic');
+  await othersComment.getByRole('button', { name: 'Send report', exact: true }).click();
+  await othersComment.getByText('Reported. Thank you.', { exact: true }).waitFor();
+  console.log('Browser smoke: Load more shows later comments, and other users\' comments can be reported but not edited');
+  await reader.setViewportSize({ width: 390, height: 844 });
+  await reader.goto(`${webOrigin}/posts/${busyId}`);
+  await reader.getByRole('button', { name: 'Post comment', exact: true }).waitFor();
+  assert.ok(await reader.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  console.log('Browser smoke: the post page with interactions fits a phone');
+
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
