@@ -156,6 +156,47 @@ export class PostsService {
   }
 
   /**
+   * BLG-12: the posts part of the public author page. Only Published and Visible posts are listed, newest first
+   * publication then highest ID (a proposal awaiting Ziad's confirmation), ten per page with visible counts.
+   * A deactivated or unknown author has no public page and is 404; a suspended author keeps their public posts.
+   */
+  async listPublicByAuthor(authorId: string, page: number): Promise<PostPageView> {
+    if (!Number.isSafeInteger(page) || page < 1) {
+      throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'page', code: 'min', message: 'page must be a positive integer' }] });
+    }
+    const account: PublicAuthorSummary = await this.readListedAuthor(authorId);
+    const author: AuthorView = { id: account.accountId, name: account.displayName };
+    const result: PostPageResult = await this.postPage(
+      { authorId: new Types.ObjectId(authorId), publicationStatus: 'Published', moderationState: 'Visible' },
+      [
+        { $sort: { publishedAt: -1, _id: -1 } },
+        { $skip: (page - 1) * postPageSize },
+        { $limit: postPageSize },
+        ...this.countStages(),
+      ],
+    );
+    const items: PostSummaryView[] = result.items.map((record: RankedPostRecord): PostSummaryView => toPostSummaryView(record, author, record.likeCount, record.commentCount));
+    return { items, page, pageSize: postPageSize, total: result.total[0]?.count ?? 0 };
+  }
+
+  /**
+   * BLG-12: an author with a public page. Unknown and deactivated authors are the same NOT_FOUND, so the page does not
+   * reveal whether an ID belongs to a deactivated account; Accounts reports unknown IDs as AUTHOR_NOT_FOUND.
+   */
+  private async readListedAuthor(authorId: string): Promise<PublicAuthorSummary> {
+    let authors: readonly PublicAuthorSummary[];
+    try {
+      authors = await this.accounts.readPublicAuthors([authorId]);
+    } catch (error: unknown) {
+      if (error instanceof ApiException && error.getStatus() === 404) throw new ApiException(404, 'NOT_FOUND', 'Author not found');
+      throw error;
+    }
+    const [account] = authors;
+    if (account === undefined || !account.publicProfileVisible) throw new ApiException(404, 'NOT_FOUND', 'Author not found');
+    return account;
+  }
+
+  /**
    * BLG-03: the author's own Draft, Published and Hidden posts, newest update first, with visible interaction counts.
    * The author always comes from the session, so another user's posts can never be listed here.
    */
