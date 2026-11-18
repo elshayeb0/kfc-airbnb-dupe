@@ -111,8 +111,21 @@ export class PostsService {
    * Order: visible likes plus visible comments descending, then newest first publication, then highest ID.
    */
   async listPublished(query: PostFeedQueryDto): Promise<PostPageView> {
-    const filter: FeedFilter = normalizeFeedQuery(query);
-    const page: number = query.page ?? 1;
+    return this.publicFeed(normalizeFeedQuery(query), query.page ?? 1);
+  }
+
+  /** BLG-08: the clickable tag page; same visibility and ranking as the public feed, and the tag must not be blank. */
+  async listByTag(rawTag: string, query: PostPageQueryDto): Promise<PostPageView> {
+    const tag: NormalizedTagFilter = normalizeTagFilter(rawTag);
+    if (tag.problem !== null) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [tag.problem] });
+    if (tag.tag === null) {
+      throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'tag', code: 'empty', message: 'A tag must not be empty' }] });
+    }
+    return this.publicFeed({ keyword: null, tag: tag.tag }, query.page ?? 1);
+  }
+
+  /** BLG-02/08/09: public posts matching the filter, ranked and paged. */
+  private async publicFeed(filter: FeedFilter, page: number): Promise<PostPageView> {
     const authors: ReadonlyMap<string, AuthorView> = await this.eligiblePublishedAuthors();
     const eligibleIds: Types.ObjectId[] = [...authors.keys()].map((id: string): Types.ObjectId => new Types.ObjectId(id));
     const conditions: QueryFilter<PostRecord>[] = [{ publicationStatus: 'Published', moderationState: 'Visible', authorId: { $in: eligibleIds } }];

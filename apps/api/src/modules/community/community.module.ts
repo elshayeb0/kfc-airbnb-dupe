@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { communityDefinitions } from './persistence/community.schemas';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
+import { TagsController } from './tags.controller';
 
 @Module({})
 export class CommunityModule {
@@ -11,7 +12,7 @@ export class CommunityModule {
     return {
       module: CommunityModule,
       imports: [MongooseModule.forFeature(communityDefinitions), accounts],
-      controllers: [PostsController],
+      controllers: [PostsController, TagsController],
       providers: [PostsService],
       exports: [],
     };

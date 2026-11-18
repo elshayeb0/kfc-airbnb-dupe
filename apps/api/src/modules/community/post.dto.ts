@@ -35,7 +35,12 @@ export class PostFeedQueryDto {
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: maximumFeedPage }) @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumFeedPage) page?: number;
 }
 
-/** BLG-03: query of GET /api/posts/mine; only the page can be chosen. */
+/** BLG-08: path parameter of GET /api/tags/:tag/posts. Trimming, lowercasing and length checks belong to the owning operation. */
+export class TagParamDto {
+  @ApiProperty({ maxLength: MAX_TAG_LENGTH, description: 'Exact tag after trimming and lowercasing' }) @IsString() tag!: string;
+}
+
+/** BLG-03/08: query of GET /api/posts/mine and GET /api/tags/:tag/posts; only the page can be chosen. */
 export class PostPageQueryDto {
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: maximumFeedPage }) @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumFeedPage) page?: number;
 }
