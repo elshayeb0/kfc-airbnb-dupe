@@ -161,7 +161,7 @@ Use domain-owned collections for independently queried or potentially growing re
 
 | Domain | Explicit collection names | Embedded values / design reason |
 | --- | --- | --- |
-| [Identity](BACKEND.md#accounts) | users, authSessions | Role/provider assignment and registration consent belong to User. Sessions are separate for independent expiry/revocation. |
+| [Identity](BACKEND.md#accounts) | users, authSessions, accountRequestKeys | Role/provider assignment and registration consent belong to User. Sessions and administrator request keys have independent records. |
 | [Flights](BACKEND.md#flights) | airlines, flights, flightBookings | Flight embeds at most four cabins. Booking embeds one/two segment snapshots and passenger charges; no separate inventory/passenger-profile collection. |
 | [Hotels](BACKEND.md#hotels) | hotels, rooms, roomAvailabilityRanges, roomNightInventory, hotelBookings, reviews | Separate physical rooms and sparse room/night claims; reservation embeds its accepted room/guest/price/policy facts. |
 | [Payments](BACKEND.md#payments) | payments, paymentIntentAttempts, refunds, stripeEventReceipts, pendingPaymentActions, paymentRequestKeys | One logical payment per typed booking; provider-intent generations retain identities for safe retries. Safe non-card operational metadata is user-approved under C-03; authoritative course confirmation remains outstanding. |
@@ -169,7 +169,7 @@ Use domain-owned collections for independently queried or potentially growing re
 | [Community](BACKEND.md#community) | posts, comments, likes, reports | Tags/images are bounded Post arrays. Comments/likes/reports are separate so posts cannot grow without bound. |
 | [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
 
-The integrated foundation contains 41 domain-owned collection definitions, including the account request-key collection. Owner setup previously verified the account request-key validator and index, and the subsequent itinerary setup verified the 40 registered collections while leaving that extra collection untouched. The combined runtime metadata has not yet been verified against shared development. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
+The integrated foundation contains 41 domain-owned collection definitions, including the account request-key collection. Owner setup previously verified the account request-key validator and index, and the subsequent itinerary setup verified the 40 registered collections while leaving that extra collection untouched. Read-only readiness verification of the combined runtime metadata is recorded in the developer guide. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
 
 ### Why these choices
 

@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Injectable, Module } from '@nestjs/common';
+import { InjectConnection, InjectModel, MongooseModule } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
+import { flightDefinitions } from './persistence/flights.schemas';
 
 interface AirlineAssignmentRecord { _id: Types.ObjectId; revision: number }
 @Injectable()
@@ -15,3 +16,5 @@ export class AirlineAssignmentService {
     if (result.matchedCount !== 1) throw new ApiException(404, 'PROVIDER_NOT_FOUND', 'Airline does not exist');
   }
 }
+@Module({ imports: [MongooseModule.forFeature(flightDefinitions)], providers: [AirlineAssignmentService], exports: [AirlineAssignmentService] })
+export class AirlineAssignmentModule {}

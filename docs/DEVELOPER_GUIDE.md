@@ -186,6 +186,8 @@ These live results are **user-supplied evidence**, not assistant-executed tests.
 
 On 17 November 2026, the assistant ran shared-development preflight and migration: 41 records scanned, zero planned or applied record updates, and no issues. Read-only metadata showed 38 collections and the unique account-request index; application metadata validation passed and `/api/health/ready` returned 200. After the password-verifier security revision, a read-only count found no existing request-key records. A repeated preflight and migration scanned 41 records with zero planned or applied record updates and no issues; the revised metadata check passed and `/api/health/ready` returned 200. These checks used the configured owner environment, not a teammate workstation.
 
+On 18 November 2026, read-only readiness verification passed for the integrated 41 registered collection validators and required unique indexes in shared development. No migration or data mutation was performed.
+
 A prior clean source export passed installation, environment generation and configuration validation in database-disabled mode. A **teammate-machine fresh-clone onboarding check remains outstanding**; verify it after publishing current `develop`. Individual credential checks were performed from Ziad's computer. Do not treat those as six separate workstation tests.
 
 Stripe/FX business outcomes, full booking/payment/content/admin workflows and complete milestone-two screens remain assigned sprint work. Use the [sprint handoff](#sprint-handoff) and [coverage matrix](requirements/foundation-coverage.json) for exact feature acceptance. C-03 operational metadata remains a user-approved interpretation awaiting course confirmation.
