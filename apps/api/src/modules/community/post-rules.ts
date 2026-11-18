@@ -74,6 +74,22 @@ export function normalizeKeyword(raw: string | undefined): NormalizedKeyword {
   return { keyword, problem: null };
 }
 
+export interface NormalizedTagFilter {
+  readonly tag: string | null;
+  readonly problem: FieldProblem | null;
+}
+
+/** BLG-02: a tag filter is compared exactly with stored tags, so it is normalized the same way; blank means no tag filter. */
+export function normalizeTagFilter(raw: string | undefined): NormalizedTagFilter {
+  if (raw === undefined) return { tag: null, problem: null };
+  const tag: string = raw.trim().toLowerCase();
+  if (tag.length === 0) return { tag: null, problem: null };
+  if (tag.length > MAX_TAG_LENGTH) {
+    return { tag: null, problem: { field: 'tag', code: 'maxLength', message: `A tag must be at most ${MAX_TAG_LENGTH} characters` } };
+  }
+  return { tag, problem: null };
+}
+
 /** BLG-09: make every regular-expression character an ordinary letter, so search is a literal substring match. */
 export function escapeLiteralPattern(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

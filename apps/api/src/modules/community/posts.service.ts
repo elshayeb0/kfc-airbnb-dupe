@@ -1,16 +1,38 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { Connection, Model, Types } from 'mongoose';
+import { Connection, Model, QueryFilter, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
 import type { CommentRecord, CreationRecordRecord, LikeRecord, PostRecord } from './persistence/post.records';
-import type { CreatePostDto } from './post.dto';
+import type { CreatePostDto, PostFeedQueryDto } from './post.dto';
 import { creationRecordExpiry, decidePostCreation, postCreationFingerprint, type CreationDecision, type PostCreationInput } from './post-creation-rules';
-import { normalizeRequiredText, normalizeTags, type FieldProblem, type NormalizedTags, type NormalizedText } from './post-rules';
-import { postPageSize, toCommentView, toPostSummaryView, type AuthorView, type CommentPageView, type CommentView, type PostView } from './post-view';
+import {
+  escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
+  type FieldProblem, type NormalizedKeyword, type NormalizedTagFilter, type NormalizedTags, type NormalizedText,
+} from './post-rules';
+import {
+  postPageSize, toCommentView, toPostSummaryView,
+  type AuthorView, type CommentPageView, type CommentView, type PostPageView, type PostSummaryView, type PostView,
+} from './post-view';
+
+interface FeedFilter {
+  readonly keyword: string | null;
+  readonly tag: string | null;
+}
+
+/** A feed post with its current visible interaction counts. */
+interface RankedPostRecord extends PostRecord {
+  likeCount: number;
+  commentCount: number;
+}
+
+interface FeedResult {
+  total: { count: number }[];
+  items: RankedPostRecord[];
+}
 
 /** BLG-01: only an active registered traveller authors posts; an administrator role grants nothing here. */
 function assertRegisteredUser(actor: Actor): void {
@@ -45,6 +67,23 @@ function normalizeCreateInput(input: CreatePostDto): PostCreationInput {
   return { title: title.value, body: body.value, tags: tags.tags, publicationStatus: input.publicationStatus };
 }
 
+/** BLG-02/09: keyword and tag are normalized here, so every caller gets the same field errors. */
+function normalizeFeedQuery(query: PostFeedQueryDto): FeedFilter {
+  const keyword: NormalizedKeyword = normalizeKeyword(query.keyword);
+  const tag: NormalizedTagFilter = normalizeTagFilter(query.tag);
+  const problems: FieldProblem[] = [];
+  if (keyword.problem !== null) problems.push(keyword.problem);
+  if (tag.problem !== null) problems.push(tag.problem);
+  if (problems.length > 0) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: problems });
+  return { keyword: keyword.keyword, tag: tag.tag };
+}
+
+/** BLG-09: a literal case-insensitive substring of the title or any tag, or a post by a matching author. */
+function keywordCondition(keyword: string, matchingAuthorIds: readonly string[]): QueryFilter<PostRecord> {
+  const pattern: { $regex: string; $options: string } = { $regex: escapeLiteralPattern(keyword), $options: 'i' };
+  return { $or: [{ title: pattern }, { tags: pattern }, { authorId: { $in: matchingAuthorIds.map((id: string): Types.ObjectId => new Types.ObjectId(id)) } }] };
+}
+
 @Injectable()
 export class PostsService {
   constructor(
@@ -53,8 +92,56 @@ export class PostsService {
     @InjectModel('Like') private readonly likes: Model<LikeRecord>,
     @InjectModel('PostCreationRecord') private readonly creationRecords: Model<CreationRecordRecord>,
     @InjectConnection() private readonly connection: Connection,
-    @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors'>,
+    @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors' | 'findPublicAuthorIdsByName'>,
   ) {}
+
+  /**
+   * BLG-02/09: the public feed for guests and registered users.
+   * Only Published and Visible posts of authors who are not deactivated count; filters apply before paging and the total.
+   * Order: visible likes plus visible comments descending, then newest first publication, then highest ID.
+   */
+  async listPublished(query: PostFeedQueryDto): Promise<PostPageView> {
+    const filter: FeedFilter = normalizeFeedQuery(query);
+    const page: number = query.page ?? 1;
+    const authors: ReadonlyMap<string, AuthorView> = await this.eligiblePublishedAuthors();
+    const eligibleIds: Types.ObjectId[] = [...authors.keys()].map((id: string): Types.ObjectId => new Types.ObjectId(id));
+    const conditions: QueryFilter<PostRecord>[] = [{ publicationStatus: 'Published', moderationState: 'Visible', authorId: { $in: eligibleIds } }];
+    if (filter.tag !== null) conditions.push({ tags: filter.tag });
+    if (filter.keyword !== null) conditions.push(keywordCondition(filter.keyword, await this.accounts.findPublicAuthorIdsByName(filter.keyword)));
+    const [result] = await this.posts.aggregate<FeedResult>([
+      { $match: { $and: conditions } },
+      { $facet: {
+        total: [{ $count: 'count' }],
+        items: [
+          { $lookup: { from: this.likes.collection.name, localField: '_id', foreignField: 'postId', pipeline: [{ $count: 'count' }], as: 'likeTotals' } },
+          { $lookup: { from: this.comments.collection.name, localField: '_id', foreignField: 'postId', pipeline: [{ $match: { moderationState: 'Visible' } }, { $count: 'count' }], as: 'commentTotals' } },
+          { $addFields: { likeCount: { $ifNull: [{ $first: '$likeTotals.count' }, 0] }, commentCount: { $ifNull: [{ $first: '$commentTotals.count' }, 0] } } },
+          { $addFields: { score: { $add: ['$likeCount', '$commentCount'] } } },
+          { $sort: { score: -1, publishedAt: -1, _id: -1 } },
+          { $skip: (page - 1) * postPageSize },
+          { $limit: postPageSize },
+          { $project: { likeTotals: 0, commentTotals: 0, score: 0 } },
+        ],
+      } },
+    ]).exec();
+    if (result === undefined) throw new Error('The feed aggregation returned no facet result');
+    const items: PostSummaryView[] = result.items.map((record: RankedPostRecord): PostSummaryView => {
+      const author: AuthorView | undefined = authors.get(record.authorId.toHexString());
+      if (author === undefined) throw new Error('A feed post has an author outside the eligible author set');
+      return toPostSummaryView(record, author, record.likeCount, record.commentCount);
+    });
+    return { items, page, pageSize: postPageSize, total: result.total[0]?.count ?? 0 };
+  }
+
+  /** BLG-02, ACC-16: authors of currently public posts whose accounts are not deactivated; suspended authors stay. */
+  private async eligiblePublishedAuthors(): Promise<ReadonlyMap<string, AuthorView>> {
+    const ids: Types.ObjectId[] = await this.posts.distinct('authorId', { publicationStatus: 'Published', moderationState: 'Visible' }).exec();
+    if (ids.length === 0) return new Map<string, AuthorView>();
+    const authors: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors(ids.map((id: Types.ObjectId): string => id.toHexString()));
+    return new Map<string, AuthorView>(authors
+      .filter((author: PublicAuthorSummary): boolean => author.publicProfileVisible)
+      .map((author: PublicAuthorSummary): [string, AuthorView] => [author.accountId, { id: author.accountId, name: author.displayName }]));
+  }
 
   /**
    * BLG-01: create a post exactly once per author and Idempotency-Key.

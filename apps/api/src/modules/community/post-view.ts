@@ -39,6 +39,13 @@ export interface CommentPageView {
   readonly total: number;
 }
 
+export interface PostPageView {
+  readonly items: readonly PostSummaryView[];
+  readonly page: number;
+  readonly pageSize: number;
+  readonly total: number;
+}
+
 export interface MediaView {
   readonly id: string;
   readonly url: string;

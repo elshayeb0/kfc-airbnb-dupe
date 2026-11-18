@@ -1,11 +1,11 @@
-import { Body, Controller, Headers, Post, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, Post, Query, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { CreatePostDto } from './post.dto';
+import { CreatePostDto, PostFeedQueryDto } from './post.dto';
 import { PostsService } from './posts.service';
-import type { PostView } from './post-view';
+import type { PostPageView, PostView } from './post-view';
 
 @ApiTags('community')
 @Controller('posts')
@@ -22,5 +22,13 @@ export class PostsController {
   @ApiCreatedResponse({ description: 'The created post, or the existing one for a repeated key with identical input' })
   create(@ActorParam() actor: Actor, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreatePostDto): Promise<PostView> {
     return this.posts.create(actor, idempotencyKey ?? '', input);
+  }
+
+  /** BLG-02/09: public for guests and registered users; the service decides which posts are public. */
+  @Get()
+  @ApiOperation({ summary: 'BLG-02/09: public feed of published posts, filterable by keyword and tag, ten per page' })
+  @ApiOkResponse({ description: 'Ranked by visible likes plus comments, then newest first publication. An empty result is an empty page.' })
+  list(@Query() query: PostFeedQueryDto): Promise<PostPageView> {
+    return this.posts.listPublished(query);
   }
 }
