@@ -138,3 +138,45 @@ export async function updatePost(id: string, changes: PostChanges): Promise<Post
 export async function deletePost(id: string): Promise<void> {
   await withSession(() => send('DELETE', `/posts/${encodeURIComponent(id)}`, { confirmed: true }, {}));
 }
+
+export interface LikeResult {
+  liked: boolean;
+  likeCount: number;
+}
+
+export type ReportTargetKind = 'Post' | 'Comment';
+
+/** BLG-06: liking twice keeps one like; the key is required by the contract but a repeat is harmless either way. */
+export async function likePost(id: string): Promise<LikeResult> {
+  return await withSession(() => send('POST', `/posts/${encodeURIComponent(id)}/like`, {}, { 'Idempotency-Key': crypto.randomUUID() })) as LikeResult;
+}
+
+/** BLG-06: unliking a post that is not liked still answers liked false. */
+export async function unlikePost(id: string): Promise<LikeResult> {
+  return await withSession(() => send('DELETE', `/posts/${encodeURIComponent(id)}/like`, {}, {})) as LikeResult;
+}
+
+/** BLG-05: visible comments, oldest first, ten per page. */
+export async function listComments(postId: string, page: number, signal: AbortSignal): Promise<CommentPage> {
+  return await withSession(() => getJson(`/posts/${encodeURIComponent(postId)}/comments?page=${page}`, signal)) as CommentPage;
+}
+
+/** BLG-05: the caller keeps one Idempotency-Key per comment form until it succeeds. */
+export async function createComment(postId: string, body: string, idempotencyKey: string): Promise<PostComment> {
+  return await withSession(() => send('POST', `/posts/${encodeURIComponent(postId)}/comments`, { body }, { 'Idempotency-Key': idempotencyKey })) as PostComment;
+}
+
+/** BLG-07: edit the own comment's text. */
+export async function updateComment(id: string, body: string): Promise<PostComment> {
+  return await withSession(() => send('PATCH', `/comments/${encodeURIComponent(id)}`, { body }, {})) as PostComment;
+}
+
+/** BLG-07: delete the own comment with the explicit confirmation the API requires. */
+export async function deleteComment(id: string): Promise<void> {
+  await withSession(() => send('DELETE', `/comments/${encodeURIComponent(id)}`, { confirmed: true }, {}));
+}
+
+/** GEN-09: one report per item; the caller keeps one Idempotency-Key per open report form. */
+export async function reportContent(targetKind: ReportTargetKind, targetId: string, reason: string, idempotencyKey: string): Promise<void> {
+  await withSession(() => send('POST', '/reports', { targetKind, targetId, reason }, { 'Idempotency-Key': idempotencyKey }));
+}

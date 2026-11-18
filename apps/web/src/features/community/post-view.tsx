@@ -4,11 +4,14 @@ import { useEffect, useState, type ReactElement } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '../../lib/api';
-import { getPost, type PostComment, type PostDetail } from '../../lib/community-api';
+import { getPost, type LikeResult, type PostDetail } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
+import { CommentSection, type CommentAccess } from './comment-section';
 import { DeletePostButton } from './delete-post-button';
-import { formatDate, PostMeta, TagLinks } from './post-parts';
-import { useActor, type ActorState } from './use-actor';
+import { LikeButton } from './like-button';
+import { PostMeta, TagLinks } from './post-parts';
+import { ReportForm } from './report-form';
+import { canWriteStories, useActor, type ActorState } from './use-actor';
 
 type LoadState =
   | { readonly kind: 'loading' }
@@ -19,13 +22,6 @@ type LoadState =
 /** BLG-02: plain text keeps the author's line breaks as paragraphs; nothing is rendered as HTML. */
 function paragraphs(text: string): string[] {
   return text.split(/\n{2,}/).map((part: string): string => part.trim()).filter((part: string): boolean => part !== '');
-}
-
-function CommentItem({ comment }: { comment: PostComment }): ReactElement {
-  return <li className="comment">
-    <p className="post-meta"><strong>{comment.author.name}</strong><span>{formatDate(comment.createdAt)}</span></p>
-    <p className="comment-body">{comment.body}</p>
-  </li>;
 }
 
 /** BLG-02: one post with body, tags, counts and its first page of visible comments, oldest first. */
@@ -66,6 +62,14 @@ export function PostView({ id }: { id: string }): ReactElement {
   }
   const { post } = state;
   const isAuthor: boolean = session.kind === 'signedIn' && post.summary.author.id === session.actor.id;
+  const isPublic: boolean = post.summary.publicationStatus === 'Published' && post.summary.moderationState === 'Visible';
+  // BLG-05/06, GEN-09: new likes, comments and reports need a public post and a registered traveller.
+  const access: CommentAccess = !isPublic ? { kind: 'readOnly' }
+    : session.kind === 'signedIn' && canWriteStories(session.actor) ? { kind: 'interactive', viewerId: session.actor.id }
+    : session.kind === 'signedOut' ? { kind: 'signInPrompt' } : { kind: 'readOnly' };
+  // Functional updates, so a like and a comment finishing close together never overwrite each other's count.
+  const update = (summary: Partial<PostDetail['summary']>, likedByMe: boolean | null): void => setState((previous: LoadState): LoadState => previous.kind !== 'ready' ? previous
+    : { kind: 'ready', post: { ...previous.post, likedByMe: likedByMe ?? previous.post.likedByMe, summary: { ...previous.post.summary, ...summary } } });
   return <article className="panel post-detail" aria-labelledby="post-title">
     <Link className="back-link" href="/posts">← All stories</Link>
     {isAuthor && <div className="action-row author-actions">
@@ -78,14 +82,11 @@ export function PostView({ id }: { id: string }): ReactElement {
     <PostMeta post={post.summary} />
     <TagLinks tags={post.summary.tags} />
     <div className="post-body">{paragraphs(post.body).map((part: string, index: number): ReactElement => <p key={index}>{part}</p>)}</div>
-    <section className="comments" aria-labelledby="comments-title">
-      <h2 id="comments-title">Comments</h2>
-      {post.comments.total === 0
-        ? <p className="muted">No comments yet.</p>
-        : <>
-          <ol className="comment-list">{post.comments.items.map((comment: PostComment): ReactElement => <CommentItem key={comment.id} comment={comment} />)}</ol>
-          {post.comments.total > post.comments.items.length && <p className="muted">Showing the first {post.comments.items.length} of {post.comments.total} comments.</p>}
-        </>}
-    </section>
+    {access.kind === 'interactive' && <div className="interaction-row">
+      <LikeButton postId={post.summary.id} liked={post.likedByMe} onChange={(result: LikeResult): void => update({ likeCount: result.likeCount }, result.liked)} />
+      <ReportForm targetKind="Post" targetId={post.summary.id} />
+    </div>}
+    <CommentSection key={post.summary.id} postId={post.summary.id} firstPage={post.comments} access={access}
+      onTotal={(total: number): void => update({ commentCount: total }, null)} />
   </article>;
 }

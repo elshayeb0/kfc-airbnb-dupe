@@ -115,5 +115,20 @@ button.secondary.danger:hover { background: #fff0eb; }
 .status-published { background: #e5f2d7; }
 .status-draft { background: #fff7dc; }
 .status-hidden { background: #fff0eb; color: #8b321a; }
+.interaction-row { display: flex; flex-wrap: wrap; align-items: start; gap: 12px 20px; margin: 0 0 24px; }
+.interaction-row > form { flex: 1 1 100%; max-width: 620px; }
+.like-button { width: auto; margin: 0; background: white; color: var(--green); border-color: #c8d2c6; border-radius: 30px; padding: 8px 18px; }
+.like-button:hover { background: #edf1e6; }
+.like-button.liked { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.like-button span { color: #b4472a; margin-right: 4px; }
+.report-link { color: var(--muted); font-weight: 400; font-size: .85rem; }
+.danger-link { color: #8b321a; }
+.inline-form { margin-top: 12px; }
+.inline-form button { width: auto; margin-top: 0; }
+.comment-form { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 6px; }
+.comment-form button { margin-top: 10px; }
+.comment-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; font-size: .82rem; }
+.comment-actions .link-button { font-size: .82rem; }
+.comments > .secondary { margin-top: 12px; }
 @media (max-width: 900px) { .hero-orbit { right: 10px; font-size: 150px; top: 78px; opacity: .4; z-index: -1; } .panel-heading { flex-wrap: wrap; } .panel { padding: 24px; } }
 @media (max-width: 680px) { .site-header, main, footer { padding-inline: 20px; } .site-header { min-height: 80px; } .hero { padding-block: 44px 30px; } .hero-orbit { display: none; } .foundation-grid { grid-template-columns: minmax(0, 1fr); } footer { flex-wrap: wrap; gap: 14px; } footer p { flex-basis: 70%; } footer > span:last-child { margin: 0; } .search-row { flex-direction: column; } .search-row button { width: 100%; } .site-header { flex-wrap: wrap; gap: 10px; padding-block: 14px; } .community-nav { justify-content: flex-start; } }
