@@ -6,21 +6,24 @@ import type { Actor } from '../accounts/actor';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
-import { qualifiesAdultSeatPrice } from './contracts';
+import { FlightCabinClass, qualifiesAdultSeatPrice } from './contracts';
 import type { FlightBookingRecord } from './flight-booking.records';
 import { readOverdueHeldSeats } from './flight-inventory';
 import { assertSearchCriteria, FlightSearchCriteria, PageSlice, RankedFlight, returnLegCriteria, sortAndPage } from './flight-search.rules';
+import { isAssignedAirlineModerator } from './optional-actor.guard';
 import { airportOrBadRequest, availableSeats, CabinRecord, durationMinutes, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
 
 export interface FlightSearchResultView { readonly outbound: PageSlice<FlightView>; readonly return: PageSlice<FlightView> | null }
 
+/** ITN-26: the itinerary-context search request (origin to any airport of the first day's city). */
+export interface FlightTripSearchRequest {
+  readonly originAirportCode: string; readonly destinationAirportCodes: readonly string[];
+  readonly outboundDate: string; readonly returnDate: string | null; readonly passengerCount: number;
+  readonly cabinClass: FlightCabinClass | null; readonly page: number;
+}
+
 interface LegMatch { readonly flight: FlightRecord; readonly airline: AirlineView; readonly cabins: readonly CabinRecord[]; readonly ranked: RankedFlight }
 
-/** ACC-11: true only for the active assigned moderator of this airline (same rule as assertAirlineScope, as a boolean). */
-function isAssignedAirlineModerator(actor: Actor | null, airlineId: string): boolean {
-  return actor !== null && actor.status === 'Active' && !actor.mustChangePassword && actor.role === 'AirlineModerator'
-    && actor.moderatorAssignment?.kind === 'Airline' && actor.moderatorAssignment.providerId === airlineId;
-}
 
 /** FLT-11/17: a flight the public can book now: Scheduled, not departed, and run by an active, fully configured airline. */
 function isPubliclyBookable(flight: FlightRecord, airline: AirlineView, now: Date): boolean {
@@ -58,11 +61,23 @@ export class FlightSearchService {
    */
   async search(criteria: FlightSearchCriteria, now: Date): Promise<FlightSearchResultView> {
     assertSearchCriteria(criteria);
-    const departure: AirportFacts = await airportOrBadRequest(this.reference, criteria.departureAirportCode);
-    const arrival: AirportFacts = await airportOrBadRequest(this.reference, criteria.arrivalAirportCode);
-    const outbound: PageSlice<FlightView> = await this.searchLeg(criteria, departure, arrival, now);
-    const inbound: PageSlice<FlightView> | null = criteria.returnDate === null ? null : await this.searchLeg(returnLegCriteria(criteria, criteria.returnDate), arrival, departure, now);
+    const airports: Map<string, AirportFacts> = new Map<string, AirportFacts>();
+    for (const code of [...criteria.departureAirportCodes, ...criteria.arrivalAirportCodes]) airports.set(code, await airportOrBadRequest(this.reference, code));
+    const outbound: PageSlice<FlightView> = await this.searchLeg(criteria, airports, now);
+    const inbound: PageSlice<FlightView> | null = criteria.returnDate === null ? null : await this.searchLeg(returnLegCriteria(criteria, criteria.returnDate), airports, now);
     return { outbound, return: inbound };
+  }
+
+  /**
+   * ITN-26 (exported for Itineraries): the same FLT-11/12 search from one origin to any of several destination airports,
+   * paged together. Results are sorted by departure and use the server clock; all eligibility, seat and fare rules are unchanged.
+   */
+  searchFlights(request: FlightTripSearchRequest): Promise<FlightSearchResultView> {
+    return this.search({
+      departureAirportCodes: [request.originAirportCode.trim()], arrivalAirportCodes: request.destinationAirportCodes.map((code: string): string => code.trim()),
+      departureDate: request.outboundDate, returnDate: request.returnDate, passengerCount: request.passengerCount, cabinClass: request.cabinClass,
+      minPriceUsdMinor: null, maxPriceUsdMinor: null, sort: 'DepartureAsc', page: request.page,
+    }, new Date());
   }
 
   /** FLT-17: the public sees only bookable flights; the assigned moderator sees their own flight in any state. */
@@ -81,9 +96,9 @@ export class FlightSearchService {
   }
 
   /** Candidates come from the route/date/status index; eligibility, seats and price are then checked per cabin. */
-  private async searchLeg(criteria: FlightSearchCriteria, departure: AirportFacts, arrival: AirportFacts, now: Date): Promise<PageSlice<FlightView>> {
+  private async searchLeg(criteria: FlightSearchCriteria, airports: ReadonlyMap<string, AirportFacts>, now: Date): Promise<PageSlice<FlightView>> {
     const candidates: FlightRecord[] = await this.flights.find({
-      departureAirportCode: departure.airportCode, arrivalAirportCode: arrival.airportCode, departureLocalDate: criteria.departureDate,
+      departureAirportCode: { $in: criteria.departureAirportCodes }, arrivalAirportCode: { $in: criteria.arrivalAirportCodes }, departureLocalDate: criteria.departureDate,
       status: 'Scheduled', departureAt: { $gt: now },
     }).lean<FlightRecord[]>().exec();
     const airlineIds: Types.ObjectId[] = [...new Set(candidates.map((flight: FlightRecord): string => flight.airlineId.toHexString()))].map((id: string): Types.ObjectId => new Types.ObjectId(id));
@@ -103,6 +118,9 @@ export class FlightSearchService {
     const items: FlightView[] = page.items.map((ranked: RankedFlight): FlightView => {
       const match: LegMatch | undefined = byId.get(ranked.flightId);
       if (match === undefined) throw new Error(`Ranked flight ${ranked.flightId} has no match`);
+      const departure: AirportFacts | undefined = airports.get(match.flight.departureAirportCode);
+      const arrival: AirportFacts | undefined = airports.get(match.flight.arrivalAirportCode);
+      if (departure === undefined || arrival === undefined) throw new Error(`Airports of flight ${ranked.flightId} were not resolved`);
       return toFlightView(match.flight, match.cabins, match.airline, departure, arrival, overdue, now);
     });
     return { items, page: page.page, pageSize: page.pageSize, total: page.total };

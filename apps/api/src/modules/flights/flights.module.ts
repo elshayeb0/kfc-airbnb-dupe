@@ -2,6 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ReferenceModule } from '../reference/reference.module';
 import { AirlinesController } from './airlines.controller';
+import { AirportsController } from './airports.controller';
 import { AirlinesService } from './airlines.service';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
 import { FlightBookingPresenter } from './flight-booking.presenter';
@@ -21,10 +22,10 @@ export class FlightsModule {
     return {
       module: FlightsModule,
       imports: [MongooseModule.forFeature(flightDefinitions), accounts, ReferenceModule],
-      controllers: [AirlinesController, FlightsController, FlightBookingsController],
+      controllers: [AirlinesController, AirportsController, FlightsController, FlightBookingsController],
       providers: [AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService, OptionalActorGuard],
-      // PAY-01/03 and ACC-16 call the narrow booking operations (confirmation and FlightBookingReadOperations) on this service.
-      exports: [FlightLifecycleService],
+      // PAY-01/03 and ACC-16 call the narrow booking operations on FlightLifecycleService; ITN-26 calls FlightSearchService.searchFlights.
+      exports: [FlightLifecycleService, FlightSearchService],
     };
   }
 }

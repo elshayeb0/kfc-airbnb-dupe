@@ -58,8 +58,13 @@ test('FLT-01 the public profile is readable by guests; unknown ids are hidden', 
   assert.equal(publicRead.status, 200); assert.equal((await publicRead.json()).code, 'YY');
   assert.equal((await call('GET', `/airlines/${new Types.ObjectId()}`, '')).status, 404);
   assert.equal((await call('GET', '/airlines/not-an-id', '')).status, 404);
+  const own = await moderatorFor('mod-yy@example.com', airline.id);
+  const foreign = await moderatorFor('mod-zz@example.com', (await createAirline('QQ')).id);
   await connection.collection('airlines').updateOne({ _id: new Types.ObjectId(airline.id) }, { $set: { status: 'Deactivated' } });
   assert.equal((await call('GET', `/airlines/${airline.id}`, '')).status, 404);
+  assert.equal((await call('GET', `/airlines/${airline.id}`, foreign)).status, 404);
+  const ownRead = await call('GET', `/airlines/${airline.id}`, own);
+  assert.equal(ownRead.status, 200); assert.equal((await ownRead.json()).status, 'Deactivated');
 });
 
 test('FLT-01/08/09 the assigned moderator edits the profile and configures policies over HTTP; others cannot', async () => {

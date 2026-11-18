@@ -4,6 +4,7 @@ import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { AirlinesService, AirlineView } from './airlines.service';
+import { OptionalActorGuard, OptionalActorParam } from './optional-actor.guard';
 import { AirlineInputDto, AirlinePatchDto, AirlineResponseDto, BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
 
 @ApiTags('airlines')
@@ -16,10 +17,10 @@ export class AirlinesController {
   @ApiCreatedResponse({ type: AirlineResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiConflictResponse({ description: 'Airline code already exists' })
   create(@ActorParam() actor: Actor, @Body() input: AirlineInputDto): Promise<AirlineView> { return this.airlines.create(actor, input); }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'FLT-01: public airline profile (Active airlines only)' })
+  @Get(':id') @UseGuards(OptionalActorGuard)
+  @ApiOperation({ summary: 'FLT-01: public airline profile (Active only); the assigned moderator also sees an inactive or unconfigured own profile' })
   @ApiOkResponse({ type: AirlineResponseDto }) @ApiNotFoundResponse()
-  read(@Param('id') id: string): Promise<AirlineView> { return this.airlines.readPublic(id); }
+  read(@OptionalActorParam() actor: Actor | null, @Param('id') id: string): Promise<AirlineView> { return this.airlines.read(actor, id); }
 
   @Patch(':id') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-01: assigned airline moderator edits the airline profile' })

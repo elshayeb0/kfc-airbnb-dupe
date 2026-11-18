@@ -23,3 +23,9 @@ export class OptionalActorGuard implements CanActivate {
 }
 
 export const OptionalActorParam = createParamDecorator((_data: unknown, context: ExecutionContext): Actor | null => context.switchToHttp().getRequest<OptionalActorRequest>().optionalActor);
+
+/** ACC-11: true only for the active assigned moderator of this airline (same rule as assertAirlineScope, as a boolean). */
+export function isAssignedAirlineModerator(actor: Actor | null, airlineId: string): boolean {
+  return actor !== null && actor.status === 'Active' && !actor.mustChangePassword && actor.role === 'AirlineModerator'
+    && actor.moderatorAssignment?.kind === 'Airline' && actor.moderatorAssignment.providerId === airlineId;
+}

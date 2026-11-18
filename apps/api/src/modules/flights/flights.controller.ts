@@ -24,7 +24,7 @@ export class FlightsController {
   @ApiOkResponse({ type: FlightSearchResultDto }) @ApiBadRequestResponse({ description: 'Invalid fields, unknown airports, return before departure or min > max' })
   search(@Query() query: FlightSearchQueryDto): Promise<FlightSearchResultView> {
     return this.searches.search({
-      departureAirportCode: query.departureAirportCode.trim(), arrivalAirportCode: query.arrivalAirportCode.trim(),
+      departureAirportCodes: [query.departureAirportCode.trim()], arrivalAirportCodes: [query.arrivalAirportCode.trim()],
       departureDate: query.departureDate, returnDate: query.returnDate ?? null, passengerCount: query.passengerCount,
       cabinClass: query.cabinClass ?? null, minPriceUsdMinor: query.minPriceUsdMinor ?? null, maxPriceUsdMinor: query.maxPriceUsdMinor ?? null,
       sort: query.sort ?? 'DepartureAsc', page: query.page ?? 1,

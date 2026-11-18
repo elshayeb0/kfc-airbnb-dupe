@@ -5,9 +5,12 @@ export const flightSorts = ['PriceAsc', 'PriceDesc', 'DurationAsc', 'DepartureAs
 export type FlightSort = typeof flightSorts[number];
 export const flightPageSize: number = 10;
 
-/** FLT-11/12/15: normalized search criteria; optional filters are explicit nulls. */
+/**
+ * FLT-11/12/15: normalized search criteria; optional filters are explicit nulls.
+ * A leg may depart from or arrive at several airports (ITN-26: any airport of a city); they are searched and paged together.
+ */
 export interface FlightSearchCriteria {
-  readonly departureAirportCode: string; readonly arrivalAirportCode: string;
+  readonly departureAirportCodes: readonly string[]; readonly arrivalAirportCodes: readonly string[];
   readonly departureDate: string; readonly returnDate: string | null; readonly passengerCount: number;
   readonly cabinClass: FlightCabinClass | null;
   readonly minPriceUsdMinor: number | null; readonly maxPriceUsdMinor: number | null;
@@ -34,7 +37,11 @@ export function assertSearchCriteria(criteria: FlightSearchCriteria): void {
     assertLocalDate(criteria.returnDate, 'returnDate');
     if (criteria.returnDate < criteria.departureDate) throw new ApiException(400, 'INVALID_RETURN_DATE', 'Return date cannot be before the departure date');
   }
-  if (criteria.departureAirportCode === criteria.arrivalAirportCode) throw new ApiException(400, 'SAME_AIRPORTS', 'Departure and arrival airports must differ');
+  for (const [codes, field] of [[criteria.departureAirportCodes, 'Departure'], [criteria.arrivalAirportCodes, 'Arrival']] as const) {
+    if (codes.length === 0) throw new ApiException(400, 'AIRPORT_REQUIRED', `${field} airport is required`);
+    if (new Set(codes).size !== codes.length) throw new ApiException(400, 'DUPLICATE_AIRPORT', `${field} airports must not repeat`);
+  }
+  if (criteria.departureAirportCodes.some((code: string): boolean => criteria.arrivalAirportCodes.includes(code))) throw new ApiException(400, 'SAME_AIRPORTS', 'Departure and arrival airports must differ');
   if (!Number.isSafeInteger(criteria.passengerCount) || criteria.passengerCount < 1) throw new ApiException(400, 'INVALID_PASSENGER_COUNT', 'Passenger count must be a whole number of at least 1');
   if (!Number.isSafeInteger(criteria.page) || criteria.page < 1) throw new ApiException(400, 'INVALID_PAGE', 'Page must be a whole number of at least 1');
   if (criteria.minPriceUsdMinor !== null && criteria.maxPriceUsdMinor !== null && criteria.minPriceUsdMinor > criteria.maxPriceUsdMinor) {
@@ -44,7 +51,7 @@ export function assertSearchCriteria(criteria: FlightSearchCriteria): void {
 
 /** FLT-12: the return leg searches the reverse route on the return date with the same filters. */
 export function returnLegCriteria(criteria: FlightSearchCriteria, returnDate: string): FlightSearchCriteria {
-  return { ...criteria, departureAirportCode: criteria.arrivalAirportCode, arrivalAirportCode: criteria.departureAirportCode, departureDate: returnDate, returnDate: null };
+  return { ...criteria, departureAirportCodes: criteria.arrivalAirportCodes, arrivalAirportCodes: criteria.departureAirportCodes, departureDate: returnDate, returnDate: null };
 }
 
 function compareRanked(sort: FlightSort): (left: RankedFlight, right: RankedFlight) => number {

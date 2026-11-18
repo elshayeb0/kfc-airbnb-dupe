@@ -5,6 +5,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { FlightSearchService } from '../dist/modules/flights/flight-search.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, adminCookie, airline, moderator, unconfigured, unconfiguredModerator, otherModerator, deactivated, deactivatedModerator;
@@ -52,7 +53,7 @@ const search = params => call('GET', `/flights/search?${new URLSearchParams(para
 const ids = page => page.items.map(item => item.id);
 async function errorCode(response) { return (await response.json()).code; }
 
-let match, lateEvening, otherDate, cancelled, full, unconfiguredFlight, deactivatedFlight, departed, back;
+let match, lateEvening, otherDate, cancelled, full, unconfiguredFlight, deactivatedFlight, departed, back, toNewYork;
 
 before(async () => {
   database = await startTestDatabase();
@@ -88,6 +89,7 @@ before(async () => {
   unconfiguredFlight = await scheduled(unconfiguredModerator, route('UN100', 'CAI', 'LHR', '2030-01-20', '10:00', '14:30'), [economy(5, 20000)]);
   deactivatedFlight = await scheduled(deactivatedModerator, route('DE100', 'CAI', 'LHR', '2030-01-20', '10:00', '14:30'), [economy(5, 20000)]);
   back = await scheduled(moderator, route('AF200', 'LHR', 'CAI', '2030-01-27', '09:00', '16:00'), [economy(5, 21000)]);
+  toNewYork = await scheduled(moderator, route('AF400', 'CAI', 'JFK', '2030-01-20', '08:00', '14:00'), [economy(5, 30000)]);
   const flights = connection.collection('flights');
   await flights.updateOne({ _id: new Types.ObjectId(cancelled) }, { $set: { status: 'Cancelled' } });
   await flights.updateOne({ _id: new Types.ObjectId(full) }, { $set: { 'cabins.0.bookedSeats': 1 } });
@@ -202,4 +204,35 @@ test('FLT-17 unbookable flights are hidden from the public but visible to the as
   assert.equal(ownCancelled.status, 200); assert.equal((await ownCancelled.json()).status, 'Cancelled');
   assert.equal((await call('GET', `/flights/${new Types.ObjectId()}`, '')).status, 404);
   assert.equal((await call('GET', '/flights/not-an-id', '')).status, 404);
+});
+
+test('FLT-02 the predefined airports are listed read-only, ten per page', async () => {
+  const response = await call('GET', '/airports', '');
+  assert.equal(response.status, 200);
+  const page = await response.json();
+  assert.equal(page.total, 3); assert.equal(page.pageSize, 10);
+  assert.deepEqual(page.items.map(item => item.id).sort(), ['CAI', 'JFK', 'LHR']);
+  assert.equal(page.items.find(item => item.id === 'JFK').timeZone, 'America/New_York');
+  assert.equal((await call('GET', '/airports?page=0', '')).status, 400);
+  assert.equal((await call('GET', '/airports?kind=cities', '')).status, 400);
+  assert.equal((await call('POST', '/airports', adminCookie, {})).status, 404);
+});
+
+test('ITN-26/FLT-11/12 the exported search pages one origin to several destination airports together, both legs', async () => {
+  const searches = app.get(FlightSearchService, { strict: false });
+  const request = { originAirportCode: 'CAI', destinationAirportCodes: ['LHR', 'JFK'], outboundDate: '2030-01-20', returnDate: '2030-01-27', passengerCount: 1, cabinClass: null, page: 1 };
+  const result = await searches.searchFlights(request);
+  assert.ok(ids(result.outbound).includes(match)); assert.ok(ids(result.outbound).includes(toNewYork)); assert.ok(ids(result.outbound).includes(lateEvening));
+  const departures = result.outbound.items.map(item => item.departureAt);
+  assert.deepEqual(departures, [...departures].sort());
+  assert.equal(result.outbound.items.find(item => item.id === toNewYork).arrivalAirport.id, 'JFK');
+  assert.deepEqual(ids(result.return), [back]);
+  const oneWay = await searches.searchFlights({ ...request, returnDate: null, cabinClass: 'Business' });
+  assert.deepEqual(ids(oneWay.outbound), [match]); assert.equal(oneWay.return, null);
+  const codeOf = promise => promise.then(() => null, error => error.response?.code);
+  assert.equal(await codeOf(searches.searchFlights({ ...request, destinationAirportCodes: [] })), 'AIRPORT_REQUIRED');
+  assert.equal(await codeOf(searches.searchFlights({ ...request, destinationAirportCodes: ['LHR', 'LHR'] })), 'DUPLICATE_AIRPORT');
+  assert.equal(await codeOf(searches.searchFlights({ ...request, destinationAirportCodes: ['LHR', 'CAI'] })), 'SAME_AIRPORTS');
+  assert.equal(await codeOf(searches.searchFlights({ ...request, destinationAirportCodes: ['LHR', 'XXX'] })), 'UNKNOWN_AIRPORT');
+  assert.equal(await codeOf(searches.searchFlights({ ...request, returnDate: '2030-01-19' })), 'INVALID_RETURN_DATE');
 });

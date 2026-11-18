@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { Actor, assertAirlineScope } from '../accounts/actor';
 import { airlineReadiness } from './contracts';
+import { isAssignedAirlineModerator } from './optional-actor.guard';
 import { AirlineInputDto, AirlinePatchDto, BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
 import { assertBaggagePolicyValues, StoredTier, TierView, toStoredTiers, toTierViews } from './flights.rules';
 
@@ -65,11 +66,11 @@ export class AirlinesService {
     return toAirlineView({ _id: created._id, name, code, status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
   }
 
-  /** FLT-01: the public profile is visible only while the airline is Active. */
-  async readPublic(airlineId: string): Promise<AirlineView> {
+  /** FLT-01: the public sees an Active airline; its assigned moderator also sees it while inactive or unconfigured. */
+  async read(actor: Actor | null, airlineId: string): Promise<AirlineView> {
     if (!Types.ObjectId.isValid(airlineId)) throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
     const airline: AirlineRecord | null = await this.airlines.findById(airlineId).lean<AirlineRecord>().exec();
-    if (!airline || airline.status !== 'Active') throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
+    if (!airline || (airline.status !== 'Active' && !isAssignedAirlineModerator(actor, airlineId))) throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
     return toAirlineView(airline);
   }
 
