@@ -554,3 +554,12 @@ Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02)
 Prompt summary: Implement GET /api/posts/:id as the post page for guests and signed-in readers: plan first and wait for approval, write a failing integration test, then the code.
 Output and review: Added OptionalAuthGuard and OptionalActorParam in Accounts, sharing the session check with AuthGuard: no cookie continues as a guest, while an invalid cookie is 401; this Accounts change awaits Ziad's review. Added a pure canReadPost rule reusing isContentPubliclyVisible: the author reads every own post, an administrator reads published posts including hidden and deactivated-author ones but not drafts, and everyone else gets 404 for non-public posts. The response reuses the post view of create and edit with likedByMe for the signed-in reader and visible comments oldest first. The administrator scope was Hana's approved choice.
 Verification: The eight read scenarios failed before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 169 of 169, and check:boundaries, typecheck and lint passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
+Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
+Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
+Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
