@@ -55,7 +55,7 @@ export interface FeedFilter {
   page: number;
 }
 
-async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
+export async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
   const response: Response = await fetch(`/api${path}`, { signal, cache: 'no-store', credentials: 'same-origin' });
   return readResponse(response);
 }
@@ -92,7 +92,7 @@ export interface PostInput {
 export type PostChanges = Partial<PostInput>;
 
 /** The route rejected an expired access cookie before any effect, so one refresh and one retry are safe. */
-async function withSession<T>(request: () => Promise<T>): Promise<T> {
+export async function withSession<T>(request: () => Promise<T>): Promise<T> {
   try {
     return await request();
   } catch (error: unknown) {
@@ -102,7 +102,7 @@ async function withSession<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
-async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, payload: object, headers: Record<string, string>): Promise<unknown> {
+export async function send(method: 'POST' | 'PATCH' | 'DELETE', path: string, payload: object, headers: Record<string, string>): Promise<unknown> {
   const response: Response = await fetch(`/api${path}`, {
     method, credentials: 'same-origin', cache: 'no-store',
     headers: { 'Content-Type': 'application/json', ...headers },

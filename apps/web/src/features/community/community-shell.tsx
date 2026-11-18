@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import Link from 'next/link';
+import { AdminNavLink } from '../moderation/admin-nav-link';
 
 /** The page frame of the travel-story screens; it reuses the foundation header and footer styles. */
 export function CommunityShell({ children }: { children: ReactNode }): ReactElement {
@@ -10,6 +11,7 @@ export function CommunityShell({ children }: { children: ReactNode }): ReactElem
         <Link href="/posts">Travel stories</Link>
         <Link href="/posts/new">Write a story</Link>
         <Link href="/posts/mine">My stories</Link>
+        <AdminNavLink />
       </nav>
     </header>
     <main id="main" className="community-main">{children}</main>
