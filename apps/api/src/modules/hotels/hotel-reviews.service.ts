@@ -1,14 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { createHash } from 'node:crypto';
 import { Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
-import { Actor } from '../accounts/actor';
+import { Actor, assertHotelScope } from '../accounts/actor';
 import { PublicAuthorSummary } from '../accounts/contracts';
+import { canonicalJson } from './hotel-booking-rules';
 import { authorView } from './hotel-booking.presenter';
-import type { ReviewPage, ReviewView } from './hotel-bookings.dto';
-import { HotelBookingRecord, HotelRecord, isDuplicateKeyError, parseObjectId, ReviewRecord } from './hotel-records';
+import type { ReviewPage, ReviewReplyView, ReviewView } from './hotel-bookings.dto';
+import { HotelBookingRecord, HotelRecord, isDuplicateKeyError, parseObjectId, ReviewRecord, ReviewReplyRecord } from './hotel-records';
 import { effectiveStatus } from './reservation-rules';
+
+/** HTL-26: a moderator's reply request; `body` is the submitted text, normalized by the operation. */
+export interface ReplyRequest {
+  readonly body: string;
+  readonly requestKey: string;
+}
+
+const VISIBLE_ASCII_KEY: RegExp = /^[\x21-\x7E]{1,128}$/;
+const REPLY_OPERATION = 'ReviewReply' as const;
 
 /** HTL-23: input for a new review or an edit; `body` is optional plain text up to 1000 characters. */
 export interface ReviewContent {
@@ -35,13 +46,46 @@ function assertReviewContent(rating: number | null, body: string | null): void {
   if (body !== null && body.length > 1000) throw new ApiException(400, 'REVIEW_BODY_TOO_LONG', 'A review can be at most 1000 characters');
 }
 
+/** HTL-26: only the reply text and its timestamps are public; the moderator and request data stay private. */
+function toReplyView(reply: ReviewReplyRecord | null | undefined): ReviewReplyView | null {
+  if (reply === null || reply === undefined) return null;
+  return { body: reply.body, createdAt: reply.createdAt.toISOString(), updatedAt: reply.updatedAt.toISOString() };
+}
+
 function toReviewView(review: ReviewRecord, authors: ReadonlyMap<string, PublicAuthorSummary>): ReviewView {
   return {
     id: review._id.toString(), hotelId: review.hotelId.toString(), bookingId: review.hotelBookingId.toString(),
     author: authorView(review.authorId.toString(), authors), rating: review.rating,
     ...(review.body === undefined ? {} : { body: review.body }),
+    reply: toReplyView(review.reply),
     createdAt: review.createdAt.toISOString(), updatedAt: review.updatedAt.toISOString(),
   };
+}
+
+/**
+ * HTL-26: an active hotel moderator who finished the temporary-password flow. Mirrors the guard responses for
+ * callers that do not pass through HTTP (PASSWORD_CHANGE_REQUIRED, then ROLE_FORBIDDEN).
+ */
+function assertHotelModerator(actor: Actor): void {
+  if (actor.mustChangePassword) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+  if (actor.role !== 'HotelModerator' || actor.status !== 'Active') throw new ApiException(403, 'ROLE_FORBIDDEN', 'This operation requires an authorized role');
+}
+
+/** HTL-26 normalization: trim surrounding whitespace; the trimmed text must be 1-1000 characters. */
+function normalizeReplyBody(body: string): string {
+  const trimmed: string = body.trim();
+  if (trimmed.length < 1 || trimmed.length > 1000) throw new ApiException(400, 'HTTP_400', 'A reply must be 1-1000 characters after trimming');
+  return trimmed;
+}
+
+/** HTL-26 idempotency fingerprint of the canonical allowed input: the review and the normalized body. */
+function replyFingerprint(reviewId: string, body: string): string {
+  return createHash('sha256').update(canonicalJson({ operation: REPLY_OPERATION, reviewId, body })).digest('hex');
+}
+
+/** HTL-23/26: hidden and tombstoned reviews are concealed exactly like missing ones. */
+function isPubliclyVisible(review: ReviewRecord | null): review is ReviewRecord {
+  return review !== null && review.deletedAt === null && review.moderationState === 'Visible';
 }
 
 /**
@@ -102,6 +146,54 @@ export class HotelReviewsService {
     if (review === null) throw new ApiException(404, 'REVIEW_NOT_FOUND', 'Review not found');
     if (review.deletedAt !== null) return;
     await this.reviews.updateOne({ ...filter, deletedAt: null }, { $set: { deletedAt: now } }).exec();
+  }
+
+  /**
+   * HTL-26: the moderator assigned to the review's hotel writes the hotel's one reply to a visible review.
+   * Hidden, deleted and missing reviews are concealed (404) and nothing is stored. Idempotency follows the
+   * catalog: the key is scoped to this moderator and operation; the same key and canonical input replay the
+   * original reply, the same key with other input is a conflict, and a review that already has a reply with
+   * different content is a conflict. The reply never changes the rating or the review's own timestamps.
+   */
+  async replyToReview(actor: Actor, reviewId: string, request: ReplyRequest, now: Date): Promise<ReviewView> {
+    assertHotelModerator(actor);
+    if (!VISIBLE_ASCII_KEY.test(request.requestKey)) throw new ApiException(400, 'HTTP_400', 'Idempotency-Key must contain 1-128 visible ASCII characters');
+    const body: string = normalizeReplyBody(request.body);
+    const review: ReviewRecord = await this.loadVisibleReview(reviewId);
+    assertHotelScope(actor, review.hotelId.toString());
+    const actorId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const fingerprint: string = replyFingerprint(review._id.toString(), body);
+    const keyed: ReviewRecord | null = await this.reviews.findOne({ 'reply.authorId': actorId, 'reply.requestKey': request.requestKey }).lean<ReviewRecord>().exec();
+    if (keyed !== null) return this.replayKeyed(keyed, fingerprint);
+    if (review.reply !== null && review.reply !== undefined) return this.replayExisting(review, body);
+    const stored: ReviewRecord | null = await this.reviews.findOneAndUpdate(
+      { _id: review._id, hotelId: review.hotelId, deletedAt: null, moderationState: 'Visible', reply: null },
+      { $set: { reply: { body, authorId: actorId, requestKey: request.requestKey, requestFingerprint: fingerprint, createdAt: now, updatedAt: now } } },
+      { returnDocument: 'after', timestamps: false },
+    ).lean<ReviewRecord>().exec();
+    if (stored !== null) return this.present(stored);
+    // Lost a race: the review changed between the read and the conditional write, so decide from its current state.
+    const current: ReviewRecord = await this.loadVisibleReview(reviewId);
+    const winnerKeyed: boolean = current.reply?.authorId.equals(actorId) === true && current.reply.requestKey === request.requestKey;
+    return winnerKeyed ? this.replayKeyed(current, fingerprint) : this.replayExisting(current, body);
+  }
+
+  /** HTL-26: this moderator already used the key. Same canonical input (same review and body) replays; else conflict. */
+  private async replayKeyed(review: ReviewRecord, fingerprint: string): Promise<ReviewView> {
+    if (review.reply?.requestFingerprint === fingerprint && isPubliclyVisible(review)) return this.present(review);
+    throw new ApiException(409, 'STATE_CONFLICT', 'This Idempotency-Key was already used for a different reply');
+  }
+
+  /** HTL-26: this review already has the hotel's reply. The same text is a harmless retry; other text conflicts. */
+  private async replayExisting(review: ReviewRecord, body: string): Promise<ReviewView> {
+    if (review.reply?.body === body) return this.present(review);
+    throw new ApiException(409, 'STATE_CONFLICT', 'This review already has a different hotel reply');
+  }
+
+  private async loadVisibleReview(reviewId: string): Promise<ReviewRecord> {
+    const review: ReviewRecord | null = await this.reviews.findById(parseObjectId(reviewId, 'REVIEW_NOT_FOUND', 'Review not found')).lean<ReviewRecord>().exec();
+    if (!isPubliclyVisible(review)) throw new ApiException(404, 'REVIEW_NOT_FOUND', 'Review not found');
+    return review;
   }
 
   /** HTL-24: visible, non-deleted reviews of an active hotel, newest first, ten per page. */

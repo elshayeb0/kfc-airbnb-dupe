@@ -106,6 +106,16 @@ export interface ReviewRecord {
   readonly body?: string;
   readonly moderationState: 'Visible' | 'Hidden';
   readonly deletedAt: Date | null;
+  readonly reply: ReviewReplyRecord | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+/** HTL-26: stored hotel reply; only body and timestamps leave this domain. */
+export interface ReviewReplyRecord {
+  readonly body: string;
+  readonly authorId: Types.ObjectId;
+  readonly requestKey: string;
+  readonly requestFingerprint: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

@@ -2953,6 +2953,16 @@
         },
         "updatedAt": {
           "$ref": "#/$defs/Instant"
+        },
+        "reply": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewReply"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2962,7 +2972,8 @@
         "author",
         "rating",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "reply"
       ],
       "additionalProperties": false
     },
@@ -3001,7 +3012,9 @@
       "type": "object",
       "properties": {
         "body": {
-          "$ref": "#/$defs/Text"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [
@@ -6822,6 +6835,28 @@
         }
       },
       "required": [],
+      "additionalProperties": false
+    },
+    "ReviewReply": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "body",
+        "createdAt",
+        "updatedAt"
+      ],
       "additionalProperties": false
     }
   },

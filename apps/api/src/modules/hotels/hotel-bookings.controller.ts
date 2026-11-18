@@ -8,7 +8,7 @@ import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import {
   BookingListQueryDto, CancellationQuoteView, HotelBookingPage, HotelBookingView, HotelHoldDto, HotelPreviewView, HotelSelectionDto, ReviewDeleteDto,
-  ReviewInputDto, ReviewPatchDto, ReviewView,
+  ReplyInputDto, ReviewInputDto, ReviewPatchDto, ReviewView,
 } from './hotel-bookings.dto';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelReservationsService } from './hotel-reservations.service';
@@ -134,6 +134,25 @@ export class HotelBookingsController {
 @Controller('reviews')
 export class ReviewsController {
   constructor(private readonly reviews: HotelReviewsService) {}
+
+  /** HTL-26: the assigned hotel moderator writes the hotel's one reply to a visible review. */
+  @Post(':id/reply')
+  @HttpCode(201)
+  @RequireRoles(['HotelModerator'])
+  @ApiParam({ name: 'id', description: 'Review id' })
+  @ApiOperation({
+    summary: 'HTL-26: reply to a review as the hotel (assigned hotel moderator, one reply per review)',
+    description: 'Deferred bonus: not to be merged before HTL-SERVICE and REL-01 acceptance. The reply is attributed to the hotel; the moderator is never exposed. Surrounding whitespace in body is trimmed. The same Idempotency-Key and body replay the original reply; a different body under the key, or a review that already has a different reply, is 409.',
+  })
+  @ApiHeader(IDEMPOTENCY_HEADER)
+  @ApiCreatedResponse({ type: ReviewView })
+  @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors (blank or over-1000-character body, missing Idempotency-Key)' })
+  @ApiForbiddenResponse({ description: 'ORIGIN_REJECTED, PASSWORD_CHANGE_REQUIRED, ACCOUNT_SUSPENDED, ROLE_FORBIDDEN or PROVIDER_FORBIDDEN (another hotel)' })
+  @ApiNotFoundResponse({ description: 'REVIEW_NOT_FOUND (also for hidden or deleted reviews)' })
+  @ApiConflictResponse({ description: 'STATE_CONFLICT: the key was used for a different reply, or the review already has a different reply' })
+  reply(@Param('id') reviewId: string, @Body() input: ReplyInputDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<ReviewView> {
+    return this.reviews.replyToReview(actor, reviewId, { body: input.body, requestKey: requireIdempotencyKey(key) }, new Date());
+  }
 
   /** HTL-23: the author edits rating and/or text. */
   @Patch(':id')

@@ -81,14 +81,25 @@ inventorySchema.pre('validate', function (): void {
 });
 inventorySchema.index({ roomId: 1, stayDate: 1 }, { unique: true });
 inventorySchema.index({ bookingId: 1, _id: 1 });
+/**
+ * HTL-26: the hotel's single reply to a review. Only body and timestamps are public; the moderator id, request key
+ * and fingerprint are kept for Idempotency-Key scope (actor + operation) and audit, and are never exposed.
+ */
+const reviewReplySchema = new Schema({
+    body: { type: String, required: true, minlength: 1, maxlength: 1000 }, authorId: objectId,
+    requestKey: { type: String, required: true, minlength: 1, maxlength: 128 }, requestFingerprint: text,
+    createdAt: { type: Date, required: true }, updatedAt: { type: Date, required: true }
+}, { _id: false, strict: 'throw' });
 const reviewSchema = new Schema({
     deletedAt: { type: Date, default: null }, hotelBookingId: objectId, hotelId: objectId, authorId: objectId, rating: { ...positiveInteger, max: 5 }, body: {
         type: String, maxlength: 1000, default: undefined
-    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }
+    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }, reply: { type: reviewReplySchema, default: null }
 }, {
     collection: 'reviews', timestamps: true, strict: 'throw'
 });
 reviewSchema.index({ hotelBookingId: 1 }, { unique: true });
+/** HTL-26: finds a moderator's earlier reply by Idempotency-Key. Deliberately not unique (see the HTL-26 plan on #26). */
+reviewSchema.index({ 'reply.authorId': 1, 'reply.requestKey': 1 });
 reviewSchema.index({
     hotelId: 1, moderationState: 1, createdAt: -1, _id: -1
 });

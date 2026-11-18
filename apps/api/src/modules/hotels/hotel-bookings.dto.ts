@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ArrayMinSize, Equals, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { HotelPoliciesView, HotelView, IsLocalDate, RoomView } from './hotels.dto';
 
@@ -136,7 +136,24 @@ export class ReviewDeleteDto {
   @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
 }
 
-/** HTL-23/24: a review as shown publicly. */
+/** HTL-26: the hotel reply as shown publicly; the replying moderator is never exposed. */
+export class ReviewReplyView {
+  @ApiProperty({ minLength: 1, maxLength: 1000 }) body!: string;
+  @ApiProperty({ description: 'ISO instant' }) createdAt!: string;
+  @ApiProperty({ description: 'ISO instant' }) updatedAt!: string;
+}
+
+/**
+ * HTL-26: reply input. Normalization is explicit: leading and trailing whitespace is trimmed before validation,
+ * and the trimmed text is what is validated (1-1000 characters), fingerprinted, stored and returned.
+ */
+export class ReplyInputDto {
+  @ApiProperty({ minLength: 1, maxLength: 1000, description: 'Plain text; surrounding whitespace is trimmed' })
+  @Transform(({ value }: { value: unknown }): unknown => typeof value === 'string' ? value.trim() : value)
+  @IsString() @IsNotEmpty() @MaxLength(1000) body!: string;
+}
+
+/** HTL-23/24/26: a review as shown publicly, with the hotel's reply when there is one. */
 export class ReviewView {
   @ApiProperty() id!: string;
   @ApiProperty() hotelId!: string;
@@ -144,6 +161,7 @@ export class ReviewView {
   @ApiProperty({ type: AuthorView }) author!: AuthorView;
   @ApiProperty({ minimum: 1, maximum: 5 }) rating!: number;
   @ApiPropertyOptional({ maxLength: 1000 }) body?: string;
+  @ApiProperty({ type: ReviewReplyView, nullable: true, description: 'HTL-26: the hotel reply, attributed to the hotel' }) reply!: ReviewReplyView | null;
   @ApiProperty({ description: 'ISO instant' }) createdAt!: string;
   @ApiProperty({ description: 'ISO instant' }) updatedAt!: string;
 }
