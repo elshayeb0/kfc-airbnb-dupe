@@ -1,6 +1,19 @@
-import { Module } from '@nestjs/common';
+import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { communityDefinitions } from './persistence/community.schemas';
+import { PostsController } from './posts.controller';
+import { PostsService } from './posts.service';
 
-@Module({ imports: [MongooseModule.forFeature(communityDefinitions)], exports: [] })
-export class CommunityModule {}
+@Module({})
+export class CommunityModule {
+  /** BLG-01: reuses the application's single configured Accounts registration, so authentication stays owned by Accounts. */
+  static register(accounts: DynamicModule): DynamicModule {
+    return {
+      module: CommunityModule,
+      imports: [MongooseModule.forFeature(communityDefinitions), accounts],
+      controllers: [PostsController],
+      providers: [PostsService],
+      exports: [],
+    };
+  }
+}
