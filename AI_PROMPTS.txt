@@ -554,3 +554,12 @@ Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02)
 Prompt summary: Implement GET /api/posts/:id as the post page for guests and signed-in readers: plan first and wait for approval, write a failing integration test, then the code.
 Output and review: Added OptionalAuthGuard and OptionalActorParam in Accounts, sharing the session check with AuthGuard: no cookie continues as a guest, while an invalid cookie is 401; this Accounts change awaits Ziad's review. Added a pure canReadPost rule reusing isContentPubliclyVisible: the author reads every own post, an administrator reads published posts including hidden and deactivated-author ones but not drafts, and everyone else gets 404 for non-public posts. The response reuses the post view of create and edit with likedByMe for the signed-in reader and visible comments oldest first. The administrator scope was Hana's approved choice.
 Verification: The eight read scenarios failed before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 169 of 169, and check:boundaries, typecheck and lint passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-06)
+Prompt summary: Plan BLG-INTERACT in three slices and wait for approval, then implement slice A, POST and DELETE /api/posts/:id/like: write a failing integration test first, then the code.
+Output and review: Added an in-domain PostAccess lookup that admits only currently public posts (Published, Visible, author not deactivated) and answers 404 otherwise, and a LikesService that upserts one like per user and post, treats a lost concurrent insert as already liked, and returns liked with the current like count; unliking again answers liked false. The Idempotency-Key is required and validated but not stored, because the unique (post, user) index already makes repeats harmless, which Hana approved. Shared registered-traveller and key checks moved from PostsService into community-checks.ts.
+Verification: The eight like scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 258 of 258, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
