@@ -11,7 +11,7 @@ import type { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostPageQ
 import { decidePostEdit, type PostEditChanges, type PostEditInput } from './post-edit-rules';
 import { creationRecordExpiry, decidePostCreation, postCreationFingerprint, type CreationDecision, type PostCreationInput } from './post-creation-rules';
 import {
-  escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
+  canReadPost, escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
   type FieldProblem, type NormalizedKeyword, type NormalizedTagFilter, type NormalizedTags, type NormalizedText,
 } from './post-rules';
 import {
@@ -286,7 +286,7 @@ export class PostsService {
       if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The post changed while it was being edited; retry the edit');
       return updated;
     });
-    return this.ownPostView(actor, record);
+    return this.postView(record, { id: actor.id, name: actor.name }, actor.id);
   }
 
   /**
@@ -314,20 +314,37 @@ export class PostsService {
   private async readOwnPost(actor: Actor, postId: Types.ObjectId): Promise<PostView> {
     const record: PostRecord | null = await this.posts.findOne({ _id: postId, authorId: new Types.ObjectId(actor.id) }).lean<PostRecord>().exec();
     if (record === null) throw new ApiException(410, 'GONE', 'The post created with this Idempotency-Key was deleted');
-    return this.ownPostView(actor, record);
+    return this.postView(record, { id: actor.id, name: actor.name }, actor.id);
   }
 
-  /** BLG-01/04: the author's own view of a post, including drafts and hidden posts; post images arrive with SHR-MEDIA. */
-  private async ownPostView(actor: Actor, record: PostRecord): Promise<PostView> {
+  /**
+   * BLG-02: open one post for a guest or signed-in reader. Drafts, hidden posts and deactivated authors' posts are
+   * concealed as 404 unless canReadPost grants the author or an administrator access.
+   */
+  async read(viewer: Actor | null, postId: string): Promise<PostView> {
+    const record: PostRecord | null = await this.posts.findById(new Types.ObjectId(postId)).lean<PostRecord>().exec();
+    if (record === null) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+    const authorId: string = record.authorId.toHexString();
+    const [author] = await this.accounts.readPublicAuthors([authorId]);
+    if (author === undefined) throw new Error('A stored post has an author that Accounts could not resolve');
+    const readable: boolean = canReadPost(
+      { authorId, publicationStatus: record.publicationStatus, moderationState: record.moderationState, authorDeactivated: !author.publicProfileVisible },
+      viewer === null ? null : { id: viewer.id, isAdministrator: viewer.role === 'Administrator' },
+    );
+    if (!readable) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+    const authorView: AuthorView = { id: author.publicProfileVisible ? author.accountId : null, name: author.displayName };
+    return this.postView(record, authorView, viewer === null ? null : viewer.id);
+  }
+
+  /** BLG-01/02/04: the full post with visible counts and the first comment page; post images arrive with SHR-MEDIA. */
+  private async postView(record: PostRecord, author: AuthorView, viewerId: string | null): Promise<PostView> {
     const postId: Types.ObjectId = record._id;
-    const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
     const [likeCount, commentCount, liked, comments] = await Promise.all([
       this.likes.countDocuments({ postId }).exec(),
       this.comments.countDocuments({ postId, moderationState: 'Visible' }).exec(),
-      this.likes.exists({ postId, userId: authorId }).exec(),
+      viewerId === null ? Promise.resolve(null) : this.likes.exists({ postId, userId: new Types.ObjectId(viewerId) }).exec(),
       this.firstCommentPage(postId),
     ]);
-    const author: AuthorView = { id: actor.id, name: actor.name };
     return { summary: toPostSummaryView(record, author, likeCount, commentCount), body: record.body, images: [], comments, likedByMe: liked !== null };
   }
 

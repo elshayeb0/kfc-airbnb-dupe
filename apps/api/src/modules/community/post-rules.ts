@@ -1,3 +1,5 @@
+import { isContentPubliclyVisible } from './contracts';
+
 /** BLG-01/08/09: pure plain-text, tag, keyword and excerpt rules for community posts; no database, no clock. */
 
 export interface FieldProblem {
@@ -100,4 +102,31 @@ export function makeExcerpt(body: string): string {
   const characters: string[] = Array.from(body);
   if (characters.length <= EXCERPT_LENGTH) return body;
   return characters.slice(0, EXCERPT_LENGTH).join('');
+}
+
+/** The stored post facts that decide who may open it. */
+export interface ReadablePostFacts {
+  readonly authorId: string;
+  readonly publicationStatus: 'Draft' | 'Published';
+  readonly moderationState: 'Visible' | 'Hidden';
+  readonly authorDeactivated: boolean;
+}
+
+/** The signed-in reader, or null for a guest. */
+export interface PostReader {
+  readonly id: string;
+  readonly isAdministrator: boolean;
+}
+
+/**
+ * BLG-02/03, GEN-09: the author reads every own post; an administrator reads any published post, including hidden
+ * and deactivated-author posts, as moderation evidence, but never another user's draft; everyone else sees only public posts.
+ */
+export function canReadPost(post: ReadablePostFacts, reader: PostReader | null): boolean {
+  if (reader !== null && reader.id === post.authorId) return true;
+  if (reader !== null && reader.isAdministrator) return post.publicationStatus === 'Published';
+  return isContentPubliclyVisible({
+    publicationStatus: post.publicationStatus, moderationState: post.moderationState,
+    authorStatus: post.authorDeactivated ? 'Deactivated' : 'Active',
+  });
 }

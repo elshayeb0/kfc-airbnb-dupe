@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Actor, ActorParam } from '../accounts/actor';
-import { AuthGuard } from '../accounts/auth.guard';
+import { Actor, ActorParam, OptionalActorParam } from '../accounts/actor';
+import { AuthGuard, OptionalAuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostIdParamDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { PostsService } from './posts.service';
@@ -41,6 +41,15 @@ export class PostsController {
   @ApiOkResponse({ description: 'Own post summaries with visible like and comment counts. An empty result is an empty page.' })
   listOwn(@ActorParam() actor: Actor, @Query() query: PostPageQueryDto): Promise<PostPageView> {
     return this.posts.listOwn(actor, query);
+  }
+
+  /** BLG-02: open to guests; must stay declared after 'mine'. The service decides who may read drafts and hidden posts. */
+  @Get(':id')
+  @UseGuards(OptionalAuthGuard)
+  @ApiOperation({ summary: 'BLG-02: one post with body, tags, counts and the first page of visible comments' })
+  @ApiOkResponse({ description: 'Public posts for everyone; own drafts and hidden posts for the author; published hidden posts for administrators. Otherwise 404.' })
+  read(@OptionalActorParam() viewer: Actor | null, @Param() params: PostIdParamDto): Promise<PostView> {
+    return this.posts.read(viewer, params.id);
   }
 
   /** BLG-04/08: author only; the service conceals other users' posts and enforces every edit rule. */
