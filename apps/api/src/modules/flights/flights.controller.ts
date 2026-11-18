@@ -1,9 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, StreamableFile, UseGuards } from '@nestjs/common';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiServiceUnavailableResponse, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto, FlightResponseDto } from './flight-catalog.dto';
+import { ConfirmedActionDto, ProviderBookingQueryDto } from './flight-booking.dto';
+import { FlightBookingReadsService } from './flight-booking-reads.service';
+import type { BookingPageView } from './flight-booking.presenter';
+import { FlightLifecycleService } from './flight-lifecycle.service';
 import { FlightSearchQueryDto, FlightSearchResultDto } from './flight-search.dto';
 import { FlightSearchResultView, FlightSearchService } from './flight-search.service';
 import type { FlightView } from './flight-views';
@@ -13,7 +17,7 @@ import { OptionalActorGuard, OptionalActorParam } from './optional-actor.guard';
 @ApiTags('flights')
 @Controller('flights')
 export class FlightsController {
-  constructor(private readonly flights: FlightsService, private readonly searches: FlightSearchService) {}
+  constructor(private readonly flights: FlightsService, private readonly searches: FlightSearchService, private readonly reads: FlightBookingReadsService, private readonly lifecycle: FlightLifecycleService) {}
 
   @Get('search')
   @ApiOperation({ summary: 'FLT-11/12/15: search one-way or round-trip flights by departure-local date, passengers, cabin, inclusive adult-fare range and sort' })
@@ -42,6 +46,30 @@ export class FlightsController {
   @ApiOkResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Airports locked, incompatible with an existing booking, duplicate or concurrent edit' })
   @ApiServiceUnavailableResponse({ description: 'A time change for Confirmed bookings needs notifications, which are not available yet' })
   updateSchedule(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: FlightPatchDto): Promise<FlightView> { return this.flights.updateSchedule(actor, id, input, new Date()); }
+
+  @Get(':id/bookings') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
+  @ApiOperation({ summary: 'FLT-29: bookings of an own flight (Confirmed or Cancelled), page of 10; passport numbers masked' })
+  @ApiOkResponse({ description: 'FlightBookingPage' }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse()
+  bookings(@ActorParam() actor: Actor, @Param('id') id: string, @Query() query: ProviderBookingQueryDto): Promise<BookingPageView> {
+    return this.reads.providerBookings(actor, id, query.status ?? null, query.page ?? 1, new Date());
+  }
+
+  @Get(':id/passengers/export') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
+  @ApiOperation({ summary: 'FLT-29: passenger list of an own flight as CSV' })
+  @ApiProduces('text/csv') @ApiOkResponse({ description: 'CSV' }) @ApiForbiddenResponse() @ApiNotFoundResponse()
+  async exportPassengers(@ActorParam() actor: Actor, @Param('id') id: string): Promise<StreamableFile> {
+    const csv: string = await this.reads.passengerCsv(actor, id);
+    return new StreamableFile(Buffer.from(csv, 'utf8'), { type: 'text/csv; charset=utf-8', disposition: `attachment; filename="passengers-${id}.csv"` });
+  }
+
+  @Post(':id/cancel') @HttpCode(200) @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
+  @ApiOperation({ summary: 'FLT-06: cancel an own Scheduled flight; it is hidden at once and pending holds release their seats' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true })
+  @ApiOkResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Scheduled or already departed' })
+  @ApiServiceUnavailableResponse({ description: 'Flights with Confirmed bookings need refunds and notifications, which are not available yet' })
+  cancelFlight(@ActorParam() actor: Actor, @Param('id') id: string, @Body() _input: ConfirmedActionDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> {
+    return this.lifecycle.cancelFlight(actor, id, requestKey ?? '', new Date());
+  }
 
   @Post(':id/cabins') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-04: add a cabin class (Economy, PremiumEconomy, Business, First) to a flight' })
