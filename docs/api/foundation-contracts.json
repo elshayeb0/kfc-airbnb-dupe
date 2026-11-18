@@ -7302,10 +7302,15 @@
       "requirementIds": [
         "ACC-07a"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7381,10 +7386,15 @@
       "requirementIds": [
         "ACC-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7531,10 +7541,15 @@
       "requirementIds": [
         "ACC-11"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7610,10 +7625,15 @@
       "requirementIds": [
         "ACC-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7762,10 +7782,15 @@
       "requirementIds": [
         "ACC-13"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7833,10 +7858,15 @@
       "requirementIds": [
         "ACC-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8505,10 +8535,16 @@
       "requirementIds": [
         "GEN-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/shared/audit.reader.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
