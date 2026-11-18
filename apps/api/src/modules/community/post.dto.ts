@@ -22,8 +22,8 @@ function isSupplied(_object: object, value: unknown): boolean {
 
 /** BLG-01/08: body of POST /api/posts. Tag normalization and duplicate checks belong to the owning operation. */
 export class CreatePostDto {
-  @ApiProperty({ minLength: 1, maxLength: maximumTitleLength }) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumTitleLength) title!: string;
-  @ApiProperty({ minLength: 1, maxLength: maximumBodyLength }) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumBodyLength) body!: string;
+  @ApiProperty({ minLength: 1, maxLength: maximumTitleLength }) @Transform(trimText) @IsString() @MinLength(1, { message: 'Enter a title' }) @MaxLength(maximumTitleLength, { message: `Keep the title to ${maximumTitleLength} characters` }) title!: string;
+  @ApiProperty({ minLength: 1, maxLength: maximumBodyLength }) @Transform(trimText) @IsString() @MinLength(1, { message: 'Write your story' }) @MaxLength(maximumBodyLength, { message: `Keep the story to ${maximumBodyLength} characters` }) body!: string;
   @ApiProperty({ type: [String], maxItems: MAX_TAGS, uniqueItems: true, example: ['rome'] }) @IsArray() @ArrayMaxSize(MAX_TAGS) @IsString({ each: true }) tags!: string[];
   @ApiProperty({ enum: publicationStatuses }) @IsIn(publicationStatuses) publicationStatus!: PublicationStatus;
 }
@@ -33,8 +33,8 @@ export class CreatePostDto {
  * The owning operation rejects an empty body, normalizes tags and decides publication timestamps.
  */
 export class UpdatePostDto {
-  @ApiPropertyOptional({ minLength: 1, maxLength: maximumTitleLength }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumTitleLength) title?: string;
-  @ApiPropertyOptional({ minLength: 1, maxLength: maximumBodyLength }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumBodyLength) body?: string;
+  @ApiPropertyOptional({ minLength: 1, maxLength: maximumTitleLength }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MinLength(1, { message: 'Enter a title' }) @MaxLength(maximumTitleLength, { message: `Keep the title to ${maximumTitleLength} characters` }) title?: string;
+  @ApiPropertyOptional({ minLength: 1, maxLength: maximumBodyLength }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MinLength(1, { message: 'Write your story' }) @MaxLength(maximumBodyLength, { message: `Keep the story to ${maximumBodyLength} characters` }) body?: string;
   @ApiPropertyOptional({ type: [String], maxItems: MAX_TAGS, uniqueItems: true, example: ['rome'] }) @ValidateIf(isSupplied) @IsArray() @ArrayMaxSize(MAX_TAGS) @IsString({ each: true }) tags?: string[];
   @ApiPropertyOptional({ enum: publicationStatuses }) @ValidateIf(isSupplied) @IsIn(publicationStatuses) publicationStatus?: PublicationStatus;
 }

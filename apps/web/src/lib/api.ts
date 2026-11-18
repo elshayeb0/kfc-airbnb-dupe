@@ -64,7 +64,8 @@ function sessionLocks(): LockManager {
   return navigator.locks;
 }
 
-async function readResponse(response: Response): Promise<unknown> {
+/** Shared by the feature clients: JSON API errors become ApiError; anything else names the likely setup problem. */
+export async function readResponse(response: Response): Promise<unknown> {
   if (!response.ok) {
     const contentType: string | null = response.headers.get('content-type');
     if (!contentType?.includes('application/json')) {

@@ -590,3 +590,30 @@ Related task: BLG-MODERATE, branch feature/GEN-09-content-reports (GEN-09)
 Prompt summary: Plan the reporting part of BLG-MODERATE and wait for approval, then implement POST /api/reports for posts and comments: write a failing integration test first, then the code.
 Output and review: Added a reportCreationRecords collection mirroring the post and comment records, and a ReportsService that admits only registered travellers, requires the reporter to be able to open the post (or, for a comment, the visible comment and its post, without naming the post in the 404), allows one report per reporter and item with 409 for a second one, and returns the same report for a repeated key. Review and Itinerary reports answer 409 until Hotels and Itineraries expose reads, as Hana approved. The 1000-character reason limit is a proposal awaiting Ziad. The new collection needs Ziad's review and owner-only migration. Admin moderation (GEN-10) was not started because it requires SHR-AUDIT.
 Verification: The ten report scenarios and the 43-collection migration check failed before the change and passed afterwards on isolated MongoDB; npm test passed 287 of 287, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
+Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
+Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
+Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT milestone-two view, branch feature/BLG-02-posts-screens (BLG-02, BLG-08, BLG-09)
+Prompt summary: Plan and build the first read-only travel-story screens test first: a browser smoke scenario, then the feed with keyword search, the tag page and the post page.
+Output and review: Added /posts, /tags/[tag] and /posts/[id] as client pages over the existing same-origin API, with loading, empty, error, not-found and paging states, plain-text bodies and tag links, styled with the foundation variables and checked at desktop and phone widths with screenshots on isolated MongoDB. The post page retries once after the shared session refresh when the access cookie has expired. Added one Travel stories link on the home page and exported the shared response reader; both shared changes await Ziad's review. Likes, comments, reports and authoring screens follow after BLG-INTERACT merges.
+Verification: The browser scenario failed at the missing home link before the pages existed and passed afterwards; npm run test:browser, npm test (255 of 255), typecheck, lint, check:boundaries and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm, with Playwright Chromium installed locally after approval. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT milestone-two view, branch feature/BLG-04-post-authoring (BLG-01, BLG-03, BLG-04, BLG-08)
+Prompt summary: Plan and build the author screens test first: write, edit, unpublish and delete stories, and My stories.
+Output and review: Added /posts/new, /posts/mine and /posts/[id]/edit behind a session gate that sends signed-out visitors to sign in and explains that only travellers write stories, a shared form that keeps typed input and shows API field errors at their fields, one Idempotency-Key per create form, edits that send only changed fields and report a concurrent change, a two-step delete confirmation, and Edit and Delete for the author on the post page. Mutations retry once after the shared session refresh. Title and body validation now answer "Enter a title" and "Write your story" instead of the library default. Screens were checked by screenshots on isolated MongoDB at desktop and phone width.
+Verification: The author browser scenario failed at the missing My stories gate before the screens existed and passed afterwards; npm run test:browser, npm test (255 of 255), typecheck, lint, check:boundaries and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
