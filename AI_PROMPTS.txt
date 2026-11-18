@@ -459,6 +459,23 @@ Verification: 110 backend tests passed; typecheck, lint, architectural boundary 
 Date: 18 November 2026
 Student: Ziad Elshayeb
 Tool: Codex
+Related task: Issue #16, PR #38 (ITN-10)
+Prompt summary: Review and prepare the activity slice for safe integration, preserving earlier itinerary work and shared data.
+Output and review: Reviewed activity access, idempotency, parent-guarded transactions, API contracts and merge compatibility. Corrected the collection inventory after owner-authorized PR #38 setup. No merge or teammate branch changes were made.
+Verification: The PR head passed npm run check (155 backend tests), browser smoke, and database-disabled configuration validation. Shared Atlas preflight scanned 41 records without issues or mutations; owner migration reported zero record updates and no issues. Read-only verification confirmed 40 registered collections and validators, required unique indexes, and the child creation TTL index; unrelated accountRequestKeys remained untouched.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue, pull request, and project board workflow
+Prompt summary: Clarify issue versus pull request tracking, support multiple PRs per issue without premature closure, and automate project tracking and issue references.
+Output and review: Proposed non-closing issue references, a PR reference validation workflow and an updated PR template and developer guide. Project auto-add is enabled; issue and PR status and final acceptance remain deliberate. GitHub Development sidebar links have different closure behavior from timeline cross-references. Review the automation and current project state before relying on it.
+Verification: Planning checks and PR reference scenarios are reported with the work. No shared database operations were performed.
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
 Related task: Issue #16, PR #39 (ITN-09, ITN-14, ITN-16, ITN-18)
 Prompt summary: Review the expense and budget summary slice, reproduce and correct integration defects, and preserve teammate branches and shared data.
 Output and review: Ziad approved selecting the newest complete stored USD snapshot and a 1000-character budget description limit. Reproduced failure to find a complete snapshot beyond 31 partial snapshots, failure to parse valid small Decimal128 amounts in summaries, and the missing service-level description limit. Prepared targeted fixes and isolated integration scenarios. Provider refresh remains ITN-FX work.
