@@ -87,7 +87,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/reference/reference.controller.ts`: paginated public read route for reference kinds.
 - `modules/reference/reference.dto.ts`: allowed reference kinds, page query validation and response envelope.
 - `modules/reference/reference.service.ts`: safe paginated reads and typed facts supplied to other domains.
-- `modules/reference/contracts.ts`: narrow typed airport/city/country/currency/hotel-city lookups.
+- `modules/reference/contracts.ts`: narrow typed airport/city/country/attraction/currency/hotel-city lookups.
 - `modules/reference/reference.schemas.ts`: country, city, airport, attraction and supported-currency document shapes and indexes.
 
 #### Flights
@@ -109,9 +109,13 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/itineraries.service.ts`: owning operations for itinerary create, list, open, edit and delete and for day add, edit, reorder and delete, including ownership, country and city checks, revision guards and creation idempotency.
 - `modules/itineraries/itineraries.dto.ts`: request validation classes for those routes.
 - `modules/itineraries/itinerary-rules.ts`: pure rules for derived day dates, reorder and country-in-use checks, day changes, and the itinerary and day creation fingerprints and retry decisions.
-- `modules/itineraries/itinerary-view.ts`: maps stored itineraries to API responses, deriving day numbers and dates.
+- `modules/itineraries/itinerary-view.ts`: maps stored itineraries to API responses, deriving day numbers and dates and listing each day's activity IDs.
+- `modules/itineraries/itinerary-access.ts`: shared traveller, Idempotency-Key and parent-guard helpers for itinerary and child operations.
+- `modules/itineraries/child-creation.ts`: pure fingerprint and retry decision for activity, budget and transport creation.
+- `modules/itineraries/budget-math.ts`: exact decimal parsing, half-up conversion to a currency's minor unit and formatting.
+- `modules/itineraries/activities.controller.ts`, `activities.service.ts`, `activities.dto.ts`: activity routes, owning operations and request validation (ITN-10).
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
-- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary and day creation-idempotency records.
+- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary, day and child creation-idempotency records.
 
 #### Community
 
