@@ -10,6 +10,8 @@ export function LikeButton({ postId, liked, onChange }: { postId: string; liked:
   const [error, setError] = useState<string>('');
 
   async function toggle(): Promise<void> {
+    // aria-disabled instead of disabled: a disabled button drops keyboard focus to the page.
+    if (pending) return;
     setPending(true);
     setError('');
     try {
@@ -22,7 +24,7 @@ export function LikeButton({ postId, liked, onChange }: { postId: string; liked:
   }
 
   return <div className="like-control">
-    <button type="button" className={`like-button${liked ? ' liked' : ''}`} aria-pressed={liked} disabled={pending} onClick={(): void => { void toggle(); }}>
+    <button type="button" className={`like-button${liked ? ' liked' : ''}`} aria-pressed={liked} aria-disabled={pending} onClick={(): void => { void toggle(); }}>
       <span aria-hidden="true">{liked ? '♥' : '♡'}</span> Like
     </button>
     <ErrorMessage message={error} />

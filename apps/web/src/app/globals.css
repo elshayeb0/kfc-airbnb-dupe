@@ -66,6 +66,7 @@ footer > span:last-child { margin-left: auto; white-space: nowrap; }
 .hero-link { display: inline-block; font-weight: 700; padding: 10px 18px; border: 1px solid var(--green); border-radius: 30px; text-decoration: none; }
 .hero-link:hover { background: var(--accent); }
 .community-main { padding-block: 32px; }
+.community-main:focus { outline: none; }
 .page-title { font-size: clamp(2rem, 4vw, 3.2rem); margin-bottom: 12px; overflow-wrap: anywhere; }
 .search-form { margin-bottom: 8px; }
 .search-row { display: flex; gap: 10px; }

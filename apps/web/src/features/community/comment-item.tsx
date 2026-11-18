@@ -5,6 +5,7 @@ import type { ApiFieldError } from '../../lib/api';
 import { deleteComment, updateComment, type PostComment } from '../../lib/community-api';
 import { ErrorMessage, errorMessage, fieldErrors } from '../foundation/error-message';
 import { formatDate } from './post-parts';
+import { useReturnFocus } from './focus';
 import { ReportForm } from './report-form';
 
 export const maximumCommentLength: number = 500;
@@ -30,6 +31,8 @@ export function CommentItem({ comment, viewerId, onChanged, onDeleted }: Comment
   const [error, setError] = useState<unknown>(null);
   const editId: string = `comment-edit-${comment.id}`;
   const editErrors: string = bodyErrors(error);
+  const [editTriggerRef, requestEditTrigger] = useReturnFocus<HTMLButtonElement>(mode);
+  const [deleteTriggerRef, requestDeleteTrigger] = useReturnFocus<HTMLButtonElement>(mode);
 
   async function save(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -64,27 +67,27 @@ export function CommentItem({ comment, viewerId, onChanged, onDeleted }: Comment
         <fieldset disabled={pending}>
           <legend className="sr-only">Edit comment</legend>
           <label htmlFor={editId}>Edit your comment</label>
-          <textarea id={editId} rows={3} maxLength={maximumCommentLength} value={draft} aria-invalid={editErrors !== ''}
+          <textarea id={editId} autoFocus rows={3} maxLength={maximumCommentLength} value={draft} aria-invalid={editErrors !== ''}
             aria-describedby={editErrors ? `${editId}-error` : undefined} onChange={(event): void => setDraft(event.target.value)} />
           <p className="hint">{draft.length} / {maximumCommentLength}</p>
           {editErrors && <p id={`${editId}-error`} className="notice error" role="alert">{editErrors}</p>}
           {error !== null && editErrors === '' && <ErrorMessage message={errorMessage(error)} />}
           <div className="action-row">
             <button type="submit">{pending ? 'Saving…' : 'Save comment'}</button>
-            <button type="button" className="secondary" onClick={(): void => { setMode('view'); setDraft(comment.body); setError(null); }}>Cancel</button>
+            <button type="button" className="secondary" onClick={(): void => { requestEditTrigger(); setMode('view'); setDraft(comment.body); setError(null); }}>Cancel</button>
           </div>
         </fieldset>
       </form>
       : <p className="comment-body">{comment.body}</p>}
     {own && mode === 'view' && <div className="comment-actions">
-      <button type="button" className="link-button" onClick={(): void => setMode('edit')}>Edit comment</button>
-      <button type="button" className="link-button danger-link" onClick={(): void => setMode('confirmDelete')}>Delete comment</button>
+      <button ref={editTriggerRef} type="button" className="link-button" onClick={(): void => setMode('edit')}>Edit comment</button>
+      <button ref={deleteTriggerRef} type="button" className="link-button danger-link" onClick={(): void => setMode('confirmDelete')}>Delete comment</button>
     </div>}
     {own && mode === 'confirmDelete' && <div className="confirm-delete" role="group" aria-label="Confirm deleting your comment">
       <p>Delete your comment? This cannot be undone.</p>
       <div className="action-row">
-        <button type="button" className="danger" disabled={pending} onClick={(): void => { void remove(); }}>{pending ? 'Deleting…' : 'Delete permanently'}</button>
-        <button type="button" className="secondary" disabled={pending} onClick={(): void => { setMode('view'); setError(null); }}>Cancel</button>
+        <button type="button" className="danger" autoFocus disabled={pending} onClick={(): void => { void remove(); }}>{pending ? 'Deleting…' : 'Delete permanently'}</button>
+        <button type="button" className="secondary" disabled={pending} onClick={(): void => { requestDeleteTrigger(); setMode('view'); setError(null); }}>Cancel</button>
       </div>
       {error !== null && <ErrorMessage message={errorMessage(error)} />}
     </div>}

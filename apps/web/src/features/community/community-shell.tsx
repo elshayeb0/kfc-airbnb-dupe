@@ -14,7 +14,7 @@ export function CommunityShell({ children }: { children: ReactNode }): ReactElem
         <AdminNavLink />
       </nav>
     </header>
-    <main id="main" className="community-main">{children}</main>
+    <main id="main" className="community-main" tabIndex={-1}>{children}</main>
     <footer><span className="wordmark">travel.</span><p>Stories from travellers, shared in plain text.</p><span>GIU · Software Project I</span></footer>
   </>;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 import Link from 'next/link';
 import type { ApiFieldError } from '../../lib/api';
 import { createComment, listComments, type CommentPage, type PostComment } from '../../lib/community-api';
@@ -31,6 +31,7 @@ export function CommentSection({ postId, firstPage, access, onTotal }: CommentSe
   const [postError, setPostError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string>('');
   const [idempotencyKey, setIdempotencyKey] = useState<string>((): string => crypto.randomUUID());
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const viewerId: string | null = access.kind === 'interactive' ? access.viewerId : null;
   const bodyErrors: string = fieldErrors(postError).filter((item: ApiFieldError): boolean => item.field === 'body').map((item: ApiFieldError): string => item.message).join(' ');
 
@@ -76,12 +77,12 @@ export function CommentSection({ postId, firstPage, access, onTotal }: CommentSe
   }
 
   return <section className="comments" aria-labelledby="comments-title">
-    <h2 id="comments-title">Comments</h2>
+    <h2 id="comments-title" ref={headingRef} tabIndex={-1}>Comments</h2>
     {total === 0 && <p className="muted">No comments yet.</p>}
     {items.length > 0 && <ol className="comment-list">
       {items.map((comment: PostComment): ReactElement => <CommentItem key={comment.id} comment={comment} viewerId={viewerId}
         onChanged={(next: PostComment): void => setItems(items.map((item: PostComment): PostComment => item.id === next.id ? next : item))}
-        onDeleted={(id: string): void => { setItems(items.filter((item: PostComment): boolean => item.id !== id)); changeTotal(Math.max(0, total - 1)); }} />)}
+        onDeleted={(id: string): void => { setItems(items.filter((item: PostComment): boolean => item.id !== id)); changeTotal(Math.max(0, total - 1)); headingRef.current?.focus(); }} />)}
     </ol>}
     {items.length < total && <button type="button" className="secondary" disabled={loadingMore} onClick={(): void => { void loadMore(); }}>{loadingMore ? 'Loading…' : 'Load more comments'}</button>}
     <ErrorMessage message={loadError} />

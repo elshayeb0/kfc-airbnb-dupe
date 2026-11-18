@@ -4,6 +4,7 @@ import { useId, useState, type ReactElement } from 'react';
 import type { ApiFieldError } from '../../lib/api';
 import { resolveReport, type ModerationReport, type Resolution } from '../../lib/moderation-api';
 import { ErrorMessage, errorMessage, fieldErrors } from '../foundation/error-message';
+import { useReturnFocus } from '../community/focus';
 import { formatDate } from '../community/post-parts';
 
 const maximumReasonLength: number = 250;
@@ -37,6 +38,8 @@ export function ReportResolution({ report, onResolved }: { report: ModerationRep
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<unknown>(null);
   const [current, setCurrent] = useState<ModerationReport>(report);
+  const [hideTriggerRef, requestHideTrigger] = useReturnFocus<HTMLButtonElement>(confirming);
+  const [deleteTriggerRef, requestDeleteTrigger] = useReturnFocus<HTMLButtonElement>(confirming);
 
   async function resolve(resolution: Resolution): Promise<void> {
     setPending(true);
@@ -66,14 +69,14 @@ export function ReportResolution({ report, onResolved }: { report: ModerationRep
           {confirming === null
             ? <div className="action-row">
               <button type="button" className="secondary" onClick={(): void => { void resolve('Dismissed'); }}>Dismiss</button>
-              <button type="button" className="secondary danger" onClick={(): void => setConfirming('Hidden')}>Hide content</button>
-              <button type="button" className="secondary danger" onClick={(): void => setConfirming('Deleted')}>Delete content</button>
+              <button ref={hideTriggerRef} type="button" className="secondary danger" onClick={(): void => setConfirming('Hidden')}>Hide content</button>
+              <button ref={deleteTriggerRef} type="button" className="secondary danger" onClick={(): void => setConfirming('Deleted')}>Delete content</button>
             </div>
             : <div className="confirm-delete" role="group" aria-label="Confirm the resolution">
               <p>{confirming === 'Hidden' ? 'Hide this content from everyone except its author and administrators? There is no unhide.' : 'Delete this content permanently? This cannot be undone.'}</p>
               <div className="action-row">
-                <button type="button" className="danger" onClick={(): void => { void resolve(confirming); }}>{confirming === 'Hidden' ? 'Yes, hide content' : 'Yes, delete content'}</button>
-                <button type="button" className="secondary" onClick={(): void => setConfirming(null)}>Cancel</button>
+                <button type="button" className="danger" autoFocus onClick={(): void => { void resolve(confirming); }}>{confirming === 'Hidden' ? 'Yes, hide content' : 'Yes, delete content'}</button>
+                <button type="button" className="secondary" onClick={(): void => { if (confirming === 'Hidden') requestHideTrigger(); else requestDeleteTrigger(); setConfirming(null); }}>Cancel</button>
               </div>
             </div>}
         </fieldset>
@@ -91,6 +94,8 @@ interface ContentActionsProps {
 export function ContentActions({ hidden, onHide, onDelete }: ContentActionsProps): ReactElement {
   const [reason, setReason] = useState<string>('');
   const [confirming, setConfirming] = useState<'hide' | 'delete' | null>(null);
+  const [hideTriggerRef, requestHideTrigger] = useReturnFocus<HTMLButtonElement>(confirming);
+  const [deleteTriggerRef, requestDeleteTrigger] = useReturnFocus<HTMLButtonElement>(confirming);
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -115,14 +120,14 @@ export function ContentActions({ hidden, onHide, onDelete }: ContentActionsProps
       {error !== null && reasonErrors(error) === '' && <ErrorMessage message={errorMessage(error)} />}
       {confirming === null
         ? <div className="action-row">
-          {!hidden && <button type="button" className="secondary danger" onClick={(): void => setConfirming('hide')}>Hide</button>}
-          <button type="button" className="danger" onClick={(): void => setConfirming('delete')}>Delete permanently</button>
+          {!hidden && <button ref={hideTriggerRef} type="button" className="secondary danger" onClick={(): void => setConfirming('hide')}>Hide</button>}
+          <button ref={deleteTriggerRef} type="button" className="danger" onClick={(): void => setConfirming('delete')}>Delete permanently</button>
         </div>
         : <div className="confirm-delete" role="group" aria-label="Confirm the moderation action">
           <p>{confirming === 'hide' ? 'Hide this content? Only its author and administrators will see it, and there is no unhide.' : 'Delete this content permanently, with its likes and comments? Reports are kept. This cannot be undone.'}</p>
           <div className="action-row">
-            <button type="button" className="danger" onClick={(): void => { void run(confirming === 'hide' ? onHide : onDelete); }}>{confirming === 'hide' ? 'Yes, hide' : 'Yes, delete permanently'}</button>
-            <button type="button" className="secondary" onClick={(): void => setConfirming(null)}>Cancel</button>
+            <button type="button" className="danger" autoFocus onClick={(): void => { void run(confirming === 'hide' ? onHide : onDelete); }}>{confirming === 'hide' ? 'Yes, hide' : 'Yes, delete permanently'}</button>
+            <button type="button" className="secondary" onClick={(): void => { if (confirming === 'hide') requestHideTrigger(); else requestDeleteTrigger(); setConfirming(null); }}>Cancel</button>
           </div>
         </div>}
     </fieldset>
