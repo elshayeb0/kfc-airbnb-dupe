@@ -581,3 +581,12 @@ Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-
 Prompt summary: Implement slice C, GET /api/comments/:id/mine and PATCH and DELETE /api/comments/:id: write a failing integration test first, then the code.
 Output and review: Added own-comment read, edit and delete that look up the comment by ID and session author only and never read the parent post, so they keep working when the post is hidden, unpublished or by a deactivated author without disclosing it; other users, including the post author, get 404. Edits reuse the comment text rules, never change moderation state, write nothing for unchanged text and apply only if the stored text is unchanged, otherwise 409. Deletion requires confirmation in the DTO and the operation, keeps reports and the creation record, and lowers the computed counts immediately.
 Verification: The nine own-comment scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 277 of 277, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
+Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
+Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
+Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
