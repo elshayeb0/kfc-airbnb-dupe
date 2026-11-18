@@ -390,6 +390,15 @@ Output and review: The assistant wrote add (Idempotency-Key), paged list, edit a
 Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 149 of 152 passed (the same 3 known reference.test.mjs Windows failures); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; a mutation check that removed the parent guard made the orphan race test fail 3 of 3 runs, and it passed again once the guard was restored; Swagger lists thirteen itinerary-related operations. Activity images remain SHR-MEDIA work. Nothing was run against the shared Atlas database; itineraryChildCreationRecords needs the owner-only setup after review.
 
 ================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-EDITOR (#16), PR 4 of 4: budget entries, transport costs and the budget summary (ITN-09, ITN-14, ITN-16), plus the #16 end-to-end acceptance scenarios
+Prompt summary: Same session as PR 3. Renad chose that the #16 budget summary converts with the newest complete stored rate snapshot into the preferred currency, answering 503 FX_RATES_UNAVAILABLE when none exists, while ITN-FX (#17) adds the daily provider refresh; this split needs Ziad's confirmation.
+Output and review: The assistant wrote add (Idempotency-Key), paged list, edit and confirmed delete of budget entries and intercity transport costs, keeping exact original amounts and currencies, through one composed child store shared by both services. The summary reads the parent and every child in one snapshot transaction, counts budget entries, activity costs (Activities) and transport costs (IntercityTransport) exactly once, converts each entry with exact BigInt arithmetic rounded half-up to the target minor unit and only then sums by category, day and consecutive-city group (check-in on the first day, check-out the day after the last). A newer partial snapshot is never mixed in. Pure rules have focused unit tests; HTTP scenarios cover access, validation, retries, editing, paging independence, recalculation after deletions, snapshot choice and races. One expected EGP total in a test was wrong (2361.00); the computed 2360.50 was checked by hand and the test corrected. Budget descriptions are limited to 1000 characters, matching day notes; the contract named no limit, so this is flagged for Ziad.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 165 of 168 passed, including the two end-to-end acceptance scenarios (the 3 failures are the same known reference.test.mjs Windows bug); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; removing the parent guard made the expense orphan race fail 3 of 3 runs; Swagger lists twenty-two itinerary-related operations with Idempotency-Key on all five creation routes. Not verified: real provider rates (ITN-FX), activity images (SHR-MEDIA), the frontend view (11 December milestone) and anything on the shared Atlas database.
+
+================================================
 Date: 13 November 2026
 Student: Ahmed Saadallah
 Tool: Claude Code (VS Code extension, Claude Opus 5.5)
@@ -463,3 +472,11 @@ Related task: Issue, pull request, and project board workflow
 Prompt summary: Clarify issue versus pull request tracking, support multiple PRs per issue without premature closure, and automate project tracking and issue references.
 Output and review: Proposed non-closing issue references, a PR reference validation workflow and an updated PR template and developer guide. Project auto-add is enabled; issue and PR status and final acceptance remain deliberate. GitHub Development sidebar links have different closure behavior from timeline cross-references. Review the automation and current project state before relying on it.
 Verification: Planning checks and PR reference scenarios are reported with the work. No shared database operations were performed.
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #39 (ITN-09, ITN-14, ITN-16, ITN-18)
+Prompt summary: Review the expense and budget summary slice, reproduce and correct integration defects, and preserve teammate branches and shared data.
+Output and review: Ziad approved selecting the newest complete stored USD snapshot and a 1000-character budget description limit. Reproduced failure to find a complete snapshot beyond 31 partial snapshots, failure to parse valid small Decimal128 amounts in summaries, and the missing service-level description limit. Prepared targeted fixes and isolated integration scenarios. Provider refresh remains ITN-FX work.
+Verification: Focused isolated MongoDB budget and calculation scenarios passed; npm run check passed with 175 backend tests, and browser smoke passed. No shared database setup or mutation was performed for PR #39.

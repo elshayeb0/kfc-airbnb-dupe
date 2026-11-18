@@ -114,6 +114,8 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/child-creation.ts`: pure fingerprint and retry decision for activity, budget and transport creation.
 - `modules/itineraries/budget-math.ts`: exact decimal parsing, half-up conversion to a currency's minor unit and formatting.
 - `modules/itineraries/activities.controller.ts`, `activities.service.ts`, `activities.dto.ts`: activity routes, owning operations and request validation (ITN-10).
+- `modules/itineraries/expenses.controller.ts`, `expenses.service.ts`, `expenses.dto.ts`: budget entry (ITN-14) and intercity transport cost (ITN-16) routes, owning operations sharing one composed child store, and request validation.
+- `modules/itineraries/budget-summary.ts`, `budget-summary.service.ts`: pure category/day/city-group totals and the summary operation that converts each entry with the newest complete stored rate snapshot (ITN-09/14).
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
 - `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary, day and child creation-idempotency records.
 
