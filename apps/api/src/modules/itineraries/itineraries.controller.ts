@@ -3,9 +3,15 @@ import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, Api
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { ConfirmedActionDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto } from './itineraries.dto';
+import { ConfirmedActionDto, CreateDayDto, CreateItineraryDto, ItineraryIdParamDto, ListItinerariesQueryDto, UpdateItineraryDto, ReorderDaysDto, ItineraryDayParamDto, UpdateDayDto } from './itineraries.dto';
+import { CreateActivityDto } from './activities.dto';
+import { ActivitiesService, type ActivityView } from './activities.service';
+import { BudgetSummaryService, type BudgetSummaryView } from './budget-summary.service';
+import { CreateBudgetDto, CreateTransportDto } from './expenses.dto';
+import { BudgetsService, TransportCostsService, type BudgetView, type TransportView } from './expenses.service';
 import { ItinerariesService } from './itineraries.service';
-import type { ItineraryPageView, ItineraryView } from './itinerary-view';
+import type { ChildPage } from './itinerary-access';
+import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
 @ApiTags('itineraries')
 @ApiCookieAuth()
@@ -13,7 +19,13 @@ import type { ItineraryPageView, ItineraryView } from './itinerary-view';
 @RequireRoles(['RegisteredUser'])
 @Controller('itineraries')
 export class ItinerariesController {
-  constructor(private readonly itineraries: ItinerariesService) {}
+  constructor(
+    private readonly itineraries: ItinerariesService,
+    private readonly activities: ActivitiesService,
+    private readonly budgets: BudgetsService,
+    private readonly transports: TransportCostsService,
+    private readonly summaries: BudgetSummaryService,
+  ) {}
 
   /** ITN-01: the guards establish identity and role only; the service enforces ownership and every business rule. */
   @Post()
@@ -43,6 +55,85 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'The updated itinerary; a hidden itinerary stays hidden' })
   update(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: UpdateItineraryDto): Promise<ItineraryView> {
     return this.itineraries.update(actor, params.id, input);
+  }
+  @Post(':id/days')
+  @ApiOperation({ summary: 'ITN-05: add a day to your own itinerary exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same day; different input answers 409.' })
+  @ApiCreatedResponse({ description: 'The new day, or the existing one for a repeated key with identical input' })
+  addDay(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateDayDto): Promise<DayView> {
+    return this.itineraries.addDay(actor, params.id, idempotencyKey ?? '', input);
+  }
+
+    @Patch(':id/days/reorder')
+  @ApiOperation({ summary: 'ITN-08: reorder days by listing every current day ID exactly once; numbers and dates are derived' })
+  @ApiOkResponse({ description: 'The itinerary with its days in the new order' })
+  reorderDays(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Body() input: ReorderDaysDto): Promise<ItineraryView> {
+    return this.itineraries.reorderDays(actor, params.id, input);
+  }
+    @Patch(':id/days/:dayId')
+  @ApiOperation({ summary: 'ITN-05: edit the city or notes of one day; the city must belong to a selected country' })
+  @ApiOkResponse({ description: 'The updated day with its derived position and date' })
+  updateDay(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Body() input: UpdateDayDto): Promise<DayView> {
+    return this.itineraries.updateDay(actor, params.id, params.dayId, input);
+  }
+  @Post(':id/days/:dayId/activities')
+  @ApiOperation({ summary: 'ITN-10: add an activity to a day of your own itinerary exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same activity; different input answers 409; a deleted activity answers 410.' })
+  @ApiCreatedResponse({ description: 'The new activity, or the existing one for a repeated key with identical input' })
+  addActivity(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateActivityDto): Promise<ActivityView> {
+    return this.activities.add(actor, params.id, params.dayId, idempotencyKey ?? '', input);
+  }
+
+  @Get(':id/days/:dayId/activities')
+  @ApiOperation({ summary: 'ITN-10: list the activities of one day of your own itinerary, ten per page' })
+  @ApiOkResponse({ description: 'A page of the day\'s activities, oldest first' })
+  listActivities(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<ActivityView>> {
+    return this.activities.list(actor, params.id, params.dayId, query.page ?? 1);
+  }
+
+  @Post(':id/days/:dayId/budgets')
+  @ApiOperation({ summary: 'ITN-14: add a nonnegative budget entry in a supported currency to a day, exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same entry; different input answers 409; a deleted entry answers 410.' })
+  @ApiCreatedResponse({ description: 'The new budget entry, or the existing one for a repeated key with identical input' })
+  addBudget(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateBudgetDto): Promise<BudgetView> {
+    return this.budgets.add(actor, params.id, params.dayId, idempotencyKey ?? '', input);
+  }
+
+  @Get(':id/days/:dayId/budgets')
+  @ApiOperation({ summary: 'ITN-14: list the budget entries of one day of your own itinerary, ten per page' })
+  @ApiOkResponse({ description: 'A page of the day\'s budget entries, oldest first' })
+  listBudgets(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<BudgetView>> {
+    return this.budgets.list(actor, params.id, params.dayId, query.page ?? 1);
+  }
+
+  @Post(':id/transport-costs')
+  @ApiOperation({ summary: 'ITN-16: add an intercity transport cost to a day of your own itinerary, exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat with identical input returns the same cost; different input answers 409; a deleted cost answers 410.' })
+  @ApiCreatedResponse({ description: 'The new transport cost, or the existing one for a repeated key with identical input' })
+  addTransport(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: CreateTransportDto): Promise<TransportView> {
+    return this.transports.add(actor, params.id, idempotencyKey ?? '', input);
+  }
+
+  @Get(':id/transport-costs')
+  @ApiOperation({ summary: 'ITN-16: list the transport costs of your own itinerary, ten per page' })
+  @ApiOkResponse({ description: 'A page of the itinerary\'s transport costs, oldest first' })
+  listTransports(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<TransportView>> {
+    return this.transports.list(actor, params.id, query.page ?? 1);
+  }
+
+  @Get(':id/budget-summary')
+  @ApiOperation({ summary: 'ITN-09/ITN-14: total budget in your preferred currency by category, day and consecutive-city group' })
+  @ApiOkResponse({ description: 'Every budget entry, activity cost and transport cost counted once, converted with the newest complete stored rates' })
+  budgetSummary(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto): Promise<BudgetSummaryView> {
+    return this.summaries.summary(actor, params.id);
+  }
+
+  @Delete(':id/days/:dayId')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'ITN-07: delete a day and its activities, budget entries and transport costs after explicit confirmation' })
+  @ApiOkResponse({ description: 'The updated itinerary; the remaining days are renumbered and re-dated' })
+  deleteDay(@ActorParam() actor: Actor, @Param() params: ItineraryDayParamDto, @Body() confirmation: ConfirmedActionDto): Promise<ItineraryView> {
+    return this.itineraries.deleteDay(actor, params.id, params.dayId, confirmation);
   }
 
   @Delete(':id')

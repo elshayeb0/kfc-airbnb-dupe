@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { maximumItineraryDays } from './persistence/itineraries.schemas';
+import type { ItineraryDayRecord } from './persistence/itinerary.records';
 
 const millisecondsPerDay: number = 24 * 60 * 60 * 1000;
 
@@ -28,6 +29,18 @@ export function isExactDayPermutation(currentDayIds: readonly string[], requeste
   return requested.size === requestedDayIds.length
     && requestedDayIds.length === currentDayIds.length
     && currentDayIds.every((dayId: string): boolean => requested.has(dayId));
+}
+
+/** ITN-05: the editable fields of a day. An omitted field stays as it is; empty notes clear the stored notes. */
+export interface DayChanges {
+  readonly cityId?: string;
+  readonly notes?: string;
+}
+
+/** ITN-05: returns the day with the changes applied without modifying the input; cleared notes are removed, never stored empty. */
+export function applyDayChanges(day: ItineraryDayRecord, changes: DayChanges): ItineraryDayRecord {
+  const notes: string | undefined = changes.notes === undefined ? day.notes : changes.notes;
+  return { _id: day._id, cityId: changes.cityId ?? day.cityId, ...(notes === undefined || notes === '' ? {} : { notes }) };
 }
 
 /**
@@ -91,4 +104,46 @@ export function decideItineraryCreation(record: CreationRecordFacts | null, fing
   if (record === null || record.expiresAt.getTime() <= now.getTime()) return { kind: 'Create' };
   if (record.fingerprint !== fingerprint) return { kind: 'Conflict' };
   return itineraryExists ? { kind: 'ReturnExisting', itineraryId: record.itineraryId } : { kind: 'Gone' };
+}
+
+
+/** ITN-05: the validated, normalized fields that identify one add-day request. Empty notes are the same as no notes. */
+export interface DayCreationInput {
+  readonly itineraryId: string;
+  readonly cityId: string;
+  readonly notes?: string;
+}
+
+/** The stored facts of a previous add-day attempt; no response body is retained. */
+export interface DayCreationRecordFacts {
+  readonly fingerprint: string;
+  readonly expiresAt: Date;
+  readonly dayId: string;
+}
+
+export type DayCreationDecision =
+  | { readonly kind: 'Create' }
+  | { readonly kind: 'ReturnExisting'; readonly dayId: string }
+  | { readonly kind: 'Conflict' }
+  | { readonly kind: 'Gone' };
+
+/**
+ * ITN-05: deterministic fingerprint of one add-day request. It includes the itinerary, so the same key used on
+ * another itinerary is a changed request. Notes are compared as stored: trimmed, and absent when empty.
+ */
+export function dayCreationFingerprint(input: DayCreationInput): string {
+  const canonical: string = JSON.stringify({ itineraryId: input.itineraryId, cityId: input.cityId, notes: input.notes ?? '' });
+  return createHash('sha256').update(canonical).digest('hex');
+}
+
+/**
+ * ITN-05: decide what a POST /api/itineraries/:id/days retry does.
+ * No record, or an expired one, means a new day (the expired record must be replaced).
+ * A changed fingerprint is a conflict even if the day was deleted.
+ * The same fingerprint returns the existing day, or Gone once it has been deleted.
+ */
+export function decideDayCreation(record: DayCreationRecordFacts | null, fingerprint: string, dayExists: boolean, now: Date): DayCreationDecision {
+  if (record === null || record.expiresAt.getTime() <= now.getTime()) return { kind: 'Create' };
+  if (record.fingerprint !== fingerprint) return { kind: 'Conflict' };
+  return dayExists ? { kind: 'ReturnExisting', dayId: record.dayId } : { kind: 'Gone' };
 }
