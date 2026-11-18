@@ -445,3 +445,12 @@ Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-03)
 Prompt summary: Implement GET /api/posts/mine for the author's own posts: write a failing integration test first, then the code, declaring the route before any future :id route.
 Output and review: Added an own-post list for active registered travellers that always filters by the session author and returns Draft, Published and Hidden summaries, newest update first, ten per page, with current like and visible comment counts. Moved the interaction count stages into one helper shared with the public feed. The order, newest update first and then ID, follows Ziad's agreed default.
 Verification: The five own-post scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-08)
+Prompt summary: Implement GET /api/tags/:tag/posts as the public clickable-tag page: write a failing integration test first, then the code, reusing the public feed rules.
+Output and review: Added a public tag page that normalizes the path tag by trimming and lowercasing, rejects blank or over-long tags, and returns the same visibility, ranking and paging as the public feed filtered by that exact tag; both routes now share one private feed operation. An unknown tag returns an empty page, which is a proposal awaiting Ziad's confirmation.
+Verification: The five tag-page scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed, own-post and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
