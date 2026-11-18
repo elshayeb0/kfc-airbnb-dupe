@@ -572,3 +572,12 @@ Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-
 Prompt summary: Implement slice B, POST and GET /api/posts/:id/comments: write a failing integration test first, then the code, reusing the post creation idempotency rules.
 Output and review: Added a commentCreationRecords collection mirroring postCreationRecords, with the target post in the fingerprint so a key cannot be replayed onto another post; the decision delegates to the existing post creation rule. CommentsService creates comments only on currently public posts, revalidates trimmed 1 to 500 character bodies for every caller, and pages visible comments oldest first for any reader allowed to open the post, which Hana approved. Comment paging moved out of PostsService, and PostAccess now holds the single reader check used by the post page, likes and comments. The new collection needs Ziad's review and owner-only migration.
 Verification: The ten comment scenarios and the 42-collection migration check failed before the change and passed afterwards on isolated MongoDB; npm test passed 268 of 268, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-07)
+Prompt summary: Implement slice C, GET /api/comments/:id/mine and PATCH and DELETE /api/comments/:id: write a failing integration test first, then the code.
+Output and review: Added own-comment read, edit and delete that look up the comment by ID and session author only and never read the parent post, so they keep working when the post is hidden, unpublished or by a deactivated author without disclosing it; other users, including the post author, get 404. Edits reuse the comment text rules, never change moderation state, write nothing for unchanged text and apply only if the stored text is unchanged, otherwise 409. Deletion requires confirmation in the DTO and the operation, keeps reports and the creation record, and lowers the computed counts immediately.
+Verification: The nine own-comment scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 277 of 277, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
