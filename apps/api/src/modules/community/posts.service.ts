@@ -7,7 +7,8 @@ import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
 import type { CommentRecord, CreationRecordRecord, LikeRecord, PostRecord } from './persistence/post.records';
-import type { CreatePostDto, PostFeedQueryDto, PostPageQueryDto } from './post.dto';
+import type { CreatePostDto, PostFeedQueryDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
+import { decidePostEdit, type PostEditChanges, type PostEditInput } from './post-edit-rules';
 import { creationRecordExpiry, decidePostCreation, postCreationFingerprint, type CreationDecision, type PostCreationInput } from './post-creation-rules';
 import {
   escapeLiteralPattern, normalizeKeyword, normalizeRequiredText, normalizeTagFilter, normalizeTags,
@@ -64,6 +65,10 @@ function isDuplicateKey(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 }
 
+function throwIfProblems(problems: readonly FieldProblem[]): void {
+  if (problems.length > 0) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: problems });
+}
+
 /** BLG-01/08: plain-text title and body and normalized tags; every caller gets the same field errors. */
 function normalizeCreateInput(input: CreatePostDto): PostCreationInput {
   const title: NormalizedText = normalizeRequiredText('title', input.title);
@@ -73,8 +78,30 @@ function normalizeCreateInput(input: CreatePostDto): PostCreationInput {
   if (title.problem !== null) problems.push(title.problem);
   if (body.problem !== null) problems.push(body.problem);
   problems.push(...tags.problems);
-  if (problems.length > 0) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: problems });
+  throwIfProblems(problems);
   return { title: title.value, body: body.value, tags: tags.tags, publicationStatus: input.publicationStatus };
+}
+
+/** BLG-04/08: the supplied fields follow exactly the creation rules; an edit must change at least one field. */
+function normalizeEditInput(input: UpdatePostDto): PostEditInput {
+  const title: NormalizedText | null = input.title === undefined ? null : normalizeRequiredText('title', input.title);
+  const body: NormalizedText | null = input.body === undefined ? null : normalizeRequiredText('body', input.body);
+  const tags: NormalizedTags | null = input.tags === undefined ? null : normalizeTags(input.tags);
+  const problems: FieldProblem[] = [];
+  if (title !== null && title.problem !== null) problems.push(title.problem);
+  if (body !== null && body.problem !== null) problems.push(body.problem);
+  if (tags !== null) problems.push(...tags.problems);
+  throwIfProblems(problems);
+  const edit: PostEditInput = {
+    ...(title === null ? {} : { title: title.value }),
+    ...(body === null ? {} : { body: body.value }),
+    ...(tags === null ? {} : { tags: tags.tags }),
+    ...(input.publicationStatus === undefined ? {} : { publicationStatus: input.publicationStatus }),
+  };
+  if (Object.keys(edit).length === 0) {
+    throwIfProblems([{ field: 'body', code: 'minProperties', message: 'Supply at least one of title, body, tags or publicationStatus' }]);
+  }
+  return edit;
 }
 
 /** BLG-02/09: keyword and tag are normalized here, so every caller gets the same field errors. */
@@ -235,11 +262,44 @@ export class PostsService {
     });
   }
 
-  /** BLG-01: the author's own view of a post, including drafts and hidden posts; post images arrive with SHR-MEDIA. */
-  private async readOwnPost(actor: Actor, postId: Types.ObjectId): Promise<PostView> {
+  /**
+   * BLG-04/08: edit the author's own post; another user's or a missing post is concealed as 404.
+   * Only changed fields are written and the revision guard turns a lost race into 409 instead of a silent overwrite.
+   * Unpublishing keeps likes, comments and the first publishedAt; republishing never resets it; moderation state is never changed.
+   */
+  async update(actor: Actor, postId: string, input: UpdatePostDto): Promise<PostView> {
+    assertRegisteredUser(actor);
+    const edit: PostEditInput = normalizeEditInput(input);
+    const id: Types.ObjectId = new Types.ObjectId(postId);
     const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
-    const record: PostRecord | null = await this.posts.findOne({ _id: postId, authorId }).lean<PostRecord>().exec();
+    const record: PostRecord = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<PostRecord> => {
+      const session = transactionSession(this.connection, scope);
+      const current: PostRecord | null = await this.posts.findOne({ _id: id, authorId }).session(session).lean<PostRecord>().exec();
+      if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+      const changes: PostEditChanges = decidePostEdit(current, edit, new Date());
+      if (Object.keys(changes).length === 0) return current;
+      const updated: PostRecord | null = await this.posts.findOneAndUpdate(
+        { _id: id, authorId, revision: current.revision },
+        { $set: changes, $inc: { revision: 1 } },
+        { session, returnDocument: 'after', runValidators: true },
+      ).lean<PostRecord>().exec();
+      if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The post changed while it was being edited; retry the edit');
+      return updated;
+    });
+    return this.ownPostView(actor, record);
+  }
+
+  /** BLG-01: the post just created by this request; a concurrent delete makes the key's post gone. */
+  private async readOwnPost(actor: Actor, postId: Types.ObjectId): Promise<PostView> {
+    const record: PostRecord | null = await this.posts.findOne({ _id: postId, authorId: new Types.ObjectId(actor.id) }).lean<PostRecord>().exec();
     if (record === null) throw new ApiException(410, 'GONE', 'The post created with this Idempotency-Key was deleted');
+    return this.ownPostView(actor, record);
+  }
+
+  /** BLG-01/04: the author's own view of a post, including drafts and hidden posts; post images arrive with SHR-MEDIA. */
+  private async ownPostView(actor: Actor, record: PostRecord): Promise<PostView> {
+    const postId: Types.ObjectId = record._id;
+    const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
     const [likeCount, commentCount, liked, comments] = await Promise.all([
       this.likes.countDocuments({ postId }).exec(),
       this.comments.countDocuments({ postId, moderationState: 'Visible' }).exec(),

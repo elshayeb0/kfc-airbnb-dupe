@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { MAX_KEYWORD_LENGTH, MAX_TAG_LENGTH, MAX_TAGS } from './post-rules';
 
 /** Proposed limits; the contract has none yet, so they live here in one place until Ziad confirms them. */
@@ -26,6 +26,22 @@ export class CreatePostDto {
   @ApiProperty({ minLength: 1, maxLength: maximumBodyLength }) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumBodyLength) body!: string;
   @ApiProperty({ type: [String], maxItems: MAX_TAGS, uniqueItems: true, example: ['rome'] }) @IsArray() @ArrayMaxSize(MAX_TAGS) @IsString({ each: true }) tags!: string[];
   @ApiProperty({ enum: publicationStatuses }) @IsIn(publicationStatuses) publicationStatus!: PublicationStatus;
+}
+
+/**
+ * BLG-04/08: body of PATCH /api/posts/:id. Each field follows the CreatePostDto rules when supplied.
+ * The owning operation rejects an empty body, normalizes tags and decides publication timestamps.
+ */
+export class UpdatePostDto {
+  @ApiPropertyOptional({ minLength: 1, maxLength: maximumTitleLength }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumTitleLength) title?: string;
+  @ApiPropertyOptional({ minLength: 1, maxLength: maximumBodyLength }) @ValidateIf(isSupplied) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(maximumBodyLength) body?: string;
+  @ApiPropertyOptional({ type: [String], maxItems: MAX_TAGS, uniqueItems: true, example: ['rome'] }) @ValidateIf(isSupplied) @IsArray() @ArrayMaxSize(MAX_TAGS) @IsString({ each: true }) tags?: string[];
+  @ApiPropertyOptional({ enum: publicationStatuses }) @ValidateIf(isSupplied) @IsIn(publicationStatuses) publicationStatus?: PublicationStatus;
+}
+
+/** Path parameter of the single-post routes: an opaque 24-character identifier. */
+export class PostIdParamDto {
+  @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) @Matches(/^[a-fA-F0-9]{24}$/) id!: string;
 }
 
 /** BLG-02/09: query of GET /api/posts. Trimming, lowercasing and length checks belong to the owning operation. */

@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Headers, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { CreatePostDto, PostFeedQueryDto, PostPageQueryDto } from './post.dto';
+import { CreatePostDto, PostFeedQueryDto, PostIdParamDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { PostsService } from './posts.service';
 import type { PostPageView, PostView } from './post-view';
 
@@ -41,5 +41,16 @@ export class PostsController {
   @ApiOkResponse({ description: 'Own post summaries with visible like and comment counts. An empty result is an empty page.' })
   listOwn(@ActorParam() actor: Actor, @Query() query: PostPageQueryDto): Promise<PostPageView> {
     return this.posts.listOwn(actor, query);
+  }
+
+  /** BLG-04/08: author only; the service conceals other users' posts and enforces every edit rule. */
+  @Patch(':id')
+  @UseGuards(AuthGuard, RolesGuard)
+  @RequireRoles(['RegisteredUser'])
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'BLG-04/08: edit or unpublish an own post; moderation state and first publication time are never reset' })
+  @ApiOkResponse({ description: 'The updated post. A post of another user is 404; a concurrent change is 409 STATE_CONFLICT.' })
+  update(@ActorParam() actor: Actor, @Param() params: PostIdParamDto, @Body() input: UpdatePostDto): Promise<PostView> {
+    return this.posts.update(actor, params.id, input);
   }
 }
