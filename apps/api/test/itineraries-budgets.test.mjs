@@ -296,3 +296,39 @@ test('ITN-14/ITN-16: a budget or transport cost added while its day is deleted n
     }
   }
 });
+
+test('ITN-14: summary handles small exact amounts stored in Decimal128 exponent notation', async () => {
+  await snapshots().insertOne(snapshot('2026-01-01', { USD: '1', EUR: '0.5', EGP: '50' }, new Date('2026-01-01T01:00:00Z')));
+  const trip = await createItinerary(owner, 'Small amount');
+  const [day] = await seedDays(trip.id, ['cairo']);
+  const created = await addBudget(trip.id, day, { category: 'Food', amount: '0.0000001', currency: 'USD' }, owner.cookie);
+  assert.equal(created.status, 201);
+  assert.equal((await created.json()).amount, '0.0000001');
+  const response = await summaryOf(trip.id, owner.cookie);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).total, '0.00');
+});
+
+test('ITN-18: summary finds a complete snapshot behind 31 newer partial snapshots', async () => {
+  await snapshots().insertOne(snapshot('2025-01-01', { USD: '1', EUR: '0.5', EGP: '50' }, new Date('2035-01-01T01:00:00Z')));
+  const partials = Array.from({ length: 31 }, (_, index) => {
+    const date = new Date(Date.UTC(2025, 1, 1 + index));
+    const day = date.toISOString().slice(0, 10);
+    return snapshot(day, { USD: '1', EUR: '2' }, new Date(Date.UTC(2036, 1, 1 + index)));
+  });
+  await snapshots().insertMany(partials);
+  const trip = await createItinerary(owner, 'Older complete rates');
+  const response = await summaryOf(trip.id, owner.cookie);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).rateDate, '2025-01-01T00:00:00.000Z');
+});
+
+test('ITN-14: direct service calls enforce the budget description limit', async () => {
+  const trip = await createItinerary(owner, 'Description limit');
+  const [day] = await seedDays(trip.id, ['cairo']);
+  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', mustChangePassword: false };
+  const service = app.get(BudgetsService);
+  await assert.rejects(service.add(actor, trip.id, day, newKey(), { ...food, description: 'x'.repeat(1001) }), error => error?.getStatus?.() === 400);
+  const created = await service.add(actor, trip.id, day, newKey(), food);
+  await assert.rejects(service.update(actor, created.id, { description: 'x'.repeat(1001) }), error => error?.getStatus?.() === 400);
+});
