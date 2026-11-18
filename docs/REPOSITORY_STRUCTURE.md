@@ -92,7 +92,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Flights
 
-- `modules/flights/flights.module.ts`: registers flight-domain models; no full flight controller is registered yet.
+- `modules/flights/flights.module.ts`: registers flight-domain models, the airline/airport/flight/booking controllers and services with the shared Accounts registration; exports `FlightLifecycleService` (payment confirmation and booking reads) and `FlightSearchService` (itinerary flight search).
 - `modules/flights/contracts.ts`: flight booking read capabilities and pure airline readiness, fare qualification, membership and refund rules.
 - `modules/flights/persistence/flights.schemas.ts`: airlines, flights, cabin/policy snapshots, passenger/segment history, booking holds, inventory claims and flight revision membership.
 
