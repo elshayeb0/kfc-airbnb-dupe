@@ -143,7 +143,7 @@ npx playwright install chromium
 MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm run test:browser
 ```
 
-Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow, plus a guest browsing the travel-story feed, keyword search, tag page and post page, an author writing, editing, unpublishing and deleting a story, a reader liking, commenting, managing their own comment and reporting, and an administrator working the report queue (seeded with the real seed:admin script on the isolated database). It is not full mandatory feature acceptance.
+Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow, plus a guest browsing the travel-story feed, keyword search, tag page and post page, an author writing, editing, unpublishing and deleting a story, a reader liking, commenting, managing their own comment and reporting, an administrator working the report queue (seeded with the real seed:admin script on the isolated database), and keyboard-only focus handling plus tablet width for the Community screens. It is not full mandatory feature acceptance.
 
 ## Dependency install-script policy
 
