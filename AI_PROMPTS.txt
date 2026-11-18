@@ -445,3 +445,12 @@ Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
 Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
 Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
 Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #38 (ITN-10)
+Prompt summary: Review and prepare the activity slice for safe integration, preserving earlier itinerary work and shared data.
+Output and review: Reviewed activity access, idempotency, parent-guarded transactions, API contracts and merge compatibility. Corrected the collection inventory after owner-authorized PR #38 setup. No merge or teammate branch changes were made.
+Verification: The PR head passed npm run check (155 backend tests), browser smoke, and database-disabled configuration validation. Shared Atlas preflight scanned 41 records without issues or mutations; owner migration reported zero record updates and no issues. Read-only verification confirmed 40 registered collections and validators, required unique indexes, and the child creation TTL index; unrelated accountRequestKeys remained untouched.
