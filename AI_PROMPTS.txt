@@ -454,3 +454,12 @@ Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
 Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
 Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
 Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #39 (ITN-09, ITN-14, ITN-16, ITN-18)
+Prompt summary: Review the expense and budget summary slice, reproduce and correct integration defects, and preserve teammate branches and shared data.
+Output and review: Ziad approved selecting the newest complete stored USD snapshot and a 1000-character budget description limit. Reproduced failure to find a complete snapshot beyond 31 partial snapshots, failure to parse valid small Decimal128 amounts in summaries, and the missing service-level description limit. Prepared targeted fixes and isolated integration scenarios. Provider refresh remains ITN-FX work.
+Verification: Focused isolated MongoDB budget and calculation scenarios passed; npm run check passed with 175 backend tests, and browser smoke passed. No shared database setup or mutation was performed for PR #39.
