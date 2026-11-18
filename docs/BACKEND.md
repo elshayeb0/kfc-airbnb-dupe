@@ -169,7 +169,7 @@ Use domain-owned collections for independently queried or potentially growing re
 | [Community](BACKEND.md#community) | posts, comments, likes, reports | Tags/images are bounded Post arrays. Comments/likes/reports are separate so posts cannot grow without bound. |
 | [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
 
-The expanded foundation contains 38 domain-owned collection definitions. All 38 were verified in the shared `giu_airbnb_dev` database on 17 November 2026 following the owner-only migration, including `paymentRequestKeys` and `itineraryCreationRecords`. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
+The expanded foundation contains 39 domain-owned collection definitions. The first 38 were verified in the shared `giu_airbnb_dev` database on 17 November 2026 following the owner-only migration, including `paymentRequestKeys` and `itineraryCreationRecords`; `postCreationRecords` (BLG-01) is defined in code and awaits the owner-only migration. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
 
 ### Why these choices
 
