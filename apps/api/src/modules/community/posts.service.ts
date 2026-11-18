@@ -6,6 +6,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
+import { assertRegisteredUser, isDuplicateKey, normalizeIdempotencyKey, throwIfProblems } from './community-checks';
 import type { CommentRecord, CreationRecordRecord, LikeRecord, PostRecord } from './persistence/post.records';
 import type { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { decidePostEdit, type PostEditChanges, type PostEditInput } from './post-edit-rules';
@@ -43,30 +44,6 @@ function interactionCountStages(likesCollection: string, commentsCollection: str
     { $addFields: { likeCount: { $ifNull: [{ $first: '$likeTotals.count' }, 0] }, commentCount: { $ifNull: [{ $first: '$commentTotals.count' }, 0] } } },
     { $project: { likeTotals: 0, commentTotals: 0 } },
   ];
-}
-
-/** BLG-01: only an active registered traveller authors posts; an administrator role grants nothing here. */
-function assertRegisteredUser(actor: Actor): void {
-  if (actor.role !== 'RegisteredUser' || actor.status !== 'Active' || actor.mustChangePassword) {
-    throw new ApiException(403, 'ROLE_FORBIDDEN', 'Only a registered traveller can author posts');
-  }
-}
-
-/** BLG-01: the contract allows an Idempotency-Key of 1 to 128 characters after trimming. */
-function normalizeIdempotencyKey(value: string): string {
-  const key: string = value.trim();
-  if (key.length < 1 || key.length > 128) {
-    throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'Idempotency-Key', code: 'length', message: 'Idempotency-Key must be 1 to 128 characters' }] });
-  }
-  return key;
-}
-
-function isDuplicateKey(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
-}
-
-function throwIfProblems(problems: readonly FieldProblem[]): void {
-  if (problems.length > 0) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: problems });
 }
 
 /** BLG-01/08: plain-text title and body and normalized tags; every caller gets the same field errors. */
