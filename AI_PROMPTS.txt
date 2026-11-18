@@ -463,3 +463,12 @@ Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04, BLG-
 Prompt summary: Implement PATCH /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code, reusing the creation validation rules.
 Output and review: Added an author-only edit that conceals other users' and missing posts as 404, validates supplied title, body and tags with the creation rules, rejects an empty body and server-owned fields, and writes only changed fields. A pure rule sets publishedAt only on first publication, so unpublishing and republishing keep it; likes, comments and moderation state are never touched. The approved contract has no client revision field, so the server reads the revision and writes only if it is unchanged, answering 409 STATE_CONFLICT otherwise; an edit that changes nothing writes nothing.
 Verification: The nine edit scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 151 of 154, the three failures being the unrelated Windows reference-data path in reference.test.mjs. Pinned Node 24.22.2 and npm 11.21.2 were run through fnm because tools/check-environment.mjs cannot spawn npm.cmd on Windows. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04)
+Prompt summary: Implement DELETE /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added an author-only delete that requires { confirmed: true } in the DTO and again in the owning operation, conceals other users' and missing posts as 404, and removes the post with its likes and comments in one transaction. Reports on the post and its comments are kept as moderation evidence with their target identities, and the creation record is kept so repeating the original create answers 410. Deleting other users' comments with the post was a choice Hana approved; post images await SHR-MEDIA.
+Verification: The seven delete scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 161 of 161 using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
