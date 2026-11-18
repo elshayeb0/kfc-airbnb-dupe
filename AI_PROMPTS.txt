@@ -445,3 +445,12 @@ Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
 Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
 Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
 Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue, pull request, and project board workflow
+Prompt summary: Clarify issue versus pull request tracking, support multiple PRs per issue without premature closure, and automate project tracking and issue references.
+Output and review: Proposed non-closing issue references, a PR reference validation workflow and an updated PR template and developer guide. Project auto-add is enabled; issue and PR status and final acceptance remain deliberate. GitHub Development sidebar links have different closure behavior from timeline cross-references. Review the automation and current project state before relying on it.
+Verification: Planning checks and PR reference scenarios are reported with the work. No shared database operations were performed.
