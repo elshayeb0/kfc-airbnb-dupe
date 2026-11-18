@@ -1,7 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AppConfig } from '../../platform/config';
-import { AccountsModule } from '../accounts/accounts.module';
 import { ReferenceModule } from '../reference/reference.module';
 import { AirlinesController } from './airlines.controller';
 import { AirlinesService } from './airlines.service';
@@ -16,13 +14,13 @@ import { FlightsService } from './flights.service';
 import { OptionalActorGuard } from './optional-actor.guard';
 import { flightDefinitions } from './persistence/flights.schemas';
 
-/** Flights need the accounts guards and the reference airports, so the module is registered with the application configuration. */
+/** Flights reuse the application's single Accounts registration (guards, eligibility) and the reference airports. */
 @Module({})
 export class FlightsModule {
-  static register(config: AppConfig): DynamicModule {
+  static register(accounts: DynamicModule): DynamicModule {
     return {
       module: FlightsModule,
-      imports: [MongooseModule.forFeature(flightDefinitions), AccountsModule.register(config), ReferenceModule],
+      imports: [MongooseModule.forFeature(flightDefinitions), accounts, ReferenceModule],
       controllers: [AirlinesController, FlightsController, FlightBookingsController],
       providers: [AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService, OptionalActorGuard],
       // PAY-01/03 and ACC-16 call the narrow booking operations (confirmation and FlightBookingReadOperations) on this service.
