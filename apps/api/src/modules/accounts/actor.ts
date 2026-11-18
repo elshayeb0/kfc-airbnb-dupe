@@ -11,6 +11,8 @@ export interface Actor {
 }
 export interface ActorRequest extends Request { actor: Actor }
 export const ActorParam = createParamDecorator((_data: unknown, context: ExecutionContext): Actor => context.switchToHttp().getRequest<ActorRequest>().actor);
+/** ACC-10, BLG-02: the actor attached by OptionalAuthGuard, or null for a guest. */
+export const OptionalActorParam = createParamDecorator((_data: unknown, context: ExecutionContext): Actor | null => context.switchToHttp().getRequest<Partial<ActorRequest>>().actor ?? null);
 
 /** ACC-11/FLT-29: an airline operation checks the current actor's own assignment. */
 export function assertAirlineScope(actor: Actor, airlineId: string): void {
