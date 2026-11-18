@@ -122,8 +122,8 @@ export class RoomPatchDto extends PartialType(RoomInputDto) {
   @ApiPropertyOptional({ enum: roomStatuses }) @IsOptional() @IsIn(roomStatuses) status?: RoomStatus;
 }
 
-/** HTL-06: destructive actions require an explicit confirmation. */
-export class ConfirmedActionDto {
+/** HTL-06: deleting a room requires an explicit confirmation (named apart from the itinerary DTO for Swagger). */
+export class RoomDeleteDto {
   @ApiProperty({ enum: [true], description: 'Must be exactly true' }) @Equals(true) confirmed!: true;
 }
 

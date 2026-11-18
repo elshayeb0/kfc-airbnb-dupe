@@ -7,7 +7,7 @@ import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import {
-  AvailabilityChangeDto, AvailabilityInputDto, AvailabilityResultView, CalendarPage, CalendarQueryDto, ConfirmedActionDto, HotelDateQueryDto,
+  AvailabilityChangeDto, AvailabilityInputDto, AvailabilityResultView, CalendarPage, CalendarQueryDto, RoomDeleteDto, HotelDateQueryDto,
   HotelDetailQueryDto, HotelInputDto, HotelPage, HotelPatchDto, HotelPoliciesInputDto, HotelSearchQueryDto, HotelView, RoomInputDto, RoomPage,
   RoomPatchDto, RoomView,
 } from './hotels.dto';
@@ -168,7 +168,7 @@ export class HotelsController {
   @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'HOTEL_ROOM_NOT_FOUND' })
   @ApiConflictResponse({ description: 'HOTEL_ROOM_HAS_RESERVATIONS' })
-  deleteRoom(@Param('id') hotelId: string, @Param('roomId') roomId: string, @Body() _confirmation: ConfirmedActionDto, @ActorParam() actor: Actor): Promise<void> {
+  deleteRoom(@Param('id') hotelId: string, @Param('roomId') roomId: string, @Body() _confirmation: RoomDeleteDto, @ActorParam() actor: Actor): Promise<void> {
     return this.rooms.deleteRoom(actor, hotelId, roomId);
   }
 
