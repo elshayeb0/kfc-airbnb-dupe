@@ -1,9 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Equals, IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import type { BaggagePolicySnapshot, CancellationPolicySnapshot, HotelPolicySnapshot, PolicyTier } from './payment-booking-source';
-import type { BookingPoliciesRead, PaymentRead, PaymentSetup } from './payment.contracts';
+import type { BookingPoliciesRead, PaymentRead, PaymentSetup, RefundStatusRead } from './payment.contracts';
 import type { PaymentStatusView } from './payment-rules';
-import type { BookingKind } from './payment.types';
+import type { BookingKind, RefundStatus } from './payment.types';
 
 const objectIdPattern: RegExp = /^[a-fA-F0-9]{24}$/;
 const bookingKinds: readonly BookingKind[] = ['Flight', 'Hotel'];
@@ -87,4 +87,21 @@ export class ErrorResponseDto {
   @ApiProperty() requestId!: string;
   @ApiPropertyOptional({ type: [String] }) details?: string[];
   @ApiPropertyOptional({ type: [FieldErrorDto] }) fieldErrors?: FieldErrorDto[];
+}
+export class RefundParamsDto {
+  @ApiProperty({ pattern: objectIdPattern.source }) @Matches(objectIdPattern) id!: string;
+}
+/** Catalog `Refund`: status reflects the verified provider result. */
+export class RefundDto implements RefundStatusRead {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: bookingKinds }) bookingKind!: BookingKind;
+  @ApiProperty() bookingId!: string;
+  @ApiProperty({ minimum: 1, description: 'USD minor units' }) amountUsdMinor!: number;
+  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ enum: ['Pending', 'Refunded', 'Failed'] }) status!: RefundStatus;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
+}
+/** Catalog `WebhookAccepted`. */
+export class WebhookAcceptedDto {
+  @ApiProperty({ enum: [true] }) received!: true;
 }

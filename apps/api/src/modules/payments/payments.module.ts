@@ -2,11 +2,16 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
 import { PAYMENT_BOOKING_SOURCE } from './payment-booking-source';
+import { PAYMENT_NOTIFICATION_WRITER, UnavailableNotificationWriter } from './payment-notifications';
+import { REFUND_OPERATIONS } from './payment.contracts';
 import { PaymentsController } from './payments.controller';
 import { PAYMENT_CLOCK, PaymentClock, PaymentsService } from './payments.service';
 import { paymentDefinitions } from './persistence/payments.schemas';
 import type { RetryPolicy } from '../../platform/provider-retry';
 import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
+import { PAYMENT_RECOVERY_INTERVAL, PaymentRecoveryWorker } from './recovery.worker';
+import { PAYMENT_WEBHOOK_SECRET, PaymentWebhookController, RefundsController } from './settlement.controller';
+import { PaymentSettlementService } from './settlement.service';
 import { STRIPE_PAYMENT_GATEWAY, StripePaymentGateway } from './stripe-gateway';
 import { STRIPE_API_BASE_URL, StripeRestGateway } from './stripe-rest.gateway';
 import { UnavailablePaymentBookingSource } from './unavailable-booking-source';
@@ -14,6 +19,7 @@ import { UnconfiguredStripeGateway } from './unconfigured-stripe.gateway';
 
 const systemClock: PaymentClock = { now: (): Date => new Date() };
 const providerRetryPolicy: RetryPolicy = { maxAttempts: 3, delayMilliseconds: 200, maxDelayMilliseconds: 2_000 };
+const recoveryIntervalMilliseconds: number = 15_000;
 
 function stripeGateway(config: AppConfig): StripePaymentGateway {
   return config.stripeSecretKey === null
@@ -24,23 +30,31 @@ function stripeGateway(config: AppConfig): StripePaymentGateway {
 @Module({})
 export class PaymentsModule {
   /**
-   * PAY-01/02/04 wiring (pending Ziad's approval). `accounts` must be the same AccountsModule instance
+   * PAY-01/02/03/04 wiring (pending Ziad's approval). `accounts` must be the same AccountsModule instance
    * AppModule imports: Nest identifies dynamic modules by reference, so a second register() call would
-   * create a duplicate accounts module. The booking source fails closed until Flights/Hotels exist.
+   * create a duplicate accounts module. The booking source and notification writer fail closed until
+   * Flights/Hotels and Shared publish their approved operations. Only RefundOperations is exported.
    */
   static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
     return {
       module: PaymentsModule,
       imports: [MongooseModule.forFeature(paymentDefinitions), accounts],
-      controllers: [PaymentsController],
+      controllers: [PaymentsController, PaymentWebhookController, RefundsController],
       providers: [
         PaymentsService,
+        PaymentSettlementService,
+        PaymentRecoveryWorker,
+        { provide: REFUND_OPERATIONS, useExisting: PaymentSettlementService },
         { provide: PAYMENT_BOOKING_SOURCE, useClass: UnavailablePaymentBookingSource },
+        { provide: PAYMENT_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
         { provide: STRIPE_PAYMENT_GATEWAY, useValue: stripeGateway(config) },
+        { provide: PAYMENT_WEBHOOK_SECRET, useValue: config.stripeWebhookSecret },
         { provide: PAYMENT_CLOCK, useValue: systemClock },
         { provide: PAYMENT_PROVIDER_RETRY_POLICY, useValue: providerRetryPolicy },
+        // Recovery needs Stripe to verify anything; without a test key the worker stays off.
+        { provide: PAYMENT_RECOVERY_INTERVAL, useValue: config.stripeSecretKey === null ? 0 : recoveryIntervalMilliseconds },
       ],
-      exports: [],
+      exports: [REFUND_OPERATIONS],
     };
   }
 }
