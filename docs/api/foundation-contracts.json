@@ -6823,6 +6823,34 @@
       },
       "required": [],
       "additionalProperties": false
+    },
+    "GetapiitinerariespubliciddaysdayIdactivitiesParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "dayId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "dayId"
+      ],
+      "additionalProperties": false
+    },
+    "GetapiitinerariespublicidbudgetsummaryParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -10350,6 +10378,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10422,6 +10455,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_LOCATION_REQUIRED",
+          "when": "Neither city nor country supplied."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_PRICE_RANGE_INVALID",
+          "when": "Minimum nightly price exceeds the maximum."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10496,6 +10549,21 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10572,6 +10640,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10648,6 +10741,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10724,6 +10837,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_ROOM_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_RESERVED",
+          "when": "Deactivation while the room has Confirmed or unexpired pending nights."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10800,6 +10943,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_HAS_RESERVATIONS",
+          "when": "Delete of a room that was ever reserved."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10872,6 +11035,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10948,6 +11131,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -11024,6 +11237,46 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_CONFIRMED_REMOVAL",
+          "when": "Replacement would remove bookability from a Confirmed night."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_BLOCK_OVERLAPS_RESERVATION",
+          "when": "A block covers a Confirmed or unexpired pending night."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -11096,6 +11349,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_CALENDAR_RANGE_INVALID",
+          "when": "Calendar end date is not after its start date."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11172,6 +11445,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TIER_THRESHOLD_DUPLICATE",
+          "when": "Two cancellation tiers share a days-before threshold."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -14211,7 +14509,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Visible Public active-author records only; Unicode normalized case-insensitive literal substring over title/country/city; inclusive duration; filters before pagination."
+        "Visible Public active-author records only; Unicode normalized case-insensitive literal substring over title/country/city; inclusive duration; filters before pagination.",
+        "Keyword: trimmed NFC text of 1-100 characters, matched as an escaped literal (no pattern characters) case-insensitively against the title, and against the code or name of reference countries (selected countries) and cities (any day city).",
+        "minDays/maxDays are inclusive day counts from 0 to 60 and minDays > maxDays is 400; unknown countryCode or cityId is 400. Suspended authors stay visible; deactivated authors are excluded before the total and page are computed. Ordered by updatedAt then id, newest first."
       ],
       "errors": [
         {
@@ -14284,7 +14584,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Public visible active-author coherent read only; hide private/hidden/deactivated author as404."
+        "Public visible active-author coherent read only; hide private/hidden/deactivated author as404.",
+        "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request.",
+        "The owner is the author's public view; cloneAttribution names the root creator and immediate source, with a deactivated author shown as { id: null, name: \"Deleted user\" }."
       ],
       "errors": [
         {
@@ -14355,7 +14657,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution."
+        "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution.",
+        "Under the clone guard the source revision is incremented without changing its updatedAt, so a concurrent privacy, moderation or content change collides with the clone instead of producing a stale or mixed copy. In the same transaction the Accounts guardPublicAuthor operation writes the author's account revision, so a concurrent deactivation conflicts and the retry conceals the source as 404; Active and Suspended authors remain cloneable.",
+        "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activities with images answer 409 until shared media associations exist (SHR-MEDIA); this is an explicitly partial ITN-21 slice that completes only when Shared supports authorized independent image associations for the clone."
       ],
       "errors": [
         {
@@ -14387,9 +14691,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used for this source and the clone it created has since been deleted; nothing is created."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Clone kind in the shared itineraryChildCreationRecords collection (30 days, fingerprint of the source itinerary ID, no response snapshot). The same key and source returns 201 with the existing clone, even if the source has since become private; the same key for another source is 409; a deleted clone is 410. An expired record is replaced in code.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/clone",
       "source": "pdf",
@@ -17109,7 +17418,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Own clone history only, not other users private cloned content; immediate-source attribution on own records."
+        "Own clone history only, not other users private cloned content; immediate-source attribution on own records.",
+        "Lists the caller's own itineraries whose immediate source is :id (cloneAttribution.sourceItineraryId), newest first, ten per page; the source itself need not exist or be public."
       ],
       "errors": [
         {
@@ -17939,6 +18249,158 @@
       "status": "deferred",
       "contractStatus": "deferred-design",
       "owner": "Ziad",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/itineraries/public/:id/days/:dayId/activities",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapiitinerariespubliciddaysdayIdactivitiesParams"
+        },
+        "query": {
+          "$ref": "#/$defs/PageQuery"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/ActivityPage"
+        }
+      },
+      "actors": [
+        "Guest",
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read-only activities of one day of a public itinerary (ITN-21 requires viewing activities), stable page of ten, oldest first.",
+        "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/itineraries/public/:id/days/:dayId/activities",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-21"
+      ],
+      "status": "planned",
+      "contractStatus": "approved-foundation-convention",
+      "owner": "Renad Osama",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/itineraries/public/:id/budget-summary",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapiitinerariespublicidbudgetsummaryParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/BudgetSummary"
+        }
+      },
+      "actors": [
+        "Guest",
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read-only budget of a public itinerary (ITN-21 requires viewing the budget) with the same exactly-once, half-up conversion and grouping rules as the owner summary.",
+        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
+        "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "FX_RATES_UNAVAILABLE",
+          "when": "Provider unavailable and no last complete supported-currency cache exists."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization",
+      "timeBoundary": "First conversion per UTC day acquires shared DB FX claim; publish complete supported-currency snapshot; on outage return last complete cache/date; 503 if none, never invented rates.",
+      "id": "GET /api/itineraries/public/:id/budget-summary",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-21"
+      ],
+      "status": "planned",
+      "contractStatus": "approved-foundation-convention",
+      "owner": "Renad Osama",
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"

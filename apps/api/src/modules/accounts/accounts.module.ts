@@ -1,3 +1,4 @@
+
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule, ModelDefinition } from '@nestjs/mongoose';
 import { JwtModule } from '@nestjs/jwt';
@@ -5,7 +6,7 @@ import { AppConfig } from '../../platform/config';
 import { AccountsController, FoundationAdminController, ProfileController } from './accounts.controller';
 import { ReferenceModule } from '../reference/reference.module';
 import { AccountsService } from './accounts.service';
-import { AuthGuard } from './auth.guard';
+import { AuthGuard, OptionalAuthGuard } from './auth.guard';
 import { RolesGuard } from './roles.guard';
 import { UserSchema } from './persistence/user.schema';
 import { SessionSchema } from './persistence/session.schema';
@@ -51,9 +52,9 @@ export class AccountsModule {
           },
         }),
       ],
-      providers: [AccountsService, AuthGuard, RolesGuard],
+      providers: [AccountsService, AuthGuard, OptionalAuthGuard, RolesGuard],
       controllers: [AccountsController, ProfileController, FoundationAdminController],
-      exports: [AccountsService, AuthGuard, RolesGuard],
+      exports: [AccountsService, AuthGuard, OptionalAuthGuard, RolesGuard],
     };
   }
 }

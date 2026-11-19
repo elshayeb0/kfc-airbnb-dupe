@@ -316,6 +316,18 @@ export class AccountsService implements AccountReadOperations {
     return eligibilityOf(user);
   }
 
+  /**
+   * ITN-21, ACC-12/16: guard a public author inside the caller's transaction. The guarded revision write makes a
+   * concurrent deactivation (a lifecycle write to the same account) conflict, so a public action such as cloning never
+   * commits after the author's deactivation wins. Active and Suspended authors stay public; returns null when the
+   * author is deactivated or missing, and the caller decides how to conceal that. Account records never leave Accounts.
+   */
+  async guardPublicAuthor(accountId: string, scope: TransactionScope): Promise<PublicAuthorSummary | null> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Author identity must be a valid application ID');
+    const user: PublicAuthorRecord | null = await this.users.findOneAndUpdate({ _id: accountId, status: { $ne: 'Deactivated' } }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select('_id name status').lean<PublicAuthorRecord>().exec();
+    return user === null ? null : publicAuthorSummary(user._id.toHexString(), user.name, user.status);
+  }
+
   /** ACC-12/16, BLG-07: safe batch attribution includes Deleted user labels while withholding private account data. */
   async readPublicAuthors(accountIds: readonly string[]): Promise<readonly PublicAuthorSummary[]> {
     if (!accountIds.every((accountId: string): boolean => Types.ObjectId.isValid(accountId))) throw new BadRequestException('Author identities must be valid application IDs');
