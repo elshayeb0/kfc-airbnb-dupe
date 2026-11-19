@@ -1,4 +1,5 @@
 import { Types } from 'mongoose';
+import { BadRequestException } from '@nestjs/common';
 import { ApiException } from '../../platform/http';
 import { hotelReadiness } from './contracts';
 import type { DateRange } from './hotel-availability';
@@ -142,6 +143,17 @@ export function assertValidRange(range: DateRange, code: string, label: string):
 export function assertStayDates(stay: DateRange, today: string): void {
   assertValidRange(stay, 'HOTEL_STAY_DATES_INVALID', 'Stay');
   if (stay.startDate < today) throw new ApiException(400, 'HOTEL_STAY_IN_PAST', `Check-in date ${stay.startDate} is in the past`);
+}
+
+/**
+ * HTL-01/05: PATCH fields may be omitted but never null, whoever calls the operation. Rejected with the standard
+ * 400 and one field error per null field (the HTTP DTO already enforces this; this protects non-HTTP callers).
+ */
+export function assertNoNullFields(patch: object): void {
+  const nullFields: string[] = Object.entries(patch).filter(([, value]: [string, unknown]): boolean => value === null).map(([field]: [string, unknown]): string => field);
+  if (nullFields.length === 0) return;
+  const fieldErrors = nullFields.map((field: string) => ({ field, code: 'notNull', message: `${field} cannot be null` }));
+  throw new BadRequestException({ message: fieldErrors.map((error) => error.message), fieldErrors });
 }
 
 /** True for MongoDB duplicate-key errors, so a unique index can report a specific conflict. */
