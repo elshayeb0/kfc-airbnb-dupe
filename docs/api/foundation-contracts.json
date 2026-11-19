@@ -10378,6 +10378,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10450,6 +10455,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_LOCATION_REQUIRED",
+          "when": "Neither city nor country supplied."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_PRICE_RANGE_INVALID",
+          "when": "Minimum nightly price exceeds the maximum."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10524,6 +10549,21 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10600,6 +10640,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10676,6 +10741,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10752,6 +10837,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_ROOM_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_RESERVED",
+          "when": "Deactivation while the room has Confirmed or unexpired pending nights."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10828,6 +10943,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_HAS_RESERVATIONS",
+          "when": "Delete of a room that was ever reserved."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10900,6 +11035,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10976,6 +11131,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -11052,6 +11237,46 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_CONFIRMED_REMOVAL",
+          "when": "Replacement would remove bookability from a Confirmed night."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_BLOCK_OVERLAPS_RESERVATION",
+          "when": "A block covers a Confirmed or unexpired pending night."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -11124,6 +11349,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_CALENDAR_RANGE_INVALID",
+          "when": "Calendar end date is not after its start date."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11200,6 +11445,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TIER_THRESHOLD_DUPLICATE",
+          "when": "Two cancellation tiers share a days-before threshold."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
