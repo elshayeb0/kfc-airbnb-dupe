@@ -13,7 +13,8 @@ import type {
   HoldInvalidationCause, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord, RefundRecord, RefundStatus, StripeEventReceiptRecord,
 } from './payment.types';
 import { PAYMENT_CLOCK, PaymentClock } from './payments.service';
-import { PAYMENT_PROVIDER_RETRY_POLICY, RetryPolicy, runWithBoundedRetry } from './provider-retry';
+import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
+import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
 import {
   checkRefundInstruction, compensationReason, isTimelySuccess, MAX_RECOVERY_ATTEMPTS, nextRecoveryAttemptAt, refundStatusFromProvider, stripeEventCategory,
 } from './settlement-rules';

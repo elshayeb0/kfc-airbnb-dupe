@@ -53,9 +53,10 @@ Use the [root README](../README.md) for the overview and quick start, and the [d
 - `src/bootstrap.ts`: creates/wires Nest, prefix `/api`, request/body middleware, CORS, validation, exception handling and Swagger.
 - `src/app.module.ts`: root composition point. Registers config-dependent Mongo connection, health, accounts, reference and domain modules.
 - `src/check-config.ts`: small CLI used by `npm run check:config` to validate configuration without starting the service.
-- `src/platform/config.ts`: parses and validates environment variables, origins, database name/URI, authentication secret and optional Stripe signing secret.
+- `src/platform/config.ts`: parses and validates environment variables, origins, database name/URI, authentication secret, optional Stripe signing secret and secret key, and the optional server-only `FX_RATES_API_KEY`.
 - `src/platform/http.ts`: correlation IDs, origin protection, signed-webhook route exception, request field errors and the common HTTP error response.
 - `src/platform/stripe-signature.ts`: verifies Stripe's HMAC signature over raw request bytes and rejects stale or malformed signatures. It does not settle payments.
+- `src/platform/provider-retry.ts`: provider-neutral bounded retry with exponential backoff and Retry-After handling; Payments and Itineraries each supply their own policy values.
 - `src/platform/test-target.ts`: refuses test cleanup unless the connected database name and application name match the reserved test target.
 - `src/database/transaction.ts`: creates an opaque transaction scope and only returns a session for the originating live Mongo connection.
 - `src/database/eligibility.ts`: shared account/provider eligibility epoch fields and reactivation-safe comparison rule.
@@ -87,7 +88,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/reference/reference.controller.ts`: paginated public read route for reference kinds.
 - `modules/reference/reference.dto.ts`: allowed reference kinds, page query validation and response envelope.
 - `modules/reference/reference.service.ts`: safe paginated reads and typed facts supplied to other domains.
-- `modules/reference/contracts.ts`: narrow typed airport/city/country/currency/hotel-city lookups.
+- `modules/reference/contracts.ts`: narrow typed airport/city/country/attraction/currency/hotel-city lookups.
 - `modules/reference/reference.schemas.ts`: country, city, airport, attraction and supported-currency document shapes and indexes.
 
 #### Flights
@@ -104,9 +105,21 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Itineraries and budgets
 
-- `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence.
+- `modules/itineraries/itineraries.module.ts`: registers itinerary and FX persistence and, as a dynamic module, receives the shared Accounts registration.
+- `modules/itineraries/itineraries.controller.ts`: owner-only itinerary HTTP routes guarded by Accounts' `AuthGuard` and `RolesGuard`.
+- `modules/itineraries/itineraries.service.ts`: owning operations for itinerary create, list, open, edit and delete and for day add, edit, reorder and delete, including ownership, country and city checks, revision guards and creation idempotency.
+- `modules/itineraries/itineraries.dto.ts`: request validation classes for those routes.
+- `modules/itineraries/itinerary-rules.ts`: pure rules for derived day dates, reorder and country-in-use checks, day changes, and the itinerary and day creation fingerprints and retry decisions.
+- `modules/itineraries/itinerary-view.ts`: maps stored itineraries to API responses, deriving day numbers and dates and listing each day's activity IDs.
+- `modules/itineraries/itinerary-access.ts`: shared traveller, Idempotency-Key and parent-guard helpers for itinerary and child operations.
+- `modules/itineraries/child-creation.ts`: pure fingerprint and retry decision for activity, budget and transport creation.
+- `modules/itineraries/budget-math.ts`: exact decimal parsing, half-up conversion to a currency's minor unit and formatting.
+- `modules/itineraries/activities.controller.ts`, `activities.service.ts`, `activities.dto.ts`: activity routes, owning operations and request validation (ITN-10).
+- `modules/itineraries/expenses.controller.ts`, `expenses.service.ts`, `expenses.dto.ts`: budget entry (ITN-14) and intercity transport cost (ITN-16) routes, owning operations sharing one composed child store, and request validation.
+- `modules/itineraries/budget-summary.ts`, `budget-summary.service.ts`: pure category/day/city-group totals and the summary operation that converts each entry with the newest complete stored rate snapshot (ITN-09/14).
+- `modules/itineraries/fx-rates.provider.ts`, `fx-refresh.ts`, `fx-rates.service.ts`, `fx.controller.ts`: FXRatesAPI client (Bearer key, no key in URLs), pure daily-claim rules, the shared once-per-UTC-day refresh with lease fencing and cached fallback, and `GET /api/fx/rates` (ITN-18).
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
-- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims.
+- `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary, day and child creation-idempotency records.
 
 #### Community
 
@@ -119,7 +132,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
 - `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
 - `modules/payments/payments.service.ts`, `payment-rules.ts`: payment creation/retry/read and policy acceptance; pure eligibility rules.
-- `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and bounded retries.
+- `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and the injection token for the Stripe retry policy.
 - `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.
 - `modules/payments/payment.types.ts`: persisted payment, intent-attempt, refund, Stripe receipt and recovery-action types/enums.
 - `modules/payments/payment.contracts.ts`: typed payment/refund operations and the exported `REFUND_OPERATIONS` token.
@@ -135,7 +148,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `context.ts`: loads ignored local environment, connects for explicit owner setup, retries transient connection errors and safely reports failures.
 - `collection-validator.ts`: turns Mongoose definitions plus domain backstops into MongoDB server validators.
-- `model-registry.ts`: central setup-only list of all 37 models; applies validators/indexes explicitly and checks runtime readiness.
+- `model-registry.ts`: central setup-only list of all 41 models; applies validators/indexes explicitly and checks runtime readiness.
 - `migration.ts`: read-only preflight and transactional compatible-record adoption; blocks on duplicates, incompatible validators or records requiring deliberate repair.
 - `preflight.ts`: CLI entry point that prints the no-write migration report.
 - `migrate.ts`: CLI entry point that adopts compatible data and applies reviewed collection/index setup.
