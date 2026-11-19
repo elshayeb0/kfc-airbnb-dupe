@@ -9,6 +9,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { PUBLIC_AUTHOR_ITINERARIES } from '../dist/modules/itineraries/public-author-itineraries.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, author, reader, third, admin;
@@ -226,6 +227,35 @@ test('ITN-21: cloning racing a privacy change never yields a clone of a private 
     assert.equal(stored.revision, expected, 'every committed clone went through the source guard');
     assert.equal(clones, cloned.status === 201 ? 1 : 0);
   }
+});
+
+test('BLG-12/ITN-21: listPublicByAuthor pages only an active author\'s public, visible itineraries for other domains', async () => {
+  const writer = await signIn('Wen Writer', 'writer@example.com');
+  const listing = app.get(PUBLIC_AUTHOR_ITINERARIES);
+  for (let index = 1; index <= 11; index += 1) await publicTrip(writer, `Writer trip ${index}`, ['paris']);
+  const hidden = await publicTrip(writer, 'Writer hidden', ['paris']);
+  await itineraries().updateOne({ _id: objectId(hidden.id) }, { $set: { moderationState: 'Hidden' } });
+  await json(await call('POST', '/itineraries', { title: 'Writer private', countryCodes: ['FR'], startDate: '2027-04-01' }, writer, key()), 201);
+  await publicTrip(author, 'Someone else public', ['paris']);
+
+  const first = await listing.listPublicByAuthor(writer.id, 1);
+  const second = await listing.listPublicByAuthor(writer.id, 2);
+  assert.deepEqual([first.page, first.pageSize, first.total, first.items.length], [1, 10, 11, 10]);
+  assert.deepEqual([second.page, second.total, second.items.length], [2, 11, 1]);
+  assert.equal(first.items[0].title, 'Writer trip 11', 'newest first, like public search');
+  const listed = [...first.items, ...second.items];
+  assert.deepEqual(listed.map(item => item.title).sort(), Array.from({ length: 11 }, (_, index) => `Writer trip ${index + 1}`).sort(), 'no private, hidden or other author\'s itinerary');
+  assert.ok(listed.every(item => item.owner.id === writer.id && item.visibility === 'Public'));
+
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Suspended' } });
+  assert.equal((await listing.listPublicByAuthor(writer.id, 1)).total, 11, 'suspension alone keeps public itineraries visible');
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Deactivated' } });
+  assert.deepEqual(await listing.listPublicByAuthor(writer.id, 1), { items: [], page: 1, pageSize: 10, total: 0 }, 'a deactivated author lists nothing');
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Active' } });
+
+  await assert.rejects(listing.listPublicByAuthor(new Types.ObjectId().toHexString(), 1), error => error.getStatus() === 404 && error.getResponse().code === 'AUTHOR_NOT_FOUND');
+  await assert.rejects(listing.listPublicByAuthor('not-an-id', 1), error => error.getStatus() === 400);
+  for (const page of [0, 1.5, 214748365]) await assert.rejects(listing.listPublicByAuthor(writer.id, page), error => error.getStatus() === 400, `page ${page}`);
 });
 
 test('ITN-20/21 OpenAPI: public, clone and clone-history routes document catalog-shaped responses and their errors', async () => {
