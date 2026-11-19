@@ -7,6 +7,9 @@ import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
 import { HOTEL_SEARCH_OPERATIONS } from '../dist/modules/hotels/contracts.js';
+import { HotelsService } from '../dist/modules/hotels/hotels.service.js';
+import { hotelDefinitions } from '../dist/modules/hotels/persistence/hotels.schemas.js';
+import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 // HTL-CATALOG HTTP scenarios: real cookies, real guards and an isolated, disposable MongoDB replica set.
@@ -35,6 +38,13 @@ async function login(email) {
   const response = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify({ email, password: PASSWORD }) });
   assert.equal(response.status, 200, `login ${email}`);
   return cookies(response);
+}
+
+/** A logged-in moderator plus the user id, so a test can change the account state. */
+async function moderatorAccount(hotelId) {
+  const cookie = await moderatorFor(hotelId);
+  const user = await connection.collection('users').find({ 'moderatorAssignment.providerId': new Types.ObjectId(hotelId) }).sort({ _id: -1 }).limit(1).next();
+  return { cookie, userId: user._id };
 }
 
 async function moderatorFor(hotelId) {
@@ -339,6 +349,69 @@ test('HTL-01 invalid city references are the catalog 400 with fieldErrors; an em
   assert.equal((await call('PUT', `/hotels/${empty.body.id}/policies`, { cookie: moderator, body: policies })).body.code, 'STATE_CONFLICT');
 });
 
+test('HTL-02 optional auth: absent cookie is a guest; empty, invalid and temporary-password cookies are not', async () => {
+  const hotel = await hotelWithModerator({ name: 'Cookie Cases' }, true);
+  const read = cookie => fetch(`${base}/api/hotels/${hotel.id}`, cookie === undefined ? {} : { headers: { Cookie: cookie } })
+    .then(async response => ({ status: response.status, code: (await response.json()).code }));
+  assert.equal((await read(undefined)).status, 200, 'absent cookie: guest');
+  assert.deepEqual(await read('__Host-travel_access='), { status: 401, code: 'AUTH_REQUIRED' }, 'present but empty is not a guest');
+  assert.equal((await read('__Host-travel_access=not-a-real-token')).status, 401, 'present but invalid');
+  const temporary = await moderatorAccount(hotel.id);
+  await connection.collection('users').updateOne({ _id: temporary.userId }, { $set: { mustChangePassword: true } });
+  assert.deepEqual(await read(temporary.cookie), { status: 403, code: 'PASSWORD_CHANGE_REQUIRED' }, 'temporary credentials change the password first');
+  assert.equal((await read(hotel.moderator)).status, 200, 'a normal session still reads');
+});
+
+test('HTL-01/05 null patch fields are a 400 field error, also with the real collection validators installed', async () => {
+  const hotel = await hotelWithModerator({ name: 'Null Patch' }, true);
+  const room = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, body: { roomNumber: 'N1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 4000 } });
+  const install = async (collection, name) => connection.db.command({ collMod: collection, validator: buildCollectionValidator(hotelDefinitions.find(item => item.name === name)), validationLevel: 'strict', validationAction: 'error' });
+  await install('hotels', 'Hotel');
+  await install('rooms', 'Room');
+  try {
+    // One field can fail several rules (null name is neither a string nor non-empty); compare the set of fields.
+    const fieldsOf = response => [response.status, [...new Set(response.body.fieldErrors?.map(error => error.field))]];
+    assert.deepEqual(fieldsOf(await call('PATCH', `/hotels/${hotel.id}`, { cookie: hotel.moderator, body: { description: null } })), [400, ['description']]);
+    assert.deepEqual(fieldsOf(await call('PATCH', `/hotels/${hotel.id}`, { cookie: hotel.moderator, body: { name: null } })), [400, ['name']]);
+    assert.deepEqual(fieldsOf(await call('PATCH', `/hotels/${hotel.id}/rooms/${room.body.id}`, { cookie: hotel.moderator, body: { roomNumber: null } })), [400, ['roomNumber']]);
+    const empty = await call('PATCH', `/hotels/${hotel.id}`, { cookie: hotel.moderator, body: { description: '' } });
+    assert.deepEqual([empty.status, empty.body.description], [200, ''], 'an empty description passes the installed validator');
+    const stored = await connection.collection('hotels').findOne({ _id: new Types.ObjectId(hotel.id) });
+    assert.equal(stored.description, '');
+    // The owning operation rejects null for non-HTTP callers too.
+    const actor = { id: new Types.ObjectId().toString(), name: 'Moderator', role: 'HotelModerator', status: 'Active', preferredCurrency: 'USD', mustChangePassword: false, moderatorAssignment: { kind: 'Hotel', providerId: hotel.id } };
+    await assert.rejects(app.get(HotelsService).updateHotel(actor, hotel.id, { description: null }),
+      error => error.getStatus() === 400 && error.getResponse().fieldErrors.some(item => item.field === 'description'));
+  } finally {
+    for (const collection of ['hotels', 'rooms']) await connection.db.command({ collMod: collection, validator: {}, validationLevel: 'off' });
+  }
+});
+
+test('HTL-04 an availability replay after the room was deleted is HOTEL_ROOM_NOT_FOUND, not an empty calendar', async () => {
+  const hotel = await hotelWithModerator({ name: 'Deleted Room Replay' }, true);
+  const room = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, body: { roomNumber: 'D1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 4000 } });
+  const path = `/hotels/${hotel.id}/rooms/${room.body.id}/availability`;
+  const body = { ranges: [{ startDate: '2031-09-01', endDate: '2031-09-05' }] };
+  assert.equal((await call('POST', path, { cookie: hotel.moderator, key: 'deleted-room-ranges', body })).status, 201);
+  assert.equal((await call('DELETE', `/hotels/${hotel.id}/rooms/${room.body.id}`, { cookie: hotel.moderator, body: { confirmed: true } })).status, 204);
+  const replay = await call('POST', path, { cookie: hotel.moderator, key: 'deleted-room-ranges', body });
+  assert.deepEqual([replay.status, replay.body.code], [404, 'HOTEL_ROOM_NOT_FOUND']);
+});
+
+test('HTL-01 a hotel creation replay returns the committed hotel even after its city zone mapping changed', async () => {
+  await connection.collection('cities').insertOne({ _id: 'GIZ', name: 'Giza', countryCode: 'EG' });
+  await connection.collection('airports').insertOne({ _id: 'GIZ', name: 'Giza Field', cityId: 'GIZ', countryCode: 'EG', timeZone: 'Africa/Cairo' });
+  const body = { ...profile, name: 'Pyramid View', cityId: 'GIZ' };
+  const first = await call('POST', '/hotels', { cookie: adminCookie, key: 'giza-hotel', body });
+  assert.equal(first.status, 201);
+  await connection.collection('airports').deleteOne({ _id: 'GIZ' });
+  const replay = await call('POST', '/hotels', { cookie: adminCookie, key: 'giza-hotel', body });
+  assert.deepEqual([replay.status, replay.body.id], [201, first.body.id], 'the committed hotel is returned');
+  const fresh = await call('POST', '/hotels', { cookie: adminCookie, key: 'giza-hotel-2', body });
+  assert.deepEqual([fresh.status, fresh.body.fieldErrors?.[0]?.field], [400, 'cityId'], 'a new request still validates the reference');
+  assert.equal((await call('POST', '/hotels', { cookie: (await moderatorFor(first.body.id)), key: 'giza-hotel', body })).body.code, 'ROLE_FORBIDDEN', 'authorization is still checked on replay');
+});
+
 test('HTL catalog routes are documented in Swagger with requirement IDs', async () => {
   const document = await (await fetch(`${base}/api/openapi.json`)).json();
   const expected = {
@@ -350,5 +423,11 @@ test('HTL catalog routes are documented in Swagger with requirement IDs', async 
     assert.ok(document.paths[path]?.[method]?.summary.includes(requirement), `${method.toUpperCase()} ${path} documents ${requirement}`);
   }
   assert.ok(document.paths['/api/hotels/{id}'].patch.summary.includes('HTL-01'));
+  // Create-hotel errors match the implemented behavior: reference problems are 400s and the key conflict is 409.
+  const create = document.paths['/api/hotels'].post.responses;
+  assert.deepEqual([create['404'], create['422']], [undefined, undefined]);
+  assert.match(create['400'].description, /cityId/);
+  assert.match(create['409'].description, /STATE_CONFLICT/);
+  assert.ok(!/CITY_NOT_FOUND/.test(JSON.stringify(document.paths['/api/hotels/{id}'])));
   assert.ok(document.paths['/api/hotels/{id}/rooms/{roomId}'].delete.summary.includes('HTL-06'));
 });
