@@ -3,7 +3,8 @@ import {
   ApiBadRequestResponse, ApiConflictResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import type { Actor } from '../accounts/actor';
+import { OptionalActorParam, type Actor } from '../accounts/actor';
+import { OptionalAuthGuard } from '../accounts/auth.guard';
 import { ErrorResponseDto } from '../payments/payments.dto';
 import type { ActivityView } from './activities.service';
 import type { BudgetSummaryView } from './budget-summary.service';
@@ -11,15 +12,14 @@ import { ItineraryDayParamDto, ItineraryIdParamDto, ListItinerariesQueryDto } fr
 import type { ChildPage } from './itinerary-access';
 import { ActivityPageDto, BudgetSummaryDto, ItineraryDto, ItineraryPageDto } from './itinerary-response.dto';
 import type { ItineraryPageView, ItineraryView } from './itinerary-view';
-import { OptionalActorGuard, OptionalActorParam } from './optional-actor';
 import { PublicSearchQueryDto } from './public-itineraries.dto';
 import { PublicItinerariesService } from './public-itineraries.service';
 
 /** ITN-20/21: read-only public itinerary routes, open to guests and registered users alike. */
 @ApiTags('itineraries')
-@UseGuards(OptionalActorGuard)
+@UseGuards(OptionalAuthGuard)
 @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors for invalid IDs, query fields or filters' })
-@ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED: an access cookie was supplied but is not valid (no cookie means guest)' })
+@ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED: an access cookie was supplied, even empty, but is not valid (only an absent cookie means guest)' })
 @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ACCOUNT_SUSPENDED or PASSWORD_CHANGE_REQUIRED for a supplied session' })
 @Controller('itineraries/public')
 export class PublicItinerariesController {

@@ -12456,13 +12456,19 @@
       ],
       "rules": [
         "Verify raw bytes with configured Stripe signature before durable safe receipt; deduplicate receipt and outcome, handle reordered events; acknowledge only after durable acceptance.",
-        "Foundation currently captures raw bytes and verifies HMAC-SHA256 signature timestamp tolerance300 seconds before trusting parsed event. Valid signed request reaches404 until this planned controller exists; no payment settlement success is implemented."
+        "PR #33 (planned, pending review): the controller re-verifies the HMAC-SHA256 signature over the raw bytes (300-second tolerance), parses only the verified bytes, stores a durable receipt, answers { received: true } and processes in the background; signed live-mode events are stored without effect. Settlement re-verifies every outcome with Stripe before any effect.",
+        "PR #33 (planned): background processing never changes the acknowledgement. While the booking owner or Shared's NotificationWriter is unavailable, it records BOOKING_INTEGRATION_UNAVAILABLE or NOTIFICATION_INTEGRATION_UNAVAILABLE on the receipt or refund action and retries within bounds; these codes are never returned to Stripe."
       ],
       "errors": [
         {
           "status": 400,
           "code": "STRIPE_SIGNATURE_INVALID",
           "when": "Signature missing, expired, mismatched or malformed payload."
+        },
+        {
+          "status": 400,
+          "code": "STRIPE_EVENT_INVALID",
+          "when": "The signature is valid but the body is not a recognizable Stripe event (missing id, type, creation time or object reference)."
         },
         {
           "status": 503,
@@ -12512,7 +12518,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Refund owner-only; Pending/Refunded/Failed reflect verified final provider result, never assumed success."
+        "Refund owner-only; Pending/Refunded/Failed reflect verified final provider result, never assumed success.",
+        "PR #33 (planned): a verified final refund result is recorded only together with its required notification; while Shared's NotificationWriter is unavailable (NOTIFICATION_INTEGRATION_UNAVAILABLE, recorded on the refund action and retried) the refund reads Pending. The code is not an HTTP response of this route."
       ],
       "errors": [
         {
@@ -14381,7 +14388,7 @@
       ],
       "rules": [
         "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution.",
-        "Under the clone guard the source revision is incremented without changing its updatedAt, so a concurrent privacy, moderation or content change collides with the clone instead of producing a stale or mixed copy.",
+        "Under the clone guard the source revision is incremented without changing its updatedAt, so a concurrent privacy, moderation or content change collides with the clone instead of producing a stale or mixed copy. In the same transaction the Accounts guardPublicAuthor operation writes the author's account revision, so a concurrent deactivation conflicts and the retry conceals the source as 404; Active and Suspended authors remain cloneable.",
         "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activities with images answer 409 until shared media associations exist (SHR-MEDIA); this is an explicitly partial ITN-21 slice that completes only when Shared supports authorized independent image associations for the clone."
       ],
       "errors": [
@@ -18094,7 +18101,7 @@
       ],
       "rules": [
         "Read-only budget of a public itinerary (ITN-21 requires viewing the budget) with the same exactly-once, half-up conversion and grouping rules as the owner summary.",
-        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied invalid or expired cookie is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
+        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
         "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
       ],
       "errors": [

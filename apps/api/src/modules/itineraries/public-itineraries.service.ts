@@ -198,8 +198,10 @@ export class PublicItinerariesService {
         { _id: sourceId, ...publicFilter }, { $inc: { revision: 1 } }, { session, returnDocument: 'after', timestamps: false },
       ).lean<ItineraryRecord>().exec();
       if (source === null) throw notFound();
-      const [author] = await this.accounts.readPublicAuthors([source.ownerId.toHexString()]);
-      if (author === undefined || !isPublicAuthor(author)) throw notFound();
+      // ACC-12/16: the author guard writes the account revision in this transaction, so a concurrent deactivation
+      // conflicts; a retry rechecks and a deactivated author is concealed like a missing itinerary. Suspended stays public.
+      const author: PublicAuthorSummary | null = await this.accounts.guardPublicAuthor(source.ownerId.toHexString(), scope);
+      if (author === null) throw notFound();
       if (record !== null) await this.creationRecords.deleteOne({ _id: record._id }).session(session).exec();
       const created: ItineraryRecord = await this.copy(source, ownerId, author.displayName, session);
       await new this.creationRecords({ ownerId, kind: 'Clone', idempotencyKey: key, fingerprint, itineraryId: created._id, childId: created._id, expiresAt: creationRecordExpiry(now) }).save({ session });

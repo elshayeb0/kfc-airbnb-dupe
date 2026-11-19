@@ -13,7 +13,6 @@ import { FX_CLOCK, FX_PROVIDER_RETRY_POLICY, FxRatesService, type FxClock } from
 import { FxController } from './fx.controller';
 import { ItinerariesController } from './itineraries.controller';
 import { ItinerariesService } from './itineraries.service';
-import { OptionalActorGuard } from './optional-actor';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { PublicItinerariesService } from './public-itineraries.service';
@@ -63,7 +62,7 @@ export class ItinerariesModule {
       imports: [MongooseModule.forFeature(itineraryDefinitions), accounts, ReferenceModule],
       controllers: [PublicItinerariesController, ItinerariesController, ActivitiesController, BudgetsController, TransportCostsController, FxController],
       providers: [
-        ItinerariesService, ActivitiesService, BudgetsService, TransportCostsService, BudgetSummaryService, FxRatesService, PublicItinerariesService, OptionalActorGuard, TravelSearchService,
+        ItinerariesService, ActivitiesService, BudgetsService, TransportCostsService, BudgetSummaryService, FxRatesService, PublicItinerariesService, TravelSearchService,
         { provide: ITINERARY_HOTEL_SEARCH, useValue: travel.hotels },
         { provide: ITINERARY_FLIGHT_SEARCH, useValue: travel.flights },
         { provide: FX_RATES_PROVIDER, useValue: fx.provider },
