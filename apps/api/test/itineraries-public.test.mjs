@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { before, after, test } from 'node:test';
+import { JwtService } from '@nestjs/jwt';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
@@ -311,6 +312,16 @@ test('ITN-21/ACC-10: on public routes only an absent access cookie is a guest; a
   const leaving = await signIn('Lee Leaving', 'leaving@example.com');
   assert.equal((await call('POST', '/auth/logout', {}, leaving)).status, 204);
   await expectStatus(leaving.cookie, 401, 'SESSION_EXPIRED', 'a revoked session is rejected');
+  const expiring = await signIn('Exa Expiring', 'expiring@example.com');
+  const accessToken = expiring.cookie.split('; ').find(part => part.startsWith('__Host-travel_access=')).slice('__Host-travel_access='.length);
+  const claims = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString('utf8'));
+  await expectStatus(expiring.cookie, 200, null, 'the live session reads before it expires');
+  // Same session, signed with the application's own key and 300-second lifetime but issued ten minutes ago: a
+  // genuinely expired access credential, equivalent to waiting past its lifetime.
+  const expiredToken = await app.get(JwtService, { strict: false }).signAsync({ sub: claims.sub, sid: claims.sid, iat: Math.floor(Date.now() / 1000) - 600 });
+  await expectStatus(`__Host-travel_access=${expiredToken}`, 401, 'ACCESS_EXPIRED', 'an expired access credential is rejected');
+  await connection.collection('authSessions').updateOne({ _id: objectId(claims.sid) }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+  await expectStatus(expiring.cookie, 401, 'SESSION_EXPIRED', 'a session past its idle expiry is rejected');
   const suspended = await signIn('Sue Suspended', 'suspended@example.com');
   await users().updateOne({ _id: objectId(suspended.id) }, { $set: { status: 'Suspended' } });
   await expectStatus(suspended.cookie, 403, 'ACCOUNT_SUSPENDED', 'a suspended viewer is rejected');
