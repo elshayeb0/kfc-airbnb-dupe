@@ -2,6 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ReferenceModule } from '../reference/reference.module';
 import { HOTEL_SEARCH_OPERATIONS } from './contracts';
+import { HotelRequestKeys } from './hotel-idempotency';
 import { HotelInventoryReader } from './hotel-inventory.reader';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
@@ -21,7 +22,7 @@ export class HotelsModule {
       module: HotelsModule,
       imports: [MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
+      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
       exports: [HOTEL_SEARCH_OPERATIONS],
     };
   }
