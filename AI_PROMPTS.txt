@@ -616,3 +616,12 @@ Related task: Issue #12 (ACC-15)
 Prompt summary: Continue account lifecycle work safely while flight, hotel and shared integration work remains in review.
 Output and review: Added an unwired moderator-only transaction coordinator with administrator recheck, confirmation and reason validation, guarded status changes, session revocation on suspension, and required transactional audit and notification writer interfaces. Repeated transitions produce no duplicate target effects; the provider is untouched. Actual shared writer adapters and HTTP wiring are not implemented, and registered-user lifecycle operations and claim invalidation remain outstanding.
 Verification: An isolated real-MongoDB scenario exercises authorization, rollback on writer failure, concurrent duplicate suspension, session revocation, reactivation, and validated audit/notification records through test adapters. The pinned-toolchain npm run check passed all stages and 201 backend tests; a focused recheck passed after a type-visibility cleanup. Actual shared writer integration and shared Atlas mutations were not tested.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #12 (ACC-17)
+Prompt summary: Continue administrator booking-view groundwork on the lifecycle branch without duplicating flight or hotel work or exposing an incomplete endpoint.
+Output and review: Added the approved account-owned filter DTO and parser with strict types, page normalization, real local-date validation, inclusive range ordering, rejected unknown inputs and safe field errors. No cross-domain persistence access, booking read port or endpoint was added; owner operations and merge ordering remain integration work.
+Verification: The focused parser scenario checked input preservation, supported filters, same-day ranges, invalid dates, reversed boundaries, unknown fields and page coercion. The pinned-toolchain npm run check passed all stages and 202 backend tests. No shared database operations were performed.
