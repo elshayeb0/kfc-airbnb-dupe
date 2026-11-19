@@ -420,19 +420,31 @@ export class PaymentSettlementService implements RefundOperations {
 
   /**
    * PAY-01/GEN-11 recovery: finish hold expiries whose Stripe cancellation is already verified (attempt
-   * `canceled`) but whose owner expiry failed or was interrupted. Never calls Stripe.
+   * `canceled`) but whose owner expiry failed or was interrupted. Never calls Stripe. Due actions are paged in
+   * `_id` order (bounded per pass) so unverified cancellations, which belong to the cancellation scan, never
+   * fill the page and starve a later verified one; at most `limit` verified actions are resumed per pass.
    */
   private async resumeHoldExpiries(limit: number, correlationId: string): Promise<number> {
     const now: Date = this.clock.now();
-    const due: { _id: Types.ObjectId; paymentIntentAttemptId: Types.ObjectId }[] = await this.actions.find({
-      kind: 'CancelIntent', $or: [{ state: 'Pending', $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] }, { state: 'Processing', leaseUntil: { $lt: now } }],
-    }).sort({ _id: 1 }).limit(limit).select({ _id: 1, paymentIntentAttemptId: 1 }).lean<{ _id: Types.ObjectId; paymentIntentAttemptId: Types.ObjectId }[]>().exec();
-    // A Pending action whose cancellation is not yet verified belongs to the cancellation scan, not to this step.
-    const cancelled: Set<string> = new Set((await this.attempts.find({ _id: { $in: due.map((action: { paymentIntentAttemptId: Types.ObjectId }): Types.ObjectId => action.paymentIntentAttemptId) }, stripeStatus: 'canceled' })
-      .select({ _id: 1 }).lean<{ _id: Types.ObjectId }[]>().exec()).map((attempt: { _id: Types.ObjectId }): string => attempt._id.toHexString()));
     let completed: number = 0;
-    for (const action of due.filter((candidate: { paymentIntentAttemptId: Types.ObjectId }): boolean => cancelled.has(candidate.paymentIntentAttemptId.toHexString()))) {
-      if (await this.completeHoldExpiry(action._id, correlationId)) completed += 1;
+    let resumed: number = 0;
+    let after: Types.ObjectId | null = null;
+    for (let page: number = 0; page < MAX_EXPIRY_PAGES_PER_PASS && resumed < limit; page += 1) {
+      const due: { _id: Types.ObjectId; paymentIntentAttemptId: Types.ObjectId }[] = await this.actions.find({
+        kind: 'CancelIntent', $or: [{ state: 'Pending', $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] }, { state: 'Processing', leaseUntil: { $lt: now } }],
+        ...(after === null ? {} : { _id: { $gt: after } }),
+      }).sort({ _id: 1 }).limit(limit).select({ _id: 1, paymentIntentAttemptId: 1 }).lean<{ _id: Types.ObjectId; paymentIntentAttemptId: Types.ObjectId }[]>().exec();
+      const cancelled: Set<string> = new Set((await this.attempts.find({ _id: { $in: due.map((action: { paymentIntentAttemptId: Types.ObjectId }): Types.ObjectId => action.paymentIntentAttemptId) }, stripeStatus: 'canceled' })
+        .select({ _id: 1 }).lean<{ _id: Types.ObjectId }[]>().exec()).map((attempt: { _id: Types.ObjectId }): string => attempt._id.toHexString()));
+      for (const action of due.filter((candidate: { paymentIntentAttemptId: Types.ObjectId }): boolean => cancelled.has(candidate.paymentIntentAttemptId.toHexString()))) {
+        if (resumed >= limit) break;
+        resumed += 1;
+        // completeHoldExpiry re-claims the action under a fenced lease, so a concurrent worker cannot double-expire.
+        if (await this.completeHoldExpiry(action._id, correlationId)) completed += 1;
+      }
+      const last: { _id: Types.ObjectId } | undefined = due.at(-1);
+      if (last === undefined || due.length < limit) break;
+      after = last._id;
     }
     return completed;
   }

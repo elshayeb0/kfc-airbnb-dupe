@@ -997,3 +997,40 @@ test('PAY-01/GEN-11 a transient owner failure is retried within bounds, never tr
     assert.equal(await count('refunds'), 0);
   });
 });
+
+test('PAY-01/GEN-11 starvation: unverified older cancellations never block resuming a later verified one (batch size 1)', async () => {
+  await withSettlement(async ({ clock, stripe, settlementWith, paidBooking, doc, bookings, bookingOf, notifications }) => {
+    const older = await paidBooking({});
+    clock.current = new Date(clock.current.getTime() + 1_000);
+    const later = await paidBooking({});
+    // The older cancellation keeps receiving recoverable Stripe errors, so its CancelIntent action stays Pending and unverified.
+    const cancel = stripe.cancelPaymentIntent.bind(stripe);
+    stripe.cancelPaymentIntent = async (intentId, key) => {
+      if (intentId === older.intentId) throw new StripeGatewayError('api_connection_error', true, 'Simulated Stripe outage for the older intent', null);
+      return cancel(intentId, key);
+    };
+    clock.current = new Date((later.booking.holdExpiresAtEpochSeconds + 1) * 1000);
+    // First pass: the later cancellation is verified, but its first owner expiry fails.
+    await settlementWith(failingExpiry(bookings, 1), notifications).runRecovery(1);
+    const laterAttempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: later.intentId });
+    assert.equal(laterAttempt.stripeStatus, 'canceled');
+    const olderAttempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: older.intentId });
+    assert.notEqual(olderAttempt.stripeStatus, 'canceled');
+    assert.equal((await doc('pendingPaymentActions', { kind: 'CancelIntent', paymentIntentAttemptId: olderAttempt._id })).state, 'Pending', 'the older action stays due and unverified');
+    const waiting = await doc('pendingPaymentActions', { kind: 'CancelIntent', paymentIntentAttemptId: laterAttempt._id });
+    assert.equal(waiting.state, 'Pending');
+    assert.equal(bookingOf(later.booking).status, 'PendingPayment');
+
+    // After the backoff, recovery with batch size 1 must page past the older unverified action.
+    const recovery = settlementWith(bookings, notifications);
+    clock.current = new Date(waiting.nextAttemptAt.getTime());
+    assert.equal((await recovery.runRecovery(1)).holdExpiries, 1);
+    assert.equal(bookingOf(later.booking).status, 'Expired');
+    assert.equal((await doc('pendingPaymentActions', { kind: 'CancelIntent', paymentIntentAttemptId: laterAttempt._id })).state, 'Succeeded');
+    clock.current = new Date(clock.current.getTime() + 3_600_000);
+    assert.equal((await recovery.runRecovery(1)).holdExpiries, 0);
+    assert.equal(bookings.calls.expire.filter(command => command.bookingId === later.booking.bookingId).length, 1, 'the later hold is expired exactly once');
+    assert.equal(bookingOf(older.booking).status, 'PendingPayment', 'the older hold is never expired without a verified cancellation');
+    assert.equal(stripe.calls.cancelIntent.filter(key => key === `cancel-intent:${laterAttempt._id}`).length, 1, 'the later intent is cancelled with Stripe once');
+  });
+});
