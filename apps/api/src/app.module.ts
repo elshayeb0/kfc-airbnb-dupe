@@ -15,7 +15,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 export class AppModule {
   static register(config: AppConfig): DynamicModule {
     if (!config.database) return { module: AppModule, imports: [], providers: [{ provide: APP_CONFIG, useValue: config }], controllers: [HealthController] };
-    // One shared instance: Nest identifies dynamic modules by reference, and Itineraries and Payments need the accounts guards.
+    // One shared instance: Nest identifies dynamic modules by reference, and Hotels, Itineraries and Payments need the accounts guards.
     const accounts: DynamicModule = AccountsModule.register(config);
     return {
       module: AppModule,
@@ -24,7 +24,7 @@ export class AppModule {
         maxPoolSize: 10, minPoolSize: 0,
         serverSelectionTimeoutMS: 5000, retryAttempts: 2, retryDelay: 500,
         connectionErrorFactory: (): MongooseError => new MongooseError('Database connection failed; check Atlas access, network settings and local MONGODB_URI configuration'),
-      }), accounts, ReferenceModule, FlightsModule, HotelsModule, ItinerariesModule.register(config, accounts), CommunityModule, SharedModule, PaymentsModule.register(config, accounts)],
+      }), accounts, ReferenceModule, FlightsModule, HotelsModule.register(accounts), ItinerariesModule.register(config, accounts), CommunityModule, SharedModule, PaymentsModule.register(config, accounts)],
       providers: [{ provide: APP_CONFIG, useValue: config }],
       controllers: [HealthController],
     };
