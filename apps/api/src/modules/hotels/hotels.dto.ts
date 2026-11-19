@@ -6,6 +6,7 @@ import {
   ValidateBy, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { isLocalDate } from './hotel-availability';
+import { isSupportedRefundPercentage } from './hotel-policy-rules';
 
 const LOCAL_TIME: RegExp = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const MAX_INTEGER: number = Number.MAX_SAFE_INTEGER;
@@ -77,7 +78,9 @@ export class HotelPatchDto {
 /** HTL-10: one cancellation tier. */
 export class CancellationTierDto {
   @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) daysBefore!: number;
-  @ApiProperty({ minimum: 0, maximum: 100 }) @IsNumber() @Min(0) @Max(100) refundPercentage!: number;
+  @ApiProperty({ minimum: 0, maximum: 100, description: 'Percentage with at most two decimal places' })
+  @ValidateBy({ name: 'refundPercentage', validator: { validate: isSupportedRefundPercentage, defaultMessage: (): string => '$property must be between 0 and 100 with at most two decimal places' } })
+  refundPercentage!: number;
 }
 
 /** HTL-09/10: check-in/out times and cancellation tiers are configured together. */

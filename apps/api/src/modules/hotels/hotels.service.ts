@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
-import { ApiException } from '../../platform/http';
+import { ApiException, type ApiFieldError } from '../../platform/http';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
 import { cheapestQualifyingNightlyPrice, DateRange, FreeRoom, localToday } from './hotel-availability';
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
+import { isSupportedRefundPercentage } from './hotel-policy-rules';
 import { HotelInventoryReader, toFreeRoom } from './hotel-inventory.reader';
 import { assertNoNullFields, assertStayDates, HotelRecord, isHotelBookable, NO_RATING, parseObjectId, RatingSummary, RoomRecord, StoredPolicy, StoredTier, toHotelView } from './hotel-records';
 import type { HotelSearchOperations, HotelStaySearch } from './contracts';
@@ -197,6 +198,9 @@ export class HotelsService implements HotelSearchOperations {
   async setPolicies(actor: Actor, hotelId: string, input: HotelPoliciesInputDto): Promise<HotelView> {
     assertHotelScope(actor, hotelId);
     assertUniqueThresholds(input.tiers);
+    const fieldErrors: ApiFieldError[] = input.tiers.flatMap((tier: { daysBefore: number; refundPercentage: number }, index: number): ApiFieldError[] =>
+      isSupportedRefundPercentage(tier.refundPercentage) ? [] : [{ field: `tiers.${index}.refundPercentage`, code: 'refundPercentage', message: 'Refund percentage must be between 0 and 100 with at most two decimal places' }]);
+    if (fieldErrors.length > 0) throw new BadRequestException({ message: 'Invalid cancellation tiers', fieldErrors });
     const current: HotelRecord = await this.loadHotel(hotelId);
     if (samePolicies(current, input)) return toHotelView(current, await this.ratingOf(current), null);
     const timeZone: string = await this.zoneForStoredHotel(current);

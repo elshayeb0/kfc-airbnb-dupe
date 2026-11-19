@@ -8,6 +8,7 @@ import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
 import { HOTEL_SEARCH_OPERATIONS } from '../dist/modules/hotels/contracts.js';
 import { HotelsService } from '../dist/modules/hotels/hotels.service.js';
+import { policyRefundUsdMinor } from '../dist/modules/payments/settlement-rules.js';
 import { hotelDefinitions } from '../dist/modules/hotels/persistence/hotels.schemas.js';
 import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
@@ -477,4 +478,27 @@ test('HTL catalog routes are documented in Swagger with requirement IDs', async 
   assert.match(create['409'].description, /STATE_CONFLICT/);
   assert.ok(!/CITY_NOT_FOUND/.test(JSON.stringify(document.paths['/api/hotels/{id}'])));
   assert.ok(document.paths['/api/hotels/{id}/rooms/{roomId}'].delete.summary.includes('HTL-06'));
+});
+
+test('HTL-10 accepted refund percentages match Payments and reject excess precision for every caller', async () => {
+  const hotel = await hotelWithModerator({ name: 'Precision Hotel' }, true);
+  const input = percentage => ({ ...policies, tiers: [{ daysBefore: 7, refundPercentage: percentage }] });
+  const valid = await call('PUT', `/hotels/${hotel.id}/policies`, { cookie: hotel.moderator, body: input(33.33) });
+  assert.equal(valid.status, 200);
+  assert.equal(policyRefundUsdMinor(10000, valid.body.policies.tiers[0].refundPercentage), 3333);
+  assert.equal((await call('PUT', `/hotels/${hotel.id}/policies`, { cookie: hotel.moderator, body: input(0.29) })).status, 200);
+  assert.equal((await call('PUT', `/hotels/${hotel.id}/policies`, { cookie: hotel.moderator, body: input(33.330000000001) })).status, 400);
+  const invalid = await call('PUT', `/hotels/${hotel.id}/policies`, { cookie: hotel.moderator, body: input(33.333) });
+  assert.equal(invalid.status, 400);
+  assert.ok(invalid.body.fieldErrors.some(error => error.field.includes('refundPercentage')));
+  const actor = { id: new Types.ObjectId().toString(), name: 'Moderator', role: 'HotelModerator', status: 'Active', preferredCurrency: 'USD', mustChangePassword: false, moderatorAssignment: { kind: 'Hotel', providerId: hotel.id } };
+  await assert.rejects(app.get(HotelsService).setPolicies(actor, hotel.id, input(33.333)), error => error.getStatus() === 400);
+  await connection.db.command({ collMod: 'hotels', validator: buildCollectionValidator(hotelDefinitions.find(item => item.name === 'Hotel')), validationLevel: 'strict', validationAction: 'error' });
+  try {
+    await assert.rejects(connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { 'cancellationPolicy.tiers.0.refundPercentage': 33.333 } }), /validation/i);
+    await assert.rejects(connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { 'cancellationPolicy.tiers.0.refundPercentage': 33.330000000001 } }), /validation/i);
+    await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { 'cancellationPolicy.tiers.0.refundPercentage': 0.29 } });
+  } finally {
+    await connection.db.command({ collMod: 'hotels', validator: {}, validationLevel: 'off' });
+  }
 });

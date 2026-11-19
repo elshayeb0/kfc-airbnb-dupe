@@ -417,7 +417,7 @@ Hotel/Room/RoomAvailabilityRange/RoomNightInventory/HotelBooking/Review private 
 
 #### Approved business and integration rules
 
-- Admin creates reference-consistent profile and derived IANA city zone; moderator configures nullable check-in/out and cancellation policy. Active complete hotel only is bookable; photos use shared authorized media.
+- Admin creates reference-consistent profile and derived IANA city zone; moderator configures nullable check-in/out and cancellation policy. Active complete hotel only is bookable; photos use shared authorized media. Cancellation percentages use at most two decimal places without rounding, matching the PAY-03 basis-point calculation.
 - Rooms are physical individually bookable units, unique label within hotel; positive beds/occupancy/nightly USD cents. Prices and occupancy edits apply to new reservations, preserving accepted room snapshots and entitlement.
 - Stay and calendar intervals are `[checkInDate,checkOutDate)` local dates; checkout excluded and strictly later; checkin not past. Bookable ranges nonoverlapping. Removing availability cannot erase Confirmed dates and preserves earlier valid unexpired accepted holds; blocks/deactivate/delete reject live holds and Confirmed overlap. Delete only never-reserved room.
 - Calendar distinguishes Available/Booked/Blocked/Held/Unavailable; only Booked has true confirmation reference. Room-night unique claim plus shared room guard prevents booking/calendar write skew; deletion/release predicates on actual owner.
