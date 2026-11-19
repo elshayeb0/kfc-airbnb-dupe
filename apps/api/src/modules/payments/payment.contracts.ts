@@ -122,8 +122,25 @@ export interface TrustedRefundInstruction {
     invalidationCause: HoldInvalidationCause | null;
     policyBasis: RefundPolicyBasis;
 }
+/** PAY-03: the booking whose succeeded payment an authorized cancellation refund will reference. */
+export interface SucceededBookingPaymentRequest {
+    bookingKind: BookingKind;
+    bookingId: string;
+}
+/**
+ * PAY-03: only what TrustedRefundInstruction needs from Payments; no Stripe ids, secrets or models. The caller
+ * passes `payerId` as `recipientId` after checking it equals the booking owner.
+ */
+export interface SucceededBookingPayment {
+    paymentId: string;
+    paymentIntentAttemptId: string;
+    payerId: string;
+    amountUsdMinor: number;
+    currency: 'USD';
+}
 /** Reuse the payment's one logical operation; conflicting immutable instructions require explicit reconciliation. */
 export interface RefundOperations {
+    findSucceededBookingPayment(request: SucceededBookingPaymentRequest, scope: TransactionScope): Promise<SucceededBookingPayment | null>;
     requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead>;
     readRefund(request: AuthorizedFinancialRead): Promise<RefundRead | null>;
 }

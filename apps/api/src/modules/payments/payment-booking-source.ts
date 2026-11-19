@@ -113,6 +113,11 @@ export interface PaymentBookingSource {
   /** Returns null when the booking does not exist. */
   readHeldPolicies(bookingKind: BookingKind, bookingId: string, scope: TransactionScope): Promise<HeldBookingPolicies | null>;
   recordPolicyAcceptance(command: PolicyAcceptanceCommand, scope: TransactionScope): Promise<PolicyAcceptanceResult>;
+  /**
+   * PAY-01/GEN-11 (Ziad's 19 Nov decision): the owner rechecks eligibility, the original deadline and its owned
+   * claims, and writes the booking confirmation notification itself through Shared's NotificationWriter in this
+   * scope. Payments never sends a booking confirmation notification; it only appends refund outcome notifications.
+   */
   confirmPaidBooking(command: BookingConfirmationCommand, scope: TransactionScope): Promise<BookingConfirmationResult>;
   expireUnpaidHold(command: HoldExpiryCommand, scope: TransactionScope): Promise<HoldExpiryResult>;
 }

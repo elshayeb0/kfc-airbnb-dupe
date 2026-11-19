@@ -8,7 +8,9 @@ import type { NotificationWriter } from '../shared/shared.contracts';
 import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResult, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import { mayResendProviderKey } from './payment-rules';
-import type { AuthorizedFinancialRead, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, TrustedRefundInstruction } from './payment.contracts';
+import type {
+  AuthorizedFinancialRead, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
+} from './payment.contracts';
 import type {
   HoldInvalidationCause, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord, RefundRecord, RefundStatus, StripeEventReceiptRecord,
 } from './payment.types';
@@ -228,6 +230,24 @@ export class PaymentSettlementService implements RefundOperations {
     const holdExpiries: number = await this.resumeHoldExpiries(limit, correlationId);
     const expiredIntents: number = await this.cancelExpiredIntents(limit, correlationId);
     return { receipts: dueReceipts.length, refunds: dueRefunds.length, holdExpiries, expiredIntents };
+  }
+
+  /**
+   * PAY-03 (Ziad's 19 Nov decision; called by the booking owner's authorized cancellation inside its transaction):
+   * the booking's succeeded payment, with only the identities `requestRefund` needs. Payment and attempt ids stay
+   * owned by Payments, so booking records never store them. Returns null when the booking has no succeeded payment
+   * (no payment, still pending, or an unparsable id). It authorizes nothing: `requestRefund` rechecks every rule.
+   */
+  async findSucceededBookingPayment(request: SucceededBookingPaymentRequest, scope: TransactionScope): Promise<SucceededBookingPayment | null> {
+    const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
+    if (bookingId === null) return null;
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const payment: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId }).session(session).lean<Stored<PaymentRecord>>().exec();
+    if (payment === null || payment.state !== 'Succeeded' || payment.successfulAttemptId === null) return null;
+    return {
+      paymentId: payment._id.toHexString(), paymentIntentAttemptId: payment.successfulAttemptId.toHexString(), payerId: payment.payerId.toHexString(),
+      amountUsdMinor: payment.amountUsdMinor, currency: 'USD',
+    };
   }
 
   /**

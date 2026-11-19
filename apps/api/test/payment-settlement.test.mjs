@@ -874,3 +874,44 @@ test('PAY-01/GEN-11 owner expiry retries are bounded; exhaustion flags the actio
     assert.equal(bookingOf(early.booking).status, 'PendingPayment', 'a completed action is not retried by Payments');
   });
 });
+
+test('PAY-03 findSucceededBookingPayment gives an authorized cancellation only its succeeded payment, inside the caller transaction', async () => {
+  await withSettlement(async ({ connection, stripe, settlement, paidBooking, deliver, notifications, bookingOf }) => {
+    const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalUsdMinor: 40_000 });
+    const lookup = request => runDatabaseTransaction(connection, scope => settlement.findSucceededBookingPayment(request, scope));
+    assert.equal(await lookup({ bookingKind: 'Hotel', bookingId: booking.bookingId }), null, 'a pending payment is not succeeded');
+
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    await deliver('payment_intent.succeeded', intentId, start + 100);
+    assert.equal(bookingOf(booking).status, 'Confirmed');
+    assert.equal(notifications.entries.length, 0, 'Payments sends no booking confirmation notification; the owner does inside confirmPaidBooking');
+
+    const attemptId = String((await connection.collection('paymentIntentAttempts').findOne({ stripePaymentIntentId: intentId }))._id);
+    const found = await lookup({ bookingKind: 'Hotel', bookingId: booking.bookingId });
+    assert.deepEqual(found, { paymentId, paymentIntentAttemptId: attemptId, payerId: ownerId, amountUsdMinor: 40_000, currency: 'USD' });
+    assert.ok(!JSON.stringify(found).includes('pi_'), 'no Stripe identifiers leave Payments');
+
+    assert.equal(await lookup({ bookingKind: 'Flight', bookingId: booking.bookingId }), null, 'the booking kind is part of the identity');
+    assert.equal(await lookup({ bookingKind: 'Hotel', bookingId: new mongoose.Types.ObjectId().toHexString() }), null, 'an unknown booking has no payment');
+    assert.equal(await lookup({ bookingKind: 'Hotel', bookingId: 'not-an-id' }), null);
+
+    // The owner's cancellation transaction: look up, then request the refund in the same scope.
+    const refund = await runDatabaseTransaction(connection, async scope => {
+      const paid = await settlement.findSucceededBookingPayment({ bookingKind: 'Hotel', bookingId: booking.bookingId }, scope);
+      return settlement.requestRefund({
+        paymentId: paid.paymentId, paymentIntentAttemptId: paid.paymentIntentAttemptId, bookingKind: 'Hotel', bookingId: booking.bookingId, recipientId: paid.payerId,
+        amountUsdMinor: 20_000, currency: paid.currency, reason: 'UserCancellation', invalidationCause: null,
+        policyBasis: { policyVersion: 2, remainingDays: 5, refundPercentage: 50, quotedAt: new Date((start + 200) * 1000) },
+      }, scope);
+    });
+    assert.equal(refund.status, 'Pending');
+    assert.equal(refund.amountUsdMinor, 20_000);
+
+    // A rolled-back cancellation leaves nothing behind: the lookup only reads within the caller scope.
+    await assert.rejects(runDatabaseTransaction(connection, async scope => {
+      assert.ok(await settlement.findSucceededBookingPayment({ bookingKind: 'Hotel', bookingId: booking.bookingId }, scope));
+      throw new Error('owner cancellation failed');
+    }), /owner cancellation failed/);
+    assert.equal(await connection.collection('refunds').countDocuments({}), 1);
+  });
+});
