@@ -66,14 +66,16 @@ export type HotelConfirmationResult =
   | { readonly outcome: 'NotConfirmable'; readonly reason: HotelNotConfirmableReason; readonly invalidationCause: HoldInvalidationCause | null };
 
 /**
- * Why a paid hotel hold cannot be confirmed. `HoldInvalidated` always carries the recorded source cause.
- * PROPOSAL for the PR #33 integration (no source invalidation exists, so no cause is fabricated):
- * - `PolicyNotAccepted`: no recorded acceptance of the frozen terms (PAY-02);
- * - `ClaimsNotOwned`: the hold no longer owns exactly every selected room for every night of the stay.
- * For both, `invalidationCause` is null and Payments must compensate the verified captured charge once
- * (or record the agreed durable reconciliation outcome); the booking is left unchanged.
+ * PAY-01, GEN-11, HTL-17: why a paid hotel hold cannot be confirmed. Same values and meaning as the Payments
+ * `BookingNotConfirmableReason` owner outcome contract (approved by Ziad on 19 Nov 2026, merged with PR #33).
+ * The owner checks in this order and returns the first that applies:
+ * `NotPendingPayment`; `HoldInvalidated` (a real source invalidation, cause required); `HoldExpired` (success not
+ * strictly before the original deadline); `PolicyNotAccepted` (no valid acceptance evidence, PAY-02);
+ * `ClaimsUnavailable` (the exact expected room-night claims are missing, released, substituted or extra).
+ * `invalidationCause` is non-null exactly for `HoldInvalidated`; a cause is never invented. On any NotConfirmable
+ * the hotel books no claim and writes no notification; Payments compensates the captured charge.
  */
-export type HotelNotConfirmableReason = 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment' | 'PolicyNotAccepted' | 'ClaimsNotOwned';
+export type HotelNotConfirmableReason = 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment' | 'ClaimsUnavailable' | 'PolicyNotAccepted';
 
 export type HotelHoldExpiryResult = { readonly outcome: 'Expired' | 'AlreadyFinal' | 'NotYetDue' };
 

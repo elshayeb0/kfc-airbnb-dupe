@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
+import { AccountEligibility, isAcceptedTravellerEligible } from '../accounts/contracts';
 import { AccountsService } from '../accounts/accounts.service';
+import type { HoldInvalidationCause } from '../payments/payment.types';
 import { addDays, nightCount } from './hotel-availability';
 import { canonicalJson } from './hotel-booking-rules';
 import { HotelBookingsService } from './hotel-bookings.service';
@@ -98,11 +100,11 @@ export class HotelSettlementService implements HotelSettlementOperations {
   }
 
   /**
-   * HTL-17: confirm a hold whose payment the provider verified. Confirms only if the success instant is a valid
-   * instant strictly before the original deadline, the booking is still PendingPayment and not invalidated, the
-   * owner accepted the frozen terms before the deadline, the hold owns exactly every selected room for every
-   * night, and the traveller and the hotel are still eligible at their captured epochs. Every refusal returns
-   * before any write, so no claim is booked and no notification is written. Then, in the caller's transaction: Confirmed with a unique reference, all Held claims become Booked
+   * HTL-17, PAY-01/02, GEN-11: confirm a hold whose payment the provider verified. A malformed success instant is
+   * rejected (400). Otherwise the outcome contract order applies: NotPendingPayment, HoldInvalidated (recorded
+   * invalidation or traveller/hotel ineligible at the captured epochs, with that cause), HoldExpired (success not
+   * strictly before the original deadline), PolicyNotAccepted, ClaimsUnavailable (not exactly every selected room
+   * for every night). Every refusal returns before any write, so no claim is booked and no notification is written. Then, in the caller's transaction: Confirmed with a unique reference, all Held claims become Booked
    * once, and the confirmation notification is written. A repeat returns AlreadyConfirmed with the same reference.
    */
   async confirmPaidBooking(command: HotelConfirmationCommand, scope: TransactionScope): Promise<HotelConfirmationResult> {
@@ -114,17 +116,18 @@ export class HotelSettlementService implements HotelSettlementOperations {
     const booking: HotelBookingRecord | null = await this.find(command.bookingId, session);
     if (booking === null) throw new ApiException(404, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found');
     if ((booking.status === 'Confirmed' || booking.status === 'Completed') && booking.reference) return { outcome: 'AlreadyConfirmed', bookingReference: booking.reference };
-    if (booking.status === 'Expired') return { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: booking.invalidation?.reason ?? null };
+    // The owner outcome contract order (PAY-01, GEN-11): every check below is read-only, so a refusal writes nothing.
     if (booking.status !== 'PendingPayment') return { outcome: 'NotConfirmable', reason: 'NotPendingPayment', invalidationCause: null };
-    if (booking.invalidation !== null) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: booking.invalidation.reason };
+    const sourceCause: HoldInvalidationCause | null = await this.sourceInvalidation(booking, session);
+    if (sourceCause !== null) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: sourceCause };
     if (command.providerSucceededAt.getTime() >= booking.holdExpiresAt.getTime()) return { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: null };
     // PAY-02: the owner must have accepted the frozen terms before the original deadline, whoever calls this.
     if (!booking.policyAcceptedAt || booking.policyAcceptedAt.getTime() >= booking.holdExpiresAt.getTime()) {
       return { outcome: 'NotConfirmable', reason: 'PolicyNotAccepted', invalidationCause: null };
     }
     // HTL-17/18: the hold must own exactly every selected room for every night; missing, moved or extra claims fail.
-    if (!(await this.ownsExactClaims(booking, session))) return { outcome: 'NotConfirmable', reason: 'ClaimsNotOwned', invalidationCause: null };
-    // Eligibility guards write (revision bumps), so they run only after every read-only check has passed.
+    if (!(await this.ownsExactClaims(booking, session))) return { outcome: 'NotConfirmable', reason: 'ClaimsUnavailable', invalidationCause: null };
+    // The guards write (revision bumps) only when they pass; a failure here is a concurrent eligibility change.
     if (!(await this.travellerStillEligible(booking, scope))) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'TravellerIneligible' };
     if (!(await this.hotelStillEligible(booking, session))) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'ProviderDeactivated' };
 
@@ -154,6 +157,18 @@ export class HotelSettlementService implements HotelSettlementOperations {
     const now: Date = new Date();
     if (booking.holdExpiresAt.getTime() > now.getTime()) return { outcome: 'NotYetDue' };
     return { outcome: (await this.holds.expireOverdueHold(booking._id, now, session)) ? 'Expired' : 'AlreadyFinal' };
+  }
+
+  /**
+   * HTL-17/22, ACC-12/15: the real source invalidation of a pending hold, read without writing: the recorded
+   * invalidation, else an ineligible traveller or hotel at the epochs captured by the hold. Null when none applies.
+   */
+  private async sourceInvalidation(booking: HotelBookingRecord, session: ClientSession): Promise<HoldInvalidationCause | null> {
+    if (booking.invalidation !== null) return booking.invalidation.reason;
+    const account: AccountEligibility = await this.accounts.readBookingEligibility(booking.ownerId.toString());
+    if (!isAcceptedTravellerEligible(account, booking.ownerEligibilityEpoch)) return 'TravellerIneligible';
+    const activeHotels: number = await this.hotels.countDocuments({ _id: booking.hotelId, status: 'Active', eligibilityEpoch: booking.hotelEligibilityEpoch }).session(session).exec();
+    return activeHotels === 1 ? null : 'ProviderDeactivated';
   }
 
   /** HTL-17/18: the Held claims are exactly {every selected room} x {every night of [checkIn, checkOut)}. */

@@ -185,11 +185,11 @@ test('HTL-17 confirmation rechecks deadline, invalidation, eligibility and owned
   const expired = await hold(owner.cookie, hotel, 72, 1);
   await pastDeadline(expired);
   assert.deepEqual(await inTransaction(scope => settlement.expireUnpaidHold(expired, scope)), { outcome: 'Expired' });
-  assert.equal((await confirm(expired, new Date())).reason, 'HoldExpired');
+  assert.deepEqual(await confirm(expired, new Date()), { outcome: 'NotConfirmable', reason: 'NotPendingPayment', invalidationCause: null }, 'an expired hold is no longer pending');
 
   const lostClaim = await hold(owner.cookie, hotel, 74, 2);
   await connection.collection('roomNightInventory').deleteOne({ bookingId: new Types.ObjectId(lostClaim) });
-  assert.deepEqual(await confirm(lostClaim, new Date()), { outcome: 'NotConfirmable', reason: 'ClaimsNotOwned', invalidationCause: null }, 'no source invalidation is fabricated');
+  assert.deepEqual(await confirm(lostClaim, new Date()), { outcome: 'NotConfirmable', reason: 'ClaimsUnavailable', invalidationCause: null }, 'no source invalidation is fabricated');
 
   const closedHotel = await hold(owner.cookie, hotel, 76, 1);
   await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { status: 'Deactivated' } });
@@ -213,7 +213,7 @@ test('HTL-17/18 confirmation needs exactly every selected room for every night: 
   const refused = async (id, label) => {
     await accept(id);
     const before = await snapshot(id);
-    assert.deepEqual(await confirmRaw(id, new Date()), { outcome: 'NotConfirmable', reason: 'ClaimsNotOwned', invalidationCause: null }, label);
+    assert.deepEqual(await confirmRaw(id, new Date()), { outcome: 'NotConfirmable', reason: 'ClaimsUnavailable', invalidationCause: null }, label);
     assert.deepEqual(await snapshot(id), before, `${label}: nothing changed, no claim booked, no notification`);
   };
 
@@ -250,6 +250,47 @@ test('PAY-02 a paid hold without recorded acceptance is not confirmed; invalid s
   assert.equal(notifications.filter(item => item.subjectId === id).length, 0);
   // The successful case with actual recorded acceptance, strictly before the deadline.
   assert.equal((await confirmRaw(id, new Date())).outcome, 'Confirmed');
+});
+
+test('PAY-01/GEN-11 refusals follow the approved owner outcome order, write nothing and carry a cause only for HoldInvalidated', async () => {
+  connectNotifications();
+  const hotel = await hotelWithRoom(10000);
+  const owner = await traveller('Order Owner');
+  const revisions = async () => [
+    (await connection.collection('hotels').findOne({ _id: new Types.ObjectId(hotel.id) })).revision,
+    (await connection.collection('users').findOne({ _id: new Types.ObjectId(owner.id) })).revision,
+  ];
+  const refused = async (id, at, expected, label) => {
+    const before = [await snapshot(id), await revisions()];
+    assert.deepEqual(await confirmRaw(id, at), { outcome: 'NotConfirmable', ...expected }, label);
+    assert.deepEqual([await snapshot(id), await revisions()], before, `${label}: no booking, claim, hotel, account or notification write`);
+  };
+  const deadline = async id => (await booking(id)).holdExpiresAt;
+
+  // NotPendingPayment comes first: an expired hold with a recorded invalidation still reports no cause.
+  const expired = await hold(owner.cookie, hotel, 150, 1);
+  await connection.collection('hotelBookings').updateOne({ _id: new Types.ObjectId(expired) }, { $set: { status: 'Expired', invalidation: { reason: 'ProviderDeactivated' } } });
+  await refused(expired, new Date(), { reason: 'NotPendingPayment', invalidationCause: null }, 'expired and invalidated');
+
+  // HoldInvalidated (hotel) before HoldExpired and PolicyNotAccepted: late success, no acceptance, hotel deactivated.
+  const closed = await hold(owner.cookie, hotel, 152, 1);
+  await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { status: 'Deactivated' } });
+  await refused(closed, await deadline(closed), { reason: 'HoldInvalidated', invalidationCause: 'ProviderDeactivated' }, 'hotel deactivated, late, unaccepted');
+  await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { status: 'Active' } });
+
+  // HoldExpired before PolicyNotAccepted.
+  const late = await hold(owner.cookie, hotel, 154, 1);
+  await refused(late, await deadline(late), { reason: 'HoldExpired', invalidationCause: null }, 'late and unaccepted');
+
+  // PolicyNotAccepted before ClaimsUnavailable.
+  const unaccepted = await hold(owner.cookie, hotel, 156, 2);
+  await connection.collection('roomNightInventory').deleteOne({ bookingId: new Types.ObjectId(unaccepted) });
+  await refused(unaccepted, new Date(), { reason: 'PolicyNotAccepted', invalidationCause: null }, 'unaccepted with a missing claim');
+
+  // HoldInvalidated (traveller) before HoldExpired, read without bumping the account revision.
+  const suspended = await hold(owner.cookie, hotel, 159, 1);
+  await connection.collection('users').updateOne({ _id: new Types.ObjectId(owner.id) }, { $set: { status: 'Suspended' }, $inc: { eligibilityEpoch: 1 } });
+  await refused(suspended, await deadline(suspended), { reason: 'HoldInvalidated', invalidationCause: 'TravellerIneligible' }, 'traveller ineligible and late');
 });
 
 test('HTL-17 a failing notification rolls the whole confirmation back', async () => {
