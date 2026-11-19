@@ -2,6 +2,7 @@ import { eligibilityFields } from '../../../database/eligibility';
 import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
+import { isSupportedRefundPercentage } from '../flights.rules';
 export const maximumCabinClasses: number = 4;
 const integer = {
     type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
@@ -12,7 +13,7 @@ const text = {
 } as const;
 const localDate = { ...text, validate: (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value } as const;
 const tierSchema = new Schema({ daysBeforeDeparture: integer, refundPercentage: {
-        type: Number, required: true, min: 0, max: 100
+        type: Number, required: true, min: 0, max: 100, validate: isSupportedRefundPercentage
     } }, { _id: false, strict: 'throw' });
 const cancellationSchema = new Schema({ version: integer, tiers: {
         type: [tierSchema], required: true, default: undefined, validate: (tiers: {
@@ -239,6 +240,8 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
         { $eq: [{ $type: '$extraBaggagePolicy' }, { $cond: [{ $eq: ['$extraBaggagePolicy', null] }, 'null', 'object'] }] },
         { $eq: [{ $type: '$cancellationPolicy' }, { $cond: [{ $eq: ['$cancellationPolicy', null] }, 'null', 'object'] }] },
         { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $eq: [{ $size: '$cancellationPolicy.tiers' }, { $size: { $setUnion: ['$cancellationPolicy.tiers.daysBeforeDeparture', []] } }] }] },
+        // FLT-09/PAY-03: at most two decimal places, the precision Payments re-checks refunds with.
+        { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $allElementsTrue: { $map: { input: '$cancellationPolicy.tiers', as: 'tier', in: { $regexMatch: { input: { $toString: '$$tier.refundPercentage' }, regex: '^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$' } } } } }] },
     ] } },
     Flight: { $expr: { $and: [
         { $lte: [{ $size: '$cabins' }, maximumCabinClasses] },

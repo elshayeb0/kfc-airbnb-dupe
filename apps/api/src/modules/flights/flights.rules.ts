@@ -3,12 +3,23 @@ import { ApiException } from '../../platform/http';
 export interface TierView { readonly daysBefore: number; readonly refundPercentage: number }
 export interface StoredTier { readonly daysBeforeDeparture: number; readonly refundPercentage: number }
 
-/** FLT-09: thresholds must be unique. Maps the API name `daysBefore` to the stored name and orders tiers by threshold. */
+/** Decimal text of a supported refund percentage: 0 to 100 with at most two decimal places (whole basis points). */
+export const refundPercentagePattern: RegExp = /^(?:0|[1-9][0-9]?|100)(?:.[0-9]{1,2})?$/;
+
+/**
+ * FLT-09/PAY-03: a refund percentage is 0 to 100 with at most two decimal places, the precision Payments uses to
+ * re-check refunds. Values are never rounded; anything else is rejected.
+ */
+export function isSupportedRefundPercentage(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 && refundPercentagePattern.test(String(value));
+}
+
+/** FLT-09/PAY-03: thresholds must be unique and percentages have at most two decimals. Maps the API name `daysBefore` to the stored name and orders tiers by threshold. */
 export function toStoredTiers(tiers: readonly TierView[]): StoredTier[] {
   const seen: Set<number> = new Set<number>();
     for (const tier of tiers) {
     if (!Number.isSafeInteger(tier.daysBefore) || tier.daysBefore < 0) throw new ApiException(400, 'INVALID_TIER_THRESHOLD', 'Tier thresholds must be non-negative whole days');
-    if (!Number.isFinite(tier.refundPercentage) || tier.refundPercentage < 0 || tier.refundPercentage > 100) throw new ApiException(400, 'INVALID_REFUND_PERCENTAGE', 'Refund percentage must be between 0 and 100');
+    if (!isSupportedRefundPercentage(tier.refundPercentage)) throw new ApiException(400, 'INVALID_REFUND_PERCENTAGE', 'Refund percentage must be between 0 and 100 with at most two decimal places');
     if (seen.has(tier.daysBefore)) throw new ApiException(400, 'DUPLICATE_TIER_THRESHOLD', `Cancellation tiers must have unique thresholds; ${tier.daysBefore} days is repeated`);
     seen.add(tier.daysBefore);
   }

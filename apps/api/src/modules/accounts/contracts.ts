@@ -16,6 +16,7 @@ export interface PublicAuthorSummary {
 export interface AccountReadOperations {
   guardBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility>;
   readBookingEligibility(accountId: string): Promise<AccountEligibility>;
+  guardPublicAuthor(accountId: string, scope: TransactionScope): Promise<PublicAuthorSummary | null>;
   readPublicAuthors(accountIds: readonly string[]): Promise<readonly PublicAuthorSummary[]>;
   findPublicAuthorIdsByName(searchText: string): Promise<readonly string[]>;
 }

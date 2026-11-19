@@ -5,6 +5,10 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AirlinesService } from '../dist/modules/flights/airlines.service.js';
+import { cancellationRefund } from '../dist/modules/flights/flight-booking.rules.js';
+import { policyRefundUsdMinor } from '../dist/modules/payments/settlement-rules.js';
+import { flightDefinitions } from '../dist/modules/flights/persistence/flights.schemas.js';
+import { buildCollectionValidator } from '../dist/setup/collection-validator.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, connection, airlines;
@@ -75,4 +79,34 @@ test('concurrent policy edits never lose or double-count a version', async () =>
   const stored = await connection.collection('airlines').findOne({ _id: new Types.ObjectId(airlineId) });
   assert.equal(stored.extraBaggagePolicy.version, won, 'stored version equals the number of committed edits');
   assert.equal(stored.revision, won);
+});
+test('FLT-09/PAY-03 refund percentages allow at most two decimals for every caller and in storage, without rounding', async () => {
+  const airlineId = await insertUnconfiguredAirline('AA6');
+  const moderator = moderatorOf(airlineId);
+  for (const refundPercentage of [33.333, 33.330000000001, 0.001, -0.01, 100.01]) {
+    await assert.rejects(airlines.setCancellationPolicy(moderator, airlineId, { tiers: [{ daysBefore: 1, refundPercentage }] }), error => error.getStatus?.() === 400 && error.getResponse().code === 'INVALID_REFUND_PERCENTAGE');
+  }
+  assert.equal((await connection.collection('airlines').findOne({ _id: new Types.ObjectId(airlineId) })).cancellationPolicy, null, 'a rejected policy changes nothing');
+  const accepted = await airlines.setCancellationPolicy(moderator, airlineId, { tiers: [{ daysBefore: 1, refundPercentage: 33.33 }, { daysBefore: 3, refundPercentage: 64.6 }] });
+  assert.deepEqual(accepted.cancellationPolicy.tiers.map(tier => tier.refundPercentage), [33.33, 64.6], 'stored exactly as submitted');
+  await connection.db.command({ collMod: 'airlines', validator: buildCollectionValidator(flightDefinitions.find(item => item.name === 'Airline')), validationLevel: 'strict', validationAction: 'error' });
+  try {
+    for (const refundPercentage of [33.333, 33.330000000001]) {
+      await assert.rejects(connection.collection('airlines').updateOne({ _id: new Types.ObjectId(airlineId) }, { $set: { 'cancellationPolicy.tiers.0.refundPercentage': refundPercentage } }), /validation/i, `the collection validator rejects ${refundPercentage}`);
+    }
+    await connection.collection('airlines').updateOne({ _id: new Types.ObjectId(airlineId) }, { $set: { 'cancellationPolicy.tiers.0.refundPercentage': 0.29 } });
+  } finally {
+    await connection.db.command({ collMod: 'airlines', validator: {}, validationLevel: 'off' });
+  }
+});
+
+test('FLT-26/PAY-03 the cancellation refund equals the Payments basis-point calculation', () => {
+  const now = new Date('2030-01-01T00:00:00Z');
+  const departureAt = new Date('2030-01-10T00:00:00Z');
+  const refundFor = (total, refundPercentage) => cancellationRefund(total, [{ daysBeforeDeparture: 0, refundPercentage }], departureAt, now).refundUsdMinor;
+  assert.equal(refundFor(250, 64.6), 162, '250 cents at 64.6% rounds half-up to 162 cents');
+  assert.equal(policyRefundUsdMinor(250, 64.6), 162);
+  for (const refundPercentage of [0, 0.01, 12.5, 33.33, 64.6, 66.67, 99.99, 100]) {
+    for (let total = 1; total <= 2000; total += 1) assert.equal(refundFor(total, refundPercentage), policyRefundUsdMinor(total, refundPercentage), `${total} cents at ${refundPercentage}%`);
+  }
 });

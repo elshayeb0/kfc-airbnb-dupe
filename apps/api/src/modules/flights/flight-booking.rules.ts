@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { ApiException } from '../../platform/http';
+import { policyRefundUsdMinor } from '../payments/settlement-rules';
 import { assertLocalDate } from './flight-search.rules';
+import { isSupportedRefundPercentage } from './flights.rules';
 
 export type PassengerCategory = 'Adult' | 'Child' | 'Infant';
 
@@ -106,7 +108,8 @@ export function fingerprintOf(value: unknown): string {
 
 /**
  * FLT-09/26: refund for a cancellation at `now`. Only completed 24-hour periods before the outbound departure count;
- * the highest tier whose threshold is not above that count applies, and no tier gives zero. Rounded half-up to cents.
+ * the highest tier whose threshold is not above that count applies, and no tier gives zero. The amount comes from
+ * Payments' pure basis-point calculation (half-up to whole cents), the same one it re-checks the refund request with.
  */
 export function cancellationRefund(totalUsdMinor: number, tiers: readonly StoredTierRule[], departureAt: Date, now: Date): RefundQuote {
   const remainingMs: number = departureAt.getTime() - now.getTime();
@@ -116,8 +119,8 @@ export function cancellationRefund(totalUsdMinor: number, tiers: readonly Stored
     .filter((candidate: StoredTierRule): boolean => candidate.daysBeforeDeparture <= completeDays)
     .sort((left: StoredTierRule, right: StoredTierRule): number => right.daysBeforeDeparture - left.daysBeforeDeparture)[0];
   if (tier === undefined) return { refundUsdMinor: 0, tierDays: null, refundPercentage: 0, completeDays, eligibleUntil: departureAt };
-  const refundUsdMinor: number = Math.floor((totalUsdMinor * tier.refundPercentage + 50) / 100);
-  return { refundUsdMinor: Math.min(refundUsdMinor, totalUsdMinor), tierDays: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage, completeDays, eligibleUntil: new Date(departureAt.getTime() - tier.daysBeforeDeparture * dayMs) };
+  if (!isSupportedRefundPercentage(tier.refundPercentage)) throw new ApiException(409, 'UNSUPPORTED_REFUND_PERCENTAGE', 'The accepted cancellation tier has more than two decimal places; an administrator must correct the stored policy');
+  return { refundUsdMinor: policyRefundUsdMinor(totalUsdMinor, tier.refundPercentage), tierDays: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage, completeDays, eligibleUntil: new Date(departureAt.getTime() - tier.daysBeforeDeparture * dayMs) };
 }
 
 /** CSV cell for spreadsheets: always quoted, and a leading formula character is neutralised. */

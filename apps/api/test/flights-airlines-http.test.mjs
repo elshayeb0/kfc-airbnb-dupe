@@ -84,6 +84,11 @@ test('FLT-01/08/09 the assigned moderator edits the profile and configures polic
   const baggage = await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 4500, maxExtraBagCount: 2 });
   assert.equal(baggage.status, 200); assert.equal((await baggage.json()).baggagePolicy.version, 1);
   assert.equal((await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 2, refundPercentage: 50 }, { daysBefore: 2, refundPercentage: 10 }] })).status, 400);
+  const threeDecimals = await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 1, refundPercentage: 33.333 }] });
+  assert.equal(threeDecimals.status, 400);
+  assert.ok((await threeDecimals.json()).fieldErrors.some(error => error.field === 'tiers.0.refundPercentage'), 'three decimals is a field error, not silently rounded');
+  const twoDecimals = await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 1, refundPercentage: 33.33 }] });
+  assert.equal(twoDecimals.status, 200); assert.equal((await twoDecimals.json()).cancellationPolicy.tiers[0].refundPercentage, 33.33);
   const cancellation = await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 7, refundPercentage: 100 }, { daysBefore: 1, refundPercentage: 25 }] });
   assert.equal(cancellation.status, 200);
   const configured = await cancellation.json();

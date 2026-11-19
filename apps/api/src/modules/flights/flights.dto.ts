@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsArray, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateBy, ValidateNested } from 'class-validator';
+import { isSupportedRefundPercentage } from './flights.rules';
 
 /** FLT-01: airline profile created by an administrator. Policies stay unconfigured until the moderator sets them. */
 export class AirlineInputDto {
@@ -37,8 +38,8 @@ export class CancellationTierDto {
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER)
   daysBefore!: number;
 
-  @ApiProperty({ minimum: 0, maximum: 100 })
-  @IsNumber() @Min(0) @Max(100)
+  @ApiProperty({ minimum: 0, maximum: 100, description: 'Percentage with at most two decimal places; never rounded' })
+  @ValidateBy({ name: 'refundPercentage', validator: { validate: isSupportedRefundPercentage, defaultMessage: (): string => '$property must be between 0 and 100 with at most two decimal places' } })
   refundPercentage!: number;
 }
 

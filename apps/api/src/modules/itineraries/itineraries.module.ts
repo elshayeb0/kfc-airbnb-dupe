@@ -14,6 +14,8 @@ import { FxController } from './fx.controller';
 import { ItinerariesController } from './itineraries.controller';
 import { ItinerariesService } from './itineraries.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
+import { PublicItinerariesController } from './public-itineraries.controller';
+import { PublicItinerariesService } from './public-itineraries.service';
 
 /** ITN-18: the exchange-rate provider, clock and retry policy the FX refresh depends on. */
 export interface FxDependencies {
@@ -47,9 +49,9 @@ export class ItinerariesModule {
     return {
       module: ItinerariesModule,
       imports: [MongooseModule.forFeature(itineraryDefinitions), accounts, ReferenceModule],
-      controllers: [ItinerariesController, ActivitiesController, BudgetsController, TransportCostsController, FxController],
+      controllers: [PublicItinerariesController, ItinerariesController, ActivitiesController, BudgetsController, TransportCostsController, FxController],
       providers: [
-        ItinerariesService, ActivitiesService, BudgetsService, TransportCostsService, BudgetSummaryService, FxRatesService,
+        ItinerariesService, ActivitiesService, BudgetsService, TransportCostsService, BudgetSummaryService, FxRatesService, PublicItinerariesService,
         { provide: FX_RATES_PROVIDER, useValue: fx.provider },
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },
