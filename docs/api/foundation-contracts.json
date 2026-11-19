@@ -8617,13 +8617,20 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8934,13 +8941,20 @@
       "requirementIds": [
         "FLT-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9322,13 +9336,20 @@
       "requirementIds": [
         "FLT-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "PATCH",
