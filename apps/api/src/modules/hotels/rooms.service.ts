@@ -11,7 +11,7 @@ import {
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import { HotelInventoryReader, ReservedNights } from './hotel-inventory.reader';
 import {
-  assertStayDates, assertValidRange, ClaimRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, parseObjectId, RangeRecord, RoomRecord, toPricedRoomView, toRoomView,
+  assertNoNullFields, assertStayDates, assertValidRange, ClaimRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, parseObjectId, RangeRecord, RoomRecord, toPricedRoomView, toRoomView,
 } from './hotel-records';
 import type { AvailabilityResultView, CalendarCellView, CalendarPage, DateRangeView, RoomInputDto, RoomPage, RoomPatchDto, RoomView } from './hotels.dto';
 
@@ -100,6 +100,7 @@ export class RoomsService {
    */
   async updateRoom(actor: Actor, hotelId: string, roomId: string, patch: RoomPatchDto, now: Date): Promise<RoomView> {
     assertHotelScope(actor, hotelId);
+    assertNoNullFields(patch);
     const supplied: [string, unknown][] = Object.entries(patch).filter(([, value]: [string, unknown]): boolean => value !== undefined);
     if (supplied.length === 0) throw new ApiException(400, 'HOTEL_ROOM_PATCH_EMPTY', 'Supply at least one field to change');
     try {
@@ -151,7 +152,8 @@ export class RoomsService {
         await this.ranges.insertMany(ranges.map((range: DateRange) => ({ roomId: room._id, kind: 'Bookable', startDate: range.startDate, endDate: range.endDate, revision: 0 })), { session });
         return room._id;
       },
-      async (storedRoomId: Types.ObjectId): Promise<AvailabilityResultView> => this.availabilityOf(storedRoomId, null),
+      // A replay re-reads the room: if it was deleted since, the defined answer is HOTEL_ROOM_NOT_FOUND, not an empty calendar.
+      async (storedRoomId: Types.ObjectId): Promise<AvailabilityResultView> => this.availabilityOf((await this.loadRoom(parseObjectId(hotelId, 'HOTEL_NOT_FOUND', 'Hotel not found'), storedRoomId))._id, null),
     );
   }
 

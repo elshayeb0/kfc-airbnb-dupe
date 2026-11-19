@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize, ArrayUnique, Equals, IsArray, IsDefined, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min,
@@ -30,6 +30,14 @@ function QueryInteger(minimum: number): PropertyDecorator {
   return applyDecorators(Type(() => Number), IsInt(), Min(minimum), Max(MAX_INTEGER));
 }
 
+/**
+ * A PATCH field that may be left out but never set to null. (IsOptional, which PartialType uses, also skips null,
+ * which would let { "description": null } through.) Leaving the field out skips its validators; null fails them.
+ */
+function OmittableNotNull(): PropertyDecorator {
+  return ValidateIf((_object: object, value: unknown): boolean => value !== undefined);
+}
+
 /** True when either stay date was supplied, so both become required. */
 function hasStayDate(query: { checkInDate?: string; checkOutDate?: string }): boolean {
   return query.checkInDate !== undefined || query.checkOutDate !== undefined;
@@ -56,7 +64,15 @@ export class HotelInputDto {
 }
 
 /** HTL-01: moderator edit of the assigned hotel; every field is optional but the service requires at least one. */
-export class HotelPatchDto extends PartialType(HotelInputDto) {}
+export class HotelPatchDto {
+  @ApiPropertyOptional() @OmittableNotNull() @NonBlankText() name?: string;
+  @ApiPropertyOptional() @OmittableNotNull() @NonBlankText() address?: string;
+  @ApiPropertyOptional({ description: 'May be empty, but not null' }) @OmittableNotNull() @Transform(trimText) @IsString() description?: string;
+  @ApiPropertyOptional() @OmittableNotNull() @NonBlankText() cityId?: string;
+  @ApiPropertyOptional() @OmittableNotNull() @NonBlankText() countryCode?: string;
+  @ApiPropertyOptional({ minimum: 1, maximum: 5 }) @OmittableNotNull() @IsInt() @Min(1) @Max(5) starClass?: number;
+  @ApiPropertyOptional({ type: [String] }) @OmittableNotNull() @IsArray() @ArrayUnique() @IsString({ each: true }) @IsNotEmpty({ each: true }) amenities?: string[];
+}
 
 /** HTL-10: one cancellation tier. */
 export class CancellationTierDto {
@@ -118,8 +134,13 @@ export class RoomInputDto {
 }
 
 /** HTL-05/06: edit a room or (de)activate it; every field is optional but the service requires at least one. */
-export class RoomPatchDto extends PartialType(RoomInputDto) {
-  @ApiPropertyOptional({ enum: roomStatuses }) @IsOptional() @IsIn(roomStatuses) status?: RoomStatus;
+export class RoomPatchDto {
+  @ApiPropertyOptional({ description: 'Room number or name, unique within the hotel' }) @OmittableNotNull() @NonBlankText() roomNumber?: string;
+  @ApiPropertyOptional() @OmittableNotNull() @NonBlankText() type?: string;
+  @ApiPropertyOptional({ minimum: 1 }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) bedCount?: number;
+  @ApiPropertyOptional({ minimum: 1 }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) maxOccupancy?: number;
+  @ApiPropertyOptional({ minimum: 1, description: 'Nightly price in USD cents' }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) nightlyPriceUsdMinor?: number;
+  @ApiPropertyOptional({ enum: roomStatuses }) @OmittableNotNull() @IsIn(roomStatuses) status?: RoomStatus;
 }
 
 /** HTL-06: deleting a room requires an explicit confirmation (named apart from the itinerary DTO for Swagger). */
