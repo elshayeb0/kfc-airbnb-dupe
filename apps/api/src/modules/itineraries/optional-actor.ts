@@ -10,9 +10,11 @@ interface OptionalActorRequest extends Request {
 }
 
 /**
- * ITN-21: public itinerary reads are open to guests. When a valid session cookie is present, Accounts' own
- * authenticate operation identifies the viewer (used only to choose the budget currency); a missing, expired,
- * invalid or suspended session simply means a guest, never an error, because the route itself is public.
+ * ITN-21 (ACC-10): public itinerary reads are open to guests. Without an access cookie the request continues as a
+ * guest. A supplied cookie is verified by Accounts' own authenticate operation and rejected exactly like the required
+ * guard (invalid or expired 401, suspended 403, temporary password 403), never silently downgraded to a guest, so the
+ * browser refreshes or signs in again. This mirrors the Accounts-owned OptionalAuthGuard proposed in #51 and is to be
+ * replaced by it once that guard is merged.
  */
 @Injectable()
 export class OptionalActorGuard implements CanActivate {
@@ -22,15 +24,12 @@ export class OptionalActorGuard implements CanActivate {
     const request: OptionalActorRequest = context.switchToHttp().getRequest<OptionalActorRequest>();
     const access: string = readCookie(request, ACCESS_COOKIE);
     if (access === '') return true;
-    try {
-      request.viewer = await this.accounts.authenticate(access);
-    } catch (error: unknown) {
-      // 401 (no valid session) and 403 (for example a suspended account) both leave the viewer a guest here.
-      if (!(error instanceof ApiException) || (error.getStatus() !== 401 && error.getStatus() !== 403)) throw error;
-    }
+    const viewer: Actor = await this.accounts.authenticate(access);
+    if (viewer.mustChangePassword) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+    request.viewer = viewer;
     return true;
   }
 }
 
-/** ITN-21: the signed-in viewer of a public route, or null for a guest. */
+/** ITN-21: the signed-in viewer of a public route, or null for a guest (no access cookie). */
 export const OptionalActorParam = createParamDecorator((_data: unknown, context: ExecutionContext): Actor | null => context.switchToHttp().getRequest<OptionalActorRequest>().viewer ?? null);
