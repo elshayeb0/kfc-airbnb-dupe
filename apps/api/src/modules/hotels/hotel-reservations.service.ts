@@ -85,15 +85,23 @@ export class HotelReservationsService {
   }
 
   /**
-   * HTL-23: store Completed for every Confirmed reservation whose accepted local checkout instant has passed.
-   * Reads already show these as Completed; this persists it for a scheduled job (not wired yet). Idempotent.
+   * HTL-23: store Completed for up to `limit` Confirmed reservations whose accepted local checkout instant has
+   * passed (oldest first), each with a conditional update. Run by HotelMaintenanceWorker; reads also reconcile,
+   * but are not the only trigger. Idempotent and safe across processes.
    */
-  async completeDueStays(now: Date): Promise<number> {
-    const result = await this.bookings.updateMany(
-      { status: 'Confirmed', effectiveCompletionAt: { $lte: now } },
-      { $set: { status: 'Completed', completedAt: now }, $inc: { revision: 1 } },
-    ).exec();
-    return result.modifiedCount;
+  async completeDueStays(now: Date, limit: number): Promise<number> {
+    const due: { _id: Types.ObjectId }[] = await this.bookings.find({ status: 'Confirmed', effectiveCompletionAt: { $lte: now } })
+      .sort({ effectiveCompletionAt: 1, _id: 1 }).limit(limit).select('_id').lean<{ _id: Types.ObjectId }[]>().exec();
+    let completed: number = 0;
+    for (const booking of due) {
+      // The condition is rechecked on write, so a concurrent cancellation or another process completing it wins once.
+      const result = await this.bookings.updateOne(
+        { _id: booking._id, status: 'Confirmed', effectiveCompletionAt: { $lte: now } },
+        { $set: { status: 'Completed', completedAt: now }, $inc: { revision: 1 } },
+      ).exec();
+      completed += result.modifiedCount;
+    }
+    return completed;
   }
 
   private async page(filter: Record<string, unknown>, page: number, now: Date): Promise<HotelBookingPage> {

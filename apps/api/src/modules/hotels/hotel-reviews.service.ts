@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'node:crypto';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { PublicAuthorSummary } from '../accounts/contracts';
 import { canonicalJson } from './hotel-booking-rules';
 import { authorView } from './hotel-booking.presenter';
+import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import type { ReviewPage, ReviewReplyView, ReviewView } from './hotel-bookings.dto';
 import { HotelBookingRecord, HotelRecord, isDuplicateKeyError, parseObjectId, ReviewRecord, ReviewReplyRecord } from './hotel-records';
 import { effectiveStatus } from './reservation-rules';
@@ -100,27 +101,35 @@ export class HotelReviewsService {
     @InjectModel('HotelBooking') private readonly bookings: Model<HotelBookingRecord>,
     @InjectModel('Hotel') private readonly hotels: Model<HotelRecord>,
     private readonly accounts: AccountsService,
+    private readonly requestKeys: HotelRequestKeys,
   ) {}
 
   /**
    * HTL-23: the owner of a completed stay creates its one review. A repeat of the same request returns the
    * existing review (safe retry); any other second attempt, or one after deletion, is a conflict.
    */
-  async createReview(actor: Actor, bookingId: string, content: ReviewContent, now: Date): Promise<ReviewView> {
+  async createReview(actor: Actor, bookingId: string, content: ReviewContent, requestKey: string, now: Date): Promise<ReviewView> {
     assertTraveller(actor);
     assertReviewContent(content.rating, content.body);
     const booking: HotelBookingRecord | null = await this.bookings.findById(parseObjectId(bookingId, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found')).lean<HotelBookingRecord>().exec();
     if (booking === null || booking.ownerId.toString() !== actor.id) throw new ApiException(404, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found');
     if (effectiveStatus(booking, now) !== 'Completed') throw new ApiException(409, 'REVIEW_STAY_NOT_COMPLETED', 'Only a completed stay can be reviewed');
+    const canonical = { bookingId: booking._id.toString(), rating: content.rating, body: content.body };
     try {
-      const created = await this.reviews.create({
-        hotelBookingId: booking._id, hotelId: booking.hotelId, authorId: booking.ownerId, rating: content.rating,
-        ...(content.body === null ? {} : { body: content.body }), moderationState: 'Visible', deletedAt: null,
-      });
-      return this.present(created.toObject<ReviewRecord>());
+      return await this.requestKeys.run(
+        { actorId: actor.id, operation: 'CreateReview', requestKey, requestFingerprint: requestFingerprint('CreateReview', canonical) },
+        async (session: ClientSession): Promise<Types.ObjectId> => {
+          const [created] = await this.reviews.create([{
+            hotelBookingId: booking._id, hotelId: booking.hotelId, authorId: booking.ownerId, rating: content.rating,
+            ...(content.body === null ? {} : { body: content.body }), moderationState: 'Visible', deletedAt: null,
+          }], { session });
+          return (created as unknown as { _id: Types.ObjectId })._id;
+        },
+        async (reviewId: Types.ObjectId): Promise<ReviewView> => this.presentLiveReview(reviewId),
+      );
     } catch (error: unknown) {
       if (!isDuplicateKeyError(error)) throw error;
-      return this.replayOrConflict(booking._id, content);
+      throw await this.lifetimeIdentityTaken(booking._id);
     }
   }
 
@@ -209,13 +218,18 @@ export class HotelReviewsService {
     return { items: records.map((review: ReviewRecord): ReviewView => toReviewView(review, authors)), page, pageSize: PAGE_SIZE, total };
   }
 
-  /** HTL-23: a retry with identical content returns the live review; otherwise the lifetime identity is taken. */
-  private async replayOrConflict(bookingId: Types.ObjectId, content: ReviewContent): Promise<ReviewView> {
+  /** HTL-23: the reservation already used its one lifetime review (live, or deleted and kept as a tombstone). */
+  private async lifetimeIdentityTaken(bookingId: Types.ObjectId): Promise<ApiException> {
     const existing: ReviewRecord | null = await this.reviews.findOne({ hotelBookingId: bookingId }).lean<ReviewRecord>().exec();
-    if (existing === null) throw new ApiException(409, 'REVIEW_ALREADY_EXISTS', 'This stay already has a review');
-    if (existing.deletedAt !== null) throw new ApiException(409, 'REVIEW_DELETED', 'The review for this stay was deleted and cannot be written again');
-    if (existing.rating === content.rating && (existing.body ?? null) === content.body) return this.present(existing);
-    throw new ApiException(409, 'REVIEW_ALREADY_EXISTS', 'This stay already has a review; edit it instead');
+    if (existing !== null && existing.deletedAt !== null) return new ApiException(409, 'REVIEW_DELETED', 'The review for this stay was deleted and cannot be written again');
+    return new ApiException(409, 'REVIEW_ALREADY_EXISTS', 'This stay already has a review; edit it instead');
+  }
+
+  /** HTL-23: replaying a key returns the review it created, unless that review has since been deleted. */
+  private async presentLiveReview(reviewId: Types.ObjectId): Promise<ReviewView> {
+    const review: ReviewRecord | null = await this.reviews.findById(reviewId).lean<ReviewRecord>().exec();
+    if (review === null || review.deletedAt !== null) throw new ApiException(409, 'REVIEW_DELETED', 'The review for this stay was deleted and cannot be written again');
+    return this.present(review);
   }
 
   private async present(review: ReviewRecord): Promise<ReviewView> {
