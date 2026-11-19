@@ -5,6 +5,7 @@ import test from 'node:test';
 import { Logger } from '@nestjs/common';
 import mongoose from 'mongoose';
 import { runDatabaseTransaction } from '../dist/database/transaction.js';
+import { ApiException } from '../dist/platform/http.js';
 import { paymentDefinitions, paymentCollectionRules } from '../dist/modules/payments/persistence/payments.schemas.js';
 import { PaymentsService } from '../dist/modules/payments/payments.service.js';
 import { PaymentSettlementService } from '../dist/modules/payments/settlement.service.js';
@@ -794,5 +795,82 @@ test('PAY-03 a verified refund webhook with a different amount flags the refund 
     assert.equal(flagged.reconciliationRequired, true);
     assert.equal(flagged.lastErrorCode, 'integrity:provider_refund_mismatch');
     assert.equal(notifications.entries.length, 0);
+  });
+});
+
+/** STAND-IN wrapper: the owner's expireUnpaidHold fails `failures` times (as if the booking domain were briefly unavailable). */
+function failingExpiry(bookings, failures) {
+  let remaining = failures;
+  return {
+    ...bookings,
+    async expireUnpaidHold(command, scope) {
+      if (remaining > 0) { remaining -= 1; throw new ApiException(503, 'BOOKING_INTEGRATION_UNAVAILABLE', 'Simulated owner outage'); }
+      return bookings.expireUnpaidHold(command, scope);
+    },
+  };
+}
+
+test('PAY-01/GEN-11 restart: a failed owner expiry after a verified Stripe cancellation is resumed by a fresh service, once', async () => {
+  await withSettlement(async ({ clock, stripe, settlementWith, paidBooking, doc, bookings, bookingOf, notifications }) => {
+    const { booking, intentId } = await paidBooking({});
+    clock.current = new Date(booking.holdExpiresAtEpochSeconds * 1000);
+    const firstProcess = settlementWith(failingExpiry(bookings, 1), notifications);
+    await firstProcess.runRecovery(10);
+    const attempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId });
+    assert.equal(attempt.stripeStatus, 'canceled', 'the verified cancellation is recorded');
+    assert.equal(bookingOf(booking).status, 'PendingPayment', 'the owner expiry failed');
+    const pending = await doc('pendingPaymentActions', { kind: 'CancelIntent' });
+    assert.equal(pending.state, 'Pending', 'the unfinished expiry stays durable');
+    assert.equal(pending.lastErrorCode, 'BOOKING_INTEGRATION_UNAVAILABLE');
+    assert.equal(pending.reconciliationRequired, false);
+    assert.ok(pending.nextAttemptAt instanceof Date);
+
+    // The process stops; a fresh service instance (same database, healthy owner) runs recovery after the backoff.
+    const restarted = settlementWith(bookings, notifications);
+    clock.current = new Date(pending.nextAttemptAt.getTime());
+    const counts = await restarted.runRecovery(10);
+    assert.equal(counts.holdExpiries, 1);
+    assert.equal(bookingOf(booking).status, 'Expired');
+    assert.equal(bookingOf(booking).released, true);
+    const done = await doc('pendingPaymentActions', { kind: 'CancelIntent' });
+    assert.equal(done.state, 'Succeeded');
+    assert.equal(done.lastErrorCode, null);
+    assert.deepEqual(stripe.calls.cancelIntent, [`cancel-intent:${attempt._id}`], 'Stripe is cancelled exactly once');
+    clock.current = new Date(clock.current.getTime() + 3_600_000);
+    await restarted.runRecovery(10);
+    assert.equal(bookings.calls.expire.length, 1, 'the owner expires the hold exactly once');
+    assert.equal(stripe.calls.cancelIntent.length, 1);
+  });
+});
+
+test('PAY-01/GEN-11 owner expiry retries are bounded; exhaustion flags the action and NotYetDue is honoured', async () => {
+  await withSettlement(async ({ clock, stripe, settlementWith, paidBooking, doc, bookings, bookingOf, notifications }) => {
+    const { booking } = await paidBooking({});
+    clock.current = new Date(booking.holdExpiresAtEpochSeconds * 1000);
+    const unavailable = settlementWith(failingExpiry(bookings, 100), notifications);
+    for (let pass = 0; pass < 10; pass += 1) {
+      await unavailable.runRecovery(10);
+      clock.current = new Date(clock.current.getTime() + 900_000);
+    }
+    const flagged = await doc('pendingPaymentActions', { kind: 'CancelIntent' });
+    assert.equal(flagged.state, 'Failed');
+    assert.equal(flagged.reconciliationRequired, true);
+    assert.equal(flagged.attemptCount, 6, 'bounded by MAX_RECOVERY_ATTEMPTS');
+    assert.equal(stripe.calls.cancelIntent.length, 1, 'retries never call Stripe again');
+    assert.equal(bookingOf(booking).status, 'PendingPayment', 'Payments never expires the hold itself');
+
+    // The owner's clock disagrees: NotYetDue keeps the hold and completes the action with that answer.
+    const early = await paidBooking({});
+    clock.current = new Date(early.booking.holdExpiresAtEpochSeconds * 1000);
+    const attemptId = (await doc('paymentIntentAttempts', { stripePaymentIntentId: early.intentId }))._id;
+    const notDue = { ...bookings, expireUnpaidHold: async () => ({ outcome: 'NotYetDue' }) };
+    await settlementWith(notDue, notifications).runRecovery(10);
+    const answered = await doc('pendingPaymentActions', { kind: 'CancelIntent', paymentIntentAttemptId: attemptId });
+    assert.equal(answered.state, 'Succeeded');
+    assert.equal(answered.lastErrorCode, 'hold_not_yet_due_for_owner');
+    assert.equal(bookingOf(early.booking).status, 'PendingPayment', 'a hold the owner says is not due is never expired');
+    clock.current = new Date(clock.current.getTime() + 3_600_000);
+    await settlementWith(bookings, notifications).runRecovery(10);
+    assert.equal(bookingOf(early.booking).status, 'PendingPayment', 'a completed action is not retried by Payments');
   });
 });
