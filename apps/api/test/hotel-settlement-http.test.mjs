@@ -8,6 +8,7 @@ import { runDatabaseTransaction } from '../dist/database/transaction.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
 import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS, HOTEL_SETTLEMENT_OPERATIONS } from '../dist/modules/hotels/settlement-contracts.js';
+import { HotelReservationsService } from '../dist/modules/hotels/hotel-reservations.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 // HTL-17/18/21 hotel settlement operations and the hotel half of cancellation, on an isolated, disposable MongoDB.
@@ -86,7 +87,19 @@ async function hold(cookie, hotel, fromDay, nights) {
 const inTransaction = operation => runDatabaseTransaction(connection, scope => operation(scope));
 const booking = id => connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(id) });
 const claimStates = async id => (await connection.collection('roomNightInventory').find({ bookingId: new Types.ObjectId(id) }).toArray()).map(claim => claim.state);
-const confirm = (id, providerSucceededAt) => inTransaction(scope => settlement.confirmPaidBooking({ bookingId: id, paymentId: new Types.ObjectId().toString(), providerSucceededAt }, scope));
+/** The bare confirmation Payments sends, with no acceptance recorded first. */
+const confirmRaw = (id, providerSucceededAt) => inTransaction(scope => settlement.confirmPaidBooking({ bookingId: id, paymentId: new Types.ObjectId().toString(), providerSucceededAt }, scope));
+/** The normal flow: the owner records acceptance of the frozen terms, then the paid hold is confirmed. */
+async function confirm(id, providerSucceededAt) {
+  const facts = await inTransaction(scope => settlement.readPaymentFacts(id, scope));
+  await inTransaction(scope => settlement.recordPolicyAcceptance({ bookingId: id, actorId: facts.ownerId, policyFingerprint: facts.policyFingerprint }, scope));
+  return confirmRaw(id, providerSucceededAt);
+}
+/** Everything a refused confirmation must leave untouched. */
+async function snapshot(id) {
+  const stored = await booking(id);
+  return { status: stored.status, reference: stored.reference ?? null, revision: stored.revision, claims: await claimStates(id), notifications: notifications.filter(item => item.subjectId === id).length };
+}
 const pastDeadline = async id => {
   const past = new Date(Math.floor(Date.now() / 1000) * 1000 - 60_000);
   await connection.collection('hotelBookings').updateOne({ _id: new Types.ObjectId(id) }, { $set: { holdExpiresAt: past, holdExpiresAtEpochSeconds: past.getTime() / 1000, holdCreatedAtEpochSeconds: past.getTime() / 1000 - 600 } });
@@ -176,7 +189,7 @@ test('HTL-17 confirmation rechecks deadline, invalidation, eligibility and owned
 
   const lostClaim = await hold(owner.cookie, hotel, 74, 2);
   await connection.collection('roomNightInventory').deleteOne({ bookingId: new Types.ObjectId(lostClaim) });
-  assert.deepEqual(await confirm(lostClaim, new Date()), { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: null });
+  assert.deepEqual(await confirm(lostClaim, new Date()), { outcome: 'NotConfirmable', reason: 'ClaimsNotOwned', invalidationCause: null }, 'no source invalidation is fabricated');
 
   const closedHotel = await hold(owner.cookie, hotel, 76, 1);
   await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { status: 'Deactivated' } });
@@ -187,6 +200,56 @@ test('HTL-17 confirmation rechecks deadline, invalidation, eligibility and owned
   await connection.collection('users').updateOne({ _id: new Types.ObjectId(owner.id) }, { $set: { status: 'Suspended' }, $inc: { eligibilityEpoch: 1 } });
   assert.equal((await confirm(suspended, new Date())).invalidationCause, 'TravellerIneligible');
   assert.equal((await booking(suspended)).status, 'PendingPayment');
+});
+
+test('HTL-17/18 confirmation needs exactly every selected room for every night: moved, foreign-room and extra claims are refused with no side effects', async () => {
+  connectNotifications();
+  const hotel = await hotelWithRoom(10000);
+  const owner = await traveller('Exact Claims Owner');
+  const accept = async id => {
+    const facts = await inTransaction(scope => settlement.readPaymentFacts(id, scope));
+    await inTransaction(scope => settlement.recordPolicyAcceptance({ bookingId: id, actorId: facts.ownerId, policyFingerprint: facts.policyFingerprint }, scope));
+  };
+  const refused = async (id, label) => {
+    await accept(id);
+    const before = await snapshot(id);
+    assert.deepEqual(await confirmRaw(id, new Date()), { outcome: 'NotConfirmable', reason: 'ClaimsNotOwned', invalidationCause: null }, label);
+    assert.deepEqual(await snapshot(id), before, `${label}: nothing changed, no claim booked, no notification`);
+  };
+
+  // Two nights, same claim count, but one night moved to another valid day.
+  const moved = await hold(owner.cookie, hotel, 100, 2);
+  await connection.collection('roomNightInventory').updateOne({ bookingId: new Types.ObjectId(moved), stayDate: cairoDate(101) }, { $set: { stayDate: cairoDate(140) } });
+  await refused(moved, 'moved night');
+
+  // Same count, but one claim belongs to another room.
+  const foreign = await hold(owner.cookie, hotel, 104, 2);
+  await connection.collection('roomNightInventory').updateOne({ bookingId: new Types.ObjectId(foreign), stayDate: cairoDate(105) }, { $set: { roomId: new Types.ObjectId() } });
+  await refused(foreign, 'foreign room');
+
+  // Every expected claim plus one extra night.
+  const extra = await hold(owner.cookie, hotel, 108, 1);
+  const extraClaim = (await connection.collection('roomNightInventory').findOne({ bookingId: new Types.ObjectId(extra) }));
+  await connection.collection('roomNightInventory').insertOne({ ...extraClaim, _id: new Types.ObjectId(), stayDate: cairoDate(141) });
+  await refused(extra, 'extra claim');
+});
+
+test('PAY-02 a paid hold without recorded acceptance is not confirmed; invalid success instants are rejected first', async () => {
+  connectNotifications();
+  const hotel = await hotelWithRoom(10000);
+  const owner = await traveller('Acceptance Owner');
+  const id = await hold(owner.cookie, hotel, 112, 1);
+  const before = await snapshot(id);
+  assert.deepEqual(await confirmRaw(id, new Date()), { outcome: 'NotConfirmable', reason: 'PolicyNotAccepted', invalidationCause: null });
+  assert.deepEqual(await snapshot(id), before, 'nothing changed and no notification');
+
+  for (const invalid of [new Date('invalid'), new Date(Number.NaN)]) {
+    await assert.rejects(confirm(id, invalid), error => error.getStatus() === 400, 'a malformed instant is rejected');
+  }
+  assert.equal((await booking(id)).status, 'PendingPayment', 'even with acceptance recorded, an invalid instant confirms nothing');
+  assert.equal(notifications.filter(item => item.subjectId === id).length, 0);
+  // The successful case with actual recorded acceptance, strictly before the deadline.
+  assert.equal((await confirmRaw(id, new Date())).outcome, 'Confirmed');
 });
 
 test('HTL-17 a failing notification rolls the whole confirmation back', async () => {
@@ -263,6 +326,30 @@ test('HTL-21 cancellation releases the nights once, hands a positive refund to P
   assert.equal((await cancel(id, quote.fingerprint, 'cancel-3')).body.code, 'CANCELLATION_NOT_ALLOWED');
   // The released night can be held again.
   await hold(owner.cookie, hotel, 10, 1);
+});
+
+test('HTL-21 the owning cancel operation itself requires explicit confirmation, for every caller', async () => {
+  connectNotifications();
+  connectRefunds();
+  const hotel = await hotelWithRoom(3333);
+  const owner = await traveller('Direct Cancel Owner');
+  const id = await hold(owner.cookie, hotel, 20, 1);
+  await confirm(id, new Date());
+  const quote = (await call('GET', `/hotel-bookings/${id}/cancellation-quote`, { cookie: owner.cookie })).body;
+  const service = app.get(HotelReservationsService);
+  const actor = { id: owner.id, name: 'Direct Cancel Owner', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', mustChangePassword: false, moderatorAssignment: null };
+  const refundsBefore = refunds.filter(item => item.bookingId === id).length;
+  for (const [label, confirmation] of [['false', { confirmed: false, quoteFingerprint: quote.fingerprint }], ['absent', { quoteFingerprint: quote.fingerprint }]]) {
+    await assert.rejects(service.cancelReservation(actor, id, confirmation, `direct-${label}`, new Date()),
+      error => error.getStatus() === 400 && error.getResponse().fieldErrors.some(item => item.field === 'confirmed'), label);
+    assert.equal(await connection.collection('hotelRequestKeys').countDocuments({ requestKey: `direct-${label}` }), 0, `${label}: no key record`);
+  }
+  assert.deepEqual([(await booking(id)).status, await claimStates(id)], ['Confirmed', ['Booked']], 'booking and claims unchanged');
+  assert.equal(refunds.filter(item => item.bookingId === id).length, refundsBefore, 'no refund requested');
+  const httpFalse = await call('POST', `/hotel-bookings/${id}/cancel`, { cookie: owner.cookie, body: { confirmed: false, quoteFingerprint: quote.fingerprint } });
+  assert.equal(httpFalse.status, 400);
+  // With explicit confirmation the same direct call cancels.
+  assert.equal((await service.cancelReservation(actor, id, { confirmed: true, quoteFingerprint: quote.fingerprint }, 'direct-true', new Date())).summary.status, 'Cancelled');
 });
 
 test('HTL-21 the cancel route is documented in Swagger', async () => {

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'node:crypto';
 import { ClientSession, Model, Types } from 'mongoose';
@@ -15,6 +15,12 @@ import { HOTEL_REFUND_REQUESTS, HotelRefundRequests } from './settlement-contrac
 import { calendarDaysBetween, effectiveStatus, groupFilter, refundUsdMinor, selectRefundPercentage } from './reservation-rules';
 
 const PAGE_SIZE = 10 as const;
+
+/** HTL-21: what the owner confirmed: the explicit flag and the quote they saw. */
+export interface CancellationConfirmation {
+  readonly confirmed: boolean;
+  readonly quoteFingerprint: string;
+}
 
 /** HTL-21: the refund facts of cancelling a Confirmed reservation at `now`. */
 interface CancellationTerms {
@@ -118,8 +124,14 @@ export class HotelReservationsService {
    * handed to Payments through the refund port (which resolves the payment). A zero refund records no refund.
    * The Idempotency-Key replays the same cancelled reservation; reusing it with another quote is a conflict.
    */
-  async cancelReservation(actor: Actor, bookingId: string, quoteFingerprint: string, requestKey: string, now: Date): Promise<HotelBookingView> {
+  async cancelReservation(actor: Actor, bookingId: string, confirmation: CancellationConfirmation, requestKey: string, now: Date): Promise<HotelBookingView> {
     assertTraveller(actor);
+    // HTL-21: explicit confirmation is an invariant of the operation, checked before any read, write or key record.
+    if (confirmation.confirmed !== true) {
+      const message: string = 'Cancelling requires explicit confirmation (confirmed: true)';
+      throw new BadRequestException({ message: [message], fieldErrors: [{ field: 'confirmed', code: 'equals', message }] });
+    }
+    const quoteFingerprint: string = confirmation.quoteFingerprint;
     await this.loadVisible(actor, bookingId);
     return this.requestKeys.run(
       { actorId: actor.id, operation: 'CancelBooking', requestKey, requestFingerprint: requestFingerprint('CancelBooking', { bookingId, quoteFingerprint }) },

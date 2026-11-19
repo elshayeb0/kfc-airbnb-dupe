@@ -120,7 +120,7 @@ export class HotelBookingsController {
   @ApiConflictResponse({ description: 'CANCELLATION_NOT_ALLOWED, CANCELLATION_CLOSED, CANCELLATION_QUOTE_CHANGED or STATE_CONFLICT' })
   @ApiServiceUnavailableResponse({ description: 'REFUND_INTEGRATION_UNAVAILABLE: refunds are not connected yet; nothing changed' })
   cancel(@Param('id') bookingId: string, @Body() input: CancellationConfirmDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelBookingView> {
-    return this.reservations.cancelReservation(actor, bookingId, input.quoteFingerprint, requireIdempotencyKey(key), new Date());
+    return this.reservations.cancelReservation(actor, bookingId, { confirmed: input.confirmed, quoteFingerprint: input.quoteFingerprint }, requireIdempotencyKey(key), new Date());
   }
 
   /** HTL-23: the owner reviews a completed stay once. */

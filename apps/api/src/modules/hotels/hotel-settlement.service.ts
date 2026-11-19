@@ -5,6 +5,7 @@ import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
+import { addDays, nightCount } from './hotel-availability';
 import { canonicalJson } from './hotel-booking-rules';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { ClaimRecord, HotelBookingRecord, HotelRecord, parseObjectId, StoredTier } from './hotel-records';
@@ -97,13 +98,18 @@ export class HotelSettlementService implements HotelSettlementOperations {
   }
 
   /**
-   * HTL-17: confirm a hold whose payment the provider verified. Confirms only if the booking is still
-   * PendingPayment and not invalidated, the verified success instant is strictly before the original deadline,
-   * the traveller and the hotel are still eligible at their captured epochs, and every room-night claim is still
-   * owned. Then, in the caller's transaction: Confirmed with a unique reference, all Held claims become Booked
+   * HTL-17: confirm a hold whose payment the provider verified. Confirms only if the success instant is a valid
+   * instant strictly before the original deadline, the booking is still PendingPayment and not invalidated, the
+   * owner accepted the frozen terms before the deadline, the hold owns exactly every selected room for every
+   * night, and the traveller and the hotel are still eligible at their captured epochs. Every refusal returns
+   * before any write, so no claim is booked and no notification is written. Then, in the caller's transaction: Confirmed with a unique reference, all Held claims become Booked
    * once, and the confirmation notification is written. A repeat returns AlreadyConfirmed with the same reference.
    */
   async confirmPaidBooking(command: HotelConfirmationCommand, scope: TransactionScope): Promise<HotelConfirmationResult> {
+    // A malformed instant compares false against every deadline, so it is rejected before anything is read or written.
+    if (!(command.providerSucceededAt instanceof Date) || !Number.isFinite(command.providerSucceededAt.getTime())) {
+      throw new ApiException(400, 'HTTP_400', 'providerSucceededAt must be a valid instant');
+    }
     const session: ClientSession = this.session(scope);
     const booking: HotelBookingRecord | null = await this.find(command.bookingId, session);
     if (booking === null) throw new ApiException(404, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found');
@@ -112,10 +118,15 @@ export class HotelSettlementService implements HotelSettlementOperations {
     if (booking.status !== 'PendingPayment') return { outcome: 'NotConfirmable', reason: 'NotPendingPayment', invalidationCause: null };
     if (booking.invalidation !== null) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: booking.invalidation.reason };
     if (command.providerSucceededAt.getTime() >= booking.holdExpiresAt.getTime()) return { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: null };
+    // PAY-02: the owner must have accepted the frozen terms before the original deadline, whoever calls this.
+    if (!booking.policyAcceptedAt || booking.policyAcceptedAt.getTime() >= booking.holdExpiresAt.getTime()) {
+      return { outcome: 'NotConfirmable', reason: 'PolicyNotAccepted', invalidationCause: null };
+    }
+    // HTL-17/18: the hold must own exactly every selected room for every night; missing, moved or extra claims fail.
+    if (!(await this.ownsExactClaims(booking, session))) return { outcome: 'NotConfirmable', reason: 'ClaimsNotOwned', invalidationCause: null };
+    // Eligibility guards write (revision bumps), so they run only after every read-only check has passed.
     if (!(await this.travellerStillEligible(booking, scope))) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'TravellerIneligible' };
     if (!(await this.hotelStillEligible(booking, session))) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'ProviderDeactivated' };
-    const owned: number = await this.claims.countDocuments({ bookingId: booking._id, state: 'Held' }).session(session).exec();
-    if (owned !== booking.rooms.length * booking.nightCount) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: null };
 
     const reference: string = bookingReference(booking);
     const confirmed = await this.bookings.updateOne(
@@ -143,6 +154,16 @@ export class HotelSettlementService implements HotelSettlementOperations {
     const now: Date = new Date();
     if (booking.holdExpiresAt.getTime() > now.getTime()) return { outcome: 'NotYetDue' };
     return { outcome: (await this.holds.expireOverdueHold(booking._id, now, session)) ? 'Expired' : 'AlreadyFinal' };
+  }
+
+  /** HTL-17/18: the Held claims are exactly {every selected room} x {every night of [checkIn, checkOut)}. */
+  private async ownsExactClaims(booking: HotelBookingRecord, session: ClientSession): Promise<boolean> {
+    const nights: string[] = Array.from({ length: nightCount({ startDate: booking.checkInDate, endDate: booking.checkOutDate }) },
+      (_: unknown, index: number): string => addDays(booking.checkInDate, index));
+    const expected: Set<string> = new Set(booking.rooms.flatMap((room) => nights.map((night: string): string => `${room.roomId.toString()}|${night}`)));
+    const held: ClaimRecord[] = await this.claims.find({ bookingId: booking._id, state: 'Held' }).session(session).lean<ClaimRecord[]>().exec();
+    const actual: Set<string> = new Set(held.map((claim: ClaimRecord): string => `${claim.roomId.toString()}|${claim.stayDate}`));
+    return held.length === expected.size && actual.size === expected.size && [...expected].every((key: string): boolean => actual.has(key));
   }
 
   /** ACC-12/15: the traveller must still be eligible at the epoch captured by the hold (guarded in this transaction). */

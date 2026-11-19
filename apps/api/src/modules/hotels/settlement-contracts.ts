@@ -63,7 +63,17 @@ export interface HotelConfirmationCommand {
 }
 export type HotelConfirmationResult =
   | { readonly outcome: 'Confirmed' | 'AlreadyConfirmed'; readonly bookingReference: string }
-  | { readonly outcome: 'NotConfirmable'; readonly reason: 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment'; readonly invalidationCause: HoldInvalidationCause | null };
+  | { readonly outcome: 'NotConfirmable'; readonly reason: HotelNotConfirmableReason; readonly invalidationCause: HoldInvalidationCause | null };
+
+/**
+ * Why a paid hotel hold cannot be confirmed. `HoldInvalidated` always carries the recorded source cause.
+ * PROPOSAL for the PR #33 integration (no source invalidation exists, so no cause is fabricated):
+ * - `PolicyNotAccepted`: no recorded acceptance of the frozen terms (PAY-02);
+ * - `ClaimsNotOwned`: the hold no longer owns exactly every selected room for every night of the stay.
+ * For both, `invalidationCause` is null and Payments must compensate the verified captured charge once
+ * (or record the agreed durable reconciliation outcome); the booking is left unchanged.
+ */
+export type HotelNotConfirmableReason = 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment' | 'PolicyNotAccepted' | 'ClaimsNotOwned';
 
 export type HotelHoldExpiryResult = { readonly outcome: 'Expired' | 'AlreadyFinal' | 'NotYetDue' };
 
