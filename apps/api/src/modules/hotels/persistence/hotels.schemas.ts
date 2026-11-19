@@ -86,12 +86,11 @@ inventorySchema.pre('validate', function (): void {
 inventorySchema.index({ roomId: 1, stayDate: 1 }, { unique: true });
 inventorySchema.index({ bookingId: 1, _id: 1 });
 /**
- * HTL-26: the hotel's single reply to a review. Only body and timestamps are public; the moderator id, request key
- * and fingerprint are kept for Idempotency-Key scope (actor + operation) and audit, and are never exposed.
+ * HTL-26: the hotel's single reply to a review. Only body and timestamps are public; the replying moderator id is
+ * kept for audit and never exposed. Idempotency-Key records live in hotelRequestKeys (operation ReplyToReview).
  */
 const reviewReplySchema = new Schema({
     body: { type: String, required: true, minlength: 1, maxlength: 1000 }, authorId: objectId,
-    requestKey: { type: String, required: true, minlength: 1, maxlength: 128 }, requestFingerprint: text,
     createdAt: { type: Date, required: true }, updatedAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
 const reviewSchema = new Schema({
@@ -102,8 +101,6 @@ const reviewSchema = new Schema({
     collection: 'reviews', timestamps: true, strict: 'throw'
 });
 reviewSchema.index({ hotelBookingId: 1 }, { unique: true });
-/** HTL-26: finds a moderator's earlier reply by Idempotency-Key. Deliberately not unique (see the HTL-26 plan on #26). */
-reviewSchema.index({ 'reply.authorId': 1, 'reply.requestKey': 1 });
 reviewSchema.index({
     hotelId: 1, moderationState: 1, createdAt: -1, _id: -1
 });
@@ -170,7 +167,7 @@ bookingSchema.index({
  * operation and key; it stores only the canonical-input fingerprint and the created resource id, never the input.
  */
 const requestKeySchema = new Schema({
-    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview'], immutable: true },
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview', 'ReplyToReview'], immutable: true },
     requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
     requestFingerprint: { type: String, required: true, minlength: 64, maxlength: 64, match: /^[a-f0-9]{64}$/, immutable: true },
     resultId: { ...objectId, immutable: true }

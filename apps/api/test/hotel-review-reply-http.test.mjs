@@ -174,6 +174,23 @@ test('HTL-26 idempotency: same key and body replay, changed input and a differen
   assert.equal((await storedReply(racing)).body, winner);
 });
 
+test('HTL-26 the same key on two different reviews at the same moment stores one reply and conflicts once', async () => {
+  const first = await reviewedStay(5);
+  const second = await reviewedStay(4);
+  const results = await Promise.all([
+    reply(first, hotel.moderator, 'race-cross-review', 'Thank you!'),
+    reply(second, hotel.moderator, 'race-cross-review', 'Thank you!'),
+  ]);
+  assert.deepEqual(results.map(result => result.status).sort(), [201, 409], JSON.stringify(results.map(result => result.body.code ?? result.status)));
+  assert.equal(results.find(result => result.status === 409).body.code, 'STATE_CONFLICT');
+  const stored = [await storedReply(first), await storedReply(second)].filter(item => item !== null);
+  assert.equal(stored.length, 1, 'the unique key record lets only one reply commit');
+  // The winner replays under its key; the key stays bound to the winning review.
+  const winner = results[0].status === 201 ? first : second;
+  const replay = await reply(winner, hotel.moderator, 'race-cross-review', 'Thank you!');
+  assert.deepEqual([replay.status, replay.body.reply.body], [201, 'Thank you!']);
+});
+
 test('HTL-26 blank, too long and missing bodies or keys give the standard 400', async () => {
   const reviewId = await reviewedStay(4);
   for (const body of [undefined, '   ', 'x'.repeat(1001)]) {
@@ -209,7 +226,7 @@ test('HTL-26 server validation backs the reply shape', async () => {
   const collection = connection.db.collection('reviewReplyValidatorCheck');
   const now = new Date();
   const review = { hotelBookingId: new Types.ObjectId(), hotelId: new Types.ObjectId(), authorId: new Types.ObjectId(), rating: 4, moderationState: 'Visible', deletedAt: null, createdAt: now, updatedAt: now, __v: 0 };
-  const replyFields = { body: 'Thanks', authorId: new Types.ObjectId(), requestKey: 'k', requestFingerprint: 'f', createdAt: now, updatedAt: now };
+  const replyFields = { body: 'Thanks', authorId: new Types.ObjectId(), createdAt: now, updatedAt: now };
   await collection.insertOne({ ...review, reply: null });
   await collection.insertOne({ ...review, hotelBookingId: new Types.ObjectId(), reply: replyFields });
   await assert.rejects(collection.insertOne({ ...review, hotelBookingId: new Types.ObjectId() }), /validation/i, 'reply must be present (null after migration)');

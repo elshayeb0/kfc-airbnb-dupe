@@ -114,8 +114,6 @@ export interface ReviewRecord {
 export interface ReviewReplyRecord {
   readonly body: string;
   readonly authorId: Types.ObjectId;
-  readonly requestKey: string;
-  readonly requestFingerprint: string;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

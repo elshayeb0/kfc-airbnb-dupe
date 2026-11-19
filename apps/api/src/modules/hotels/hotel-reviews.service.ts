@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { createHash } from 'node:crypto';
 import { ClientSession, Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { PublicAuthorSummary } from '../accounts/contracts';
-import { canonicalJson } from './hotel-booking-rules';
 import { authorView } from './hotel-booking.presenter';
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import type { ReviewPage, ReviewReplyView, ReviewView } from './hotel-bookings.dto';
@@ -19,8 +17,7 @@ export interface ReplyRequest {
   readonly requestKey: string;
 }
 
-const VISIBLE_ASCII_KEY: RegExp = /^[\x21-\x7E]{1,128}$/;
-const REPLY_OPERATION = 'ReviewReply' as const;
+
 
 /** HTL-23: input for a new review or an edit; `body` is optional plain text up to 1000 characters. */
 export interface ReviewContent {
@@ -77,11 +74,6 @@ function normalizeReplyBody(body: string): string {
   const trimmed: string = body.trim();
   if (trimmed.length < 1 || trimmed.length > 1000) throw new ApiException(400, 'HTTP_400', 'A reply must be 1-1000 characters after trimming');
   return trimmed;
-}
-
-/** HTL-26 idempotency fingerprint of the canonical allowed input: the review and the normalized body. */
-function replyFingerprint(reviewId: string, body: string): string {
-  return createHash('sha256').update(canonicalJson({ operation: REPLY_OPERATION, reviewId, body })).digest('hex');
 }
 
 /** HTL-23/26: hidden and tombstoned reviews are concealed exactly like missing ones. */
@@ -160,47 +152,38 @@ export class HotelReviewsService {
   /**
    * HTL-26: the moderator assigned to the review's hotel writes the hotel's one reply to a visible review.
    * Hidden, deleted and missing reviews are concealed (404) and nothing is stored. Idempotency follows the
-   * catalog: the key is scoped to this moderator and operation; the same key and canonical input replay the
-   * original reply, the same key with other input is a conflict, and a review that already has a reply with
-   * different content is a conflict. The reply never changes the rating or the review's own timestamps.
+   * catalog through the hotel-owned hotelRequestKeys record (operation ReplyToReview): its unique actor/operation/key
+   * index commits in the same transaction as the reply, so the same key and canonical input replay the original
+   * reply, the same key with other input (including another review, even concurrently) is STATE_CONFLICT, and a
+   * review that already has a reply with different content is STATE_CONFLICT. The reply never changes the rating or the review's own timestamps.
    */
   async replyToReview(actor: Actor, reviewId: string, request: ReplyRequest, now: Date): Promise<ReviewView> {
     assertHotelModerator(actor);
-    if (!VISIBLE_ASCII_KEY.test(request.requestKey)) throw new ApiException(400, 'HTTP_400', 'Idempotency-Key must contain 1-128 visible ASCII characters');
     const body: string = normalizeReplyBody(request.body);
-    const review: ReviewRecord = await this.loadVisibleReview(reviewId);
+    const review: ReviewRecord = await this.loadVisibleReview(reviewId, null);
     assertHotelScope(actor, review.hotelId.toString());
     const actorId: Types.ObjectId = new Types.ObjectId(actor.id);
-    const fingerprint: string = replyFingerprint(review._id.toString(), body);
-    const keyed: ReviewRecord | null = await this.reviews.findOne({ 'reply.authorId': actorId, 'reply.requestKey': request.requestKey }).lean<ReviewRecord>().exec();
-    if (keyed !== null) return this.replayKeyed(keyed, fingerprint);
-    if (review.reply !== null && review.reply !== undefined) return this.replayExisting(review, body);
-    const stored: ReviewRecord | null = await this.reviews.findOneAndUpdate(
-      { _id: review._id, hotelId: review.hotelId, deletedAt: null, moderationState: 'Visible', reply: null },
-      { $set: { reply: { body, authorId: actorId, requestKey: request.requestKey, requestFingerprint: fingerprint, createdAt: now, updatedAt: now } } },
-      { returnDocument: 'after', timestamps: false },
-    ).lean<ReviewRecord>().exec();
-    if (stored !== null) return this.present(stored);
-    // Lost a race: the review changed between the read and the conditional write, so decide from its current state.
-    const current: ReviewRecord = await this.loadVisibleReview(reviewId);
-    const winnerKeyed: boolean = current.reply?.authorId.equals(actorId) === true && current.reply.requestKey === request.requestKey;
-    return winnerKeyed ? this.replayKeyed(current, fingerprint) : this.replayExisting(current, body);
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'ReplyToReview', requestKey: request.requestKey, requestFingerprint: requestFingerprint('ReplyToReview', { reviewId: review._id.toString(), body }) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        // Conditional write in the same transaction as the unique key record: concurrent requests commit once.
+        const stored: ReviewRecord | null = await this.reviews.findOneAndUpdate(
+          { _id: review._id, hotelId: review.hotelId, deletedAt: null, moderationState: 'Visible', reply: null },
+          { $set: { reply: { body, authorId: actorId, createdAt: now, updatedAt: now } } },
+          { returnDocument: 'after', timestamps: false, session },
+        ).lean<ReviewRecord>().exec();
+        if (stored !== null) return stored._id;
+        const current: ReviewRecord = await this.loadVisibleReview(reviewId, session);
+        // The review already has the hotel's reply: the same text is a harmless retry; other text conflicts.
+        if (current.reply?.body === body) return current._id;
+        throw new ApiException(409, 'STATE_CONFLICT', 'This review already has a different hotel reply');
+      },
+      async (repliedId: Types.ObjectId): Promise<ReviewView> => this.present(await this.loadVisibleReview(repliedId.toString(), null)),
+    );
   }
 
-  /** HTL-26: this moderator already used the key. Same canonical input (same review and body) replays; else conflict. */
-  private async replayKeyed(review: ReviewRecord, fingerprint: string): Promise<ReviewView> {
-    if (review.reply?.requestFingerprint === fingerprint && isPubliclyVisible(review)) return this.present(review);
-    throw new ApiException(409, 'STATE_CONFLICT', 'This Idempotency-Key was already used for a different reply');
-  }
-
-  /** HTL-26: this review already has the hotel's reply. The same text is a harmless retry; other text conflicts. */
-  private async replayExisting(review: ReviewRecord, body: string): Promise<ReviewView> {
-    if (review.reply?.body === body) return this.present(review);
-    throw new ApiException(409, 'STATE_CONFLICT', 'This review already has a different hotel reply');
-  }
-
-  private async loadVisibleReview(reviewId: string): Promise<ReviewRecord> {
-    const review: ReviewRecord | null = await this.reviews.findById(parseObjectId(reviewId, 'REVIEW_NOT_FOUND', 'Review not found')).lean<ReviewRecord>().exec();
+  private async loadVisibleReview(reviewId: string, session: ClientSession | null): Promise<ReviewRecord> {
+    const review: ReviewRecord | null = await this.reviews.findById(parseObjectId(reviewId, 'REVIEW_NOT_FOUND', 'Review not found')).session(session).lean<ReviewRecord>().exec();
     if (!isPubliclyVisible(review)) throw new ApiException(404, 'REVIEW_NOT_FOUND', 'Review not found');
     return review;
   }
