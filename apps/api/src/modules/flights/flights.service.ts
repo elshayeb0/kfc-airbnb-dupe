@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
@@ -16,6 +16,7 @@ import { readOverdueHeldSeats } from './flight-inventory';
 import { airportOrBadRequest, CabinRecord, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
 import { assertScheduleCompatible, OtherLegTimes } from './flight-schedule.rules';
 import { resolveLocalFlightTime, utcToLocalFlightTime } from './flights.time';
+import { FLIGHT_NOTIFICATION_WRITER, FlightNotificationWriter } from './settlement-contracts';
 
 /** FLT-30: only Scheduled flights that have not yet departed can be edited. */
 function assertEditable(flight: FlightRecord): void {
@@ -32,6 +33,7 @@ export class FlightsService {
     private readonly reference: ReferenceService,
     private readonly holds: FlightHoldsService,
     private readonly requestKeys: FlightRequestKeys,
+    @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
   ) {}
 
   /** FLT-03: the assigned airline moderator schedules a flight; local airport times are stored as UTC. */
@@ -110,7 +112,7 @@ export class FlightsService {
   /**
    * FLT-05/30: the assigned moderator edits the times or airports of a Scheduled flight.
    * Airports lock once any booking exists; time changes must keep every existing booking valid (FLT-12 types and round-trip order).
-   * Confirmed travelers must be notified of a time change (GEN-01); until notifications exist such an edit is refused rather than left silent.
+   * A time change notifies every Confirmed traveler on the flight (GEN-01) in the same transaction; without the notice nothing is saved.
    */
   async updateSchedule(actor: Actor, flightId: string, input: FlightPatchDto, now: Date): Promise<FlightView> {
     if (input.departureLocal === undefined && input.arrivalLocal === undefined && input.departureAirportCode === undefined && input.arrivalAirportCode === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
@@ -150,9 +152,6 @@ export class FlightsService {
     if (timeChanged) {
       const otherLegs: OtherLegTimes = await this.otherLegTimes(bookings, flight._id, session);
       assertScheduleCompatible(bookings, { flightId: flight._id.toHexString(), departureAt, arrivalAt, departureLocalDate }, otherLegs);
-      if (bookings.some((booking: FlightBookingRecord): boolean => booking.status === 'Confirmed')) {
-        throw new ApiException(503, 'SCHEDULE_NOTIFICATION_UNAVAILABLE', 'Confirmed travelers must be notified of a time change, and notifications are not available yet');
-      }
       for (const [otherId, times] of otherLegs) {
         const guarded = await this.flights.updateOne({ _id: new Types.ObjectId(otherId), departureAt: times.departureAt, arrivalAt: times.arrivalAt }, { $inc: { revision: 1 } }, { session }).exec();
         if (guarded.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'A booked return or outbound flight changed at the same time; reload and retry');
@@ -160,7 +159,19 @@ export class FlightsService {
     }
     const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate }, $inc: { revision: 1 } }, { session }).exec();
     if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being edited; reload and retry');
+    if (timeChanged) await this.notifyConfirmedTravelers(flight, bookings, departureAt, arrivalAt, scope);
     return { ...flight, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate, revision: flight.revision + 1 };
+  }
+
+  /** FLT-05/GEN-01: one schedule-change notice per traveler with a Confirmed booking on this flight, identified by the new flight revision. */
+  private async notifyConfirmedTravelers(flight: FlightRecord, bookings: readonly FlightBookingRecord[], departureAt: Date, arrivalAt: Date, scope: TransactionScope): Promise<void> {
+    const owners: string[] = [...new Set(bookings.filter((booking: FlightBookingRecord): boolean => booking.status === 'Confirmed').map((booking: FlightBookingRecord): string => booking.ownerId.toHexString()))];
+    for (const ownerId of owners) {
+      await this.notifications.append({
+        recipientId: ownerId, sourceEventId: `FlightScheduleChanged:${flight._id.toHexString()}:${flight.revision + 1}`, subjectKind: 'Flight', subjectId: flight._id.toHexString(),
+        message: { kind: 'FlightScheduleChange', flightNumber: flight.flightNumber, departureAt, arrivalAt },
+      }, scope);
+    }
   }
 
   /** Current times of the other leg of every round-trip booking on this flight, read in the caller's transaction. */
