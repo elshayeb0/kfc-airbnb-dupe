@@ -5,7 +5,7 @@ import test from 'node:test';
 import { Logger } from '@nestjs/common';
 import { STRIPE_API_VERSION, StripeRestGateway } from '../dist/modules/payments/stripe-rest.gateway.js';
 import { StripeGatewayError } from '../dist/modules/payments/stripe-gateway.js';
-import { nextRetryDelay } from '../dist/modules/payments/provider-retry.js';
+import { nextRetryDelay } from '../dist/platform/provider-retry.js';
 
 /*
  * PAY-01 Option A adapter against a LOCAL fake HTTP server on 127.0.0.1. No real network calls and no
@@ -37,7 +37,7 @@ async function withFakeStripe(replies, run) {
   const capture = level => (...entries) => { logged.push({ level, entries }); };
   Logger.overrideLogger({ log: capture('log'), warn: capture('warn'), error: capture('error'), debug: capture('debug'), verbose: capture('verbose'), fatal: capture('fatal') });
   try {
-    await run({ gateway: new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 300 }), requests, logged, baseUrl });
+    await run({ gateway: new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 2_000 }), requests, logged, baseUrl });
   } finally {
     Logger.overrideLogger(['error', 'warn']);
     await new Promise(resolve => server.close(resolve));
@@ -48,7 +48,7 @@ const retryableAfter = (code, retryAfterMilliseconds) => error => error instance
 
 test('PAY-01 adapter creates an intent with pinned version, stored idempotency key and form-encoded USD amount', async () => {
   await withFakeStripe([{ status: 200, body: intent }, { status: 200, body: { ...intent, status: 'requires_payment_method', last_payment_error: { code: 'card_declined', decline_code: 'insufficient_funds', message: 'Your card has insufficient funds.' } } }], async ({ gateway, requests, logged }) => {
-    assert.deepEqual(await gateway.createPaymentIntent(command), { id: 'pi_local_1', status: 'requires_payment_method', amountUsdMinor: 48250, currency: 'USD', clientSecret, lastPaymentErrorCode: null });
+    assert.deepEqual(await gateway.createPaymentIntent(command), { id: 'pi_local_1', status: 'requires_payment_method', amountUsdMinor: 48250, currency: 'USD', clientSecret, lastPaymentErrorCode: null, attemptIdFromMetadata: null });
     const [create] = requests;
     assert.equal(create.method, 'POST');
     assert.equal(create.url, '/v1/payment_intents');
@@ -83,7 +83,7 @@ test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-pr
     { status: 200, body: intent, delayMilliseconds: 1000 },
     { status: 200, body: { ...intent, client_secret: undefined } },
     { status: 200, body: { ...intent, currency: 'eur' } },
-  ], async ({ gateway, logged }) => {
+  ], async ({ gateway, logged, baseUrl }) => {
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('provider_outcome_uncertain', false), 'a keyed POST answered with 500 has an uncertain outcome and is not retried');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('http_503', true));
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('generic_decline', false));
@@ -91,7 +91,7 @@ test('PAY-01 adapter marks only network, timeout, 5xx, 429 and 409 request-in-pr
     await assert.rejects(gateway.createPaymentIntent(command), retryableAfter('rate_limit', 2000), '429 is retryable and carries Retry-After');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('idempotency_key_in_use', true), '409 request-in-progress is retryable');
     await assert.rejects(gateway.createPaymentIntent(command), gatewayError('resource_already_exists', false), 'other 409 conflicts are not retried');
-    await assert.rejects(gateway.createPaymentIntent(command), gatewayError('api_timeout', true));
+    await assert.rejects(new StripeRestGateway({ secretKey, baseUrl, timeoutMilliseconds: 300 }).createPaymentIntent(command), gatewayError('api_timeout', true), 'a deliberately short timeout still classifies as recoverable');
     await assert.rejects(gateway.retrievePaymentIntent('pi_local_1'), gatewayError('invalid_provider_response', false));
     assert.equal((await gateway.retrievePaymentIntent('pi_local_1')).currency, 'EUR', 'preserve the provider currency so Payments can flag a mismatch');
     await assert.rejects(gateway.retrievePaymentIntent('../v1/charges'), gatewayError('invalid_request', false));
@@ -116,6 +116,42 @@ test('PAY-01 retry waits back off exponentially within the cap and never undercu
   assert.equal(nextRetryDelay(policy, 1, 1_500), 1_500, 'Retry-After longer than the backoff is honoured');
   assert.equal(nextRetryDelay(policy, 3, 100), 800, 'a shorter Retry-After never shortens the backoff');
   assert.equal(nextRetryDelay(policy, 1, 60_000), null, 'a Retry-After beyond the cap stops retrying instead of retrying early');
+});
+
+test('PAY-01/03 adapter cancels intents and creates/retrieves refunds with idempotency keys and safe parsing', async () => {
+  const refund = { id: 're_local_1', object: 'refund', status: 'pending', amount: 48250, currency: 'usd', payment_intent: 'pi_local_1', metadata: { refundId: '65f0000000000000000000ff' }, failure_reason: null };
+  await withFakeStripe([
+    { status: 200, body: { ...intent, status: 'canceled', metadata: { paymentIntentAttemptId: command.metadata.paymentIntentAttemptId } } },
+    { status: 200, body: refund },
+    { status: 200, body: { ...refund, status: 'failed', failure_reason: 'expired_or_canceled_card' } },
+    { status: 200, body: { ...refund, currency: 'eur' } },
+  ], async ({ gateway, requests, logged }) => {
+    const canceled = await gateway.cancelPaymentIntent('pi_local_1', 'cancel-intent:65f000000000000000000002');
+    assert.equal(canceled.status, 'canceled');
+    assert.equal(canceled.attemptIdFromMetadata, command.metadata.paymentIntentAttemptId);
+    assert.equal(requests[0].url, '/v1/payment_intents/pi_local_1/cancel');
+    assert.equal(requests[0].headers['idempotency-key'], 'cancel-intent:65f000000000000000000002');
+    assert.equal(new URLSearchParams(requests[0].body).get('cancellation_reason'), 'abandoned');
+
+    const created = await gateway.createRefund({ idempotencyKey: 'refund:65f000000000000000000001', paymentIntentId: 'pi_local_1', amountUsdMinor: 48250, currency: 'USD', metadata: { refundId: '65f0000000000000000000ff', paymentId: command.metadata.paymentId, bookingKind: 'Flight', bookingId: command.metadata.bookingId } });
+    assert.deepEqual(created, { id: 're_local_1', status: 'pending', amountUsdMinor: 48250, currency: 'USD', paymentIntentId: 'pi_local_1', refundIdFromMetadata: '65f0000000000000000000ff', failureReason: null });
+    assert.equal(requests[1].url, '/v1/refunds');
+    assert.equal(requests[1].headers['idempotency-key'], 'refund:65f000000000000000000001');
+    assert.deepEqual(Object.fromEntries(new URLSearchParams(requests[1].body)), {
+      payment_intent: 'pi_local_1', amount: '48250', reason: 'requested_by_customer', 'metadata[refundId]': '65f0000000000000000000ff',
+      'metadata[paymentId]': command.metadata.paymentId, 'metadata[bookingKind]': 'Flight', 'metadata[bookingId]': command.metadata.bookingId,
+    });
+
+    const failed = await gateway.retrieveRefund('re_local_1');
+    assert.equal(failed.status, 'failed');
+    assert.equal(failed.failureReason, 'expired_or_canceled_card');
+    assert.equal(requests[2].method, 'GET');
+    assert.equal(requests[2].url, '/v1/refunds/re_local_1');
+    assert.equal((await gateway.retrieveRefund('re_local_1')).currency, 'EUR', 'preserve the refund currency so settlement can flag a mismatch');
+    await assert.rejects(gateway.retrieveRefund('../v1/charges'), gatewayError('invalid_request', false));
+    await assert.rejects(gateway.createRefund({ idempotencyKey: 'k', paymentIntentId: 'pi_local_1', amountUsdMinor: 0, currency: 'USD', metadata: {} }), gatewayError('invalid_request', false));
+    assert.ok(!JSON.stringify(logged).includes(secretKey));
+  });
 });
 
 test('PAY-01 adapter follows Stripe idempotency docs: cached or replayed 5xx is uncertain, Stripe-Should-Retry overrides, GET 500 is retryable', async () => {

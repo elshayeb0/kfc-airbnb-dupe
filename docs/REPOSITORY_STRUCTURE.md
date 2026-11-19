@@ -53,9 +53,10 @@ Use the [root README](../README.md) for the overview and quick start, and the [d
 - `src/bootstrap.ts`: creates/wires Nest, prefix `/api`, request/body middleware, CORS, validation, exception handling and Swagger.
 - `src/app.module.ts`: root composition point. Registers config-dependent Mongo connection, health, accounts, reference and domain modules.
 - `src/check-config.ts`: small CLI used by `npm run check:config` to validate configuration without starting the service.
-- `src/platform/config.ts`: parses and validates environment variables, origins, database name/URI, authentication secret and optional Stripe signing secret.
+- `src/platform/config.ts`: parses and validates environment variables, origins, database name/URI, authentication secret, optional Stripe signing secret and secret key, and the optional server-only `FX_RATES_API_KEY`.
 - `src/platform/http.ts`: correlation IDs, origin protection, signed-webhook route exception, request field errors and the common HTTP error response.
 - `src/platform/stripe-signature.ts`: verifies Stripe's HMAC signature over raw request bytes and rejects stale or malformed signatures. It does not settle payments.
+- `src/platform/provider-retry.ts`: provider-neutral bounded retry with exponential backoff and Retry-After handling; Payments and Itineraries each supply their own policy values.
 - `src/platform/test-target.ts`: refuses test cleanup unless the connected database name and application name match the reserved test target.
 - `src/database/transaction.ts`: creates an opaque transaction scope and only returns a session for the originating live Mongo connection.
 - `src/database/eligibility.ts`: shared account/provider eligibility epoch fields and reactivation-safe comparison rule.
@@ -114,6 +115,9 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/child-creation.ts`: pure fingerprint and retry decision for activity, budget and transport creation.
 - `modules/itineraries/budget-math.ts`: exact decimal parsing, half-up conversion to a currency's minor unit and formatting.
 - `modules/itineraries/activities.controller.ts`, `activities.service.ts`, `activities.dto.ts`: activity routes, owning operations and request validation (ITN-10).
+- `modules/itineraries/expenses.controller.ts`, `expenses.service.ts`, `expenses.dto.ts`: budget entry (ITN-14) and intercity transport cost (ITN-16) routes, owning operations sharing one composed child store, and request validation.
+- `modules/itineraries/budget-summary.ts`, `budget-summary.service.ts`: pure category/day/city-group totals and the summary operation that converts each entry with the newest complete stored rate snapshot (ITN-09/14).
+- `modules/itineraries/fx-rates.provider.ts`, `fx-refresh.ts`, `fx-rates.service.ts`, `fx.controller.ts`: FXRatesAPI client (Bearer key, no key in URLs), pure daily-claim rules, the shared once-per-UTC-day refresh with lease fencing and cached fallback, and `GET /api/fx/rates` (ITN-18).
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
 - `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary, day and child creation-idempotency records.
 
@@ -128,10 +132,12 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
 - `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
 - `modules/payments/payments.service.ts`, `payment-rules.ts`: payment creation/retry/read and policy acceptance; pure eligibility rules.
-- `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and bounded retries.
+- `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and the injection token for the Stripe retry policy.
 - `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.
 - `modules/payments/payment.types.ts`: persisted payment, intent-attempt, refund, Stripe receipt and recovery-action types/enums.
-- `modules/payments/payment.contracts.ts`: typed payment/refund operations; refund and webhook settlement remain PAY-SETTLE work.
+- `modules/payments/payment.contracts.ts`: typed payment/refund operations and the exported `REFUND_OPERATIONS` token.
+- `modules/payments/settlement.service.ts`, `settlement-rules.ts`, `stripe-event.ts`: PAY-SETTLE durable webhook receipts, verified settlement, compensation and refunds; pure settlement rules; verified event parsing.
+- `modules/payments/settlement.controller.ts`, `recovery.worker.ts`, `payment-notifications.ts`: signed webhook and refund routes, bounded recovery worker, Shared NotificationWriter token with its fail-closed placeholder.
 - `modules/payments/persistence/payments.schemas.ts`: payments, intent attempts, refunds, webhook receipts and pending financial actions with idempotency/lease indexes.
 - `modules/shared/shared.module.ts`: registers notifications, audit, media and durable integration-task models.
 - `modules/shared/shared.types.ts`: discriminated payload and persisted-record types for shared services/tasks.
@@ -142,7 +148,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `context.ts`: loads ignored local environment, connects for explicit owner setup, retries transient connection errors and safely reports failures.
 - `collection-validator.ts`: turns Mongoose definitions plus domain backstops into MongoDB server validators.
-- `model-registry.ts`: central setup-only list of all 37 models; applies validators/indexes explicitly and checks runtime readiness.
+- `model-registry.ts`: central setup-only list of all 41 models; applies validators/indexes explicitly and checks runtime readiness.
 - `migration.ts`: read-only preflight and transactional compatible-record adoption; blocks on duplicates, incompatible validators or records requiring deliberate repair.
 - `preflight.ts`: CLI entry point that prints the no-write migration report.
 - `migrate.ts`: CLI entry point that adopts compatible data and applies reviewed collection/index setup.

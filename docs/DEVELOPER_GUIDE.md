@@ -37,7 +37,7 @@ DATABASE_NAME=giu_airbnb_dev
 MONGODB_URI=<your personal Atlas driver URI>
 ```
 
-This is **one URI plus one target database name** for application development. `DATABASE_NAME` selects the database even if the URI has another/default path. `APP_DATABASE_NAME` and `TEST_DATABASE_NAME` are test-isolation configuration only, not required teammate development variables. Use the privately supplied shared development `AUTH_SECRET` so sessions work across local instances; preserve explicit origins/ports. The generated local secret must be replaced for shared development. Server-only web `API_INTERNAL_URL` points to Nest. No secrets belong in `NEXT_PUBLIC_` variables.
+This is **one URI plus one target database name** for application development. `DATABASE_NAME` selects the database even if the URI has another/default path. `APP_DATABASE_NAME` and `TEST_DATABASE_NAME` are test-isolation configuration only, not required teammate development variables. Use the privately supplied shared development `AUTH_SECRET` so sessions work across local instances; preserve explicit origins/ports. The generated local secret must be replaced for shared development. Server-only web `API_INTERNAL_URL` points to Nest. No secrets belong in `NEXT_PUBLIC_` variables. Optional `FX_RATES_API_KEY` (server-only, kept only in the ignored `apps/api/.env`) enables the daily FXRatesAPI refresh; without it budget summaries and `GET /api/fx/rates` use the newest stored complete snapshot or answer 503.
 
 ```sh
 npm run check:config
@@ -109,7 +109,7 @@ npm run db:init
 
 `db:migrate` repeats preflight and refuses unresolved issues. Compatible adoption adds explicit nullable fields and initial eligibility metadata, using conditional transactional writes. It preserves credential hashes/IDs and history; no collection drops, destructive index synchronization or removal of unrelated records. Records needing a transition incompatible with their current validator require separately reviewed repair. After adoption, apply reviewed additive validators/indexes. A rerun is safe; writer conflicts stop visibly rather than silently overwriting changes.
 
-`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The reviewed foundation contains 40 collections, including financial recovery, HTTP payment idempotency records, itinerary, itinerary-day and itinerary-child creation-idempotency records, integration tasks and media files. Current live verification is recorded in the evidence section below.
+`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The reviewed foundation contains 41 collections, including financial recovery, account and payment HTTP idempotency records, itinerary, itinerary-day and itinerary-child creation-idempotency records, integration tasks and media files. Current live verification is recorded in the evidence section below.
 
 Reference seed validates the full source snapshot, preserves exact country/city/airport/attraction IDs, and upserts eight each plus seven currencies. It does not delete unrelated records. `db:setup` remains the lower-level reviewed schema/index setup compatibility command; prefer safe migration/init for existing shared data.
 
@@ -183,6 +183,10 @@ Foundation verification on 11 November 2026 passed `npm run check`: environment/
 | Network access | Ziad enabled `0.0.0.0/0` for shared development; this allows public IPv4 connection attempts while authentication/roles remain enforced |
 
 These live results are **user-supplied evidence**, not assistant-executed tests. Runtime permission inspection confirms granted actions; no runtime CRUD write/rollback test was performed during guided setup. The earlier assistant read-only preflight concerned a superseded environment and does not identify this replacement cluster's MongoDB patch version.
+
+On 17 November 2026, the assistant ran shared-development preflight and migration: 41 records scanned, zero planned or applied record updates, and no issues. Read-only metadata showed 38 collections and the unique account-request index; application metadata validation passed and `/api/health/ready` returned 200. After the password-verifier security revision, a read-only count found no existing request-key records. A repeated preflight and migration scanned 41 records with zero planned or applied record updates and no issues; the revised metadata check passed and `/api/health/ready` returned 200. These checks used the configured owner environment, not a teammate workstation.
+
+On 18 November 2026, read-only readiness verification passed for the integrated 41 registered collection validators and required unique indexes in shared development. No migration or data mutation was performed.
 
 A prior clean source export passed installation, environment generation and configuration validation in database-disabled mode. A **teammate-machine fresh-clone onboarding check remains outstanding**; verify it after publishing current `develop`. Individual credential checks were performed from Ziad's computer. Do not treat those as six separate workstation tests.
 

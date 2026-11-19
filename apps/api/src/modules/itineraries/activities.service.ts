@@ -6,6 +6,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
 import type { CostDto, CreateActivityDto, UpdateActivityDto } from './activities.dto';
+import { decimalToPlainString } from './budget-math';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision } from './child-creation';
 import { assertDeletionConfirmed, assertTraveller, childPageSize, guardOwnedParent, isDuplicateKey, normalizeIdempotencyKey, readOwnedParent, type ChildPage } from './itinerary-access';
 import { creationRecordExpiry } from './itinerary-rules';
@@ -30,7 +31,7 @@ export function toActivityView(record: ActivityRecord): ActivityView {
   return {
     id: record._id.toHexString(), itineraryId: record.itineraryId.toHexString(), dayId: record.dayId.toHexString(),
     name: record.name, description: record.description, time: record.time ?? null,
-    cost: record.cost === undefined ? null : { amount: record.cost.amount.toString(), currency: record.cost.currency },
+    cost: record.cost === undefined ? null : { amount: decimalToPlainString(record.cost.amount.toString()), currency: record.cost.currency },
     attractionId: record.attractionId ?? null, images: [],
   };
 }
