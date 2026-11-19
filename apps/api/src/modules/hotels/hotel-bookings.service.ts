@@ -143,13 +143,13 @@ export class HotelBookingsService {
   }
 
   /**
-   * HTL-18: expire every PendingPayment hold whose fixed deadline has passed and release its claims.
-   * Intended for a scheduled job (not wired yet); safe to run repeatedly and concurrently.
-   * Returns how many reservations this call expired.
+   * HTL-18: expire up to `limit` PendingPayment holds whose fixed deadline has passed (oldest deadline first) and
+   * release their claims, each in its own conditional transaction. Run by HotelMaintenanceWorker; safe to run
+   * repeatedly and from several processes at once. Returns how many reservations this call expired.
    */
-  async expireDueHolds(now: Date): Promise<number> {
+  async expireDueHolds(now: Date, limit: number): Promise<number> {
     const due: { _id: Types.ObjectId }[] = await this.bookings.find({ status: 'PendingPayment', holdExpiresAt: { $lte: now }, inventoryReleasedAt: null })
-      .select('_id').lean<{ _id: Types.ObjectId }[]>().exec();
+      .sort({ holdExpiresAt: 1, _id: 1 }).limit(limit).select('_id').lean<{ _id: Types.ObjectId }[]>().exec();
     let expired: number = 0;
     for (const booking of due) {
       const changed: boolean = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<boolean> =>
