@@ -19,10 +19,12 @@ const tiers = [{ daysBefore: 30, refundPercentage: 100 }, { daysBefore: 7, refun
 
 function cookies(response) { return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); }
 
+/** Every POST gets a fresh Idempotency-Key unless the test passes its own `key`, or `key: null` to send none. */
 async function call(method, path, options = {}) {
+  const key = options.key === undefined ? (method === 'POST' ? `key-${new Types.ObjectId()}` : undefined) : options.key;
   const headers = {
     ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), Origin: ORIGIN,
-    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(options.key ? { 'Idempotency-Key': options.key } : {}),
+    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(key ? { 'Idempotency-Key': key } : {}),
   };
   const response = await fetch(`${base}/api${path}`, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
   const text = await response.text();
@@ -182,7 +184,7 @@ test('HTL-23/24 one lifetime review per completed stay, edits and tombstoned del
   await setBooking(stay, { effectiveCompletionAt: past() });
   const review = body => call('POST', `/hotel-bookings/${stay}/review`, { cookie: owner, key: 'review-1', body });
 
-  assert.equal((await call('POST', `/hotel-bookings/${stay}/review`, { cookie: owner, body: { rating: 4 } })).status, 400, 'Idempotency-Key required');
+  assert.equal((await call('POST', `/hotel-bookings/${stay}/review`, { cookie: owner, key: null, body: { rating: 4 } })).status, 400, 'Idempotency-Key required');
   assert.equal((await call('POST', `/hotel-bookings/${notYet}/review`, { cookie: owner, key: 'review-0', body: { rating: 4 } })).body.code, 'REVIEW_STAY_NOT_COMPLETED');
   assert.equal((await review({ rating: 6 })).status, 400);
   assert.equal((await review({ rating: 4, body: 'x'.repeat(1001) })).status, 400);
