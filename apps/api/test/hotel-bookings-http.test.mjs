@@ -205,8 +205,8 @@ test('HTL-18 expiry releases only the expired booking\'s own claims, once, and f
   await connection.collection('roomNightInventory').updateMany({ bookingId: firstId }, { $set: { holdExpiresAt: past } });
 
   const service = app.get(HotelBookingsService);
-  assert.equal(await service.expireDueHolds(new Date()), 1);
-  assert.equal(await service.expireDueHolds(new Date()), 0);
+  assert.equal(await service.expireDueHolds(new Date(), 50), 1);
+  assert.equal(await service.expireDueHolds(new Date(), 50), 0);
   const expired = await connection.collection('hotelBookings').findOne({ _id: firstId });
   assert.equal(expired.status, 'Expired'); assert.ok(expired.inventoryReleasedAt instanceof Date);
   assert.equal((await claimsOf({ bookingId: firstId })).length, 0);

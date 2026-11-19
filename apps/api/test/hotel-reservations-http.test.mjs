@@ -7,6 +7,8 @@ import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
 import { HotelReservationsService } from '../dist/modules/hotels/hotel-reservations.service.js';
+import { HotelMaintenanceWorker } from '../dist/modules/hotels/hotel-maintenance.worker.js';
+import { HotelBookingsService } from '../dist/modules/hotels/hotel-bookings.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 // HTL-SERVICE HTTP scenarios (reads, cancellation quote, completion, reviews) on an isolated, disposable MongoDB.
@@ -143,8 +145,8 @@ test('HTL-20/22 owner groups, scoped details and the moderator list reconcile ex
   assert.equal((await call('GET', `/hotels/${hotel.id}/reservations`, { cookie: owner })).body.code, 'ROLE_FORBIDDEN');
 
   const service = app.get(HotelReservationsService);
-  assert.ok(await service.completeDueStays(new Date()) >= 1);
-  assert.equal(await service.completeDueStays(new Date()), 0);
+  assert.ok(await service.completeDueStays(new Date(), 50) >= 1);
+  assert.equal(await service.completeDueStays(new Date(), 50), 0);
   assert.equal((await connection.collection('hotelBookings').findOne({ _id: finished })).status, 'Completed');
 });
 
@@ -194,7 +196,13 @@ test('HTL-23/24 one lifetime review per completed stay, edits and tombstoned del
   assert.deepEqual([created.body.rating, created.body.body, created.body.author.name, created.body.bookingId], [4, 'Great river view', 'Reviewer Rana', stay.toString()]);
   const replay = await review({ rating: 4, body: 'Great river view' });
   assert.deepEqual([replay.status, replay.body.id], [201, created.body.id]);
-  assert.equal((await review({ rating: 5 })).body.code, 'REVIEW_ALREADY_EXISTS');
+  assert.equal((await review({ rating: 5 })).body.code, 'STATE_CONFLICT', 'same key, other input');
+  assert.equal((await call('POST', `/hotel-bookings/${stay}/review`, { cookie: owner, key: 'review-2', body: { rating: 5 } })).body.code, 'REVIEW_ALREADY_EXISTS', 'new key, one lifetime review');
+  // The persisted key record catches reuse of a key on another reservation, which content replay could not.
+  await setBooking(notYet, { effectiveCompletionAt: past() });
+  const reused = await call('POST', `/hotel-bookings/${notYet}/review`, { cookie: owner, key: 'review-1', body: { rating: 4, body: 'Great river view' } });
+  assert.deepEqual([reused.status, reused.body.code], [409, 'STATE_CONFLICT']);
+  assert.equal(await connection.collection('reviews').countDocuments({ hotelBookingId: notYet }), 0);
 
   // A hidden review of another stay never counts publicly.
   await connection.collection('reviews').insertOne({ hotelBookingId: new Types.ObjectId(), hotelId: new Types.ObjectId(hotel.id), authorId: new Types.ObjectId(), rating: 1, moderationState: 'Hidden', deletedAt: null, createdAt: new Date(), updatedAt: new Date() });
@@ -217,6 +225,34 @@ test('HTL-23/24 one lifetime review per completed stay, edits and tombstoned del
   assert.equal((await review({ rating: 4, body: 'Great river view' })).body.code, 'REVIEW_DELETED');
   assert.equal((await call('PATCH', reviewPath, { cookie: owner, body: { rating: 5 } })).body.code, 'REVIEW_NOT_FOUND');
   assert.equal((await connection.collection('reviews').countDocuments({ hotelBookingId: stay })), 1, 'tombstone kept');
+});
+
+test('HTL-18/23 the maintenance worker expires holds and completes stays in bounded, repeatable passes', async () => {
+  const hotel = await hotelWithRoom(7000);
+  const owner = await traveller('Worker Owner');
+  const overdue = [];
+  for (const day of [120, 121, 122]) {
+    const id = await hold(owner, hotel, cairoDate(day), cairoDate(day + 1));
+    const deadline = past();
+    await setBooking(id, { holdExpiresAt: deadline });
+    await connection.collection('roomNightInventory').updateMany({ bookingId: id }, { $set: { holdExpiresAt: deadline } });
+    overdue.push(id);
+  }
+  const finished = await hold(owner, hotel, cairoDate(130), cairoDate(131));
+  await confirm(finished, 'HTL-WORKER-0001');
+  await setBooking(finished, { effectiveCompletionAt: past() });
+
+  const service = app.get(HotelReservationsService);
+  const holds = app.get(HotelMaintenanceWorker);
+  assert.equal(await app.get(HotelBookingsService).expireDueHolds(new Date(), 2), 2, 'a pass is bounded');
+  const pass = await holds.runOnce(new Date());
+  // Earlier tests in this database also left overdue holds, so the pass may expire more than this test's one.
+  assert.deepEqual([pass.expiredHolds >= 1, pass.completedStays >= 1], [true, true]);
+  assert.deepEqual(await holds.runOnce(new Date()), { expiredHolds: 0, completedStays: 0 }, 'a repeat changes nothing');
+  for (const id of overdue) assert.equal((await connection.collection('hotelBookings').findOne({ _id: id })).status, 'Expired');
+  assert.equal((await connection.collection('hotelBookings').findOne({ _id: finished })).status, 'Completed');
+  assert.equal(await connection.collection('roomNightInventory').countDocuments({ bookingId: { $in: overdue } }), 0, 'expired holds released their claims');
+  assert.equal(await service.completeDueStays(new Date(), 50), 0);
 });
 
 test('HTL-20/21/22/23/24 routes are documented in Swagger with requirement IDs', async () => {

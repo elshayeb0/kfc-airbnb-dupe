@@ -111,16 +111,15 @@ export class HotelBookingsController {
   @ApiParam({ name: 'id', description: 'Reservation id' })
   @ApiOperation({
     summary: 'HTL-23: rate (1-5) and optionally review a completed stay, once per reservation',
-    description: 'The Idempotency-Key header is required and validated; a retry with identical content returns the existing review. The key itself is not stored because each reservation can only ever have one review.',
+    description: 'The Idempotency-Key is scoped to you and this operation: the same key and input return the same review; the same key with other input, or for another reservation, is 409 STATE_CONFLICT. A reservation keeps one lifetime review identity, so a second review or one after deletion is 409.',
   })
   @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiCreatedResponse({ type: ReviewView })
   @ApiBadRequestResponse({ description: 'HTTP_400 (including a missing Idempotency-Key)' })
   @ApiNotFoundResponse({ description: 'HOTEL_BOOKING_NOT_FOUND' })
-  @ApiConflictResponse({ description: 'REVIEW_STAY_NOT_COMPLETED, REVIEW_ALREADY_EXISTS or REVIEW_DELETED' })
+  @ApiConflictResponse({ description: 'REVIEW_STAY_NOT_COMPLETED, REVIEW_ALREADY_EXISTS, REVIEW_DELETED or STATE_CONFLICT (Idempotency-Key reused for other input)' })
   createReview(@Param('id') bookingId: string, @Body() input: ReviewInputDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<ReviewView> {
-    requireIdempotencyKey(key);
-    return this.reviews.createReview(actor, bookingId, { rating: input.rating, body: input.body ?? null }, new Date());
+    return this.reviews.createReview(actor, bookingId, { rating: input.rating, body: input.body ?? null }, requireIdempotencyKey(key), new Date());
   }
 }
 
