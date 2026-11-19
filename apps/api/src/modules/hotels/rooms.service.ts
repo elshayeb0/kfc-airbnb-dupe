@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Connection, Model, Types } from 'mongoose';
+import type { ClientSession, Connection, Model } from 'mongoose';
+import { Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import {
   addDays, calendarStatus, CalendarStatus, compareRanges, DateRange, hasInternalOverlap, localToday, nightCount, rangeContains, rangesOverlap, RoomCalendarFacts,
 } from './hotel-availability';
+import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import { HotelInventoryReader, ReservedNights } from './hotel-inventory.reader';
 import {
   assertStayDates, assertValidRange, ClaimRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, parseObjectId, RangeRecord, RoomRecord, toPricedRoomView, toRoomView,
@@ -64,18 +66,28 @@ export class RoomsService {
     @InjectModel('Room') private readonly rooms: Model<RoomRecord>,
     @InjectModel('RoomAvailabilityRange') private readonly ranges: Model<RangeRecord>,
     private readonly inventory: HotelInventoryReader,
+    private readonly requestKeys: HotelRequestKeys,
   ) {}
 
   /** HTL-03: the assigned moderator adds a room with a number/name unique within the hotel. */
-  async createRoom(actor: Actor, hotelId: string, input: RoomInputDto): Promise<RoomView> {
+  async createRoom(actor: Actor, hotelId: string, input: RoomInputDto, requestKey: string): Promise<RoomView> {
     assertHotelScope(actor, hotelId);
     const hotel: HotelRecord = await this.loadHotel(hotelId);
+    const canonical = {
+      hotelId, roomNumber: input.roomNumber, type: input.type, bedCount: input.bedCount, maxOccupancy: input.maxOccupancy,
+      nightlyPriceUsdMinor: input.nightlyPriceUsdMinor,
+    };
     try {
-      const created = await this.rooms.create({
-        hotelId: hotel._id, roomNumber: input.roomNumber, type: input.type, bedCount: input.bedCount, maxOccupancy: input.maxOccupancy,
-        nightlyPriceUsdMinor: input.nightlyPriceUsdMinor, status: 'Active', priceVersion: 0, hasReservationHistory: false, revision: 0,
-      });
-      return toRoomView(created.toObject<RoomRecord>());
+      return await this.requestKeys.run(
+        { actorId: actor.id, operation: 'CreateRoom', requestKey, requestFingerprint: requestFingerprint('CreateRoom', canonical) },
+        async (session: ClientSession): Promise<Types.ObjectId> => {
+          const [created] = await this.rooms.create([{
+            ...canonical, hotelId: hotel._id, status: 'Active', priceVersion: 0, hasReservationHistory: false, revision: 0,
+          }], { session });
+          return (created as unknown as { _id: Types.ObjectId })._id;
+        },
+        async (roomId: Types.ObjectId): Promise<RoomView> => toRoomView(await this.loadRoom(hotel._id, roomId)),
+      );
     } catch (error: unknown) {
       throw this.roomNumberConflict(error, input.roomNumber);
     }
@@ -124,18 +136,23 @@ export class RoomsService {
   }
 
   /** HTL-04: add bookable ranges that overlap neither each other nor the room's existing bookable ranges. */
-  async addAvailability(actor: Actor, hotelId: string, roomId: string, ranges: readonly DateRange[]): Promise<AvailabilityResultView> {
+  async addAvailability(actor: Actor, hotelId: string, roomId: string, ranges: readonly DateRange[], requestKey: string): Promise<AvailabilityResultView> {
     assertHotelScope(actor, hotelId);
     assertRangeList(ranges, 'Bookable');
-    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AvailabilityResultView> => {
-      const session: ClientSession = transactionSession(this.connection, scope);
-      const room: RoomRecord = await this.guardRoom(hotelId, roomId, session);
-      const existing: RangeRecord[] = await this.ranges.find({ roomId: room._id, kind: 'Bookable' }).session(session).lean<RangeRecord[]>().exec();
-      const clash: DateRange | undefined = ranges.find((range: DateRange): boolean => existing.some((stored: RangeRecord): boolean => rangesOverlap(stored, range)));
-      if (clash !== undefined) throw new ApiException(409, 'HOTEL_AVAILABILITY_OVERLAP', `Range ${clash.startDate}..${clash.endDate} overlaps an existing bookable range`);
-      await this.ranges.insertMany(ranges.map((range: DateRange) => ({ roomId: room._id, kind: 'Bookable', startDate: range.startDate, endDate: range.endDate, revision: 0 })), { session });
-      return this.availabilityOf(room._id, session);
-    });
+    // Range order does not change the request, so the canonical input lists them sorted.
+    const canonical = { hotelId, roomId, ranges: [...ranges].sort(compareRanges).map(toRangeView) };
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'AddAvailability', requestKey, requestFingerprint: requestFingerprint('AddAvailability', canonical) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        const room: RoomRecord = await this.guardRoom(hotelId, roomId, session);
+        const existing: RangeRecord[] = await this.ranges.find({ roomId: room._id, kind: 'Bookable' }).session(session).lean<RangeRecord[]>().exec();
+        const clash: DateRange | undefined = ranges.find((range: DateRange): boolean => existing.some((stored: RangeRecord): boolean => rangesOverlap(stored, range)));
+        if (clash !== undefined) throw new ApiException(409, 'HOTEL_AVAILABILITY_OVERLAP', `Range ${clash.startDate}..${clash.endDate} overlaps an existing bookable range`);
+        await this.ranges.insertMany(ranges.map((range: DateRange) => ({ roomId: room._id, kind: 'Bookable', startDate: range.startDate, endDate: range.endDate, revision: 0 })), { session });
+        return room._id;
+      },
+      async (storedRoomId: Types.ObjectId): Promise<AvailabilityResultView> => this.availabilityOf(storedRoomId, null),
+    );
   }
 
   /**
@@ -226,10 +243,16 @@ export class RoomsService {
     return room;
   }
 
-  private async availabilityOf(roomId: Types.ObjectId, session: ClientSession): Promise<AvailabilityResultView> {
+  private async availabilityOf(roomId: Types.ObjectId, session: ClientSession | null): Promise<AvailabilityResultView> {
     const stored: RangeRecord[] = await this.ranges.find({ roomId }).session(session).lean<RangeRecord[]>().exec();
     const ofKind = (kind: 'Bookable' | 'Blocked'): DateRangeView[] => stored.filter((range: RangeRecord): boolean => range.kind === kind).sort(compareRanges).map(toRangeView);
     return { roomId: roomId.toString(), bookableRanges: ofKind('Bookable'), blockedRanges: ofKind('Blocked') };
+  }
+
+  private async loadRoom(hotelId: Types.ObjectId, roomId: Types.ObjectId): Promise<RoomRecord> {
+    const room: RoomRecord | null = await this.rooms.findOne({ _id: roomId, hotelId }).lean<RoomRecord>().exec();
+    if (room === null) throw new ApiException(404, 'HOTEL_ROOM_NOT_FOUND', 'Room not found');
+    return room;
   }
 
   private async loadHotel(hotelId: string): Promise<HotelRecord> {

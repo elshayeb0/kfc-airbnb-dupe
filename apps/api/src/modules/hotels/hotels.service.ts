@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { ReferenceService } from '../reference/reference.service';
-import { cheapestNightlyPrice, DateRange, FreeRoom, hotelQualifies, localToday } from './hotel-availability';
+import { cheapestQualifyingNightlyPrice, DateRange, FreeRoom, localToday } from './hotel-availability';
+import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import { HotelInventoryReader, toFreeRoom } from './hotel-inventory.reader';
 import { assertStayDates, HotelRecord, isHotelBookable, NO_RATING, parseObjectId, RatingSummary, RoomRecord, StoredPolicy, StoredTier, toHotelView } from './hotel-records';
 import type { HotelSearchOperations, HotelStaySearch } from './contracts';
@@ -33,6 +34,17 @@ interface SearchResult { readonly hotel: HotelRecord; readonly price: number; re
 const PAGE_SIZE = 10 as const;
 /** The westernmost civil time zone: a date before its "today" is in the past everywhere on Earth. */
 const EARLIEST_TIME_ZONE: string = 'Etc/GMT+12';
+
+/** HTL-01: result of resolving a city/country pair to the hotel time zone. */
+type ZoneLookup =
+  | { readonly found: true; readonly timeZone: string }
+  | { readonly found: false; readonly field: 'cityId' | 'countryCode'; readonly message: string };
+
+/** The human-readable reason from a Reference error (unknown city, missing, invalid or ambiguous zone). */
+function referenceProblem(error: ApiException): string {
+  const body: string | object = error.getResponse();
+  return typeof body === 'object' && 'message' in body && typeof body.message === 'string' ? body.message : error.message;
+}
 
 /** HTL-01: only an active administrator may create hotel profiles. */
 function assertAdministrator(actor: Actor): void {
@@ -99,19 +111,31 @@ export class HotelsService implements HotelSearchOperations {
     @InjectModel('Room') private readonly rooms: Model<RoomRecord>,
     private readonly references: ReferenceService,
     private readonly inventory: HotelInventoryReader,
+    private readonly requestKeys: HotelRequestKeys,
   ) {}
 
   /** HTL-01: an administrator creates an unconfigured profile; the zone comes from the reference city. */
-  async createHotel(actor: Actor, input: HotelInputDto, now: Date): Promise<HotelView> {
+  async createHotel(actor: Actor, input: HotelInputDto, requestKey: string, now: Date): Promise<HotelView> {
     assertAdministrator(actor);
-    const timeZone: string = await this.verifiedZone(input.cityId, input.countryCode);
-    const created = await this.hotels.create({
+    const canonical = {
       name: input.name, address: input.address, description: input.description, cityId: input.cityId,
-      countryCode: input.countryCode, timeZone, starClass: input.starClass, amenities: input.amenities,
-      photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null,
-      revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now,
-    });
-    return toHotelView(created.toObject<HotelRecord>(), NO_RATING, null);
+      countryCode: input.countryCode, starClass: input.starClass, amenities: [...input.amenities],
+    };
+    const timeZone: string = await this.zoneForInput(input.cityId, input.countryCode, 'cityId');
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'CreateHotel', requestKey, requestFingerprint: requestFingerprint('CreateHotel', canonical) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        const [created] = await this.hotels.create([{
+          ...canonical, timeZone, photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null,
+          revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now,
+        }], { session });
+        return (created as unknown as { _id: Types.ObjectId })._id;
+      },
+      async (hotelId: Types.ObjectId): Promise<HotelView> => {
+        const record: HotelRecord = await this.loadHotel(hotelId.toString());
+        return toHotelView(record, await this.ratingOf(record), null);
+      },
+    );
   }
 
   /** HTL-02: public details of an active hotel; the assigned moderator may also see an inactive one. */
@@ -128,7 +152,7 @@ export class HotelsService implements HotelSearchOperations {
     const record: HotelRecord = await this.loadVisibleHotel(actor, hotelId);
     assertStayDates(request.stay, localToday(record.timeZone, now));
     const freeRooms: FreeRoom[] = isHotelBookable(record) ? (await this.freeRoomsByHotel([record], request.stay, now)).get(record._id.toString()) ?? [] : [];
-    const price: number | null = hotelQualifies(freeRooms, request.rooms, request.guests) ? cheapestNightlyPrice(freeRooms) : null;
+    const price: number | null = cheapestQualifyingNightlyPrice(freeRooms, request.rooms, request.guests);
     return toHotelView(record, await this.ratingOf(record), price);
   }
 
@@ -140,7 +164,7 @@ export class HotelsService implements HotelSearchOperations {
     const current: HotelRecord = await this.loadHotel(hotelId);
     const locationChanged: boolean = patch.cityId !== undefined || patch.countryCode !== undefined;
     const timeZone: string = locationChanged
-      ? await this.verifiedZone(patch.cityId ?? current.cityId, patch.countryCode ?? current.countryCode)
+      ? await this.zoneForInput(patch.cityId ?? current.cityId, patch.countryCode ?? current.countryCode, patch.cityId !== undefined ? 'cityId' : 'countryCode')
       : current.timeZone;
     return this.saveChanges(current, { ...Object.fromEntries(supplied), timeZone });
   }
@@ -151,7 +175,7 @@ export class HotelsService implements HotelSearchOperations {
     assertUniqueThresholds(input.tiers);
     const current: HotelRecord = await this.loadHotel(hotelId);
     if (samePolicies(current, input)) return toHotelView(current, await this.ratingOf(current), null);
-    const timeZone: string = await this.verifiedZone(current.cityId, current.countryCode);
+    const timeZone: string = await this.zoneForStoredHotel(current);
     return this.saveChanges(current, {
       timeZone, checkInTime: input.checkInTime, checkOutTime: input.checkOutTime,
       cancellationPolicy: {
@@ -189,8 +213,9 @@ export class HotelsService implements HotelSearchOperations {
     const ratings: Map<string, RatingSummary> = await this.inventory.ratings(candidates.map((hotel: HotelRecord): Types.ObjectId => hotel._id));
     const results: SearchResult[] = candidates.flatMap((hotel: HotelRecord): SearchResult[] => {
       const freeRooms: FreeRoom[] = freeByHotel.get(hotel._id.toString()) ?? [];
-      const price: number | null = cheapestNightlyPrice(freeRooms);
-      if (price === null || !hotelQualifies(freeRooms, criteria.rooms, criteria.guests)) return [];
+      // HTL-11/12: null means no feasible selection of the requested rooms holds the party.
+      const price: number | null = cheapestQualifyingNightlyPrice(freeRooms, criteria.rooms, criteria.guests);
+      if (price === null) return [];
       return [{ hotel, price, rating: ratings.get(hotel._id.toString()) ?? NO_RATING }];
     }).filter((result: SearchResult): boolean => passesFilters(result, criteria)).sort(compareResults(criteria.sort));
     const pageItems: SearchResult[] = results.slice((criteria.page - 1) * PAGE_SIZE, criteria.page * PAGE_SIZE);
@@ -222,10 +247,34 @@ export class HotelsService implements HotelSearchOperations {
   }
 
   /** HTL-01: the reference city must exist, agree with the country and have one authoritative zone. */
-  private async verifiedZone(cityId: string, countryCode: string): Promise<string> {
-    const city = await this.references.hotelCityFacts(cityId, null);
-    if (city.countryCode !== countryCode) throw new ApiException(400, 'HOTEL_CITY_COUNTRY_MISMATCH', `City ${cityId} does not belong to country ${countryCode}`);
-    return city.timeZone;
+  private async lookupZone(cityId: string, countryCode: string): Promise<ZoneLookup> {
+    let city: { readonly countryCode: string; readonly timeZone: string };
+    try {
+      city = await this.references.hotelCityFacts(cityId, null);
+    } catch (error: unknown) {
+      if (!(error instanceof ApiException)) throw error;
+      return { found: false, field: 'cityId', message: `City ${cityId} is not a usable reference city: ${referenceProblem(error)}` };
+    }
+    if (city.countryCode !== countryCode) return { found: false, field: 'countryCode', message: `City ${cityId} does not belong to country ${countryCode}` };
+    return { found: true, timeZone: city.timeZone };
+  }
+
+  /**
+   * HTL-01: city and country submitted by the caller. An unknown city, a city without one valid time zone, or a
+   * city/country mismatch are invalid references: the catalog 400 with fieldErrors on the submitted field.
+   */
+  private async zoneForInput(cityId: string, countryCode: string, locationField: 'cityId' | 'countryCode'): Promise<string> {
+    const lookup: ZoneLookup = await this.lookupZone(cityId, countryCode);
+    if (lookup.found) return lookup.timeZone;
+    const field: 'cityId' | 'countryCode' = lookup.field === 'countryCode' ? 'countryCode' : locationField;
+    throw new BadRequestException({ message: [lookup.message], fieldErrors: [{ field, code: 'reference', message: lookup.message }] });
+  }
+
+  /** HTL-09/10: the stored city is no longer a usable reference; nothing was submitted, so this is a state conflict. */
+  private async zoneForStoredHotel(hotel: HotelRecord): Promise<string> {
+    const lookup: ZoneLookup = await this.lookupZone(hotel.cityId, hotel.countryCode);
+    if (lookup.found) return lookup.timeZone;
+    throw new ApiException(409, 'STATE_CONFLICT', `The hotel location can no longer be resolved: ${lookup.message}`);
   }
 
   private async loadHotel(hotelId: string): Promise<HotelRecord> {

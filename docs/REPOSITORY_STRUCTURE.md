@@ -103,6 +103,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/hotels/hotels.controller.ts`: HTL-CATALOG HTTP routes (profile, policies, rooms, calendar ranges, moderator calendar, free rooms and search).
 - `modules/hotels/hotels.service.ts`, `rooms.service.ts`: owning operations for hotel profiles/policies/search and rooms/calendars.
 - `modules/hotels/hotel-availability.ts`, `hotel-inventory.reader.ts`, `hotel-records.ts`: pure half-open availability rules, inventory reads and private record mapping.
+- `modules/hotels/hotel-idempotency.ts`: catalog Idempotency-Key fingerprints and the `hotelRequestKeys` store for the hotel, room and availability POSTs.
 - `modules/hotels/hotel-bookings.controller.ts`, `hotel-bookings.service.ts`, `hotel-booking-rules.ts`, `hotel-bookings.dto.ts`: HTL-HOLD preview, atomic ten-minute holds, expiry and their pure pricing/occupancy/fingerprint rules.
 - `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules and the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25).
 - `modules/hotels/persistence/hotels.schemas.ts`: hotels, rooms, availability ranges, per-room-night inventory, reviews and hotel booking snapshots.
@@ -150,7 +151,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `context.ts`: loads ignored local environment, connects for explicit owner setup, retries transient connection errors and safely reports failures.
 - `collection-validator.ts`: turns Mongoose definitions plus domain backstops into MongoDB server validators.
-- `model-registry.ts`: central setup-only list of all 37 models; applies validators/indexes explicitly and checks runtime readiness.
+- `model-registry.ts`: central setup-only list of all 41 models; applies validators/indexes explicitly and checks runtime readiness.
 - `migration.ts`: read-only preflight and transactional compatible-record adoption; blocks on duplicates, incompatible validators or records requiring deliberate repair.
 - `preflight.ts`: CLI entry point that prints the no-write migration report.
 - `migrate.ts`: CLI entry point that adopts compatible data and applies reviewed collection/index setup.

@@ -19,8 +19,13 @@ const policies = { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBe
 
 function cookies(response) { return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); }
 
+/** Every POST gets a fresh Idempotency-Key unless the test passes its own `key`, or `key: null` to send none. */
 async function call(method, path, options = {}) {
-  const headers = { ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(options.origin === false ? {} : { Origin: ORIGIN }), ...(options.cookie ? { Cookie: options.cookie } : {}) };
+  const key = options.key === undefined ? (method === 'POST' ? `key-${new Types.ObjectId()}` : undefined) : options.key;
+  const headers = {
+    ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(options.origin === false ? {} : { Origin: ORIGIN }),
+    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(key ? { 'Idempotency-Key': key } : {}),
+  };
   const response = await fetch(`${base}/api${path}`, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
@@ -244,6 +249,94 @@ test('HTL-05/06 concurrent calendar replacements serialize on the room guard and
   assert.ok([JSON.stringify(asStored(first)), JSON.stringify(asStored(second))].includes(JSON.stringify(shape)), `ranges are exactly one request's calendar: ${JSON.stringify(shape)}`);
   // Whichever request won, the confirmed night is still bookable.
   assert.ok(stored.some(range => range.kind === 'Bookable' && range.startDate <= '2030-04-10' && '2030-04-10' < range.endDate));
+});
+
+test('HTL-12 price is the cheapest room that can join a feasible selection; price filters are inclusive', async () => {
+  const hotel = await hotelWithModerator({ name: 'Feasible Price', cityId: 'CAI' }, true);
+  const window = [{ startDate: '2031-05-01', endDate: '2031-06-01' }];
+  for (const room of [{ roomNumber: 'S1', maxOccupancy: 1, nightlyPriceUsdMinor: 1000 }, { roomNumber: 'F4', maxOccupancy: 4, nightlyPriceUsdMinor: 10000 }]) {
+    const created = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, body: { ...room, type: 'Standard', bedCount: 1 } });
+    assert.equal((await call('POST', `/hotels/${hotel.id}/rooms/${created.body.id}/availability`, { cookie: hotel.moderator, body: { ranges: window } })).status, 201);
+  }
+  const search = async query => (await call('GET', `/hotels/search?${new URLSearchParams({ cityId: 'CAI', checkInDate: '2031-05-02', checkOutDate: '2031-05-04', ...query })}`)).body.items
+    .filter(item => item.id === hotel.id);
+  // Four guests in one room: only the $100 four-person room fits, so the $10 single never sets the price.
+  assert.deepEqual((await search({ guests: '4' })).map(item => item.cheapestQualifyingNightlyPriceUsdMinor), [10000]);
+  assert.deepEqual(await search({ guests: '4', maxNightlyPriceUsdMinor: '2000' }), [], 'a $20 maximum must not pass');
+  assert.equal((await search({ guests: '4', maxNightlyPriceUsdMinor: '10000' })).length, 1, 'maximum is inclusive');
+  assert.equal((await search({ guests: '4', minNightlyPriceUsdMinor: '10000' })).length, 1, 'minimum is inclusive');
+  assert.deepEqual(await search({ guests: '4', minNightlyPriceUsdMinor: '10001' }), []);
+  // Two guests in two rooms: the single plus the four-person room is feasible, so the single qualifies.
+  assert.deepEqual((await search({ guests: '2', rooms: '2' })).map(item => item.cheapestQualifyingNightlyPriceUsdMinor), [1000]);
+  assert.equal((await call('GET', `/hotels/${hotel.id}?checkInDate=2031-05-02&checkOutDate=2031-05-04&guests=4`)).body.cheapestQualifyingNightlyPriceUsdMinor, 10000);
+  assert.equal((await call('GET', `/hotels/${hotel.id}/rooms/available?checkInDate=2031-05-02&checkOutDate=2031-05-04&guests=4`)).body.total, 2, 'free-room list is not filtered by the party');
+});
+
+test('HTL-01/03/04 Idempotency-Key replays the same result, conflicts on changed input and survives races', async () => {
+  const body = { ...profile, name: 'Keyed Hotel' };
+  const first = await call('POST', '/hotels', { cookie: adminCookie, key: 'hotel-key-1', body });
+  assert.equal(first.status, 201);
+  const replay = await call('POST', '/hotels', { cookie: adminCookie, key: 'hotel-key-1', body });
+  assert.deepEqual([replay.status, replay.body.id], [201, first.body.id]);
+  assert.equal(await connection.collection('hotels').countDocuments({ name: 'Keyed Hotel' }), 1);
+  const changed = await call('POST', '/hotels', { cookie: adminCookie, key: 'hotel-key-1', body: { ...body, starClass: 5 } });
+  assert.deepEqual([changed.status, changed.body.code], [409, 'STATE_CONFLICT']);
+  const missing = await call('POST', '/hotels', { cookie: adminCookie, key: null, body });
+  assert.equal(missing.status, 400); assert.ok(missing.body.fieldErrors.some(error => error.field === 'Idempotency-Key'));
+  const raced = await Promise.all([1, 2, 3].map(() => call('POST', '/hotels', { cookie: adminCookie, key: 'hotel-race', body: { ...profile, name: 'Raced Hotel' } })));
+  assert.deepEqual(raced.map(result => result.status), [201, 201, 201]);
+  assert.equal(new Set(raced.map(result => result.body.id)).size, 1);
+  assert.equal(await connection.collection('hotels').countDocuments({ name: 'Raced Hotel' }), 1);
+
+  const hotel = await hotelWithModerator({ name: 'Keyed Rooms' }, true);
+  const room = { roomNumber: 'K1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 5000 };
+  const roomFirst = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, key: 'room-key', body: room });
+  const roomReplay = await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, key: 'room-key', body: room });
+  assert.deepEqual([roomFirst.status, roomReplay.status, roomReplay.body.id], [201, 201, roomFirst.body.id]);
+  assert.equal((await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, key: 'room-key', body: { ...room, roomNumber: 'K2' } })).body.code, 'STATE_CONFLICT');
+  const colleague = await moderatorFor(hotel.id);
+  assert.equal((await call('POST', `/hotels/${hotel.id}/rooms`, { cookie: colleague, key: 'room-key', body: { ...room, roomNumber: 'K3' } })).status, 201, 'keys are scoped to the actor');
+  const racedRooms = await Promise.all([1, 2].map(() => call('POST', `/hotels/${hotel.id}/rooms`, { cookie: hotel.moderator, key: 'room-race', body: { ...room, roomNumber: 'K4' } })));
+  assert.deepEqual(racedRooms.map(result => result.status), [201, 201]);
+  assert.equal(await connection.collection('rooms').countDocuments({ hotelId: new Types.ObjectId(hotel.id), roomNumber: 'K4' }), 1);
+
+  const rangePath = `/hotels/${hotel.id}/rooms/${roomFirst.body.id}/availability`;
+  const ranges = [{ startDate: '2031-07-10', endDate: '2031-07-12' }, { startDate: '2031-07-01', endDate: '2031-07-05' }];
+  assert.equal((await call('POST', rangePath, { cookie: hotel.moderator, key: 'ranges-key', body: { ranges } })).status, 201);
+  const rangeReplay = await call('POST', rangePath, { cookie: hotel.moderator, key: 'ranges-key', body: { ranges: [...ranges].reverse() } });
+  assert.deepEqual([rangeReplay.status, rangeReplay.body.bookableRanges.length], [201, 2], 'the same ranges in another order replay');
+  assert.equal(await connection.collection('roomAvailabilityRanges').countDocuments({ roomId: new Types.ObjectId(roomFirst.body.id) }), 2);
+  assert.equal((await call('POST', rangePath, { cookie: hotel.moderator, key: 'ranges-key', body: { ranges: [{ startDate: '2031-08-01', endDate: '2031-08-02' }] } })).body.code, 'STATE_CONFLICT');
+});
+
+test('HTL-02 optional authentication: guests and others never see a deactivated hotel; its moderator can', async () => {
+  const hotel = await hotelWithModerator({ name: 'Optional Auth' }, true);
+  const path = `/hotels/${hotel.id}`;
+  const withCookie = cookie => fetch(`${base}/api${path}`, { headers: { Cookie: cookie } }).then(async response => ({ status: response.status, body: await response.json() }));
+  assert.equal((await withCookie('__Host-travel_access=not-a-real-token')).status, 401, 'an invalid cookie is not silently a guest');
+  await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { status: 'Deactivated' } });
+  assert.equal((await call('GET', path)).status, 404);
+  const own = await withCookie(hotel.moderator);
+  assert.deepEqual([own.status, own.body.status], [200, 'Deactivated']);
+  assert.equal((await withCookie(await moderatorFor(new Types.ObjectId().toString()))).status, 404);
+  assert.equal((await withCookie(travellerCookie)).status, 404);
+  assert.equal((await withCookie('__Host-travel_access=not-a-real-token')).status, 401);
+});
+
+test('HTL-01 invalid city references are the catalog 400 with fieldErrors; an empty description is allowed', async () => {
+  const create = async overrides => call('POST', '/hotels', { cookie: adminCookie, body: { ...profile, ...overrides } });
+  const field = response => [response.status, response.body.code, response.body.fieldErrors?.map(error => error.field)];
+  assert.deepEqual(field(await create({ cityId: 'NOPE' })), [400, 'HTTP_400', ['cityId']], 'unknown city');
+  assert.deepEqual(field(await create({ cityId: 'ALX' })), [400, 'HTTP_400', ['cityId']], 'city without a time zone');
+  assert.deepEqual(field(await create({ countryCode: 'US' })), [400, 'HTTP_400', ['countryCode']], 'city in another country');
+  const empty = await create({ name: 'No Description', description: '' });
+  assert.deepEqual([empty.status, empty.body.description], [201, '']);
+  const moderator = await moderatorFor(empty.body.id);
+  assert.equal((await call('PATCH', `/hotels/${empty.body.id}`, { cookie: moderator, body: { description: '   ' } })).body.description, '');
+  assert.deepEqual(field(await call('PATCH', `/hotels/${empty.body.id}`, { cookie: moderator, body: { cityId: 'ALX' } })), [400, 'HTTP_400', ['cityId']]);
+  // A stored city that can no longer be resolved is a state conflict when nothing about it was submitted.
+  await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(empty.body.id) }, { $set: { cityId: 'ALX' } });
+  assert.equal((await call('PUT', `/hotels/${empty.body.id}/policies`, { cookie: moderator, body: policies })).body.code, 'STATE_CONFLICT');
 });
 
 test('HTL catalog routes are documented in Swagger with requirement IDs', async () => {

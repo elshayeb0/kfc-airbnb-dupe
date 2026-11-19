@@ -4,6 +4,7 @@ import { ReferenceModule } from '../reference/reference.module';
 import { HOTEL_SEARCH_OPERATIONS } from './contracts';
 import { HotelBookingsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
+import { HotelRequestKeys } from './hotel-idempotency';
 import { HotelInventoryReader } from './hotel-inventory.reader';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
@@ -23,7 +24,7 @@ export class HotelsModule {
       module: HotelsModule,
       imports: [MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController, HotelBookingsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelBookingsService, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
+      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
       exports: [HOTEL_SEARCH_OPERATIONS],
     };
   }
