@@ -305,7 +305,8 @@ export class PostsService {
 
   /**
    * BLG-04/08: edit the author's own post; another user's or a missing post is concealed as 404.
-   * Only changed fields are written and the revision guard turns a lost race into 409 instead of a silent overwrite.
+   * Only changed fields are written. The revision guard only covers a change committed between this request's own read
+   * and write (409); it does not detect a form loaded earlier in another tab, which would need a client revision contract.
    * Unpublishing keeps likes, comments and the first publishedAt; republishing never resets it; moderation state is never changed.
    */
   async update(actor: Actor, postId: string, input: UpdatePostDto): Promise<PostView> {

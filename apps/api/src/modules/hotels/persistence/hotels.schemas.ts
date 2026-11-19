@@ -2,6 +2,7 @@ import { eligibilityFields } from '../../../database/eligibility';
 import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
+import { isSupportedRefundPercentage } from '../hotel-policy-rules';
 const integer = {
     type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
 } as const;
@@ -10,11 +11,15 @@ const text = {
     type: String, required: true, trim: true
 } as const;
 const objectId = { type: Schema.Types.ObjectId, required: true } as const;
+/** HTL-01: text that must be present but may be empty (the catalog allows an empty hotel description). */
+const optionalText = {
+    type: String, trim: true, required: function (this: { description?: unknown }): boolean { return typeof this.description !== 'string'; }
+} as const;
 const status = { ...text, enum: ['Active', 'Deactivated'] } as const;
 const localDate = { ...text, validate: (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value } as const;
 const localTime = { ...text, match: /^([01]\d|2[0-3]):[0-5]\d$/ } as const;
 const tierSchema = new Schema({ daysBeforeCheckIn: integer, refundPercentage: {
-        type: Number, required: true, min: 0, max: 100
+        type: Number, required: true, min: 0, max: 100, validate: isSupportedRefundPercentage
     } }, { _id: false, strict: 'throw' });
 const policySchema = new Schema({ version: integer, tiers: {
         type: [tierSchema], required: true, default: undefined, validate: (tiers: {
@@ -23,7 +28,7 @@ const policySchema = new Schema({ version: integer, tiers: {
     } }, { _id: false, strict: 'throw' });
 const hotelSchema = new Schema({
     ...eligibilityFields,
-    name: text, address: text, description: text, cityId: text, countryCode: text,
+    name: text, address: text, description: optionalText, cityId: text, countryCode: text,
     timeZone: { ...text, validate: (value: string): boolean => {
             try {
                 new Intl.DateTimeFormat('en', { timeZone: value });
@@ -150,15 +155,32 @@ bookingSchema.index({
 bookingSchema.index({
     status: 1, holdExpiresAt: 1, _id: 1
 });
+/**
+ * HTL-01/03/04: catalog Idempotency-Key records for the hotel, room and availability POSTs. One record per actor,
+ * operation and key; it stores only the canonical-input fingerprint and the created resource id, never the input.
+ */
+const requestKeySchema = new Schema({
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability'], immutable: true },
+    requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
+    requestFingerprint: { type: String, required: true, minlength: 64, maxlength: 64, match: /^[a-f0-9]{64}$/, immutable: true },
+    resultId: { ...objectId, immutable: true }
+}, {
+    collection: 'hotelRequestKeys', timestamps: true, strict: 'throw'
+});
+// The concurrency backstop: two requests with the same actor, operation and key can never both commit.
+requestKeySchema.index({ actorId: 1, operation: 1, requestKey: 1 }, { unique: true });
 /** HTL-01/03/04/18/23: local structures and uniqueness only; availability and review eligibility require future owning operations. */
-export const hotelDefinitions: ModelDefinition[] = [{ name: 'Hotel', schema: hotelSchema }, { name: 'Room', schema: roomSchema }, { name: 'RoomAvailabilityRange', schema: rangeSchema }, { name: 'RoomNightInventory', schema: inventorySchema }, { name: 'Review', schema: reviewSchema }, { name: 'HotelBooking', schema: bookingSchema }];
+export const hotelDefinitions: ModelDefinition[] = [{ name: 'Hotel', schema: hotelSchema }, { name: 'Room', schema: roomSchema }, { name: 'RoomAvailabilityRange', schema: rangeSchema }, { name: 'RoomNightInventory', schema: inventorySchema }, { name: 'Review', schema: reviewSchema }, { name: 'HotelBooking', schema: bookingSchema }, { name: 'HotelRequestKey', schema: requestKeySchema }];
 
 /** HTL-04/18: local date ordering and claim-state deadlines are server-enforced; overlap needs guarded operations. */
 export const hotelCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
     Hotel: { $expr: { $and: [
+        // HTL-01: description is always present and may be empty; the generated schema cannot express that.
+        { $eq: [{ $type: '$description' }, 'string'] },
         { $lte: [{ $size: '$photoAssetIds' }, 5] }, { $eq: [{ $size: '$photoAssetIds' }, { $size: { $setUnion: ['$photoAssetIds', []] } }] },
         { $in: [{ $type: '$checkInTime' }, ['string', 'null']] }, { $in: [{ $type: '$checkOutTime' }, ['string', 'null']] },
         { $in: [{ $type: '$cancellationPolicy' }, ['object', 'null']] },
+        { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $allElementsTrue: { $map: { input: '$cancellationPolicy.tiers', as: 'tier', in: { $regexMatch: { input: { $toString: '$$tier.refundPercentage' }, regex: '^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$' } } } } }] },
         { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $eq: [{ $size: '$cancellationPolicy.tiers' }, { $size: { $setUnion: ['$cancellationPolicy.tiers.daysBeforeCheckIn', []] } }] }] },
     ] } },
     Review: { $expr: { $in: [{ $type: '$deletedAt' }, ['date', 'null']] } },
