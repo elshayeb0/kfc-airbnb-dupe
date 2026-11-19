@@ -292,3 +292,68 @@ test('ITN-20/21 OpenAPI: public, clone and clone-history routes document catalog
   assert.equal(schemas.ItineraryDto.properties.cloneAttribution.nullable, true);
   assert.equal(schemas.ItineraryAuthorDto.properties.id.nullable, true);
 });
+
+test('ITN-21/ACC-10: on public routes only an absent access cookie is a guest; any supplied credential is authenticated', async () => {
+  const trip = await publicTrip(author, 'Cookie matrix trip', ['cairo']);
+  const routes = ['/itineraries/public/search', `/itineraries/public/${trip.id}`, `/itineraries/public/${trip.id}/days/${trip.days[0].id}/activities`, `/itineraries/public/${trip.id}/budget-summary`];
+  const withCookie = (path, cookie) => fetch(`${base}/api${path}`, { headers: { ...headers, ...(cookie === null ? {} : { Cookie: cookie }) } });
+  const expectStatus = async (cookie, status, code, label) => {
+    for (const path of routes) {
+      const response = await withCookie(path, cookie);
+      const body = await response.json();
+      assert.deepEqual([response.status, status === 200 ? status : body.code], [status, status === 200 ? 200 : code], `${label}: ${path}`);
+    }
+  };
+  await expectStatus(null, 200, null, 'absent cookie is a guest');
+  assert.equal((await (await withCookie(`/itineraries/public/${trip.id}/budget-summary`, null)).json()).currency, 'USD', 'a guest sees USD');
+  await expectStatus('__Host-travel_access=', 401, 'AUTH_REQUIRED', 'a present empty cookie is rejected');
+  await expectStatus('__Host-travel_access=not-a-session', 401, 'INVALID_SESSION', 'a malformed cookie is rejected');
+  const leaving = await signIn('Lee Leaving', 'leaving@example.com');
+  assert.equal((await call('POST', '/auth/logout', {}, leaving)).status, 204);
+  await expectStatus(leaving.cookie, 401, 'SESSION_EXPIRED', 'a revoked session is rejected');
+  const suspended = await signIn('Sue Suspended', 'suspended@example.com');
+  await users().updateOne({ _id: objectId(suspended.id) }, { $set: { status: 'Suspended' } });
+  await expectStatus(suspended.cookie, 403, 'ACCOUNT_SUSPENDED', 'a suspended viewer is rejected');
+  const temporary = await signIn('Tem Temporary', 'temporary@example.com');
+  await users().updateOne({ _id: objectId(temporary.id) }, { $set: { mustChangePassword: true } });
+  await expectStatus(temporary.cookie, 403, 'PASSWORD_CHANGE_REQUIRED', 'a temporary-password session must change its password first');
+  await users().updateOne({ _id: objectId(reader.id) }, { $set: { preferredCurrency: 'EUR' } });
+  assert.equal((await (await withCookie(`/itineraries/public/${trip.id}/budget-summary`, reader.cookie)).json()).currency, 'EUR', 'a valid viewer keeps their preferred currency');
+  await users().updateOne({ _id: objectId(reader.id) }, { $set: { preferredCurrency: 'USD' } });
+});
+
+test('ITN-21/ACC-12: a clone never commits after the source author\'s deactivation wins the race; suspended authors stay cloneable', async () => {
+  const suspendedAuthor = await signIn('Sam Suspended', 'sam-suspended@example.com');
+  const stillPublic = await publicTrip(suspendedAuthor, 'Suspended author source', ['cairo']);
+  await users().updateOne({ _id: objectId(suspendedAuthor.id) }, { $set: { status: 'Suspended' } });
+  const allowed = await json(await call('POST', `/itineraries/${stillPublic.id}/clone`, undefined, reader, key()), 201);
+  assert.equal(allowed.cloneAttribution.sourceAuthor.id, suspendedAuthor.id, 'a suspended author remains publicly visible and cloneable');
+
+  const leaving = await signIn('Dee Deactivating', 'deactivating@example.com');
+  const source = await publicTrip(leaving, 'Deactivation race source', ['cairo']);
+  const accounts = app.get(AccountsService);
+  const original = accounts.guardPublicAuthor;
+  let reachGuard; const reached = new Promise(resolve => { reachGuard = resolve; });
+  let releaseGuard; const released = new Promise(resolve => { releaseGuard = resolve; });
+  let guardCalls = 0;
+  // Synchronization barrier: the clone transaction (already holding its snapshot and the itinerary guard) pauses as it
+  // reaches the author guard; the competing account-state update commits first; then the clone resumes.
+  accounts.guardPublicAuthor = async function (...args) {
+    guardCalls += 1;
+    if (guardCalls === 1) { reachGuard(); await released; }
+    return original.apply(this, args);
+  };
+  const cloneKey = key();
+  try {
+    const pending = call('POST', `/itineraries/${source.id}/clone`, undefined, reader, cloneKey);
+    await reached;
+    // An isolated equivalent of the ACC-LIFECYCLE deactivation write (status, revision and eligibility evidence).
+    await users().updateOne({ _id: objectId(leaving.id) }, { $set: { status: 'Deactivated', eligibilityChangedAt: new Date() }, $inc: { revision: 1, eligibilityEpoch: 1 } });
+    releaseGuard();
+    const response = await pending;
+    assert.deepEqual([response.status, (await response.json()).code], [404, 'NOT_FOUND'], 'concealed like a missing itinerary');
+  } finally { accounts.guardPublicAuthor = original; }
+  assert.ok(guardCalls >= 2, 'the conflicting transaction retried and rechecked the author');
+  assert.equal(await itineraries().countDocuments({ 'cloneAttribution.sourceItineraryId': objectId(source.id) }), 0, 'no clone committed');
+  assert.equal(await connection.collection('itineraryChildCreationRecords').countDocuments({ ownerId: objectId(reader.id), idempotencyKey: cloneKey }), 0, 'no clone-creation record committed');
+});
