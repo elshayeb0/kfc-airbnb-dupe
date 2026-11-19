@@ -8,6 +8,7 @@ import { readConfig } from '../dist/platform/config.js';
 import { AccountsModule } from '../dist/modules/accounts/accounts.module.js';
 import { FlightsModule } from '../dist/modules/flights/flights.module.js';
 import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS } from '../dist/modules/flights/settlement-contracts.js';
+import { checkRefundInstruction } from '../dist/modules/payments/settlement-rules.js';
 import { testEnvironment } from './helpers.mjs';
 
 /*
@@ -34,6 +35,10 @@ export function createRecordingPorts() {
     },
     async requestRefund(instruction, scope) {
       assert.ok(scope, 'refunds must be requested in the caller\'s transaction');
+      const payment = payments.get(instruction.bookingId);
+      assert.ok(payment, 'a refund is requested only for a booking with a succeeded payment');
+      // PAY-03: the same pure check Payments' requestRefund applies, so an amount Payments would reject fails here too.
+      assert.deepEqual(checkRefundInstruction(instruction, payment.amountUsdMinor), { valid: true });
       refundRequests.push(instruction);
       return { refundId: new Types.ObjectId().toHexString(), bookingKind: 'Flight', bookingId: instruction.bookingId, amountUsdMinor: instruction.amountUsdMinor, currency: 'USD', status: 'Pending', reason: instruction.reason, invalidationCause: null, providerStatusVerifiedAt: null };
     },

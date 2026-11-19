@@ -207,6 +207,27 @@ test('FLT-26/PAY-03 a refundable cancellation requests the tier refund in the sa
   assert.equal(await errorCode(await call('GET', `/flight-bookings/${departed}/cancellation-quote`, traveler)), 'CANCELLATION_AFTER_DEPARTURE');
 });
 
+test('FLT-26/PAY-03 a fractional tier on an odd total requests exactly the Payments basis-point refund', async () => {
+  const airlineId = (await connection.collection('airlines').findOne({ code: 'AT' }))._id.toHexString();
+  const setTiers = tiers => call('PUT', `/airlines/${airlineId}/cancellation-policy`, moderator, { tiers });
+  assert.equal((await setTiers([{ daysBefore: 7, refundPercentage: 64.6 }])).status, 200);
+  try {
+    const created = await call('POST', '/flights', moderator, { flightNumber: 'AT152', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR', departureLocal: { date: '2030-02-03', time: '10:00' }, arrivalLocal: { date: '2030-02-03', time: '14:30' } });
+    assert.equal(created.status, 201);
+    const { id: flightId } = await created.json();
+    assert.equal((await call('POST', `/flights/${flightId}/cabins`, moderator, { cabinClass: 'Economy', capacity: 5, fareUsdMinor: 250, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+    const bookingId = await confirmed(traveler, [flightId], [adult()], 'fractional-1');
+    const quote = await (await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler)).json();
+    assert.equal(quote.refundUsdMinor, 162, '250 cents at 64.6% is 162 cents, as Payments computes it');
+    const cancelled = await call('POST', `/flight-bookings/${bookingId}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'fractional-cancel' });
+    assert.equal(cancelled.status, 200, JSON.stringify(await cancelled.clone().json()));
+    const [instruction] = ports.refundRequests.filter(request => request.bookingId === bookingId);
+    assert.deepEqual([instruction.amountUsdMinor, instruction.policyBasis.refundPercentage], [162, 64.6]);
+  } finally {
+    assert.equal((await setTiers([{ daysBefore: 7, refundPercentage: 100 }])).status, 200);
+  }
+});
+
 test('FLT-29 the assigned moderator lists a flight\'s bookings and exports a safe passenger CSV', async () => {
   const flight = await scheduled('AT160', 'CAI', 'LHR', '2030-02-03', '10:00', '14:30', 10);
   const confirmedId = await confirmed(traveler, [flight], [adult({ fullName: '=HYPERLINK("x")', documentNumber: 'D11112222' })], 'provider-1');

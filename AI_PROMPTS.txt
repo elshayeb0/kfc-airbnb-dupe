@@ -813,3 +813,12 @@ Prompt summary: Asked to merge current develop into PR #48 and apply Ziad's appr
 Output and review: Merged develop keeping Flights, Hotels, Itineraries and Payments on one accounts instance. Refund percentages are 0 to 100 with at most two decimal places, never rounded, in the DTO, toStoredTiers, the Mongoose schema and the Airline collection validator. cancellationRefund now uses Payments' pure policyRefundUsdMinor basis-point calculation instead of floating-point arithmetic, so 250 cents at 64.6% gives 162 cents, as Payments expects. I reviewed the diff and the tests.
 Verification: new direct, HTTP and installed-validator tests (33.33 accepted; 33.333 and 33.330000000001 rejected without changes) and an exhaustive comparison with policyRefundUsdMinor. npm test passes 330 of 333 (the 3 reference tests still fail on this machine because of the Windows path bug fixed in PR #46); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The Airline validator change needs owner preflight; nothing was run against shared Atlas.
 ================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-26, PAY-01, PAY-03 (#4, #10; PR #65 review)
+Prompt summary: Asked to apply Ziad's and Saadallah's PR #65 review on the settlement branch after the PR #48 fixes.
+Output and review: Merged the updated #48 branch, so owner cancellations use the exact Payments basis-point refund. The recording refund stand-in now runs Payments' pure checkRefundInstruction against the paid amount, so any amount Payments would reject fails the tests. Added an HTTP cancellation with a 64.6% tier on a 250-cent booking (162 cents requested), a comment explaining why the out-of-session Accounts read in liveInvalidation is safe, and the REFUND_INTEGRATION_UNAVAILABLE, NOTIFICATION_INTEGRATION_UNAVAILABLE, PAYMENT_NOT_FOUND, PAYER_MISMATCH and UNSUPPORTED_REFUND_PERCENTAGE errors on the affected Flights contract routes. I reviewed the diff and the tests.
+Verification: see the PR #65 reply for the full-suite and repository-check results on this head. The real composed Payments/Shared flow and Stripe stay unverified until the integration layer exists.
+================================================

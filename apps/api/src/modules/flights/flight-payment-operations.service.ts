@@ -176,6 +176,8 @@ export class FlightPaymentOperations implements PaymentBookingSource {
 
   /** ACC-15/16, FLT-01/06: a traveler, airline or flight that is no longer eligible at the captured epoch invalidates the hold. */
   private async liveInvalidation(booking: FlightBookingRecord, session: ClientSession): Promise<HoldInvalidationCause | null> {
+    // This Accounts read is outside the transaction (its operation takes no session). It is still safe: before any write,
+    // confirmPaidBooking calls guardBookingEligibility in the same transaction, which fails if the epoch changed meanwhile.
     const account: AccountEligibility = await this.accounts.readBookingEligibility(booking.ownerId.toHexString());
     if (account.role !== 'RegisteredUser' || account.status !== 'Active' || account.mustChangePassword || account.eligibilityEpoch !== booking.ownerEligibilityEpoch) return 'TravellerIneligible';
     for (const segment of booking.segments) {
