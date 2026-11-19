@@ -106,6 +106,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/hotels/hotel-idempotency.ts`: catalog Idempotency-Key fingerprints and the `hotelRequestKeys` store for the hotel, room and availability POSTs.
 - `modules/hotels/hotel-bookings.controller.ts`, `hotel-bookings.service.ts`, `hotel-booking-rules.ts`, `hotel-bookings.dto.ts`: HTL-HOLD preview, atomic ten-minute holds, expiry and their pure pricing/occupancy/fingerprint rules.
 - `modules/hotels/hotel-reservations.service.ts`, `hotel-reviews.service.ts`, `hotel-booking.presenter.ts`, `reservation-rules.ts`: HTL-SERVICE reservation groups/reads, cancellation quote, completion, reviews and their pure lifecycle/refund rules.
+- `modules/hotels/settlement-contracts.ts`, `hotel-settlement.service.ts`, `unavailable-integration-ports.ts`: HTL-17/18/21 settlement operations offered to Payments and the fail-closed notification and refund ports.
 - `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules and the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25).
 - `modules/hotels/persistence/hotels.schemas.ts`: hotels, rooms, availability ranges, per-room-night inventory, reviews and hotel booking snapshots.
 

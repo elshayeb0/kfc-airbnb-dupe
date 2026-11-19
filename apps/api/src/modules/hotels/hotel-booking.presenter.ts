@@ -73,7 +73,10 @@ export class HotelBookingPresenter {
         adultCount: room.adultCount, childrenAges: [...room.childrenAges], nightCount: booking.nightCount,
         nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, stayTotalUsdMinor: room.stayTotalUsdMinor,
       })),
-      policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null, cancellation: null,
+      policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null,
+      cancellation: booking.cancellation
+        ? { cause: booking.cancellation.cause === 'Provider' ? 'Provider' : 'User', refundUsdMinor: booking.cancellation.refundUsdMinor, occurredAt: booking.cancellation.occurredAt.toISOString() }
+        : null,
     };
   }
 }

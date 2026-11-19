@@ -73,6 +73,19 @@ export class BookingSummaryView {
   @ApiProperty({ type: Object, nullable: true, description: 'Refunds arrive with HTL-SERVICE/PAY-SETTLE' }) refund!: null;
 }
 
+/** HTL-21: how and when a reservation was cancelled, with the refund amount frozen at that moment. */
+export class BookingCancellationView {
+  @ApiProperty({ enum: ['User', 'Provider'] }) cause!: 'User' | 'Provider';
+  @ApiProperty({ description: 'USD cents' }) refundUsdMinor!: number;
+  @ApiProperty({ description: 'ISO instant' }) occurredAt!: string;
+}
+
+/** HTL-21: confirm a whole-reservation cancellation against the quote the owner saw. */
+export class CancellationConfirmDto {
+  @ApiProperty({ enum: [true], description: 'Must be exactly true' }) @Equals(true) confirmed!: true;
+  @ApiProperty({ description: 'The fingerprint returned by GET /hotel-bookings/:id/cancellation-quote' }) @IsString() @IsNotEmpty() quoteFingerprint!: string;
+}
+
 /** HTL-16/18: a hotel reservation with its accepted room and policy snapshots. */
 export class HotelBookingView {
   @ApiProperty({ type: BookingSummaryView }) summary!: BookingSummaryView;
@@ -82,7 +95,7 @@ export class HotelBookingView {
   @ApiProperty({ type: [RoomQuoteView] }) rooms!: RoomQuoteView[];
   @ApiProperty({ type: HotelPoliciesView }) policies!: HotelPoliciesView;
   @ApiProperty({ type: String, nullable: true }) policyAcceptedAt!: string | null;
-  @ApiProperty({ type: Object, nullable: true, description: 'Cancellation arrives with HTL-SERVICE' }) cancellation!: null;
+  @ApiProperty({ type: BookingCancellationView, nullable: true }) cancellation!: BookingCancellationView | null;
 }
 
 export const bookingGroups = ['Upcoming', 'Past', 'Cancelled', 'PendingPayment', 'Expired'] as const;

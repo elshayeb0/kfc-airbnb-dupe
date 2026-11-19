@@ -6,8 +6,8 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import { isDuplicateKeyError } from './hotel-records';
 
-/** HTL-01/03/04: the catalog POST operations that carry an Idempotency-Key. */
-export type HotelRequestOperation = 'CreateHotel' | 'CreateRoom' | 'AddAvailability';
+/** HTL-01/03/04/21: the catalog POST operations that carry an Idempotency-Key. */
+export type HotelRequestOperation = 'CreateHotel' | 'CreateRoom' | 'AddAvailability' | 'CancelBooking';
 
 /** Who asked for what: the key is scoped to the actor and the operation. */
 export interface RequestIdentity {
@@ -67,7 +67,7 @@ export class HotelRequestKeys {
 
   async run<Result>(
     identity: RequestIdentity,
-    execute: (session: ClientSession) => Promise<Types.ObjectId>,
+    execute: (session: ClientSession, scope: TransactionScope) => Promise<Types.ObjectId>,
     present: (resultId: Types.ObjectId) => Promise<Result>,
   ): Promise<Result> {
     if (!VISIBLE_ASCII_KEY.test(identity.requestKey)) throw new ApiException(400, 'HTTP_400', 'Idempotency-Key must contain 1-128 visible ASCII characters');
@@ -79,7 +79,7 @@ export class HotelRequestKeys {
         // A transaction retry may arrive after a racing request committed the same key.
         const raced: Types.ObjectId | null = await this.earlierResult(identity, session);
         if (raced !== null) return raced;
-        const created: Types.ObjectId = await execute(session);
+        const created: Types.ObjectId = await execute(session, scope);
         await this.keys.create([{ ...this.filter(identity), requestFingerprint: identity.requestFingerprint, resultId: created }], { session });
         return created;
       });

@@ -1,0 +1,176 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { createHash } from 'node:crypto';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { TransactionScope, transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
+import { AccountsService } from '../accounts/accounts.service';
+import { canonicalJson } from './hotel-booking-rules';
+import { HotelBookingsService } from './hotel-bookings.service';
+import { ClaimRecord, HotelBookingRecord, HotelRecord, parseObjectId, StoredTier } from './hotel-records';
+import {
+  HOTEL_NOTIFICATION_WRITER, HotelConfirmationCommand, HotelConfirmationResult, HotelHeldPolicies, HotelHoldExpiryResult, HotelNotificationWriter,
+  HotelPaymentFacts, HotelPolicyAcceptanceCommand, HotelPolicyAcceptanceResult, HotelSettlementOperations,
+} from './settlement-contracts';
+
+/**
+ * PAY-02: fingerprint of the accepted terms a traveller agrees to before paying: the frozen policy snapshot,
+ * the room snapshots and the total. Derived from the booking, so no extra field is stored.
+ */
+export function bookingPolicyFingerprint(booking: HotelBookingRecord): string {
+  return createHash('sha256').update(canonicalJson({
+    bookingId: booking._id.toString(), policy: booking.policySnapshot, totalUsdMinor: booking.totalUsdMinor,
+    rooms: booking.rooms.map((room) => ({ roomId: room.roomId.toString(), nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, adultCount: room.adultCount, childrenAges: room.childrenAges })),
+  })).digest('hex');
+}
+
+/** HTL-17: the confirmation reference is derived from the unique booking id, so it is unique and stable on retries. */
+export function bookingReference(booking: HotelBookingRecord): string {
+  return `HTL-${booking._id.toHexString().toUpperCase()}`;
+}
+
+/**
+ * Hotel settlement operations Payments calls inside its own transaction (HTL-17/18, PAY-01/02), through the
+ * integration layer. Each one rechecks the hotel domain's own rules: ownership, the original deadline,
+ * invalidation, traveller and hotel eligibility, and that the booking still owns all its claims. Time comes from
+ * this domain's server clock, never from the caller (except the verified provider success instant).
+ */
+@Injectable()
+export class HotelSettlementService implements HotelSettlementOperations {
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel('Hotel') private readonly hotels: Model<HotelRecord>,
+    @InjectModel('HotelBooking') private readonly bookings: Model<HotelBookingRecord>,
+    @InjectModel('RoomNightInventory') private readonly claims: Model<ClaimRecord>,
+    @Inject(HOTEL_NOTIFICATION_WRITER) private readonly notifications: HotelNotificationWriter,
+    private readonly holds: HotelBookingsService,
+    private readonly accounts: AccountsService,
+  ) {}
+
+  /** PAY-01: facts of a hotel hold; null when it does not exist. */
+  async readPaymentFacts(bookingId: string, scope: TransactionScope): Promise<HotelPaymentFacts | null> {
+    const booking: HotelBookingRecord | null = await this.find(bookingId, this.session(scope));
+    if (booking === null) return null;
+    return {
+      bookingId: booking._id.toString(), ownerId: booking.ownerId.toString(), status: booking.status, totalUsdMinor: booking.totalUsdMinor,
+      holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
+      policyFingerprint: bookingPolicyFingerprint(booking), policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null,
+    };
+  }
+
+  /** PAY-02: the frozen policy snapshot of a hotel hold; null when it does not exist. */
+  async readHeldPolicies(bookingId: string, scope: TransactionScope): Promise<HotelHeldPolicies | null> {
+    const booking: HotelBookingRecord | null = await this.find(bookingId, this.session(scope));
+    if (booking === null) return null;
+    const policy = booking.policySnapshot;
+    return {
+      bookingId: booking._id.toString(), ownerId: booking.ownerId.toString(), version: policy.version,
+      policyFingerprint: bookingPolicyFingerprint(booking), acceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null,
+      hotelPolicy: {
+        version: policy.version, timeZone: policy.timeZone, checkInTime: policy.checkInTime, checkOutTime: policy.checkOutTime,
+        tiers: policy.tiers.map((tier: StoredTier) => ({ daysBefore: tier.daysBeforeCheckIn, refundPercentage: tier.refundPercentage })),
+      },
+    };
+  }
+
+  /**
+   * PAY-02: the owner accepts the frozen terms of their own pending, uninvalidated hold. The acceptance instant
+   * comes from this server's clock and must be strictly before the original deadline; it is never overwritten.
+   */
+  async recordPolicyAcceptance(command: HotelPolicyAcceptanceCommand, scope: TransactionScope): Promise<HotelPolicyAcceptanceResult> {
+    const session: ClientSession = this.session(scope);
+    const booking: HotelBookingRecord | null = await this.find(command.bookingId, session);
+    if (booking === null || booking.ownerId.toString() !== command.actorId) return { accepted: false, reason: 'BookingNotFound' };
+    const fingerprint: string = bookingPolicyFingerprint(booking);
+    if (command.policyFingerprint !== fingerprint) return { accepted: false, reason: 'FingerprintMismatch' };
+    if (booking.policyAcceptedAt) return { accepted: true, policyFingerprint: fingerprint, acceptedAt: booking.policyAcceptedAt.toISOString() };
+    const now: Date = new Date();
+    if (booking.status !== 'PendingPayment' || booking.invalidation !== null || now.getTime() >= booking.holdExpiresAt.getTime()) {
+      return { accepted: false, reason: 'BookingNotAcceptable' };
+    }
+    const updated: HotelBookingRecord | null = await this.bookings.findOneAndUpdate(
+      { _id: booking._id, status: 'PendingPayment', invalidation: null, policyAcceptedAt: null },
+      { $set: { policyAcceptedAt: now }, $inc: { revision: 1 } }, { returnDocument: 'after', session },
+    ).lean<HotelBookingRecord>().exec();
+    if (updated === null || !updated.policyAcceptedAt) return { accepted: false, reason: 'BookingNotAcceptable' };
+    return { accepted: true, policyFingerprint: fingerprint, acceptedAt: updated.policyAcceptedAt.toISOString() };
+  }
+
+  /**
+   * HTL-17: confirm a hold whose payment the provider verified. Confirms only if the booking is still
+   * PendingPayment and not invalidated, the verified success instant is strictly before the original deadline,
+   * the traveller and the hotel are still eligible at their captured epochs, and every room-night claim is still
+   * owned. Then, in the caller's transaction: Confirmed with a unique reference, all Held claims become Booked
+   * once, and the confirmation notification is written. A repeat returns AlreadyConfirmed with the same reference.
+   */
+  async confirmPaidBooking(command: HotelConfirmationCommand, scope: TransactionScope): Promise<HotelConfirmationResult> {
+    const session: ClientSession = this.session(scope);
+    const booking: HotelBookingRecord | null = await this.find(command.bookingId, session);
+    if (booking === null) throw new ApiException(404, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found');
+    if ((booking.status === 'Confirmed' || booking.status === 'Completed') && booking.reference) return { outcome: 'AlreadyConfirmed', bookingReference: booking.reference };
+    if (booking.status === 'Expired') return { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: booking.invalidation?.reason ?? null };
+    if (booking.status !== 'PendingPayment') return { outcome: 'NotConfirmable', reason: 'NotPendingPayment', invalidationCause: null };
+    if (booking.invalidation !== null) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: booking.invalidation.reason };
+    if (command.providerSucceededAt.getTime() >= booking.holdExpiresAt.getTime()) return { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: null };
+    if (!(await this.travellerStillEligible(booking, scope))) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'TravellerIneligible' };
+    if (!(await this.hotelStillEligible(booking, session))) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'ProviderDeactivated' };
+    const owned: number = await this.claims.countDocuments({ bookingId: booking._id, state: 'Held' }).session(session).exec();
+    if (owned !== booking.rooms.length * booking.nightCount) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: null };
+
+    const reference: string = bookingReference(booking);
+    const confirmed = await this.bookings.updateOne(
+      { _id: booking._id, status: 'PendingPayment', revision: booking.revision },
+      { $set: { status: 'Confirmed', reference, confirmedAt: new Date() }, $inc: { revision: 1 } }, { session },
+    ).exec();
+    if (confirmed.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The reservation changed while it was being confirmed; retry');
+    await this.claims.updateMany({ bookingId: booking._id, state: 'Held' }, { $set: { state: 'Booked', holdExpiresAt: null } }, { session }).exec();
+    await this.notifications.append({
+      recipientId: booking.ownerId.toString(), sourceEventId: `HotelBookingConfirmed:${booking._id.toString()}`,
+      subjectKind: 'HotelBooking', subjectId: booking._id.toString(), message: { kind: 'BookingConfirmation', bookingReference: reference },
+    }, scope);
+    return { outcome: 'Confirmed', bookingReference: reference };
+  }
+
+  /**
+   * HTL-18: expire an unpaid hold whose original deadline (checked with this domain's clock) has passed,
+   * releasing only its own claims, once.
+   */
+  async expireUnpaidHold(bookingId: string, scope: TransactionScope): Promise<HotelHoldExpiryResult> {
+    const session: ClientSession = this.session(scope);
+    const booking: HotelBookingRecord | null = await this.find(bookingId, session);
+    if (booking === null) throw new ApiException(404, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found');
+    if (booking.status !== 'PendingPayment') return { outcome: 'AlreadyFinal' };
+    const now: Date = new Date();
+    if (booking.holdExpiresAt.getTime() > now.getTime()) return { outcome: 'NotYetDue' };
+    return { outcome: (await this.holds.expireOverdueHold(booking._id, now, session)) ? 'Expired' : 'AlreadyFinal' };
+  }
+
+  /** ACC-12/15: the traveller must still be eligible at the epoch captured by the hold (guarded in this transaction). */
+  private async travellerStillEligible(booking: HotelBookingRecord, scope: TransactionScope): Promise<boolean> {
+    try {
+      await this.accounts.guardBookingEligibility(booking.ownerId.toString(), booking.ownerEligibilityEpoch, scope);
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof ApiException && error.getStatus() === 409) return false;
+      throw error;
+    }
+  }
+
+  /** HTL-17/22: the hotel must still be active at the epoch captured by the hold; bumping its revision guards it. */
+  private async hotelStillEligible(booking: HotelBookingRecord, session: ClientSession): Promise<boolean> {
+    const hotel: HotelRecord | null = await this.hotels.findOneAndUpdate(
+      { _id: booking.hotelId, status: 'Active', eligibilityEpoch: booking.hotelEligibilityEpoch },
+      { $inc: { revision: 1 } }, { returnDocument: 'after', session },
+    ).lean<HotelRecord>().exec();
+    return hotel !== null;
+  }
+
+  private find(bookingId: string, session: ClientSession): Promise<HotelBookingRecord | null> {
+    if (!Types.ObjectId.isValid(bookingId)) return Promise.resolve(null);
+    return this.bookings.findById(parseObjectId(bookingId, 'HOTEL_BOOKING_NOT_FOUND', 'Reservation not found')).session(session).lean<HotelBookingRecord>().exec();
+  }
+
+  private session(scope: TransactionScope): ClientSession {
+    return transactionSession(this.connection, scope);
+  }
+}

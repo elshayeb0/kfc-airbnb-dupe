@@ -91,11 +91,22 @@ export interface HotelBookingRecord {
   readonly hotelEligibilityEpoch: number;
   readonly effectiveCheckInAt: Date;
   readonly effectiveCompletionAt: Date;
-  readonly invalidation: null;
+  readonly invalidation: { readonly reason: 'FlightCancelled' | 'TravellerIneligible' | 'ProviderDeactivated' } | null;
   readonly inventoryReleasedAt: Date | null;
+  readonly confirmedAt?: Date;
+  readonly cancelledAt?: Date;
+  readonly cancellation?: BookingCancellationRecord;
   readonly clientRequestKey: string;
   readonly requestFingerprint: string;
   readonly revision: number;
+}
+/** HTL-21: frozen facts of a traveller cancellation. */
+export interface BookingCancellationRecord {
+  readonly actorId: Types.ObjectId;
+  readonly cause: string;
+  readonly refundUsdMinor: number;
+  readonly policyVersion: number;
+  readonly occurredAt: Date;
 }
 export interface ReviewRecord {
   readonly _id: Types.ObjectId;

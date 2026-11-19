@@ -6,6 +6,9 @@ import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { HotelBookingsController, ReviewsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelRequestKeys } from './hotel-idempotency';
+import { HotelSettlementService } from './hotel-settlement.service';
+import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS, HOTEL_SETTLEMENT_OPERATIONS } from './settlement-contracts';
+import { UnavailableNotificationWriter, UnavailableRefundRequests } from './unavailable-integration-ports';
 import { HotelInventoryReader } from './hotel-inventory.reader';
 import { HotelReservationsService } from './hotel-reservations.service';
 import { HotelReviewsService } from './hotel-reviews.service';
@@ -27,8 +30,14 @@ export class HotelsModule {
       module: HotelsModule,
       imports: [MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController, HotelBookingsController, ReviewsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService }],
-      exports: [HOTEL_SEARCH_OPERATIONS],
+      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService,
+        { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService },
+        { provide: HOTEL_SETTLEMENT_OPERATIONS, useExisting: HotelSettlementService },
+        // Fail-closed until the integration layer provides Shared's NotificationWriter and the Payments refund operation.
+        { provide: HOTEL_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
+        { provide: HOTEL_REFUND_REQUESTS, useClass: UnavailableRefundRequests },
+      ],
+      exports: [HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS],
     };
   }
 }
