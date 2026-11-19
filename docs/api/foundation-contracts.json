@@ -14382,7 +14382,7 @@
       "rules": [
         "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution.",
         "Under the clone guard the source revision is incremented without changing its updatedAt, so a concurrent privacy, moderation or content change collides with the clone instead of producing a stale or mixed copy.",
-        "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activities with images answer 409 until shared media associations exist (SHR-MEDIA)."
+        "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activities with images answer 409 until shared media associations exist (SHR-MEDIA); this is an explicitly partial ITN-21 slice that completes only when Shared supports authorized independent image associations for the clone."
       ],
       "errors": [
         {
@@ -18079,7 +18079,7 @@
       ],
       "rules": [
         "Read-only budget of a public itinerary (ITN-21 requires viewing the budget) with the same exactly-once, half-up conversion and grouping rules as the owner summary.",
-        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for guests; an invalid or suspended session reads as a guest.",
+        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied invalid or expired cookie is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
         "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
       ],
       "errors": [

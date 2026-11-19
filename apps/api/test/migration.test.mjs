@@ -73,3 +73,24 @@ test('manual-repair and duplicate records block migration before any compatible 
     assert.equal((await connection.db.listCollections().toArray()).length, 2);
   } finally { await connection.close(); await database.server.stop(); }
 });
+
+test('ITN-21: a historical clone without sourceAuthorId is reported for owner repair and its provenance is never invented', async () => {
+  const database = await startTestDatabase();
+  const connection = await mongoose.createConnection(database.uri, { dbName: database.databaseName, autoCreate: false, autoIndex: false }).asPromise();
+  try {
+    const id = () => new mongoose.Types.ObjectId();
+    const itinerary = cloneAttribution => ({ _id: id(), ownerId: id(), title: 'Historical trip', countryCodes: ['EG'], startDate: '2027-04-01', days: [{ _id: id(), cityId: 'cairo' }], visibility: 'Private', moderationState: 'Visible', cloneAttribution, revision: 0, createdAt: adoptedAt, updatedAt: adoptedAt });
+    const root = { originalItineraryId: id(), originalAuthorId: id(), sourceItineraryId: id(), authorName: 'Root Author' };
+    const legacy = itinerary(root);
+    const complete = itinerary({ ...root, sourceAuthorId: id() });
+    const original = itinerary(null);
+    await connection.collection('itineraries').insertMany([legacy, complete, original]);
+    const report = await inspectFoundationMigration(connection, adoptedAt);
+    const itineraryIssues = report.issues.filter(issue => issue.collection === 'itineraries');
+    assert.deepEqual(itineraryIssues.map(issue => [issue.recordId, issue.kind, issue.fields]), [[String(legacy._id), 'invalid-record', ['cloneAttribution.sourceAuthorId']]], 'only the clone lacking immediate-source credit needs repair');
+    assert.match(itineraryIssues[0].action, /never fabricated/);
+    assert.equal(JSON.stringify(report).includes('Root Author'), false, 'the report names fields, not stored content');
+    await assert.rejects(migrateFoundation(connection, adoptedAt), error => error.name === 'FoundationMigrationBlockedError');
+    assert.deepEqual(await connection.collection('itineraries').findOne({ _id: legacy._id }), legacy, 'no sourceAuthorId is invented and nothing else changes');
+  } finally { await connection.close(); await database.server.stop(); }
+});

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -142,8 +144,10 @@ test('ITN-21: guests read a public itinerary, its activities and budget; a signe
   const signedIn = await json(await call('GET', `/itineraries/public/${trip.id}/budget-summary`, undefined, reader), 200);
   assert.deepEqual([signedIn.currency, signedIn.total], ['EUR', '11.00']);
   await users().updateOne({ _id: objectId(reader.id) }, { $set: { preferredCurrency: 'USD' } });
-  const stale = await fetch(`${base}/api/itineraries/public/${trip.id}/budget-summary`, { headers: { ...headers, Cookie: '__Host-travel_access=not-a-session' } });
-  assert.deepEqual([stale.status, (await stale.json()).currency], [200, 'USD'], 'an invalid session reads as a guest');
+  for (const path of ['/itineraries/public/search', `/itineraries/public/${trip.id}`, `/itineraries/public/${trip.id}/days/${cairo.id}/activities`, `/itineraries/public/${trip.id}/budget-summary`]) {
+    const stale = await fetch(`${base}/api${path}`, { headers: { ...headers, Cookie: '__Host-travel_access=not-a-session' } });
+    assert.deepEqual([stale.status, (await stale.json()).code], [401, 'INVALID_SESSION'], `a supplied invalid session is rejected, never downgraded to a guest: ${path}`);
+  }
   assert.equal((await call('GET', `/itineraries/public/${trip.id}/days/${new Types.ObjectId().toHexString()}/activities`)).status, 404);
   await json(await call('PATCH', `/itineraries/${trip.id}`, { visibility: 'Private' }, author), 200);
   for (const path of [`/itineraries/public/${trip.id}/days/${cairo.id}/activities`, `/itineraries/public/${trip.id}/budget-summary`]) assert.equal((await call('GET', path)).status, 404, path);
@@ -221,4 +225,40 @@ test('ITN-21: cloning racing a privacy change never yields a clone of a private 
     assert.equal(stored.revision, expected, 'every committed clone went through the source guard');
     assert.equal(clones, cloned.status === 201 ? 1 : 0);
   }
+});
+
+test('ITN-20/21 OpenAPI: public, clone and clone-history routes document catalog-shaped responses and their errors', async () => {
+  const openapi = await (await fetch(`${base}/api/openapi.json`)).json();
+  const schemas = openapi.components.schemas;
+  const refName = schema => schema?.$ref?.split('/').pop();
+  const routes = [
+    ['/api/itineraries/public/search', 'get', '200', 'ItineraryPageDto', ['400', '401', '403']],
+    ['/api/itineraries/public/{id}', 'get', '200', 'ItineraryDto', ['400', '401', '403', '404']],
+    ['/api/itineraries/public/{id}/days/{dayId}/activities', 'get', '200', 'ActivityPageDto', ['400', '401', '403', '404']],
+    ['/api/itineraries/public/{id}/budget-summary', 'get', '200', 'BudgetSummaryDto', ['400', '401', '403', '404', '409', '503']],
+    ['/api/itineraries/{id}/clone', 'post', '201', 'ItineraryDto', ['400', '401', '403', '404', '409', '410']],
+    ['/api/itineraries/{id}/clones', 'get', '200', 'ItineraryPageDto', ['400', '401', '403']],
+  ];
+  for (const [path, method, success, dto, errors] of routes) {
+    const responses = openapi.paths[path][method].responses;
+    assert.equal(refName(responses[success].content?.['application/json']?.schema), dto, `${method.toUpperCase()} ${path} ${success} has a response schema`);
+    for (const status of errors) assert.equal(refName(responses[status]?.content?.['application/json']?.schema), 'ErrorResponseDto', `${method.toUpperCase()} ${path} documents ${status}`);
+  }
+  assert.match(openapi.paths['/api/itineraries/public/{id}'].get.responses['401'].description, /INVALID_SESSION/);
+  assert.match(openapi.paths['/api/itineraries/{id}/clone'].post.responses['410'].description, /GONE/);
+  assert.match(openapi.paths['/api/itineraries/public/{id}/budget-summary'].get.responses['503'].description, /FX_RATES_UNAVAILABLE/);
+  // The owning API catalog and the generated documents must agree on every field and required list, nested shapes included.
+  const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/api/foundation-contracts.json', import.meta.url)), 'utf8'));
+  const pairs = [['ItineraryPage', 'ItineraryPageDto'], ['Itinerary', 'ItineraryDto'], ['Author', 'ItineraryAuthorDto'], ['Day', 'ItineraryDayDto'], ['CloneAttribution', 'CloneAttributionDto'],
+    ['ActivityPage', 'ActivityPageDto'], ['Activity', 'ActivityDto'], ['Cost', 'ActivityCostDto'], ['Media', 'ActivityImageDto'],
+    ['BudgetSummary', 'BudgetSummaryDto'], ['CategoryTotal', 'CategoryTotalDto'], ['DayTotal', 'DayTotalDto'], ['CityGroup', 'CityGroupTotalDto']];
+  for (const [catalogShape, swaggerShape] of pairs) {
+    const contract = catalog.$defs[catalogShape];
+    const generated = schemas[swaggerShape];
+    assert.ok(generated, `${swaggerShape} is generated`);
+    assert.deepEqual(Object.keys(generated.properties).sort(), Object.keys(contract.properties).sort(), `${swaggerShape} fields match catalog ${catalogShape}`);
+    assert.deepEqual([...(generated.required ?? [])].sort(), [...contract.required].sort(), `${swaggerShape} required fields match catalog ${catalogShape}`);
+  }
+  assert.equal(schemas.ItineraryDto.properties.cloneAttribution.nullable, true);
+  assert.equal(schemas.ItineraryAuthorDto.properties.id.nullable, true);
 });
