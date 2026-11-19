@@ -87,6 +87,76 @@ test('ACC-07a administrator reset revokes sessions, audits once and replays the 
   assert.deepEqual(racing.map(response => response.status), [200, 200]);
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);
 });
+test('ACC-07a rolls back password, sessions and audit when audit validation fails', async () => {
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  const service = app.get(AccountsService);
+
+  await service.seedAdministrator('rollback-admin@example.com', 'AdminPassword123');
+
+  const user = {
+    name: 'Rollback user',
+    email: 'rollback-user@example.com',
+    password: 'original123',
+    consent: true,
+  };
+
+  const actor = await (await post('register', user, '')).json();
+  const existingSession = cookies(
+    await post('login', { email: user.email, password: user.password }, ''),
+  );
+
+  const admin = await connection.collection('users').findOne({
+    emailNormalized: 'rollback-admin@example.com',
+  });
+
+  const targetObjectId = new (await import('mongoose')).Types.ObjectId(actor.id);
+
+  await assert.rejects(
+    service.resetPassword(
+      admin._id.toString(),
+      actor.id,
+      { temporaryPassword: 'replacement123' },
+      'rollback-reset-key',
+      '',
+    ),
+    /Invalid account audit/,
+  );
+
+  // The password update must have rolled back.
+  assert.equal(
+    (await post('login', { email: user.email, password: 'original123' }, '')).status,
+    200,
+  );
+  assert.equal(
+    (await post('login', { email: user.email, password: 'replacement123' }, '')).status,
+    401,
+  );
+
+  // The existing session must not have been revoked.
+  assert.equal(
+    (await fetch(`${base}/api/auth/me`, {
+      headers: { Cookie: existingSession },
+    })).status,
+    200,
+  );
+
+  // Neither the audit entry nor the idempotency record may survive.
+  assert.equal(
+    await connection.collection('auditRecords').countDocuments({
+      targetId: targetObjectId,
+      action: 'TemporaryPasswordIssued',
+    }),
+    0,
+  );
+
+  assert.equal(
+    await connection.collection('accountRequestKeys').countDocuments({
+      actorId: admin._id,
+      requestKey: 'rollback-reset-key',
+    }),
+    0,
+  );
+});
 test('ACC-13 creates a moderator only for a matching provider and records audit once', async () => {
   const { setupCollections } = await import('../dist/setup/model-registry.js');
   await setupCollections(connection);

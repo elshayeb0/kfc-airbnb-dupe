@@ -77,9 +77,9 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
     itinerary.ownerId.toString(),
   );
 
-  if (ownerStatus !== 'Active') {
-    throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
-  }
+  if (ownerStatus !== 'Active' && ownerStatus !== 'Suspended') {
+  throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
+}
 }
 
   async attachAsset(

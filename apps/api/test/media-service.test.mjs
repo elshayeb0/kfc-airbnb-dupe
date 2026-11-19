@@ -180,7 +180,8 @@ test('readAuthorizedMedia returns the exact stored image bytes', async () => {
     assert.equal(result.mimeType, 'image/png');
 });
 
-test('public itinerary media cannot be read when its owner is deactivated', async () => {
+
+test('public itinerary media remains readable for suspended owners but is hidden for deactivated owners', async () => {
   const itineraryId = '507f1f77bcf86cd799439016';
   const activityId = '507f1f77bcf86cd799439017';
 
@@ -206,8 +207,10 @@ test('public itinerary media cannot be read when its owner is deactivated', asyn
     }),
   };
 
+  let ownerStatus = 'Suspended';
+
   const accounts = {
-    readAccountStatus: async () => 'Deactivated',
+    readAccountStatus: async () => ownerStatus,
   };
 
   const provider = new ItineraryMediaProvider(
@@ -218,6 +221,13 @@ test('public itinerary media cannot be read when its owner is deactivated', asyn
   );
 
   const activityTarget = { kind: 'Activity', id: activityId };
+
+  // Suspended owners' public, visible itinerary media remains readable.
+  await provider.assertCanRead(anotherUser, activityTarget);
+  await provider.assertCanRead(null, activityTarget);
+
+  // Deactivated owners' media must be hidden from other users and anonymous readers.
+  ownerStatus = 'Deactivated';
 
   await assert.rejects(
     provider.assertCanRead(anotherUser, activityTarget),
