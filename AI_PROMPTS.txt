@@ -360,3 +360,277 @@ Related task: Record user-verified Atlas setup and complete teammate handoff doc
 Prompt summary: Perform the necessary documentation work and commit after the owner manually initialized the replacement Atlas environment, verified the Administrator/runtime logins and enabled access from anywhere.
 Output and review: Updated developer setup with the selected development IPv4 rule, exact role scope and Atlas collection checkbox behavior, distinct personal logins, URI/authSource/username handling, private credential delivery and a concrete fresh-clone acceptance procedure. Replaced superseded live Atlas status with explicitly user-reported initialization, owner/Admin/runtime evidence; retained limitations for runtime writes, teammate machines and unimplemented business workflows. Updated BACKEND/AGENTS to link to the single evidence section. Preserved the pre-existing toolchain work separately; no credentials or live database operations were accessed/performed for this task.
 Verification: Environment checker matched committed pins. Repository source/contract/link/hygiene and whitespace checks were run for this documentation change. No live Atlas calls or application tests were performed by the assistant; the live outcomes recorded here were supplied by Ziad in chat.
+
+================================================
+Date: 13 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #8 PAY-INTENT (PAY-01, PAY-02, PAY-04); issue #9 PAY-SETTLE deferred
+Prompt summary: Ahmed asked the assistant to read issues #8/#9, AGENTS.md and the project docs, summarize and plan before editing, work on a feature branch from current develop, follow CRAFT, ask before shared contract/schema/dependency/wiring changes, then implement #8 end to end with all five checks after every step. Later instructions: install Node 24.22.2 through nvm-windows keeping the existing Node; do #8 now and #9 later in a separate PR; do not add the stripe package without Ziad's approval; draft a Stripe-client decision message for Ziad and a booking-facts contract proposal for Ziad/Dakroury/Koury; build against clearly marked stand-ins; keep module wiring and the controller out until Ziad approves.
+Output and review: Created feature/PAY-01-payment-intent-settlement from origin/develop (ff8b96a). Found that #9 is blocked by open #6/#7, that approved FlightBookingFacts/HotelBookingFacts lack policy fingerprint/acceptance and have no implementation, and that no Stripe secret-key configuration or client exists. Added pure payment rules, a payments-local booking-facts port (proposal, not approved), a provider-neutral Stripe gateway port with a bounded-retry helper, catalog-aligned payment contracts, and an unregistered PaymentsService (policy acceptance, create/retry with durable intent generations, stored provider idempotency keys, verified-cancellation replacement within the original hold, owner reads without client secrets). Updated the docs/BACKEND.md Payments current-implementation note. Rejected adding the stripe dependency, config or module wiring without Ziad's approval. Strengthened the provider-retry scenario after a mutation check showed it missed a lost-response duplicate charge.
+Verification: Node 24.22.2/npm 11.21.2 matched manually because tools/check-environment.mjs crashes on Windows (spawnSync npm.cmd EINVAL). npm test: 35/38 pass, including all 10 new payments scenarios on isolated MongoDB 8.0.38. The 3 failures are reference tests that also fail at baseline on Windows (URL pathname path bug in reference.test.mjs). check:boundaries, typecheck, lint and build exit 0. check:boundaries does not enforce its rules on Windows (backslash paths); a POSIX-path copy was also run and passed. Mutation checks confirmed that the crash-recovery, concurrency and lost-response scenarios fail when the stored idempotency key is not used. Not tested: real Flights/Hotels booking integration (stand-ins only), live Stripe test mode (in-process test double), HTTP controller/Swagger and module wiring (not added), Idempotency-Key header fingerprint conflicts (needs a schema field).
+Follow-up (commit 80ad372): at Ahmed's request, recordPolicyAcceptance no longer takes acceptedAt from the caller; the owning booking domain timestamps acceptance with its own server clock and rejects unless strictly before the original hold deadline. npm test 35/38 (same 3 Windows-only baseline failures), typecheck, lint and build exit 0; Ubuntu CI passed.
+Follow-up (13 November 2026, commits e7aee77, cc11cee, 9e7acad, ae61b7e): because of the 20 November Swagger deadline and no reply yet from Ziad, Ahmed asked the assistant to prepare the remaining #8 pieces as separate, droppable commits. Added a fetch-based Stripe PaymentIntent adapter (Option A, no dependency, pinned Stripe-Version, stored Idempotency-Key, network/timeout/5xx recoverable, no secrets logged), optional STRIPE_SECRET_KEY config accepting only sk_test_ keys, a fail-closed booking source (503 BOOKING_INTEGRATION_UNAVAILABLE) instead of any permissive fake, owner-only policy reads, PaymentsModule wiring sharing one AccountsModule instance, and a traveller-only controller with Swagger DTOs and Cache-Control: no-store on client-secret responses. Flights/Hotels files and the shared database were not touched. Verification: npm test 42/45 on Windows (same 3 baseline reference failures), check:boundaries/typecheck/lint/build exit 0, a route listing confirmed a single login route and the five payment routes. HTTP scenarios use isolated MongoDB, a local fake Stripe HTTP server and the test-only booking stand-in. Not tested: real Flights/Hotels integration and live Stripe test mode (needs a personal sk_test key in the ignored .env). The repository hygiene check flagged the long fake test keys as possible Stripe credentials (no real key existed); they were shortened to obvious placeholders such as sk_test_fakeKey01 in a follow-up commit, and check:repo was added to the local check run.
+Follow-up (13 November 2026): at Ahmed's request, Stripe 429 is retried with exponential backoff honoring Retry-After (2 s cap; longer hints fail visibly), 409 is retried only for idempotency_key_in_use, within the same 3-attempt bound; Swagger documents the required Idempotency-Key header on all three mutation routes and Swagger UI requests from the API origin pass the Origin check (both asserted in HTTP tests). npm test 43/46 (same 3 Windows-only baseline failures); boundaries, typecheck, lint, build and check:repo exit 0.
+
+================================================
+Date: 13 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5), including one independent review subagent
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11); draft PR #33 stacked on PR #32
+Prompt summary: While Ahmed was away, he asked the assistant to work autonomously on #9 (Ziad told him on 13 November 2026 that #9 has no blocking dependencies): signed webhook (reusing verifyStripeSignature), verify-before-confirm settlement, failed/expired payment handling, policy-based refunds, GET /refunds/:id, idempotent and order-safe webhook handling, Swagger, config placeholders, service and HTTP tests on isolated MongoDB with a fake Stripe server, never touching Flights/Hotels files or shared data, fail-closed production providers, a final audit with requirement checklist, diff review, independent subagent review and mutation checks. After an interruption (API 403) he asked to resume, find a hanging test, store live-mode events without effect, stop expiry starvation, and narrow the refund validation workaround.
+Output and review: Branch feature/PAY-03-payment-settlement from feature/PAY-01-payment-intent-settlement. Added the Stripe cancel/refund gateway operations, pure settlement rules, verified event parsing, proposed confirmPaidBooking/expireUnpaidHold booking operations, Shared NotificationWriter usage, PaymentSettlementService (durable receipts, leases, verify-before-confirm, single full compensation refunds, verified refund outcomes with same-transaction notifications, owner-cancellation refunds, recipient-only reads, expiry), webhook/refund controllers, a recovery worker and wiring. Tests caught a stale-snapshot bug in compensation refunds and a foundation Mongoose validator bug (nullable policyBasis integers reject null); the workaround is limited to tolerating exactly that null error on refund inserts, because changing the validator would alter the generated collection validator. A hanging worker test (a never-settled promise in the test double) was fixed. The independent review found 10 issues (expiry ignored the owner result, holds were expired before cancelling with Stripe, flagged/exhausted work could not recover, heavy inline webhook processing, refund id lost when notifications fail, and smaller integrity gaps); all were fixed with tests.
+Verification: npm test 71/74 on Windows (the 3 failures are the Windows-only reference-test path bug that also fails on unmodified develop); check:boundaries (meaningful only on Ubuntu CI), typecheck, lint, build and check:repo exit 0; Ubuntu CI green on pushed commits. Mutation checks: disabling both signature checks, event-id deduplication, settlement idempotency, refund idempotency-key reuse, verify-before-confirm or the strict deadline each made targeted tests fail. Not tested: real Flights/Hotels/Shared integration (stand-ins only) and live Stripe test mode (local fakes only).
+
+================================================
+Date: 16 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #8 PAY-INTENT (PAY-01, PAY-02, PAY-04), PR #32 rework after Ziad's review; PR #33 (#9) kept in sync
+Prompt summary: Ahmed asked the assistant to follow every point (1-6) of Ziad's PR #32 review exactly and autonomously: implement the catalog Idempotency-Key contract for the three PAY-INTENT mutations, durably record the first Stripe submission time before the first create, model cached Stripe 500 responses as uncertain and leave them for reconciliation (citing Stripe's documentation), align the API catalog's BookingPolicies with the policyFingerprint the client needs, keep Option A and the fail-closed boundary, verify with all checks on isolated MongoDB only, never touch the shared database, never force push, then merge the PR #32 branch into PR #33 and make #9 honour the same rules.
+Output and review: Read Stripe's official idempotency and error-handling pages (keys retained at least 24 hours; v1 caches a keyed POST's 500 and replays it; Idempotent-Replayed and Stripe-Should-Retry headers; idempotency_key_in_use). Added a payments-owned paymentRequestKeys collection (unique actorId/operation/requestKey index, coherence rule) storing only request fingerprints and the resolved payment generation; replays revisit that generation with all rules rechecked and never create a new intent; conflicting reuse is 409. firstSubmittedAt is written before the first create and never replaced; a stored key is resent only within 23 hours. Keyed-POST 500s and replayed 5xx are provider_outcome_uncertain: flagged, 409 PAYMENT_RECONCILIATION_REQUIRED, nothing resent. Catalog BookingPolicies now requires policyFingerprint, error codes are listed, and a test compares catalog and Swagger shapes. The handoff rule for #9 is documented once in docs/BACKEND.md. Schema/index change requires owner setup (db:preflight, db:migrate); foundation docs and the collection-count test moved from 36 to 37.
+Verification: npm test 57/60 on Windows (the same 3 Windows-only reference-test baseline failures as unmodified develop), check:boundaries (meaningful on Ubuntu CI), typecheck, lint, build, check:repo and check-foundation-contracts exit 0; mutation checks confirmed the fingerprint conflict, the uncertain-500 classification, the reconciliation gate and the catalog/Swagger agreement test each fail when broken. Real Stripe test mode and real Flights/Hotels integration remain untested (local fakes and test-only stand-ins only).
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Investigate and fix two payment idempotency and reconciliation issues using isolated MongoDB integration tests and payment stand-ins. Do not merge, push, or access shared Atlas.
+Output and review: Reproduced an interrupted request whose key could create a new intent generation after the original intent was recorded as cancelled. Bound each create/retry request key to its payment generation transactionally before provider work, so the same key cannot select a replacement. Reproduced a concurrent recoverable failure clearing an earlier uncertain outcome's reconciliation flag and allowing another provider submission. Preserved the flag across concurrent failures and ordinary in-flight success, and rechecked it before provider retries. The paymentRequestKeys validator changed and requires review as part of the owner database setup.
+Verification: Five focused scenarios passed; npm run check passed with 64 tests; git diff --check passed. Tests used isolated MongoDB and payment stand-ins. Live Stripe and the updated integration with PR #33 were not tested.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Align payment create/retry contract descriptions and the owning handoff with Ziad's approved request-key, reconciliation, retention and owner database setup decisions; do not commit, push, merge or access shared Atlas.
+Output and review: Updated the two payment catalog entries to describe generation-bound request keys, conflicts for unusable generations, reconciliation requirements and safe provider-key retries. Recorded no TTL for payment request keys for now, separate retention assessment without deleting financial or idempotency evidence, verified evidence for automatic reconciliation, manual investigation of unresolved outcomes, and coordination of owner-only preflight/migration with the merge. Existing payment implementation and operation statuses were not changed.
+Verification: node tools/check-project-plan.mjs passed; the existing PAY-01/02 Swagger/catalog contract scenario passed (1 test) on isolated MongoDB with payment stand-ins. Live Stripe, shared Atlas and the updated PR #33 integration were not tested.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Address the final review with controlled deadline, provider mismatch and concurrency tests; align Swagger payment errors with the catalog and keep Atlas and live Stripe untouched.
+Output and review: Rechecked the original deadline before provider submissions and after recording responses; preserved late provider identities or flagged unresolved submitted outcomes. Kept amount/currency mismatches visible for reconciliation, including concurrent provider outcomes, and aligned Swagger 409/502 codes with the catalog. A flag check cannot atomically cancel an external call that has already passed it; such a result must be linked or reconciled. Verification results and remaining integration limitations are reported with the work.
+Verification: Eleven focused scenarios passed on isolated MongoDB and local payment stand-ins; npm run check passed with 72 tests and zero failures. Live Stripe and shared Atlas were not accessed.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: GEN-07 account audit dependency for ACC-CORE issue #3
+Prompt summary: Complete the remaining backend work for issue #3 against current integration.
+Output and review: Added a narrow shared account-audit writer that validates sanitized evidence and participates in the source transaction. Audit reads and other audit actions remain with SHR-AUDIT. The isolated scenario verifies rollback and committed evidence.
+Verification: Focused isolated MongoDB transaction scenario passed; see task report for full checks.
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-CORE issue #3
+Prompt summary: Work on issue #3 according to the project rules and current integration and repository status.
+Output and review: Implemented the ACC-08 self-service password-change endpoint with current-password validation, temporary-password access, transactional session revocation and credential-cookie clearing. Added an isolated HTTP/MongoDB integration scenario. Profile, account listing, moderator creation, administrator reset, audit integration and the milestone-two view remain unfinished.
+Verification: The focused ACC-08 isolated MongoDB scenario passed. Environment, boundary, typecheck, lint, build and project-plan checks passed; see the current task report for the complete test-suite result.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-07a, issue #3
+Prompt summary: Complete remaining backend work, preserving focused branches and current integrations.
+Output and review: Added administrator password reset with transactionally coupled session revocation and account audit. Account-owned request records store a fingerprint of non-password fields and a salted scrypt password verifier for replay; same-key replay returns the recorded safe response. The new collection and index require explicit owner setup, not startup mutation. Reset branch depends on GEN-07 account audit and ACC-08.
+Verification: Isolated HTTP/MongoDB scenario passed with explicit production collection validators, replay and session checks; see task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-13, issue #3
+Prompt summary: Complete the backend issue with focused branches and current domain integration.
+Output and review: Added audited, idempotent moderator creation. Airline and hotel ownership modules guard provider identity within the same transaction, preserving foreign-model boundaries. The branch depends on ACC-07a account idempotency, the GEN-07 writer and ACC-08.
+Verification: Isolated HTTP/MongoDB scenarios with production validators passed for airline and hotel assignment, wrong provider type and replay; see task report for full checks. Provider-domain owner coordination remains necessary before integration.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-09, issue #3
+Prompt summary: Continue the unimplemented work on separate requirement branches.
+Output and review: Implemented own profile read and update with validation against the reference currency capability and an isolated HTTP/MongoDB scenario. Remaining issue #3 requirements require separate implementation and integration.
+Verification: Focused ACC-09 integration scenario passed; see the task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-14, issue #3
+Prompt summary: Continue remaining issue implementations on focused requirement branches using current integration state.
+Output and review: Implemented administrator-only account listing with literal search, role/status filters and page-of-ten results, on a branch based on merged PAY-INTENT develop. Added an isolated HTTP/MongoDB scenario. Other issue #3 requirements remain separate.
+Verification: Focused ACC-14 integration scenario passed; see task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: GEN-07 audit read and ACC-CORE backend integration, issue #3
+Prompt summary: Complete the backend issue and integrate the separate requirement branches.
+Output and review: Combined ACC-07a/08/09/13/14 with the account audit writer, resolved branch conflicts and added administrator-only filtered audit reads. The existing shared audit issue still owns writers for additional domains and requires coordination with its owner. No shared Atlas data was changed.
+Verification: Combined account HTTP/MongoDB scenarios passed with actual validators; see task report for full checks and outstanding integration limitations.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-CORE issue #3 backend acceptance
+Prompt summary: Finish and close the issue from the backend perspective and explain the milestone-two views.
+Output and review: Rechecked the issue acceptance against the combined branch and expanded the isolated HTTP scenario to verify a second reset session is revoked, temporary credentials cannot access the normal profile route, and a signed-in moderator cannot access admin audit logs.
+Verification: The complete account integration test file passed 13 scenarios against isolated MongoDB after the added assertions. The prior full integrated suite passed 79 tests; the additional changes are test assertions only.
+
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; independent review
+Related task: ACC-CORE security review and Atlas integration
+Prompt summary: Continue the backend issue and close it only after relevant work is complete.
+Output and review: A reviewer identified that the original fast HMAC of a temporary password was unsafe because AUTH_SECRET is shared with developers. Replaced it with the account password's salted scrypt verifier and a fingerprint of non-password fields; the retained verifier is required for exact replay and remains sensitive. Read-only inspection found no existing accountRequestKeys records in shared development. The initial shared migration applied 38 collection definitions with zero record updates; runtime metadata and health readiness subsequently passed. The revised request-key validator was subsequently applied after another clean preflight; the repeated migration made zero record updates and runtime metadata and health readiness passed.
+Verification: Focused isolated reset and moderator integration scenarios passed with the revised verifier; the final full-suite results are reported with the PR.
+
+================================================
+Date: 16 November 2026
+Student: Renad Osama
+Tool: Claude (Anthropic) in a claude.ai Project chat; Claude Sonnet 5.5 for the latest session, earlier session model not recorded
+Related task: ITN-EDITOR (#16), PR 1 of 4: private itinerary create, list, open, edit and delete (ITN-01, ITN-03, ITN-05, ITN-20)
+Prompt summary: Guide a beginner step by step through the existing itinerary code, tests and project rules; plan the agreed four-PR split of #16; verify the work before pushing and write the PR text.
+Output and review: The assistant explained concepts in simple terms, helped inspect and test the itinerary create/list/open/edit/delete work, applied Ziad's decisions (30-day creation-idempotency record in an Itineraries-owned collection, 410 after delete, 409 on changed input, admins excluded from private itineraries, shared Accounts wiring) and kept Windows fixes out of feature PRs. I reviewed the test file for edit and delete, found and fixed one garbled line in docs/REPOSITORY_STRUCTURE.md, and ran the checks myself. Days, activities, budgets, transport, FX, public search and cloning are not part of this PR.
+Verification: On 16 November 2026 on Windows: itinerary test files 37 of 37 passed; full npm test 62 of 65 passed, with 3 failures from the known Windows path bug in apps/api/test/reference.test.mjs (C:\C:\ path), not from itinerary code; check:boundaries, typecheck, lint, build, check-project-plan and check:repo passed. node tools/check-environment.mjs fails on this machine (spawnSync npm.cmd EINVAL) as already reported to Ziad and was not rerun. No commands were run against the shared Atlas database. Swagger output for these routes was checked after the merge; see the follow-up below.
+Follow-up (17 November 2026): at Ziad's request, merged the latest develop (0ca77b4, PAY-INTENT PR #32) into this branch with a normal merge (8c146e3) and no force-push. Resolved conflicts in apps/api/src/app.module.ts (one shared AccountsModule instance used by ItinerariesModule.register(accounts) and PaymentsModule.register(config, accounts)), docs/BACKEND.md, docs/DEVELOPER_GUIDE.md and AI_PROMPTS.txt (both branches' entries kept). The collection count was recomputed from the compiled model definitions (38 distinct, including paymentRequestKeys and itineraryCreationRecords), so apps/api/test/migration.test.mjs changed from 37 to 38. Verification on Windows with isolated test databases only: check-project-plan, check:repo, check:boundaries, typecheck, lint and build passed; npm test passed 106 of 109, the 3 failures being the known reference.test.mjs C:\C:\ path bug that also fails on unmodified develop; the generated Swagger lists the five itinerary operations. Nothing was run against the shared Atlas database. The new itineraryCreationRecords collection needs the owner-only database setup after review.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude (Anthropic): Claude Sonnet 5.5 in a claude.ai session for the day routes; Claude Opus 5.5 in the Claude desktop app (Claude Code) for the merge, the second add-day test batch and the docs
+Related task: ITN-EDITOR (#16), PR 2 of 4: add, edit, reorder and delete itinerary days (ITN-05, ITN-07, ITN-08)
+Prompt summary: Build the four day routes step by step with the agreed idempotency pattern and revision guards; then merge the updated PR 1 branch, finish the add-day scenarios, update the contract and docs and verify everything before review.
+Output and review: The assistant wrote the day routes and their tests with Renad's approval at each step: reorder by exact permutation of stable IDs, day edit within the selected countries (notes at most 1000 characters, empty clears, null rejected), confirmed day delete with child cleanup in one transaction, and add day exactly once per owner and Idempotency-Key in the new itineraryDayCreationRecords collection (410 after delete, 409 on changed input, 409 for a 61st day). It merged the PR 1 branch with a normal merge; Git reported no conflict, but the collection count kept 38 on both sides, so it was recounted from the compiled models and set to 39. Batch 2 tests cover retry after delete, deleted or hidden parents, expired records replaced in code and same-key and different-key races.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 138 of 141 passed (the 3 failures are the known reference.test.mjs C:\C:\ path bug that also fails on unmodified develop); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; the same-key race test passed 10 of 10 repeated runs; the generated Swagger lists nine itinerary operations, with Idempotency-Key on the two creation routes. node tools/check-environment.mjs still fails on this machine (spawnSync npm.cmd EINVAL). Nothing was run against the shared Atlas database; itineraryDayCreationRecords needs the owner-only setup after review.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-EDITOR (#16), PR 3 of 4: day activities (ITN-10)
+Prompt summary: Renad asked the assistant to finish the whole of #16 itself, with the required tests and checks, asking before every push. She chose one shared itineraryChildCreationRecords collection for activity, budget and transport idempotency.
+Output and review: The assistant wrote add (Idempotency-Key), paged list, edit and confirmed delete of activities with exact original costs in supported currencies, explicit null clearing of time, cost and attraction, and attraction-to-day-city agreement. It added the shared child creation record collection (40 collections) and a narrow ReferenceService.attractionFacts read, listed activity IDs in day responses, and blocked a day city change while an activity names an attraction elsewhere (409). Every child write increments the parent itinerary revision, so it cannot race a day deletion into an orphan. It found that the stored activity, the foundation tests and ITN-10 all require a description although the contract marked it optional, so the API requires it and the contract was corrected for Ziad's review. It replaced a base class with composition after noticing that AGENTS.md forbids domain inheritance hierarchies.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 149 of 152 passed (the same 3 known reference.test.mjs Windows failures); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; a mutation check that removed the parent guard made the orphan race test fail 3 of 3 runs, and it passed again once the guard was restored; Swagger lists thirteen itinerary-related operations. Activity images remain SHR-MEDIA work. Nothing was run against the shared Atlas database; itineraryChildCreationRecords needs the owner-only setup after review.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-EDITOR (#16), PR 4 of 4: budget entries, transport costs and the budget summary (ITN-09, ITN-14, ITN-16), plus the #16 end-to-end acceptance scenarios
+Prompt summary: Same session as PR 3. Renad chose that the #16 budget summary converts with the newest complete stored rate snapshot into the preferred currency, answering 503 FX_RATES_UNAVAILABLE when none exists, while ITN-FX (#17) adds the daily provider refresh; this split needs Ziad's confirmation.
+Output and review: The assistant wrote add (Idempotency-Key), paged list, edit and confirmed delete of budget entries and intercity transport costs, keeping exact original amounts and currencies, through one composed child store shared by both services. The summary reads the parent and every child in one snapshot transaction, counts budget entries, activity costs (Activities) and transport costs (IntercityTransport) exactly once, converts each entry with exact BigInt arithmetic rounded half-up to the target minor unit and only then sums by category, day and consecutive-city group (check-in on the first day, check-out the day after the last). A newer partial snapshot is never mixed in. Pure rules have focused unit tests; HTTP scenarios cover access, validation, retries, editing, paging independence, recalculation after deletions, snapshot choice and races. One expected EGP total in a test was wrong (2361.00); the computed 2360.50 was checked by hand and the test corrected. Budget descriptions are limited to 1000 characters, matching day notes; the contract named no limit, so this is flagged for Ziad.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 165 of 168 passed, including the two end-to-end acceptance scenarios (the 3 failures are the same known reference.test.mjs Windows bug); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; removing the parent guard made the expense orphan race fail 3 of 3 runs; Swagger lists twenty-two itinerary-related operations with Idempotency-Key on all five creation routes. Not verified: real provider rates (ITN-FX), activity images (SHR-MEDIA), the frontend view (11 December milestone) and anything on the shared Atlas database.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-FX (#17): daily shared FX refresh, dated fallback and exact budget conversion (ITN-18)
+Prompt summary: After Ziad answered the five open questions (rate split with #16, FX_RATES_API_KEY, moving the retry helper to platform/, serving cache during another instance's refresh, 15 minutes or Retry-After with three claims per UTC day), Renad asked the assistant to implement #17 with tests and checks, asking before any push.
+Output and review: The assistant read the official FXRatesAPI latest-rates and authentication documentation in the browser instead of guessing the format, then moved the provider-neutral retry helper unchanged to platform/provider-retry.ts in its own commit (Payments keeps its policy token and values; all 44 payments tests passed). It added the optional server-only FX_RATES_API_KEY, a fetch-based FXRatesAPI client using a Bearer header, pure daily-claim rules, the shared once-per-UTC-day claim with lease takeover and a fenced publish of complete snapshots only, the cached fallback, GET /api/fx/rates, and the refresh-before-conversion hook in the budget summary. ItinerariesModule.register now takes the configuration like PaymentsModule, and compose lets tests supply a fake provider and clock. Booking and payment amounts are untouched because FX stays private to Itineraries.
+Verification: On 17 November 2026 on Windows with isolated test databases and a local fake provider only: the API test suite passed 176 of 179 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; two API instances racing on a new UTC day made exactly one provider call, and skipping the shared claim made that test fail 2 of 2 runs; Swagger lists GET /api/fx/rates next to the 22 itinerary operations. A first npm test run launched through PowerShell hung without output and was stopped; running the same test files directly completed. No live FXRatesAPI call was made (no real key yet), the stale-lease publish fence is not exercised by a test, and nothing was run against the shared Atlas database.
+Follow-up (17 November 2026): at Renad's request the assistant closed the two evidence gaps. A two-instance test now lets one holder's lease expire mid-refresh while another instance takes the claim over; only the takeover's rates are published, and removing the publish fence made it fail 2 of 2 runs. A second test starts the full application and shows FxRatesService and BudgetSummaryService exist only in Itineraries, are not exported, and are imported by no other domain, so booking and payment amounts cannot be converted (PAY-04); exporting the FX service made it fail. The API test suite passed 179 of 182 (the same 3 known reference.test.mjs Windows failures) and check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed. A live FXRatesAPI call still needs a real key in the ignored apps/api/.env.
+Follow-up (18 November 2026, live check): Renad added her own FXRatesAPI key to the ignored apps/api/.env (it was never shown in chat or logs). A script read it from that file and made one real /latest call with the FXRatesAPI client: base USD, a rate date, and positive rates for all seven supported currencies (AED, EGP, EUR, GBP, JPY, SAR, USD) parsed as exact decimal strings and judged complete. One API instance on a disposable test database then answered GET /api/fx/rates with 200 and the seven rates (usingCachedRates false), stored exactly one snapshot under the Succeeded claim FXRatesAPI:USD:<UTC day> after one attempt, and a second read the same day reused it without another provider call. The shared Atlas database was not used.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
+Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
+Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
+Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #38 (ITN-10)
+Prompt summary: Review and prepare the activity slice for safe integration, preserving earlier itinerary work and shared data.
+Output and review: Reviewed activity access, idempotency, parent-guarded transactions, API contracts and merge compatibility. Corrected the collection inventory after owner-authorized PR #38 setup. No merge or teammate branch changes were made.
+Verification: The PR head passed npm run check (155 backend tests), browser smoke, and database-disabled configuration validation. Shared Atlas preflight scanned 41 records without issues or mutations; owner migration reported zero record updates and no issues. Read-only verification confirmed 40 registered collections and validators, required unique indexes, and the child creation TTL index; unrelated accountRequestKeys remained untouched.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue, pull request, and project board workflow
+Prompt summary: Clarify issue versus pull request tracking, support multiple PRs per issue without premature closure, and automate project tracking and issue references.
+Output and review: Proposed non-closing issue references, a PR reference validation workflow and an updated PR template and developer guide. Project auto-add is enabled; issue and PR status and final acceptance remain deliberate. GitHub Development sidebar links have different closure behavior from timeline cross-references. Review the automation and current project state before relying on it.
+Verification: Planning checks and PR reference scenarios are reported with the work. No shared database operations were performed.
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #39 (ITN-09, ITN-14, ITN-16, ITN-18)
+Prompt summary: Review the expense and budget summary slice, reproduce and correct integration defects, and preserve teammate branches and shared data.
+Output and review: Ziad approved selecting the newest complete stored USD snapshot and a 1000-character budget description limit. Reproduced failure to find a complete snapshot beyond 31 partial snapshots, failure to parse valid small Decimal128 amounts in summaries, and the missing service-level description limit. Prepared targeted fixes and isolated integration scenarios. Provider refresh remains ITN-FX work.
+Verification: Focused isolated MongoDB budget and calculation scenarios passed; npm run check passed with 175 backend tests, and browser smoke passed. No shared database setup or mutation was performed for PR #39.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #17, PR #41 (ITN-18, ITN-14)
+Prompt summary: Reconcile the FX branch with current develop, preserve the reviewed budget corrections, and test and fix incomplete daily snapshots before PR review.
+Output and review: Merged the current develop history into the FX integration branch and resolved the summary conflict using one FX-owned complete-snapshot lookup and develop's exact Decimal128 conversion. Reproduced and corrected a same-day incomplete snapshot suppressing refresh; replacement is fenced by the shared claim and published transactionally. Kept the daily claim limit and cached-rate behavior. Verification and remaining limitations are reported with the review; no shared Atlas operations were performed.
+Verification: npm run check passed with 191 isolated backend tests, including the three budget regressions and two same-day snapshot scenarios. npm run test:browser passed using a disposable database. Tests used a local FX stand-in; shared Atlas and live FX were not accessed.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; independent review
+Related task: ACC-13 and hotel integration, issue #3
+Prompt summary: Continue the backend task through shared integration and current team work.
+Output and review: Inspected the live hotel PR #35 and identified that its HotelsModule imports Accounts, which would create a circular module dependency if Accounts imported the whole hotel module. Moved the existing airline and hotel assignment guards into narrow domain-owned capability modules and restored the main domain-module wiring. An independent reviewer found no actionable dependency-injection or concurrency issue by inspection. Hotel PR integration still requires its owner to reconcile and verify the combined work.
+Verification: Boundary, typecheck, lint, build and project-plan checks passed. Shared-development startup metadata validation passed and health readiness returned 200 after the refactor. See the final task report for the complete isolated-suite and GitHub results.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #3, PR #36 (ACC-07a/08/09/13/14)
+Prompt summary: Review account acceptance, integrate current develop and preserve the existing local provider-assignment fix before merging.
+Output and review: Reconciled the account and itinerary branches with ordinary merges, preserved both assistance logs, reconciled the 41 registered collections, and added an isolated HTTP scenario proving an account currency change updates itinerary budget conversion. Preserved the existing provider-module decoupling commit. A read-only readiness check against the explicitly selected shared development database confirmed all 41 registered validators and required unique indexes; no migration or data mutation was performed.
+Verification: npm run check passed with 199 isolated backend tests, including the account and profile-to-budget scenarios. npm run test:browser and node tools/check-project-plan.mjs passed. The read-only shared metadata check passed; no shared account mutations were tested.
+
+================================================
+Date: 17 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 integration with develop after PR #32 merged (0ca77b4)
+Prompt summary: Ahmed asked the assistant to merge the latest develop into PR #33 with a normal merge (no force push), preserving PR #32's final payment safety rules and the settlement work. He asked for a review and tests of request-key generation binding, hold deadlines, uncertain outcomes and mismatch flags, verified webhook reconciliation, expiry/refund recovery, domain boundaries, and catalog/Swagger/docs consistency. He also asked to make refund currency handling consistent with Ziad's 72dfb09 (surface the currency, flag any currency or amount mismatch, never mark it Refunded), to keep the new tests, refund fix and catalog fix as separate commits, to use isolated test databases only, and to keep PR #33 a draft.
+Output and review: Resolved the two merge conflicts (stripe-rest.gateway.ts, docs/BACKEND.md) in merge commit d8bc547, keeping develop's currency surfacing and handoff rules plus this PR's refund/cancel operations. Reviewed settlement against the final PAY-INTENT rules; no settlement code change was needed for intents. Added three integration tests: a late response after the hold deadline is linked without a client secret and then cancelled by the sweep; a PAY-INTENT amount mismatch stays flagged when its webhook arrives; the original key replays its bound generation after webhook reconciliation. The refund adapter now surfaces the currency. Settlement treats a refund amount, currency or intent mismatch as an integrity failure: the refund stays Pending with no notification, and the refund action is flagged integrity:provider_refund_mismatch on both the worker and webhook paths (the webhook path did not flag it before). The catalog webhook operation now lists 400 STRIPE_EVENT_INVALID, its outdated "reaches 404" rule was corrected, and a test compares catalog Refund/WebhookAccepted with the Swagger DTOs. No new collections or indexes; no shared database command was run.
+Verification: On Windows with isolated MongoDB 8.0.38: typecheck, lint, build, check:boundaries (plus the POSIX-path copy), check:repo and check-foundation-contracts exit 0. npm test 106/110: 3 failures are the known Windows-only reference.test.mjs path baseline, and 1 was a MongoDB "Instance failed to start within 10000ms" startup timeout under machine load. payment-settlement.test.mjs passed 30/30 alone. Every payment-intent test that timed out passed when rerun by name (7/7 and 8/8); no assertion failure occurred. Ubuntu CI result is recorded in the PR. Live Stripe, real Flights/Hotels/Shared integration and multi-process behaviour were not tested.
+
+================================================
+Date: 19 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 rework after Ziad's 19 November review; HTL-SERVICE #11 coordination
+Prompt summary: Ahmed asked the assistant to read the new PR #33 comments, draft (not post) a reply to Youssef using Ziad's 19 November decisions with a proposed lookup signature, then decide the rest per AGENTS.md: fix the post-cancellation expiry recovery gap with a failure/restart test, merge current develop with a normal merge while keeping PR #32's rules and the Accounts/audit wiring, fix the moved provider-retry import, add the narrow succeeded-payment lookup with tests, add NOTIFICATION_INTEGRATION_UNAVAILABLE to the catalog, confirm Payments sends no booking confirmation notification, run focused tests per commit and the full checks once (low memory), push without force, keep PR #33 a draft and #9 open, and draft (not post) a reply to Ziad.
+Output and review: The CancelIntent action now stays Pending after a verified Stripe cancellation until the booking owner answers expireUnpaidHold. A leased completion step honours NotYetDue, retries transient failures with bounded backoff, then flags the action. The recovery worker resumes only verified-cancelled attempts and never calls Stripe again. No schema or index change. Develop (5b73365) was merged in 6d69053: AI_PROMPTS.txt and payments.module.ts conflicts were resolved keeping both sides, and settlement.service.ts now imports RetryPolicy and runWithBoundedRetry from platform/provider-retry. REFUND_OPERATIONS gained findSucceededBookingPayment(request, scope), which returns only paymentId, paymentIntentAttemptId, payerId, amountUsdMinor and currency inside the caller's transaction. The confirmPaidBooking docstring and BACKEND.md record that the owner writes the confirmation notification. NOTIFICATION_INTEGRATION_UNAVAILABLE is documented in the webhook and refund-read rules, because no Payments route returns it over HTTP. Amount/currency/intent checks and the nullable-integer workaround are unchanged.
+Verification: Focused runs on isolated MongoDB after each commit: payment-settlement 32/32 after the recovery fix; all payment files 84/84 on the merged tree; settlement files 40/40 after the lookup; typecheck and lint 0 each time. Full run before pushing: npm test 237/240 (the 3 failures are the known Windows-only reference.test.mjs path baseline; no startup timeouts or assertion failures), check:boundaries and its POSIX copy, typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration and multi-process behaviour were not tested; no shared database command was run.
+
+================================================
+Date: 19 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 after Ziad approved the owner outcome contract (option b); PR #63 coordination
+Prompt summary: Ahmed asked the assistant to post the combined outcome-contract proposal on PR #33 with a pointer on PR #63, to watch both PRs for replies, and then autonomously implement Ziad's approved option (b). That meant ClaimsUnavailable and PolicyNotAccepted compensated as UnconfirmableBookingPayment, HoldInvalidated still requiring a real cause, and transient owner errors retried. He also asked to fix Ziad's resumeHoldExpiries starvation finding with his exact regression, without editing Shared/Flights/Hotels files, to draft a Shared coordination message, to list the owner migration, and to keep PR #33 a draft.
+Output and review: Added the two NotConfirmable reasons and documented the owner check order on the port. Added the RefundReason UnconfirmableBookingPayment (Payments refunds.reason validator), a pure notConfirmableContractViolation rule (a cause exactly for HoldInvalidated), the captured_without_policy_acceptance warning, and stand-in support. resumeHoldExpiries now pages through due CancelIntent actions so unverified cancellations cannot starve verified ones; a stash-based mutation check showed the regression fails without the fix. The Shared notification enum change was drafted for its owner and not edited. The owner preflight/migration (collMod of the refunds validator) is listed in the PR, and nothing was run on shared Atlas.
+Verification: Focused runs on isolated MongoDB: contract commit 78/78 (settlement, rules, settlement HTTP, payment-intent); starvation commit settlement 38/38; typecheck and lint 0 each time. Full run before pushing: npm test 243/246 (only the 3 known Windows-only reference.test.mjs path failures; no startup timeouts or assertion failures); boundaries (plus POSIX copy), typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration, the composed-port test and multi-process behaviour remain untested.

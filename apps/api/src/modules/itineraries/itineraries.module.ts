@@ -1,13 +1,67 @@
-
-import { Module } from '@nestjs/common';
+import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-
+import type { AppConfig } from '../../platform/config';
+import type { RetryPolicy } from '../../platform/provider-retry';
+import { ReferenceModule } from '../reference/reference.module';
+import { ActivitiesController } from './activities.controller';
+import { ActivitiesService } from './activities.service';
+import { BudgetSummaryService } from './budget-summary.service';
+import { BudgetsController, TransportCostsController } from './expenses.controller';
+import { BudgetsService, TransportCostsService } from './expenses.service';
+import { FX_RATES_API_BASE_URL, FX_RATES_PROVIDER, FxRatesApiProvider, UnconfiguredFxRatesProvider, type FxRatesProvider } from './fx-rates.provider';
+import { FX_CLOCK, FX_PROVIDER_RETRY_POLICY, FxRatesService, type FxClock } from './fx-rates.service';
+import { FxController } from './fx.controller';
+import { ItinerariesController } from './itineraries.controller';
+import { ItinerariesService } from './itineraries.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
 import { ItineraryMediaProvider } from './itinerary-media.provider';
 
-@Module({
-  imports: [MongooseModule.forFeature(itineraryDefinitions)],
-  providers: [ItineraryMediaProvider],
-  exports: [ItineraryMediaProvider],
-})
-export class ItinerariesModule {}
+/** ITN-18: the exchange-rate provider, clock and retry policy the FX refresh depends on. */
+export interface FxDependencies {
+  readonly provider: FxRatesProvider;
+  readonly clock: FxClock;
+  readonly retryPolicy: RetryPolicy;
+}
+
+/** ITN-18: FX-specific bounded retry inside one refresh claim (Payments keeps its own Stripe policy). */
+export const fxProviderRetryPolicy: RetryPolicy = { maxAttempts: 3, delayMilliseconds: 500, maxDelayMilliseconds: 5_000 };
+
+const systemClock: FxClock = { now: (): Date => new Date() };
+
+/** ITN-18: the real FXRatesAPI client when FX_RATES_API_KEY is configured; otherwise refreshes fail visibly and cache is served. */
+function fxDependencies(config: AppConfig): FxDependencies {
+  const provider: FxRatesProvider = config.fxRatesApiKey === null
+    ? new UnconfiguredFxRatesProvider()
+    : new FxRatesApiProvider({ apiKey: config.fxRatesApiKey, baseUrl: FX_RATES_API_BASE_URL, timeoutMilliseconds: 10_000 });
+  return { provider, clock: systemClock, retryPolicy: fxProviderRetryPolicy };
+}
+
+@Module({})
+export class ItinerariesModule {
+  /** ITN-01/ITN-18: reuses the application's single Accounts registration and builds the FX provider from configuration. */
+  static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
+    return ItinerariesModule.compose(accounts, fxDependencies(config));
+  }
+
+  /** The module with explicit FX dependencies; the application uses register, tests supply a local fake provider and clock. */
+  static compose(accounts: DynamicModule, fx: FxDependencies): DynamicModule {
+    return {
+      module: ItinerariesModule,
+      imports: [MongooseModule.forFeature(itineraryDefinitions), accounts, ReferenceModule],
+      controllers: [ItinerariesController, ActivitiesController, BudgetsController, TransportCostsController, FxController],
+      providers: [
+        ItinerariesService,
+        ActivitiesService,
+        BudgetsService,
+        TransportCostsService,
+        BudgetSummaryService,
+        FxRatesService,
+        ItineraryMediaProvider,
+        { provide: FX_RATES_PROVIDER, useValue: fx.provider },
+        { provide: FX_CLOCK, useValue: fx.clock },
+        { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },
+      ],
+      exports: [ItineraryMediaProvider],
+    };
+  }
+}

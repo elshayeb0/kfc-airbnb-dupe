@@ -10,6 +10,18 @@ import type {
     IntegrationTaskPayload,
 } from './shared.types';
 
+export interface AccountAuditEntry {
+    readonly actorId: string;
+    readonly targetId: string;
+    readonly action: 'AccountCreated' | 'TemporaryPasswordIssued';
+    readonly occurredAt: Date;
+    readonly correlationId: string;
+}
+/** GEN-07: write sanitized account audit evidence in the caller's active transaction. */
+export interface AccountAuditOperations {
+    append(entry: AccountAuditEntry, scope: TransactionScope): Promise<void>;
+}
+
 export interface MediaTarget {
     kind: MediaTargetKind;
     id: string;

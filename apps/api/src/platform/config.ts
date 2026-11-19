@@ -11,6 +11,10 @@ export interface AppConfig {
   readonly port: number; readonly apiOrigin: string; readonly webOrigin: string;
   readonly database: DatabaseConfig | null; readonly authSecret: string | null;
   readonly stripeWebhookSecret: string | null;
+  /** PAY-01: Stripe test-mode secret key only; null leaves payment creation explicitly unconfigured. Never logged. */
+  readonly stripeSecretKey: string | null;
+  /** ITN-18: server-only FXRatesAPI key; null leaves the daily refresh unconfigured (cached rates or 503 only). Never logged. */
+  readonly fxRatesApiKey: string | null;
 }
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value: string | undefined = env[key];
@@ -54,5 +58,9 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   }
   const stripeWebhookSecret: string | null = env['STRIPE_WEBHOOK_SECRET']?.trim() ? env['STRIPE_WEBHOOK_SECRET'] : null;
   if (stripeWebhookSecret !== null && !stripeWebhookSecret.startsWith('whsec_')) throw new ConfigurationError('STRIPE_WEBHOOK_SECRET must be the signing secret for this webhook endpoint');
-  return { environment, port, apiOrigin, webOrigin, database, authSecret, stripeWebhookSecret };
+  const stripeSecretKey: string | null = env['STRIPE_SECRET_KEY']?.trim() ? env['STRIPE_SECRET_KEY'] : null;
+  if (stripeSecretKey !== null && !/^sk_test_[A-Za-z0-9]+$/.test(stripeSecretKey)) throw new ConfigurationError('STRIPE_SECRET_KEY must be a Stripe test-mode secret key (sk_test_...); live and publishable keys are rejected');
+  const fxRatesApiKey: string | null = env['FX_RATES_API_KEY']?.trim() ? env['FX_RATES_API_KEY'].trim() : null;
+  if (fxRatesApiKey !== null && !/^[\x21-\x7E]{8,512}$/.test(fxRatesApiKey)) throw new ConfigurationError('FX_RATES_API_KEY must be a single printable token of 8 to 512 characters without spaces');
+  return { environment, port, apiOrigin, webOrigin, database, authSecret, stripeWebhookSecret, stripeSecretKey, fxRatesApiKey };
 }

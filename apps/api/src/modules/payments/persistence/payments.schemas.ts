@@ -1,6 +1,6 @@
 import { ModelDefinition } from '@nestjs/mongoose';
 import { Schema } from 'mongoose';
-import { PaymentRecord, PaymentIntentAttemptRecord, RefundPolicyBasis, RefundRecord, StripeEventReceiptRecord, PendingPaymentActionRecord } from '../payment.types';
+import { PaymentRecord, PaymentIntentAttemptRecord, PaymentRequestKeyRecord, RefundPolicyBasis, RefundRecord, StripeEventReceiptRecord, PendingPaymentActionRecord } from '../payment.types';
 
 const text = { type: String, required: true, trim: true, minlength: 1, maxlength: 250 } as const;
 const objectId = { type: Schema.Types.ObjectId, required: true, immutable: true } as const;
@@ -35,7 +35,7 @@ const policyBasisSchema = new Schema<RefundPolicyBasis>({
 const refundSchema = new Schema<RefundRecord>({
     paymentId: objectId, paymentIntentAttemptId: objectId, bookingKind, bookingId: objectId, recipientId: objectId,
     operationKey: { ...text, immutable: true }, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
-    reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment'] },
+    reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment'] },
     invalidationCause: { ...nullableText, immutable: true, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] },
     policyBasis: { type: policyBasisSchema, required: true, immutable: true }, status: { ...text, enum: ['Pending', 'Refunded', 'Failed'] },
     stripeRefundId: nullableText, providerStatusVerifiedAt: nullableDate, lastErrorCode: nullableText, completedAt: nullableDate, revision: integer
@@ -66,10 +66,20 @@ actionSchema.index({ operationKey: 1 }, { unique: true });
 actionSchema.index({ state: 1, nextAttemptAt: 1, leaseUntil: 1, _id: 1 });
 actionSchema.index({ paymentId: 1, kind: 1 });
 
-/** PAY-01/03/04: private operational metadata under the user-approved C-03 interpretation; no provider workflow. */
+const requestKeySchema = new Schema<PaymentRequestKeyRecord>({
+    actorId: objectId, operation: { ...text, enum: ['AcceptPolicies', 'CreatePayment', 'RetryPayment'], immutable: true },
+    requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
+    requestFingerprint: { type: String, required: true, minlength: 64, maxlength: 64, match: /^[a-f0-9]{64}$/, immutable: true },
+    paymentId: nullableObjectId, paymentIntentAttemptId: nullableObjectId, completedAt: nullableDate
+}, { collection: 'paymentRequestKeys', timestamps: true, strict: 'throw' });
+// PAY-01/02: one HTTP idempotency record per authenticated actor, operation and Idempotency-Key.
+requestKeySchema.index({ actorId: 1, operation: 1, requestKey: 1 }, { unique: true });
+
+/** PAY-01/02/03/04: private operational metadata under the user-approved C-03 interpretation. */
 export const paymentDefinitions: ModelDefinition[] = [
     { name: 'Payment', schema: paymentSchema }, { name: 'PaymentIntentAttempt', schema: attemptSchema },
-    { name: 'Refund', schema: refundSchema }, { name: 'StripeEventReceipt', schema: receiptSchema }, { name: 'PendingPaymentAction', schema: actionSchema }
+    { name: 'Refund', schema: refundSchema }, { name: 'StripeEventReceipt', schema: receiptSchema }, { name: 'PendingPaymentAction', schema: actionSchema },
+    { name: 'PaymentRequestKey', schema: requestKeySchema }
 ];
 
 const leaseRule: Record<string, unknown> = { $expr: { $and: [
@@ -91,5 +101,9 @@ export const paymentCollectionRules: Readonly<Record<string, Record<string, unkn
         { $or: [{ $eq: ['$reason', 'UserCancellation'] }, { $eq: ['$policyBasis.refundPercentage', 100] }] }
     ] } },
     StripeEventReceipt: { $and: [leaseRule, { $expr: { $eq: [{ $eq: ['$state', 'Processed'] }, { $ne: ['$processedAt', null] }] } }] },
-    PendingPaymentAction: { $and: [leaseRule, { $expr: { $eq: [{ $eq: ['$kind', 'IssueRefund'] }, { $ne: ['$refundId', null] }] } }] }
+    PendingPaymentAction: { $and: [leaseRule, { $expr: { $eq: [{ $eq: ['$kind', 'IssueRefund'] }, { $ne: ['$refundId', null] }] } }] },
+    // A bound payment generation always comes with its payment; binding may precede completion.
+    PaymentRequestKey: { $expr: { $and: [
+        { $eq: [{ $eq: ['$paymentIntentAttemptId', null] }, { $eq: ['$paymentId', null] }] }
+    ] } }
 };

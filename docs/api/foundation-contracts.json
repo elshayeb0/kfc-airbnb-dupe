@@ -3027,6 +3027,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "policyFingerprint": {
+          "$ref": "#/$defs/Text"
+        },
         "flightPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
         },
@@ -3054,6 +3057,7 @@
         "bookingKind",
         "bookingId",
         "version",
+        "policyFingerprint",
         "acceptedAt"
       ],
       "additionalProperties": false
@@ -3279,7 +3283,8 @@
           "$ref": "#/$defs/ReferenceId"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3294,7 +3299,8 @@
           "$ref": "#/$defs/ReferenceId"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [],
@@ -3487,7 +3493,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3521,7 +3527,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -3532,7 +3539,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3585,7 +3592,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3633,7 +3640,8 @@
         "time",
         "cost",
         "attractionId",
-        "images"
+        "images",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -3687,7 +3695,8 @@
           "$ref": "#/$defs/Currency"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3716,7 +3725,8 @@
           "$ref": "#/$defs/Currency"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [],
@@ -7292,10 +7302,15 @@
       "requirementIds": [
         "ACC-07a"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7371,10 +7386,15 @@
       "requirementIds": [
         "ACC-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7521,10 +7541,15 @@
       "requirementIds": [
         "ACC-11"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7600,10 +7625,15 @@
       "requirementIds": [
         "ACC-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7752,10 +7782,15 @@
       "requirementIds": [
         "ACC-13"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7823,10 +7858,15 @@
       "requirementIds": [
         "ACC-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8495,10 +8535,16 @@
       "requirementIds": [
         "GEN-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/shared/audit.reader.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -11963,6 +12009,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12039,6 +12090,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12109,15 +12165,45 @@
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Booking or payment state, eligibility, hold deadline or idempotency conflicts with the requested mutation; a key bound to a cancelled, replaced or otherwise unusable generation can return 409. A new key may request a replacement only after verified cancellation and while the original hold remains valid; a succeeded payment cannot be replaced."
         },
         {
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier provider outcome is uncertain or the stored provider key is past the 23-hour safe resend window; do not submit with the old or a new key until reconciled. Automatic reconciliation requires verified evidence; unresolved outcomes require manual investigation before another payment attempt."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same provider key; a later request may reuse that key only within the safe resend window, while the hold is valid and reconciliation is not required."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Actor/operation-scoped Idempotency-Key and canonical request fingerprint; changed input returns 409. Each key binds to one intent generation before provider work; replay rechecks eligibility and the original hold deadline. A cancelled, replaced or otherwise unusable bound generation returns 409; a new key is required to request a replacement, only after verified cancellation and while the hold remains valid.",
       "timeBoundary": "Create/retry only while server now < original holdExpiresAt; no client-provided amount or success state; no external Stripe call inside DB transaction.",
       "id": "POST /api/payments",
       "source": "pdf",
@@ -12185,15 +12271,45 @@
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Booking or payment state, eligibility, hold deadline or idempotency conflicts with the requested mutation; a key bound to a cancelled, replaced or otherwise unusable generation can return 409. A new key may request a replacement only after verified cancellation and while the original hold remains valid; a succeeded payment cannot be replaced."
         },
         {
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier provider outcome is uncertain or the stored provider key is past the 23-hour safe resend window; do not submit with the old or a new key until reconciled. Automatic reconciliation requires verified evidence; unresolved outcomes require manual investigation before another payment attempt."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same provider key; a later request may reuse that key only within the safe resend window, while the hold is valid and reconciliation is not required."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Actor/operation-scoped Idempotency-Key and canonical request fingerprint; changed input returns 409. Each key binds to one intent generation before provider work; replay rechecks eligibility and the original hold deadline. A cancelled, replaced or otherwise unusable bound generation returns 409; a new key is required to request a replacement, only after verified cancellation and while the hold remains valid.",
       "timeBoundary": "Retry never restarts hold; at deadline reject and arrange cancellation; only verified succeeded-event time strictly before deadline may confirm still-owned claims.",
       "id": "POST /api/payments/:id/retry",
       "source": "pdf",
@@ -12262,6 +12378,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12307,13 +12428,19 @@
       ],
       "rules": [
         "Verify raw bytes with configured Stripe signature before durable safe receipt; deduplicate receipt and outcome, handle reordered events; acknowledge only after durable acceptance.",
-        "Foundation currently captures raw bytes and verifies HMAC-SHA256 signature timestamp tolerance300 seconds before trusting parsed event. Valid signed request reaches404 until this planned controller exists; no payment settlement success is implemented."
+        "PR #33 (planned, pending review): the controller re-verifies the HMAC-SHA256 signature over the raw bytes (300-second tolerance), parses only the verified bytes, stores a durable receipt, answers { received: true } and processes in the background; signed live-mode events are stored without effect. Settlement re-verifies every outcome with Stripe before any effect.",
+        "PR #33 (planned): background processing never changes the acknowledgement. While the booking owner or Shared's NotificationWriter is unavailable, it records BOOKING_INTEGRATION_UNAVAILABLE or NOTIFICATION_INTEGRATION_UNAVAILABLE on the receipt or refund action and retries within bounds; these codes are never returned to Stripe."
       ],
       "errors": [
         {
           "status": 400,
           "code": "STRIPE_SIGNATURE_INVALID",
           "when": "Signature missing, expired, mismatched or malformed payload."
+        },
+        {
+          "status": 400,
+          "code": "STRIPE_EVENT_INVALID",
+          "when": "The signature is valid but the body is not a recognizable Stripe event (missing id, type, creation time or object reference)."
         },
         {
           "status": 503,
@@ -12363,7 +12490,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Refund owner-only; Pending/Refunded/Failed reflect verified final provider result, never assumed success."
+        "Refund owner-only; Pending/Refunded/Failed reflect verified final provider result, never assumed success.",
+        "PR #33 (planned): a verified final refund result is recorded only together with its required notification; while Shared's NotificationWriter is unavailable (NOTIFICATION_INTEGRATION_UNAVAILABLE, recorded on the refund action and retried) the refund reads Pending. The code is not an HTTP response of this route."
       ],
       "errors": [
         {
@@ -12466,9 +12594,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for an itinerary that has since been deleted; nothing is created."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and POST /api/itineraries. An Itineraries-owned record stores the key, a canonical SHA-256 fingerprint of the validated, normalized input (trimmed title, order-insensitive countries, start date) and the itinerary ID for 30 days from creation; no response body snapshot is kept. While the itinerary exists, the same key and input returns 201 with the itinerary's current authorized representation and creates nothing new. The same key with changed input returns 409 STATE_CONFLICT, also after deletion. If the itinerary was deleted, the same key and input returns 410 GONE and creates nothing. After expiry the key no longer guarantees deduplication. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries",
       "source": "pdf",
@@ -12805,7 +12938,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Guard parent; valid city belongs selected country; max60; stable day id, derived position/date."
+        "Guard parent; valid city belongs selected country; max60; stable day id, derived position/date.",
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected.",
+        "The 61st day answers 409 STATE_CONFLICT and adds nothing."
       ],
       "errors": [
         {
@@ -12837,9 +12972,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a day that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and POST /api/itineraries/:id/days. An Itineraries-owned itineraryDayCreationRecords record stores the key, a canonical SHA-256 fingerprint of the itinerary ID, city and normalized notes, and the day ID for 30 days; no response body snapshot is kept. While the day exists, the same key and input returns 201 with the day as it is now, even when the itinerary has since reached 60 days. The same key with changed input or another itinerary returns 409 STATE_CONFLICT. If the day was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code, not left to TTL cleanup. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days",
       "source": "pdf",
@@ -12881,7 +13021,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups."
+        "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups.",
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected.",
+        "A day's city cannot change while one of its activities names an attraction in another city (409 STATE_CONFLICT)."
       ],
       "errors": [
         {
@@ -13109,7 +13251,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent and day required; plain text, optional time/cost, supported currency and valid attraction relationship."
+        "Owner parent and day required; plain text, optional time/cost, supported currency and valid attraction relationship.",
+        "Name and description are required trimmed plain text (ITN-10). Cost is an exact nonnegative Decimal of at most 34 digits in a supported currency; the original amount and currency are kept unchanged.",
+        "An attraction must exist and be in the city of the activity's day; otherwise 400 with fieldErrors on attractionId.",
+        "Every activity write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13141,9 +13286,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for an activity that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Activity kind. An Itineraries-owned itineraryChildCreationRecords record stores the key, a canonical SHA-256 fingerprint of the itinerary, day and normalized activity fields, and the activity ID for 30 days; no response body snapshot is kept. While the activity exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If the activity was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary or day returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days/:dayId/activities",
       "source": "pdf",
@@ -13185,7 +13335,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Parent-owned update; explicit null clears optional time/cost/attraction; no unapproved implicit clear."
+        "Parent-owned update; explicit null clears optional time/cost/attraction; no unapproved implicit clear.",
+        "Description cannot be cleared. A new attraction must be in the day's city. Another user's activity answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13261,7 +13412,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner confirmation; remove independent attachment association and recalculate budget."
+        "Owner confirmation; remove independent attachment association and recalculate budget.",
+        "Image associations are delivered with SHR-MEDIA; until then activities carry no images."
       ],
       "errors": [
         {
@@ -13505,7 +13657,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day, nonnegative exact decimal and supported currency; category-specific explicit expense."
+        "Owner parent/day, nonnegative exact decimal and supported currency; category-specific explicit expense.",
+        "The amount is an exact nonnegative Decimal of at most 34 digits and is returned exactly as entered. Description is trimmed plain text of at most 1000 characters; empty is not stored. A missing day answers 404.",
+        "Every write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13537,9 +13691,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a budget entry that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Budget kind of POST /api/itineraries/:id/days/:dayId/budgets. The shared Itineraries-owned itineraryChildCreationRecords collection stores the key, a canonical SHA-256 fingerprint of the itinerary, day, category, amount, currency and normalized description, and the created ID for 30 days; no response body snapshot is kept. While the record exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If it was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days/:dayId/budgets",
       "source": "pdf",
@@ -13581,7 +13740,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent child edit; no double-count of activity costs, derived totals update."
+        "Owner parent child edit; no double-count of activity costs, derived totals update.",
+        "An empty description clears it. Another user's entry answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13733,7 +13893,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day, valid supplied cities, nonnegative original amount/currency, include under intercity transport."
+        "Owner parent/day, valid supplied cities, nonnegative original amount/currency, include under intercity transport.",
+        "dayId must be a day of this itinerary (otherwise 400 on dayId); fromCityId and toCityId must be reference cities. The amount is kept exactly as entered.",
+        "Every write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13765,9 +13927,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a transport cost that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Transport kind of POST /api/itineraries/:id/transport-costs. The shared Itineraries-owned itineraryChildCreationRecords collection stores the key, a canonical SHA-256 fingerprint of the itinerary, day, mode, cities, amount and currency, and the created ID for 30 days; no response body snapshot is kept. While the record exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If it was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/transport-costs",
       "source": "pdf",
@@ -13809,7 +13976,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day and cities revalidated; totals derived from updated original values."
+        "Owner parent/day and cities revalidated; totals derived from updated original values.",
+        "A new dayId must belong to the same itinerary (otherwise 400). Another user's cost answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13961,7 +14129,11 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group."
+        "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group.",
+        "The target currency is the actor's preferredCurrency; an unsupported preference answers 409 STATE_CONFLICT.",
+        "Before converting, the first request of a UTC day may refresh the rates under the shared daily claim (see GET /api/fx/rates). Rates then come from the newest stored USD exchangeRateSnapshot that contains every supported currency; a newer partial snapshot is never mixed in. usingCachedRates is true when that snapshot is not for the current UTC day.",
+        "All five categories (Food, Accommodation, LocalTransport, Activities, IntercityTransport) are always listed in that order, also per day. City groups are maximal runs of consecutive days in the same city; checkOutDate is the day after the group's last day.",
+        "Parent and every child are read in one snapshot transaction."
       ],
       "errors": [
         {
@@ -16718,7 +16890,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by activity ID. Day.activities in itinerary and day responses lists the same IDs in the same order."
       ],
       "errors": [
         {
@@ -16790,7 +16963,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by ID."
       ],
       "errors": [
         {
@@ -16862,7 +17036,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by ID."
       ],
       "errors": [
         {
@@ -17005,7 +17180,11 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Current complete seven-currency snapshot/date with cache flag, no API credential or fabricated rate; same daily claim as conversion."
+        "Current complete seven-currency snapshot/date with cache flag, no API credential or fabricated rate; same daily claim as conversion.",
+        "The first read or conversion of a UTC day takes the shared fxRefreshClaims claim FXRatesAPI:USD:<day>; only the lease holder calls FXRatesAPI (latest, base USD, supported currencies, Bearer key) with a bounded retry, and it publishes a snapshot only if every supported currency has a positive rate and its lease is still its own.",
+        "While another instance refreshes, or after a failure, the newest complete snapshot is served immediately with its rate date and usingCachedRates true; with none, 503 FX_RATES_UNAVAILABLE.",
+        "After a failed claim the next claim is allowed 15 minutes later, or later if Retry-After requires it; at most three claims per UTC day across all instances, the first included. An expired lease may be taken over and counts as a claim.",
+        "Rates are listed for exactly the supported currencies, sorted by currency code, as exact decimal strings. FX_RATES_API_KEY is optional and server-only; without it every refresh fails visibly and cached rates are served."
       ],
       "errors": [
         {

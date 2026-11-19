@@ -1,0 +1,103 @@
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
+import type { Actor } from '../accounts/actor';
+import type { SupportedCurrencyFacts } from '../reference/contracts';
+import { ReferenceService } from '../reference/reference.service';
+import { convertToMinorUnits, decimalToPlainString, parseDecimal, type ExactDecimal } from './budget-math';
+import { FxRatesService, snapshotRates } from './fx-rates.service';
+import { summarizeBudget, type BudgetBreakdown, type ConvertedEntry, type SummaryCategory, type SummaryDay } from './budget-summary';
+import { assertTraveller, readOwnedParent } from './itinerary-access';
+import { deriveDayDate } from './itinerary-rules';
+import type { ActivityRecord, BudgetRecord, ExchangeRateSnapshotRecord, ItineraryDayRecord, ItineraryRecord, TransportRecord } from './persistence/itinerary.records';
+
+/** ITN-14/ITN-18: the contract BudgetSummary. */
+export interface BudgetSummaryView extends BudgetBreakdown {
+  readonly currency: string;
+  readonly rateDate: string;
+  readonly usingCachedRates: boolean;
+}
+
+/** One original amount before conversion. */
+interface OriginalEntry {
+  readonly dayId: string;
+  readonly category: SummaryCategory;
+  readonly amount: string;
+  readonly currency: string;
+}
+
+@Injectable()
+export class BudgetSummaryService {
+  constructor(
+    @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
+    @InjectModel('Activity') private readonly activities: Model<ActivityRecord>,
+    @InjectModel('BudgetEntry') private readonly budgets: Model<BudgetRecord>,
+    @InjectModel('TransportCost') private readonly transports: Model<TransportRecord>,
+    @InjectConnection() private readonly connection: Connection,
+    private readonly reference: ReferenceService,
+    private readonly fx: FxRatesService,
+  ) {}
+
+  /**
+   * ITN-09/ITN-14 (rate source ITN-18): the owner's budget in their preferred currency. Budget entries, activity costs
+   * (as Activities) and transport costs (as IntercityTransport) are each counted exactly once, independent of any paging.
+   * Each entry is converted exactly with the newest complete stored rate snapshot, rounded half-up to the target minor
+   * unit, and only then summed. The first conversion of a UTC day may refresh the rates first (ITN-18); a failed or
+   * concurrent refresh falls back to the last complete snapshot, and with none the request fails visibly with 503.
+   */
+  async summary(actor: Actor, itineraryId: string): Promise<BudgetSummaryView> {
+    assertTraveller(actor);
+    const target: SupportedCurrencyFacts = await this.targetCurrency(actor.preferredCurrency);
+    const supported: readonly string[] = await this.fx.supportedCurrencyCodes();
+    await this.fx.refreshTodayIfDue(supported);
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<BudgetSummaryView> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const parent: ItineraryRecord = await readOwnedParent(this.itineraries, ownerId, id, null, session);
+      const snapshot: ExchangeRateSnapshotRecord = await this.fx.newestCompleteSnapshot(supported, session);
+      const rates: ReadonlyMap<string, ExactDecimal> = snapshotRates(snapshot);
+      const entries: OriginalEntry[] = await this.originalEntries(id, session);
+      const converted: ConvertedEntry[] = entries.map((entry: OriginalEntry): ConvertedEntry => ({
+        dayId: entry.dayId, category: entry.category,
+        minorUnits: convertToMinorUnits(parseDecimal(decimalToPlainString(entry.amount)), this.rate(rates, entry.currency), this.rate(rates, target.currencyCode), target.fractionDigits),
+      }));
+      const days: SummaryDay[] = parent.days.map((day: ItineraryDayRecord, index: number): SummaryDay => ({ id: day._id.toHexString(), cityId: day.cityId, date: deriveDayDate(parent.startDate, index + 1) }));
+      return {
+        currency: target.currencyCode, rateDate: snapshot.rateDate.toISOString(),
+        usingCachedRates: this.fx.isCached(snapshot),
+        ...summarizeBudget(days, converted, target.fractionDigits),
+      };
+    });
+  }
+
+  private async targetCurrency(currencyCode: string): Promise<SupportedCurrencyFacts> {
+    try {
+      return await this.reference.supportedCurrencyFacts(currencyCode, null);
+    } catch (error: unknown) {
+      if (error instanceof ApiException && error.getStatus() === 404) throw new ApiException(409, 'STATE_CONFLICT', 'Your preferred currency is not supported; choose a supported currency in your profile');
+      throw error;
+    }
+  }
+
+  private rate(rates: ReadonlyMap<string, ExactDecimal>, currency: string): ExactDecimal {
+    const rate: ExactDecimal | undefined = rates.get(currency);
+    if (rate === undefined) throw new ApiException(503, 'FX_RATES_UNAVAILABLE', `No exchange rate is available for ${currency}`);
+    return rate;
+  }
+
+  /** ITN-14: every original amount of the itinerary, read in full (never paged) inside the same snapshot. */
+  private async originalEntries(itineraryId: Types.ObjectId, session: ClientSession): Promise<OriginalEntry[]> {
+    // One transaction session runs one operation at a time, so these reads are sequential.
+    const activities: ActivityRecord[] = await this.activities.find({ itineraryId, cost: { $exists: true } }).session(session).lean<ActivityRecord[]>().exec();
+    const budgets: BudgetRecord[] = await this.budgets.find({ itineraryId }).session(session).lean<BudgetRecord[]>().exec();
+    const transports: TransportRecord[] = await this.transports.find({ itineraryId }).session(session).lean<TransportRecord[]>().exec();
+    return [
+      ...activities.flatMap((activity: ActivityRecord): OriginalEntry[] => (activity.cost === undefined ? [] : [{ dayId: activity.dayId.toHexString(), category: 'Activities', amount: activity.cost.amount.toString(), currency: activity.cost.currency }])),
+      ...budgets.map((budget: BudgetRecord): OriginalEntry => ({ dayId: budget.dayId.toHexString(), category: budget.category, amount: budget.amount.toString(), currency: budget.currency })),
+      ...transports.map((transport: TransportRecord): OriginalEntry => ({ dayId: transport.dayId.toHexString(), category: 'IntercityTransport', amount: transport.amount.toString(), currency: transport.currency })),
+    ];
+  }
+}
