@@ -11,6 +11,7 @@ import { FlightLifecycleService } from './flight-lifecycle.service';
 import { FlightSearchQueryDto, FlightSearchResultDto } from './flight-search.dto';
 import { FlightSearchResultView, FlightSearchService } from './flight-search.service';
 import type { FlightView } from './flight-views';
+import { requireIdempotencyKey } from './flight-request-keys';
 import { FlightsService } from './flights.service';
 import { OptionalActorGuard, OptionalActorParam } from './optional-actor.guard';
 
@@ -39,7 +40,7 @@ export class FlightsController {
   @Post() @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-03: assigned airline moderator schedules a flight using airport-local times' })
   @ApiCreatedResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiConflictResponse({ description: 'Duplicate flight or deactivated airline' })
-  create(@ActorParam() actor: Actor, @Body() input: FlightCreateDto): Promise<FlightView> { return this.flights.createFlight(actor, input); }
+  create(@ActorParam() actor: Actor, @Body() input: FlightCreateDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> { return this.flights.createFlight(actor, input, requireIdempotencyKey(requestKey)); }
 
   @Patch(':id') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-05: edit times or airports of an own Scheduled flight; airports lock once any booking exists' })
@@ -74,7 +75,7 @@ export class FlightsController {
   @Post(':id/cabins') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-04: add a cabin class (Economy, PremiumEconomy, Business, First) to a flight' })
   @ApiCreatedResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse()
-  addCabin(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: CabinInputDto): Promise<FlightView> { return this.flights.addCabin(actor, id, input); }
+  addCabin(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: CabinInputDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> { return this.flights.addCabin(actor, id, input, requireIdempotencyKey(requestKey)); }
 
   @Patch(':id/cabins/:cabinClass') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-04/05: edit capacity, fare or baggage terms of a cabin (cabinId is the cabin class)' })

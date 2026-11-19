@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -10,8 +11,10 @@ import { startTestDatabase, testEnvironment } from './helpers.mjs';
 let database, app, base, connection, adminCookie, airline, moderator, otherAirline, otherModerator;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+/** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
+const creationKey = (method, path) => method === 'POST' && /^\/(airlines|flights)$|^\/flights\/[^/]+\/cabins$/.test(path) ? { 'Idempotency-Key': randomUUID() } : {};
 function call(method, path, cookie, body) {
-  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...creationKey(method, path), ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 async function login(email, password) {
   const response = await call('POST', '/auth/login', '', { email, password });
@@ -33,6 +36,7 @@ const flightBody = (overrides = {}) => ({
   departureLocal: { date: '2030-01-15', time: '10:00' }, arrivalLocal: { date: '2030-01-15', time: '14:30' }, ...overrides,
 });
 const cabinBody = (overrides = {}) => ({ cabinClass: 'Economy', capacity: 20, fareUsdMinor: 25000, freeBagCount: 1, maxBagWeightKg: 23, ...overrides });
+async function fieldsOf(response) { return ((await response.json()).fieldErrors ?? []).map(error => error.field); }
 async function errorCode(response) { return (await response.json()).code; }
 async function newFlight(number) {
   const response = await call('POST', '/flights', moderator, flightBody({ flightNumber: number }));
@@ -136,4 +140,31 @@ test('FLT-30 only Scheduled flights are editable and deactivated airlines cannot
   const thirdModerator = await moderatorFor('mod-th@example.com', third.id);
   await connection.collection('airlines').updateOne({ _id: new Types.ObjectId(third.id) }, { $set: { status: 'Deactivated' } });
   assert.equal(await errorCode(await call('POST', '/flights', thirdModerator, flightBody({ flightNumber: 'TH1' }))), 'PROVIDER_DEACTIVATED');
+});
+test('FLT-03 a flight without nested local times is a 400 field error, not a server error', async () => {
+  const { departureLocal, ...withoutDeparture } = flightBody({ flightNumber: 'MS1300' });
+  const response = await call('POST', '/flights', moderator, withoutDeparture);
+  assert.equal(response.status, 400); assert.ok((await fieldsOf(response)).includes('departureLocal'));
+  const impossible = await call('POST', '/flights', moderator, flightBody({ flightNumber: 'MS1301', departureLocal: { date: '2030-02-30', time: '10:00' } }));
+  assert.equal(impossible.status, 400); assert.ok((await fieldsOf(impossible)).includes('departureLocal.date'));
+});
+
+test('FLT-03/04 creation keys replay the same flight or cabin; a reused key with other input is 409', async () => {
+  const create = (key, body) => fetch(`${base}/api/flights`, { method: 'POST', headers: { ...headers, Cookie: moderator, ...(key === null ? {} : { 'Idempotency-Key': key }) }, body: JSON.stringify(body) });
+  const missing = await create(null, flightBody({ flightNumber: 'MS1400' }));
+  assert.equal(missing.status, 400); assert.ok((await fieldsOf(missing)).includes('Idempotency-Key'));
+  const [first, second] = await Promise.all([create('flight-key-1', flightBody({ flightNumber: 'MS1400' })), create('flight-key-1', flightBody({ flightNumber: 'MS1400' }))]);
+  assert.deepEqual([first.status, second.status], [201, 201]);
+  const id = (await first.json()).id;
+  assert.equal((await second.json()).id, id);
+  assert.equal(await connection.collection('flights').countDocuments({ flightNumber: 'MS1400' }), 1);
+  assert.equal(await errorCode(await create('flight-key-1', flightBody({ flightNumber: 'MS1401' }))), 'IDEMPOTENCY_KEY_REUSED');
+  const addCabin = (key, body) => fetch(`${base}/api/flights/${id}/cabins`, { method: 'POST', headers: { ...headers, Cookie: moderator, 'Idempotency-Key': key }, body: JSON.stringify(body) });
+  assert.equal((await addCabin('cabin-key-1', cabinBody())).status, 201);
+  const replay = await addCabin('cabin-key-1', cabinBody());
+  assert.equal(replay.status, 201); assert.equal((await replay.json()).cabins.length, 1);
+  assert.equal(await errorCode(await addCabin('cabin-key-1', cabinBody({ capacity: 30 }))), 'IDEMPOTENCY_KEY_REUSED');
+  // Keys are scoped to the operation: the flight key can be reused for a cabin without clashing.
+  assert.equal((await addCabin('flight-key-1', cabinBody({ cabinClass: 'Business' }))).status, 201);
+  assert.equal(await connection.collection('flightRequestKeys').countDocuments({ requestKey: { $in: ['flight-key-1', 'cabin-key-1'] } }), 3);
 });

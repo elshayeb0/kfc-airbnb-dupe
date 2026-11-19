@@ -9,6 +9,7 @@ import { FlightBookingPresenter } from './flight-booking.presenter';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightHoldsService } from './flight-holds.service';
 import { FlightLifecycleService } from './flight-lifecycle.service';
+import { FlightRequestKeys } from './flight-request-keys';
 import { FlightSearchService } from './flight-search.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
@@ -23,7 +24,7 @@ export class FlightsModule {
       module: FlightsModule,
       imports: [MongooseModule.forFeature(flightDefinitions), accounts, ReferenceModule],
       controllers: [AirlinesController, AirportsController, FlightsController, FlightBookingsController],
-      providers: [AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService, OptionalActorGuard],
+      providers: [AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService, FlightRequestKeys, OptionalActorGuard],
       // PAY-01/03 and ACC-16 call the narrow booking operations on FlightLifecycleService; ITN-26 calls FlightSearchService.searchFlights.
       exports: [FlightLifecycleService, FlightSearchService],
     };

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -10,8 +11,10 @@ import { startTestDatabase, testEnvironment } from './helpers.mjs';
 let database, app, base, connection, adminCookie;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+/** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
+const creationKey = (method, path) => method === 'POST' && /^\/(airlines|flights)$|^\/flights\/[^/]+\/cabins$/.test(path) ? { 'Idempotency-Key': randomUUID() } : {};
 function call(method, path, cookie, body) {
-  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...creationKey(method, path), ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 async function login(email, password) {
   const response = await call('POST', '/auth/login', '', { email, password });
@@ -86,4 +89,15 @@ test('FLT-01/08/09 the assigned moderator edits the profile and configures polic
   const configured = await cancellation.json();
   assert.equal(configured.bookable, true); assert.deepEqual(configured.cancellationPolicy.tiers.map(tier => tier.daysBefore), [1, 7]);
   assert.equal((await call('PATCH', `/airlines/${airline.id}`, moderator, { code: 'WW' })).status, 409);
+});
+test('FLT-01 the airline creation key replays the same airline and rejects different input', async () => {
+  const create = (key, body) => fetch(`${base}/api/airlines`, { method: 'POST', headers: { ...headers, Cookie: adminCookie, ...(key === null ? {} : { 'Idempotency-Key': key }) }, body: JSON.stringify(body) });
+  assert.equal((await create(null, { name: 'Keyed', code: 'KY' })).status, 400);
+  const first = await create('airline-key-1', { name: 'Keyed', code: 'KY' });
+  const second = await create('airline-key-1', { name: 'Keyed', code: 'KY' });
+  assert.deepEqual([first.status, second.status], [201, 201]);
+  assert.equal((await first.json()).id, (await second.json()).id);
+  assert.equal(await connection.collection('airlines').countDocuments({ code: 'KY' }), 1);
+  assert.equal((await (await create('airline-key-1', { name: 'Other', code: 'KZ' })).json()).code, 'IDEMPOTENCY_KEY_REUSED');
+  assert.equal((await (await create('airline-key-2', { name: 'Keyed', code: 'KY' })).json()).code, 'DUPLICATE_AIRLINE_CODE');
 });

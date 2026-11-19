@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -12,8 +13,10 @@ import { startTestDatabase, testEnvironment } from './helpers.mjs';
 let database, app, base, connection, lifecycle, adminCookie, moderator, otherModerator, traveler, otherTraveler, travelerId;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+/** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
+const creationKey = (method, path) => method === 'POST' && /^\/(airlines|flights)$|^\/flights\/[^/]+\/cabins$/.test(path) ? { 'Idempotency-Key': randomUUID() } : {};
 function call(method, path, cookie, body, extra = {}) {
-  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...extra, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...creationKey(method, path), ...extra, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 async function login(email, password) {
   const response = await call('POST', '/auth/login', '', { email, password });

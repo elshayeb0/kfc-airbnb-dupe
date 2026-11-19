@@ -174,8 +174,24 @@ bookingSchema.index({
 bookingSchema.index({
     status: 1, holdExpiresAt: 1, _id: 1
 });
-/** FLT-01/03/04/05/08/09: private catalog schemas; setup tooling only. No booking operation is implemented. */
-export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }];
+/** FLT-01/03/04: the catalog POST operations that carry an Idempotency-Key. */
+export const flightRequestOperations = ['CreateAirline', 'CreateFlight', 'AddCabin'] as const;
+/**
+ * FLT-01/03/04: one record per actor, operation and Idempotency-Key. It stores only the canonical-input fingerprint and
+ * the created resource id (the flight for AddCabin), never the request body. Records are kept, not TTL-deleted.
+ */
+const requestKeySchema = new Schema({
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: flightRequestOperations, immutable: true },
+    requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
+    requestFingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/, immutable: true },
+    resultId: { ...objectId, immutable: true }
+}, {
+    collection: 'flightRequestKeys', timestamps: true, strict: 'throw'
+});
+// The concurrency backstop: two requests with the same actor, operation and key can never both commit.
+requestKeySchema.index({ actorId: 1, operation: 1, requestKey: 1 }, { unique: true });
+/** FLT-01/03/04/05/08/09/22: private catalog, booking and request-key schemas; indexes are applied by the reviewed setup commands. */
+export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }];
 
 /** FLT-03/04/05: database backstops for raw writes; transactions and live eligibility remain operations. */
 export const flightCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {

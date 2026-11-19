@@ -1,13 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsDefined, IsISO8601, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import type { FlightCabinClass } from './contracts';
 import { AirlineResponseDto, CancellationPolicyViewDto } from './flights.dto';
 import { cabinClasses } from './flight-catalog.rules';
 
 /** FLT-03: airport-local date and time; the offset is needed only when the local time occurs twice. */
 export class LocalFlightTimeDto {
-  @ApiProperty({ example: '2030-01-15' }) @Matches(/^\d{4}-\d{2}-\d{2}$/) date!: string;
+  @ApiProperty({ example: '2030-01-15' }) @Matches(/^\d{4}-\d{2}-\d{2}$/) @IsISO8601({ strict: true }, { message: '$property must be a real calendar date (YYYY-MM-DD)' }) date!: string;
   @ApiProperty({ example: '10:00' }) @Matches(/^\d{2}:\d{2}$/) time!: string;
   @ApiPropertyOptional({ example: '+02:00' }) @IsOptional() @Matches(/^[+-]\d{2}:\d{2}$/) utcOffset?: string;
 }
@@ -17,8 +17,8 @@ export class FlightCreateDto {
   @ApiProperty({ example: 'MS777' }) @IsString() @MinLength(1) @MaxLength(20) flightNumber!: string;
   @ApiProperty({ example: 'CAI' }) @IsString() @MinLength(1) @MaxLength(20) departureAirportCode!: string;
   @ApiProperty({ example: 'LHR' }) @IsString() @MinLength(1) @MaxLength(20) arrivalAirportCode!: string;
-  @ApiProperty({ type: () => LocalFlightTimeDto }) @ValidateNested() @Type(() => LocalFlightTimeDto) departureLocal!: LocalFlightTimeDto;
-  @ApiProperty({ type: () => LocalFlightTimeDto }) @ValidateNested() @Type(() => LocalFlightTimeDto) arrivalLocal!: LocalFlightTimeDto;
+  @ApiProperty({ type: () => LocalFlightTimeDto }) @IsDefined() @ValidateNested() @Type(() => LocalFlightTimeDto) departureLocal!: LocalFlightTimeDto;
+  @ApiProperty({ type: () => LocalFlightTimeDto }) @IsDefined() @ValidateNested() @Type(() => LocalFlightTimeDto) arrivalLocal!: LocalFlightTimeDto;
 }
 
 /** FLT-04: one cabin category for a flight. */

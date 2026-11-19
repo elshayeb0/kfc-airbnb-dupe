@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
 import { Actor, assertAirlineScope } from '../accounts/actor';
 import { airlineReadiness } from './contracts';
+import { FlightRequestKeys, flightRequestFingerprint } from './flight-request-keys';
 import { isAssignedAirlineModerator } from './optional-actor.guard';
 import { AirlineInputDto, AirlinePatchDto, BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
 import { assertBaggagePolicyValues, StoredTier, TierView, toStoredTiers, toTierViews } from './flights.rules';
@@ -54,16 +55,27 @@ function requireText(value: string, field: string): string {
 
 @Injectable()
 export class AirlinesService {
-  constructor(@InjectModel('Airline') private readonly airlines: Model<AirlineRecord>) {}
+  constructor(@InjectModel('Airline') private readonly airlines: Model<AirlineRecord>, private readonly requestKeys: FlightRequestKeys) {}
 
-  /** FLT-01: an administrator creates an active airline whose policies are explicitly unconfigured. */
-  async create(actor: Actor, input: AirlineInputDto): Promise<AirlineView> {
+  /** FLT-01: an administrator creates an active airline whose policies are explicitly unconfigured; the Idempotency-Key replays the same airline. */
+  async create(actor: Actor, input: AirlineInputDto, requestKey: string): Promise<AirlineView> {
     assertAdministrator(actor);
     const name: string = requireText(input.name, 'Airline name');
     const code: string = requireText(input.code, 'Airline code').toUpperCase();
-    if (await this.airlines.exists({ code })) throw new ApiException(409, 'DUPLICATE_AIRLINE_CODE', `An airline with code ${code} already exists`);
-    const created = await this.airlines.create({ eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name, code, status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
-    return toAirlineView({ _id: created._id, name, code, status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'CreateAirline', requestKey, requestFingerprint: flightRequestFingerprint('CreateAirline', { name, code }) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        if (await this.airlines.exists({ code }).session(session)) throw new ApiException(409, 'DUPLICATE_AIRLINE_CODE', `An airline with code ${code} already exists`);
+        const id: Types.ObjectId = new Types.ObjectId();
+        await this.airlines.create([{ _id: id, eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name, code, status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 }], { session });
+        return id;
+      },
+      async (airlineId: Types.ObjectId): Promise<AirlineView> => {
+        const airline: AirlineRecord | null = await this.airlines.findById(airlineId).lean<AirlineRecord>().exec();
+        if (!airline) throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
+        return toAirlineView(airline);
+      },
+    );
   }
 
   /** FLT-01: the public sees an Active airline; its assigned moderator also sees it while inactive or unconfigured. */

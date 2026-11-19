@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -10,8 +11,10 @@ import { startTestDatabase, testEnvironment } from './helpers.mjs';
 let database, app, base, connection, adminCookie, moderator, traveler;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+/** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
+const creationKey = (method, path) => method === 'POST' && /^\/(airlines|flights)$|^\/flights\/[^/]+\/cabins$/.test(path) ? { 'Idempotency-Key': randomUUID() } : {};
 function call(method, path, cookie, body, extra = {}) {
-  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...extra, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...creationKey(method, path), ...extra, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 async function login(email, password) {
   const response = await call('POST', '/auth/login', '', { email, password });
@@ -126,4 +129,22 @@ test('FLT-04 capacity is compared with booked plus live held seats; overdue hold
   const shrunk = await call('PATCH', `/flights/${id}/cabins/Economy`, moderator, { capacity: 1 });
   assert.equal(shrunk.status, 200);
   assert.equal((await connection.collection('flightBookings').findOne({ _id: new Types.ObjectId(bookingId) })).status, 'Expired');
+});
+
+test('FLT-05/12 simultaneous edits to the two legs of a booked round trip cannot both commit an invalid pair', async () => {
+  for (const day of ['10', '11', '12']) {
+    const out = await scheduled(`AT6${day}`, 'CAI', 'LHR', `2030-05-${day}`, '10:00', '14:30', 10);
+    const backDate = `2030-05-${Number(day) + 3}`;
+    const back = await scheduled(`AT7${day}`, 'LHR', 'CAI', backDate, '09:00', '16:00', 10);
+    await held([out, back], [adult], `race-${day}`);
+    // Each edit alone is valid against the other leg's old times; together the return would leave before the outbound lands.
+    const middle = `2030-05-${Number(day) + 1}`;
+    const [outbound, inbound] = await Promise.all([
+      patch(out, { arrivalLocal: { date: middle, time: '20:00' } }),
+      patch(back, { departureLocal: { date: middle, time: '10:00' }, arrivalLocal: { date: middle, time: '17:00' } }),
+    ]);
+    assert.deepEqual([outbound.status, inbound.status].sort(), [200, 409], `day ${day}`);
+    const [storedOut, storedBack] = await Promise.all([out, back].map(id => connection.collection('flights').findOne({ _id: new Types.ObjectId(id) })));
+    assert.ok(storedBack.departureAt > storedOut.arrivalAt, `day ${day}: the return still leaves after the outbound lands`);
+  }
 });

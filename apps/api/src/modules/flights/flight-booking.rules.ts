@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ApiException } from '../../platform/http';
+import { assertLocalDate } from './flight-search.rules';
 
 export type PassengerCategory = 'Adult' | 'Child' | 'Infant';
 
@@ -30,9 +31,17 @@ function completedYears(birthDate: string, onDate: string): number {
 
 /** FLT-12/19: the passenger type comes from the date of birth on the segment's local departure date. */
 export function passengerCategory(birthDate: string, departureLocalDate: string): PassengerCategory {
+  assertLocalDate(birthDate, 'birthDate');
   if (birthDate > departureLocalDate) throw new ApiException(400, 'BIRTH_DATE_AFTER_TRAVEL', 'A passenger cannot be born after the departure date');
   const age: number = completedYears(birthDate, departureLocalDate);
   return age >= 12 ? 'Adult' : age >= 2 ? 'Child' : 'Infant';
+}
+
+/** FLT-19/21/22: the selection must carry one or two segments and at least one passenger, for every caller. */
+export function assertSelectionShape(selection: { readonly segments: readonly unknown[]; readonly passengers: readonly unknown[] } | null | undefined): void {
+  if (selection === null || selection === undefined || typeof selection !== 'object') throw new ApiException(400, 'SELECTION_REQUIRED', 'selection is required');
+  if (!Array.isArray(selection.segments) || selection.segments.length < 1 || selection.segments.length > 2) throw new ApiException(400, 'INVALID_SEGMENTS', 'selection.segments must contain one or two flights');
+  if (!Array.isArray(selection.passengers) || selection.passengers.length < 1) throw new ApiException(400, 'PASSENGER_REQUIRED', 'selection.passengers must contain at least one passenger');
 }
 
 /** FLT-12: every booking needs an adult, and no more infants than adults (each infant sits with an adult). */

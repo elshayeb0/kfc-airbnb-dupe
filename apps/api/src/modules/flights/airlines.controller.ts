@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { AirlinesService, AirlineView } from './airlines.service';
+import { requireIdempotencyKey } from './flight-request-keys';
 import { OptionalActorGuard, OptionalActorParam } from './optional-actor.guard';
 import { AirlineInputDto, AirlinePatchDto, AirlineResponseDto, BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
 
@@ -15,7 +16,7 @@ export class AirlinesController {
   @Post() @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-01: administrator creates an airline profile; policies start unconfigured' })
   @ApiCreatedResponse({ type: AirlineResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiConflictResponse({ description: 'Airline code already exists' })
-  create(@ActorParam() actor: Actor, @Body() input: AirlineInputDto): Promise<AirlineView> { return this.airlines.create(actor, input); }
+  create(@ActorParam() actor: Actor, @Body() input: AirlineInputDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<AirlineView> { return this.airlines.create(actor, input, requireIdempotencyKey(requestKey)); }
 
   @Get(':id') @UseGuards(OptionalActorGuard)
   @ApiOperation({ summary: 'FLT-01: public airline profile (Active only); the assigned moderator also sees an inactive or unconfigured own profile' })

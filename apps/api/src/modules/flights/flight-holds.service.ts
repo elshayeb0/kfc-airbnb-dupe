@@ -12,7 +12,7 @@ import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import { FlightBookingRecord, releaseHeldClaims, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
-import { assertPassengerMix, assertRoundTripShape, fingerprintOf, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
+import { assertPassengerMix, assertSelectionShape, assertRoundTripShape, fingerprintOf, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
 import { moveSeats, readOverdueHeldSeats } from './flight-inventory';
 import { airportOrBadRequest, availableSeats, CabinRecord, FlightRecord, OverdueHeldSeats, toFlightView } from './flight-views';
 import { TierView, toTierViews } from './flights.rules';
@@ -76,6 +76,7 @@ export class FlightHoldsService {
 
   /** FLT-19/21: a non-reserving summary of flights, passengers, baggage and total; it never creates a booking or a hold. */
   async preview(actor: Actor, selection: FlightSelectionDto, now: Date): Promise<FlightPreviewView> {
+    assertSelectionShape(selection);
     await this.eligibleTraveller(actor);
     const quote: SelectionQuote = await this.quote(selection, now);
     return {
@@ -99,6 +100,7 @@ export class FlightHoldsService {
   async hold(actor: Actor, input: FlightHoldDto, requestKey: string, now: Date): Promise<FlightBookingView> {
     const key: string = requestKey.trim();
     if (key.length === 0 || key.length > 128) throw new ApiException(400, 'IDEMPOTENCY_KEY_REQUIRED', 'An Idempotency-Key header of 1-128 characters is required');
+    assertSelectionShape(input.selection);
     const requestFingerprint: string = fingerprintOf({ selection: input.selection, expectedPreviewFingerprint: input.expectedPreviewFingerprint });
     const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     const replay: FlightBookingView | null = await this.replay(ownerId, key, requestFingerprint, now);

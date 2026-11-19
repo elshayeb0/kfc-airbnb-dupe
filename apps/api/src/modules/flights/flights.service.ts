@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { Actor, assertAirlineScope } from '../accounts/actor';
 import type { AirportFacts } from '../reference/contracts';
@@ -10,6 +11,7 @@ import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto } from '.
 import { assertCabinValues, isCabinClass, normalizeFlightNumber } from './flight-catalog.rules';
 import type { FlightBookingRecord, StoredSegment } from './flight-booking.records';
 import { FlightHoldsService } from './flight-holds.service';
+import { FlightRequestKeys, flightRequestFingerprint } from './flight-request-keys';
 import { readOverdueHeldSeats } from './flight-inventory';
 import { airportOrBadRequest, CabinRecord, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
 import { assertScheduleCompatible, OtherLegTimes } from './flight-schedule.rules';
@@ -23,15 +25,17 @@ function assertEditable(flight: FlightRecord): void {
 @Injectable()
 export class FlightsService {
   constructor(
+    @InjectConnection() private readonly connection: Connection,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
     @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
     private readonly reference: ReferenceService,
     private readonly holds: FlightHoldsService,
+    private readonly requestKeys: FlightRequestKeys,
   ) {}
 
   /** FLT-03: the assigned airline moderator schedules a flight; local airport times are stored as UTC. */
-  async createFlight(actor: Actor, input: FlightCreateDto): Promise<FlightView> {
+  async createFlight(actor: Actor, input: FlightCreateDto, requestKey: string): Promise<FlightView> {
     const airline: AirlineRecord = await this.loadModeratedAirline(actor);
     if (airline.status !== 'Active') throw new ApiException(409, 'PROVIDER_DEACTIVATED', 'A deactivated airline cannot schedule new flights');
     const flightNumber: string = normalizeFlightNumber(input.flightNumber);
@@ -45,25 +49,39 @@ export class FlightsService {
     if (arrivalAt.getTime() <= departureAt.getTime()) throw new ApiException(400, 'ARRIVAL_NOT_AFTER_DEPARTURE', 'Arrival must be after departure, compared in UTC');
     if (departureAt.getTime() <= Date.now()) throw new ApiException(400, 'DEPARTURE_IN_PAST', 'Departure must be in the future');
     const departureLocalDate: string = input.departureLocal.date;
-    if (await this.flights.exists({ airlineId: airline._id, flightNumber, departureLocalDate })) throw new ApiException(409, 'DUPLICATE_FLIGHT', `Flight ${flightNumber} already exists for ${departureLocalDate}`);
-    const record: FlightRecord = {
-      _id: new Types.ObjectId(), airlineId: airline._id, flightNumber, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode,
-      departureAt, arrivalAt, departureLocalDate, status: 'Scheduled', cabins: [], eligibilityEpoch: 0, eligibilityChangedAt: new Date(), revision: 0,
-    };
-    await this.flights.create(record);
-    return toFlightView(record, record.cabins, toAirlineView(airline), departure, arrival, new Map<string, number>(), new Date());
+    const canonical = { flightNumber, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt: departureAt.toISOString(), arrivalAt: arrivalAt.toISOString() };
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'CreateFlight', requestKey, requestFingerprint: flightRequestFingerprint('CreateFlight', canonical) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        if (await this.flights.exists({ airlineId: airline._id, flightNumber, departureLocalDate }).session(session)) throw new ApiException(409, 'DUPLICATE_FLIGHT', `Flight ${flightNumber} already exists for ${departureLocalDate}`);
+        const record: FlightRecord = {
+          _id: new Types.ObjectId(), airlineId: airline._id, flightNumber, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode,
+          departureAt, arrivalAt, departureLocalDate, status: 'Scheduled', cabins: [], eligibilityEpoch: 0, eligibilityChangedAt: new Date(), revision: 0,
+        };
+        await this.flights.create([record], { session });
+        return record._id;
+      },
+      async (createdId: Types.ObjectId): Promise<FlightView> => this.view(await this.loadOwnedFlight(actor, createdId.toHexString())),
+    );
   }
 
   /** FLT-04: add one of the four cabin classes to an editable flight. */
-  async addCabin(actor: Actor, flightId: string, input: CabinInputDto): Promise<FlightView> {
+  async addCabin(actor: Actor, flightId: string, input: CabinInputDto, requestKey: string): Promise<FlightView> {
     assertCabinValues({ capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg });
-    const flight: FlightRecord = await this.loadOwnedFlight(actor, flightId);
-    assertEditable(flight);
-    if (flight.cabins.some((cabin: CabinRecord): boolean => cabin.cabinClass === input.cabinClass)) throw new ApiException(409, 'DUPLICATE_CABIN', `${input.cabinClass} already exists on this flight`);
+    const owned: FlightRecord = await this.loadOwnedFlight(actor, flightId);
     const cabin: CabinRecord = { cabinClass: input.cabinClass, capacity: input.capacity, heldSeats: 0, bookedSeats: 0, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg, priceVersion: 1 };
-    const cabins: CabinRecord[] = [...flight.cabins, cabin];
-    await this.commitCabins(flight, cabins);
-    return this.view({ ...flight, cabins, revision: flight.revision + 1 });
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'AddCabin', requestKey, requestFingerprint: flightRequestFingerprint('AddCabin', { flightId: owned._id.toHexString(), cabinClass: input.cabinClass, capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg }) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        const flight: FlightRecord | null = await this.flights.findById(owned._id).session(session).lean<FlightRecord>().exec();
+        if (!flight) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
+        assertEditable(flight);
+        if (flight.cabins.some((existing: CabinRecord): boolean => existing.cabinClass === input.cabinClass)) throw new ApiException(409, 'DUPLICATE_CABIN', `${input.cabinClass} already exists on this flight`);
+        await this.commitCabins(flight, [...flight.cabins, cabin], session);
+        return flight._id;
+      },
+      async (resultId: Types.ObjectId): Promise<FlightView> => this.view(await this.loadOwnedFlight(actor, resultId.toHexString())),
+    );
   }
 
   /** FLT-04/05: edit capacity, fare or baggage terms; capacity cannot drop below seats already held or booked. */
@@ -85,7 +103,7 @@ export class FlightsService {
     const termsChanged: boolean = fareUsdMinor !== existing.fareUsdMinor || freeBagCount !== existing.freeBagCount || maxBagWeightKg !== existing.maxBagWeightKg;
     const updated: CabinRecord = { ...existing, capacity: input.capacity ?? existing.capacity, fareUsdMinor, freeBagCount, maxBagWeightKg, priceVersion: termsChanged ? existing.priceVersion + 1 : existing.priceVersion };
     const cabins: CabinRecord[] = flight.cabins.map((cabin: CabinRecord): CabinRecord => cabin.cabinClass === cabinClass ? updated : cabin);
-    await this.commitCabins(flight, cabins);
+    await this.commitCabins(flight, cabins, null);
     return this.view({ ...flight, cabins, revision: flight.revision + 1 });
   }
 
@@ -96,11 +114,25 @@ export class FlightsService {
    */
   async updateSchedule(actor: Actor, flightId: string, input: FlightPatchDto, now: Date): Promise<FlightView> {
     if (input.departureLocal === undefined && input.arrivalLocal === undefined && input.departureAirportCode === undefined && input.arrivalAirportCode === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
-    const flight: FlightRecord = await this.loadOwnedFlight(actor, flightId);
+    await this.loadOwnedFlight(actor, flightId);
+    const updated: FlightRecord = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<FlightRecord> => this.commitSchedule(actor, flightId, input, now, scope));
+    return this.view(updated);
+  }
+
+  /**
+   * FLT-05/12: validate and write one schedule edit in a transaction. Every booked round trip's other leg is read here and
+   * its revision is bumped only if its times are still the ones validated against, so two edits to opposite legs write the
+   * same documents: one gets a write conflict, is retried, and is then checked against the other leg's committed times.
+   */
+  private async commitSchedule(actor: Actor, flightId: string, input: FlightPatchDto, now: Date, scope: TransactionScope): Promise<FlightRecord> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const flight: FlightRecord | null = await this.flights.findById(flightId).session(session).lean<FlightRecord>().exec();
+    if (!flight) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
+    assertAirlineScope(actor, flight.airlineId.toHexString());
     assertEditable(flight);
     const departureCode: string = input.departureAirportCode?.trim() ?? flight.departureAirportCode;
     const arrivalCode: string = input.arrivalAirportCode?.trim() ?? flight.arrivalAirportCode;
-    const bookings: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id }).lean<FlightBookingRecord[]>().exec();
+    const bookings: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id }).session(session).lean<FlightBookingRecord[]>().exec();
     const airportsChanged: boolean = departureCode !== flight.departureAirportCode || arrivalCode !== flight.arrivalAirportCode;
     if (airportsChanged && bookings.length > 0) throw new ApiException(409, 'AIRPORTS_LOCKED', 'Airports cannot change once the flight has any booking');
     if (departureCode === arrivalCode) throw new ApiException(400, 'SAME_AIRPORTS', 'Departure and arrival airports must differ');
@@ -111,26 +143,31 @@ export class FlightsService {
     if (arrivalAt.getTime() <= departureAt.getTime()) throw new ApiException(400, 'ARRIVAL_NOT_AFTER_DEPARTURE', 'Arrival must be after departure, compared in UTC');
     if (departureAt.getTime() <= now.getTime()) throw new ApiException(400, 'DEPARTURE_IN_PAST', 'Departure must be in the future');
     const departureLocalDate: string = utcToLocalFlightTime(departureAt, departure.timeZone).date;
-    if (departureLocalDate !== flight.departureLocalDate && await this.flights.exists({ airlineId: flight.airlineId, flightNumber: flight.flightNumber, departureLocalDate, _id: { $ne: flight._id } })) {
+    if (departureLocalDate !== flight.departureLocalDate && await this.flights.exists({ airlineId: flight.airlineId, flightNumber: flight.flightNumber, departureLocalDate, _id: { $ne: flight._id } }).session(session)) {
       throw new ApiException(409, 'DUPLICATE_FLIGHT', `Flight ${flight.flightNumber} already exists for ${departureLocalDate}`);
     }
     const timeChanged: boolean = departureAt.getTime() !== flight.departureAt.getTime() || arrivalAt.getTime() !== flight.arrivalAt.getTime();
     if (timeChanged) {
-      assertScheduleCompatible(bookings, { flightId: flight._id.toHexString(), departureAt, arrivalAt, departureLocalDate }, await this.otherLegTimes(bookings, flight._id));
+      const otherLegs: OtherLegTimes = await this.otherLegTimes(bookings, flight._id, session);
+      assertScheduleCompatible(bookings, { flightId: flight._id.toHexString(), departureAt, arrivalAt, departureLocalDate }, otherLegs);
       if (bookings.some((booking: FlightBookingRecord): boolean => booking.status === 'Confirmed')) {
         throw new ApiException(503, 'SCHEDULE_NOTIFICATION_UNAVAILABLE', 'Confirmed travelers must be notified of a time change, and notifications are not available yet');
       }
+      for (const [otherId, times] of otherLegs) {
+        const guarded = await this.flights.updateOne({ _id: new Types.ObjectId(otherId), departureAt: times.departureAt, arrivalAt: times.arrivalAt }, { $inc: { revision: 1 } }, { session }).exec();
+        if (guarded.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'A booked return or outbound flight changed at the same time; reload and retry');
+      }
     }
-    const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate }, $inc: { revision: 1 } }).exec();
+    const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate }, $inc: { revision: 1 } }, { session }).exec();
     if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being edited; reload and retry');
-    return this.view({ ...flight, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate, revision: flight.revision + 1 });
+    return { ...flight, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate, revision: flight.revision + 1 };
   }
 
-  /** Current times of the other leg of every round-trip booking on this flight. */
-  private async otherLegTimes(bookings: readonly FlightBookingRecord[], flightId: Types.ObjectId): Promise<OtherLegTimes> {
+  /** Current times of the other leg of every round-trip booking on this flight, read in the caller's transaction. */
+  private async otherLegTimes(bookings: readonly FlightBookingRecord[], flightId: Types.ObjectId, session: ClientSession): Promise<OtherLegTimes> {
     const ids: Types.ObjectId[] = bookings.flatMap((booking: FlightBookingRecord): Types.ObjectId[] => booking.segments.map((segment: StoredSegment): Types.ObjectId => segment.flightId).filter((id: Types.ObjectId): boolean => !id.equals(flightId)));
     if (ids.length === 0) return new Map();
-    const others: Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>[] = await this.flights.find({ _id: { $in: ids } }, { departureAt: 1, arrivalAt: 1 }).lean<Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>[]>().exec();
+    const others: Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>[] = await this.flights.find({ _id: { $in: ids } }, { departureAt: 1, arrivalAt: 1 }).session(session).lean<Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>[]>().exec();
     return new Map(others.map((other: Pick<FlightRecord, '_id' | 'departureAt' | 'arrivalAt'>): [string, { departureAt: Date; arrivalAt: Date }] => [other._id.toHexString(), { departureAt: other.departureAt, arrivalAt: other.arrivalAt }]));
   }
 
@@ -162,8 +199,8 @@ export class FlightsService {
   }
 
   /** Conditional write on the revision read: a concurrent edit gives a conflict instead of a silent overwrite. */
-  private async commitCabins(flight: FlightRecord, cabins: readonly CabinRecord[]): Promise<void> {
-    const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { cabins }, $inc: { revision: 1 } }).exec();
+  private async commitCabins(flight: FlightRecord, cabins: readonly CabinRecord[], session: ClientSession | null): Promise<void> {
+    const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { cabins }, $inc: { revision: 1 } }, session === null ? {} : { session }).exec();
     if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being edited; reload and retry');
   }
 }

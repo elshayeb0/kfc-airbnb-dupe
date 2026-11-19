@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -11,8 +12,10 @@ import { startTestDatabase, testEnvironment } from './helpers.mjs';
 let database, app, base, connection, adminCookie, airline, moderator, unconfigured, unconfiguredModerator, otherModerator, deactivated, deactivatedModerator;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+/** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
+const creationKey = (method, path) => method === 'POST' && /^\/(airlines|flights)$|^\/flights\/[^/]+\/cabins$/.test(path) ? { 'Idempotency-Key': randomUUID() } : {};
 function call(method, path, cookie, body) {
-  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...creationKey(method, path), ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 async function login(email, password) {
   const response = await call('POST', '/auth/login', '', { email, password });
@@ -176,7 +179,8 @@ test('FLT-11 invalid search input is rejected', async () => {
   assert.equal((await search({ ...valid, cabinClass: 'Luxury' })).status, 400);
   assert.equal((await search({ ...valid, sort: 'Random' })).status, 400);
   assert.equal((await search({ ...valid, airlineId: airline.id })).status, 400);
-  assert.equal(await errorCode(await search({ ...valid, departureDate: '2030-02-30' })), 'INVALID_LOCAL_DATE');
+  const impossible = await search({ ...valid, departureDate: '2030-02-30' });
+  assert.equal(impossible.status, 400); assert.deepEqual((await impossible.json()).fieldErrors.map(error => error.field), ['departureDate']);
   assert.equal(await errorCode(await search({ ...valid, arrivalAirportCode: 'XXX' })), 'UNKNOWN_AIRPORT');
   assert.equal(await errorCode(await search({ ...valid, arrivalAirportCode: 'CAI' })), 'SAME_AIRPORTS');
 });

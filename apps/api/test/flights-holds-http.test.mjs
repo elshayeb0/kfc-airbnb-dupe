@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { FlightHoldsService } from '../dist/modules/flights/flight-holds.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, adminCookie, moderator, traveler, otherTraveler, airline;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+/** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
+const creationKey = (method, path) => method === 'POST' && /^\/(airlines|flights)$|^\/flights\/[^/]+\/cabins$/.test(path) ? { 'Idempotency-Key': randomUUID() } : {};
 function call(method, path, cookie, body, extra = {}) {
-  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...extra, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  return fetch(`${base}/api${path}`, { method, headers: { ...headers, ...creationKey(method, path), ...extra, ...(cookie ? { Cookie: cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 }
 async function login(email, password) {
   const response = await call('POST', '/auth/login', '', { email, password });
@@ -41,6 +45,7 @@ async function previewed(cookie, selection) {
 }
 const hold = (cookie, selection, fingerprint, key) => call('POST', '/flight-bookings/hold', cookie, { selection, expectedPreviewFingerprint: fingerprint }, key === null ? {} : { 'Idempotency-Key': key });
 const flightDoc = id => connection.collection('flights').findOne({ _id: new Types.ObjectId(id) });
+async function fieldsOf(response) { return ((await response.json()).fieldErrors ?? []).map(error => error.field); }
 async function errorCode(response) { return (await response.json()).code; }
 
 let outbound, inbound, small, single, roundOut, roundBack;
@@ -181,4 +186,24 @@ test('FLT-22/GEN-11 an overdue hold expires, releases its seats and is never rev
   assert.equal(stored.inventoryClaims[0].disposition, 'Released'); assert.ok(stored.inventoryReleasedAt instanceof Date);
   assert.equal(stored.flightMemberships[0].heldUntilRevision > stored.flightMemberships[0].heldFromRevision, true);
   assert.equal((await flightDoc(small)).cabins[0].heldSeats, 0);
+});
+
+test('FLT-19/22 impossible dates and missing nested input are 400 field errors at the DTO and the owning operation', async () => {
+  const badBirth = oneWay(outbound, [adult({ birthDate: '1990-99-99' })]);
+  const previewed400 = await preview(traveler, badBirth);
+  assert.equal(previewed400.status, 400); assert.ok((await fieldsOf(previewed400)).includes('passengers.0.birthDate'));
+  const leapless = await preview(traveler, oneWay(outbound, [adult({ birthDate: '1990-02-30' })]));
+  assert.equal(leapless.status, 400);
+  const badHold = await hold(traveler, badBirth, 'f'.repeat(64), 'bad-birth');
+  assert.equal(badHold.status, 400); assert.ok((await fieldsOf(badHold)).includes('selection.passengers.0.birthDate'));
+  const missing = await call('POST', '/flight-bookings/hold', traveler, { expectedPreviewFingerprint: 'f'.repeat(64) }, { 'Idempotency-Key': 'missing-selection' });
+  assert.equal(missing.status, 400); assert.ok((await fieldsOf(missing)).includes('selection'));
+  const holds = app.get(FlightHoldsService, { strict: false });
+  const accountId = (await connection.collection('users').findOne({ emailNormalized: 'traveler@example.com' }))._id.toHexString();
+  const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const codeOf = promise => promise.then(() => null, error => error.response?.code);
+  assert.equal(await codeOf(holds.preview(actor, badBirth, new Date())), 'INVALID_LOCAL_DATE');
+  assert.equal(await codeOf(holds.hold(actor, { expectedPreviewFingerprint: 'x' }, 'direct-missing', new Date())), 'SELECTION_REQUIRED');
+  assert.equal(await codeOf(holds.preview(actor, { segments: [], passengers: [adult()] }, new Date())), 'INVALID_SEGMENTS');
+  assert.equal(await connection.collection('flightBookings').countDocuments({ clientRequestKey: { $in: ['bad-birth', 'missing-selection', 'direct-missing'] } }), 0);
 });
