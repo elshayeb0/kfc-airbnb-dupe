@@ -34,7 +34,7 @@ export class FlightHoldDto {
 }
 
 /** GEN-03: destructive actions are confirmed explicitly. */
-export class ConfirmedActionDto {
+export class FlightConfirmedActionDto {
   @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
 }
 

@@ -4,8 +4,9 @@ import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto, FlightResponseDto } from './flight-catalog.dto';
-import { ConfirmedActionDto, ProviderBookingQueryDto } from './flight-booking.dto';
+import { FlightConfirmedActionDto, ProviderBookingQueryDto } from './flight-booking.dto';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
+import { FlightBookingPageDto } from './flight-booking-views.dto';
 import type { BookingPageView } from './flight-booking.presenter';
 import { FlightLifecycleService } from './flight-lifecycle.service';
 import { FlightSearchQueryDto, FlightSearchResultDto } from './flight-search.dto';
@@ -50,7 +51,7 @@ export class FlightsController {
 
   @Get(':id/bookings') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-29: bookings of an own flight (Confirmed or Cancelled), page of 10; passport numbers masked' })
-  @ApiOkResponse({ description: 'FlightBookingPage' }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse()
+  @ApiOkResponse({ type: FlightBookingPageDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse()
   bookings(@ActorParam() actor: Actor, @Param('id') id: string, @Query() query: ProviderBookingQueryDto): Promise<BookingPageView> {
     return this.reads.providerBookings(actor, id, query.status ?? null, query.page ?? 1, new Date());
   }
@@ -68,7 +69,7 @@ export class FlightsController {
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ApiOkResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Scheduled or already departed' })
   @ApiServiceUnavailableResponse({ description: 'Flights with Confirmed bookings need refunds and notifications, which are not available yet' })
-  cancelFlight(@ActorParam() actor: Actor, @Param('id') id: string, @Body() _input: ConfirmedActionDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> {
+  cancelFlight(@ActorParam() actor: Actor, @Param('id') id: string, @Body() _input: FlightConfirmedActionDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> {
     return this.lifecycle.cancelFlight(actor, id, requestKey ?? '', new Date());
   }
 

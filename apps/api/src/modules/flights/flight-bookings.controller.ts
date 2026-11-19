@@ -5,6 +5,7 @@ import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { BookingListQueryDto, CancellationConfirmDto, FlightHoldDto, FlightSelectionDto } from './flight-booking.dto';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
+import { FlightBookingDto, FlightBookingPageDto, FlightCancellationQuoteDto, FlightPreviewDto } from './flight-booking-views.dto';
 import type { BookingPageView, FlightBookingView } from './flight-booking.presenter';
 import { FlightHoldsService, FlightPreviewView } from './flight-holds.service';
 import { CancellationQuoteView, FlightLifecycleService } from './flight-lifecycle.service';
@@ -17,25 +18,25 @@ export class FlightBookingsController {
 
   @Post() @HttpCode(200)
   @ApiOperation({ summary: 'FLT-19/21: booking summary (flights, passengers, baggage, total) before payment; reserves nothing' })
-  @ApiOkResponse({ description: 'FlightPreview' }) @ApiBadRequestResponse({ description: 'Invalid passengers, baggage or round trip' }) @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Flight not bookable or not enough seats' })
+  @ApiOkResponse({ type: FlightPreviewDto }) @ApiBadRequestResponse({ description: 'Invalid passengers, baggage or round trip' }) @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Flight not bookable or not enough seats' })
   preview(@ActorParam() actor: Actor, @Body() selection: FlightSelectionDto): Promise<FlightPreviewView> { return this.holds.preview(actor, selection, new Date()); }
 
   @Post('hold')
   @ApiOperation({ summary: 'FLT-22: atomically hold the seats of every leg for 10 minutes as a PendingPayment booking' })
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Same key and body returns the same booking; never extends the hold' })
-  @ApiCreatedResponse({ description: 'FlightBooking' }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale preview, not enough seats or reused key' })
+  @ApiCreatedResponse({ type: FlightBookingDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale preview, not enough seats or reused key' })
   hold(@ActorParam() actor: Actor, @Body() input: FlightHoldDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
     return this.holds.hold(actor, input, requestKey ?? '', new Date());
   }
 
   @Get()
   @ApiOperation({ summary: 'FLT-25: own bookings, optionally one group (Upcoming, Past, Cancelled, PendingPayment, Expired), page of 10' })
-  @ApiOkResponse({ description: 'FlightBookingPage' }) @ApiBadRequestResponse() @ApiForbiddenResponse()
+  @ApiOkResponse({ type: FlightBookingPageDto }) @ApiBadRequestResponse() @ApiForbiddenResponse()
   list(@ActorParam() actor: Actor, @Query() query: BookingListQueryDto): Promise<BookingPageView> { return this.reads.listOwn(actor, query.group ?? null, query.page ?? 1, new Date()); }
 
   @Get(':id') @RequireRoles(['RegisteredUser', 'Administrator', 'AirlineModerator'])
   @ApiOperation({ summary: 'FLT-25: booking details for the owner, an administrator or the airline moderator (documents masked for staff)' })
-  @ApiOkResponse({ description: 'FlightBooking' }) @ApiForbiddenResponse() @ApiNotFoundResponse()
+  @ApiOkResponse({ type: FlightBookingDto }) @ApiForbiddenResponse() @ApiNotFoundResponse()
   read(@ActorParam() actor: Actor, @Param('id') id: string): Promise<FlightBookingView> { return this.reads.readOne(actor, id, new Date()); }
 
   @Get(':id/e-ticket')
@@ -48,13 +49,13 @@ export class FlightBookingsController {
 
   @Get(':id/cancellation-quote')
   @ApiOperation({ summary: 'FLT-26: refund for cancelling an own Confirmed booking now, from the accepted airline tiers' })
-  @ApiOkResponse({ description: 'CancellationQuote' }) @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Confirmed or already departed' })
+  @ApiOkResponse({ type: FlightCancellationQuoteDto }) @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Confirmed or already departed' })
   quote(@ActorParam() actor: Actor, @Param('id') id: string): Promise<CancellationQuoteView> { return this.lifecycle.cancellationQuote(actor, id, new Date()); }
 
   @Post(':id/cancel') @HttpCode(200)
   @ApiOperation({ summary: 'FLT-26: cancel an own Confirmed booking before departure after confirming the quote' })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
-  @ApiOkResponse({ description: 'FlightBooking' }) @ApiBadRequestResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale quote, not Confirmed or departed' })
+  @ApiOkResponse({ type: FlightBookingDto }) @ApiBadRequestResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale quote, not Confirmed or departed' })
   @ApiServiceUnavailableResponse({ description: 'A positive refund needs the payment refund operation, which is not available yet' })
   cancel(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: CancellationConfirmDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
     return this.lifecycle.cancelByTraveler(actor, id, input, requestKey ?? '', new Date());
