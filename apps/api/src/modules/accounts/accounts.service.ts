@@ -292,6 +292,21 @@ export class AccountsService implements AccountReadOperations {
     if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'Booking account does not exist');
     return eligibilityOf(user);
   }
+  async readAccountStatus(
+  accountId: string,
+): Promise<'Active' | 'Suspended' | 'Deactivated' | null> {
+  if (!Types.ObjectId.isValid(accountId)) {
+    throw new BadRequestException('Account identity must be a valid application ID');
+  }
+
+  const user = await this.users
+    .findById(accountId)
+    .select('status')
+    .lean<Pick<UserRecord, 'status'>>()
+    .exec();
+
+  return user?.status ?? null;
+}
 
   /** ACC-12/15/16: confirmation and lifecycle writers serialize through this account revision in the same transaction. */
   async guardBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility> {

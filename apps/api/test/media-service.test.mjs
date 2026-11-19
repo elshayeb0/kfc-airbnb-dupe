@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MediaService } from '../dist/modules/shared/media.service.js';
 import { CommunityMediaProvider } from '../dist/modules/community/community-media.provider.js';
+import { ItineraryMediaProvider } from '../dist/modules/itineraries/itinerary-media.provider.js';
 
 const authorId = '507f1f77bcf86cd799439012';
 const anotherUserId = '507f1f77bcf86cd799439013';
@@ -128,83 +129,103 @@ test('missing posts return 404', async () => {
 });
 
 
-test('clones media with a unique storage key while reusing the original file', async () => {
-    const originalFileId = '507f1f77bcf86cd799439014';
-    const sourceAssetId = '507f1f77bcf86cd799439015';
-    const clonedAssetId = '507f1f77bcf86cd799439016';
 
-    const sourceAsset = {
-        _id: sourceAssetId,
-        fileId: originalFileId,
-        mimeType: 'image/jpeg',
-        byteSize: 1024,
-        contentHash: 'test-hash',
-    };
+test('readAuthorizedMedia returns the exact stored image bytes', async () => {
+    const originalBytes = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47,
+        0x0d, 0x0a, 0x1a, 0x0a,
+        0x01, 0x02, 0x03, 0x04,
+    ]);
 
-    let createdDocument;
-    let attachedAsset;
-
-    const session = { inTransaction: () => true };
-
-    const connection = {
-        id: 1,
-        transaction: async (operation) => operation(session),
-    };
+    const assetId = '507f1f77bcf86cd799439015';
+    const fileId = '507f1f77bcf86cd799439014';
 
     const mediaAssetModel = {
         findOne() {
             return {
-                session() {
-                    return this;
-                },
-                lean: async () => sourceAsset,
+                lean: async () => ({
+                    _id: assetId,
+                    fileId,
+                }),
             };
         },
+    };
 
-        create: async (documents, options) => {
-            assert.equal(options.session, session);
-            createdDocument = documents[0];
-
-            return [{
-                _id: { toString: () => clonedAssetId },
-                ...documents[0],
-            }];
-        },
+    const mediaFileModel = {
+        findById: async () => ({
+            bytes: originalBytes,
+            mimeType: 'image/png',
+        }),
     };
 
     const authorization = {
         assertCanRead: async () => {},
-        assertCanAttach: async () => {},
-        attachAsset: async (target, assetId) => {
-            attachedAsset = { target, assetId };
-        },
     };
 
-    // Use the same constructor dependencies as MediaService.
     const service = new MediaService(
-        connection,
-        mediaAssetModel,
         {},
+        mediaAssetModel,
+        mediaFileModel,
         authorization,
     );
 
-    const result = await service.cloneAndAttach({
-        actor: {
-            id: '507f1f77bcf86cd799439012',
-        },
-        source: {
-            target: { kind: 'Post', id: '507f1f77bcf86cd799439017' },
-            assetId: sourceAssetId,
-        },
-        destination: {
-            kind: 'Post',
-            id: '507f1f77bcf86cd799439018',
-        },
+    const result = await service.readAuthorizedMedia({
+        actor: author,
+        assetId,
+        target,
     });
 
-    assert.notEqual(createdDocument.storageKey, sourceAsset.storageKey);
-    assert.equal(createdDocument.fileId.toString(), originalFileId);
-    assert.equal(createdDocument.mimeType, 'image/jpeg');
-    assert.equal(attachedAsset.assetId, clonedAssetId);
-    assert.equal(result.assetId, clonedAssetId);
+    assert.ok(Buffer.isBuffer(result.bytes));
+    assert.ok(originalBytes.equals(result.bytes));
+    assert.equal(result.mimeType, 'image/png');
+});
+
+test('public itinerary media cannot be read when its owner is deactivated', async () => {
+  const itineraryId = '507f1f77bcf86cd799439016';
+  const activityId = '507f1f77bcf86cd799439017';
+
+  const activityModel = {
+    findById: () => ({
+      select: () => ({
+        lean: async () => ({
+          itineraryId: { toString: () => itineraryId },
+        }),
+      }),
+    }),
+  };
+
+  const itineraryModel = {
+    findById: () => ({
+      select: () => ({
+        lean: async () => ({
+          ownerId: { toString: () => authorId },
+          visibility: 'Public',
+          moderationState: 'Visible',
+        }),
+      }),
+    }),
+  };
+
+  const accounts = {
+    readAccountStatus: async () => 'Deactivated',
+  };
+
+  const provider = new ItineraryMediaProvider(
+    {},
+    activityModel,
+    itineraryModel,
+    accounts,
+  );
+
+  const activityTarget = { kind: 'Activity', id: activityId };
+
+  await assert.rejects(
+    provider.assertCanRead(anotherUser, activityTarget),
+    error => error.getStatus() === 404,
+  );
+
+  await assert.rejects(
+    provider.assertCanRead(null, activityTarget),
+    error => error.getStatus() === 404,
+  );
 });

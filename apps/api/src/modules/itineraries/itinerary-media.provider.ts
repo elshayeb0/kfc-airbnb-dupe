@@ -11,6 +11,7 @@ import { ApiException } from '../../platform/http';
 import type { MediaTarget } from '../shared/shared.contracts';
 import type { MediaAuthorization } from '../shared/media.authorization';
 import type { Actor } from '../accounts/actor';
+import { AccountsService } from '../accounts/accounts.service';
 
 interface ActivityMediaRecord {
   itineraryId: Types.ObjectId;
@@ -34,6 +35,8 @@ export class ItineraryMediaProvider implements MediaAuthorization {
 
     @InjectModel('Itinerary')
     private readonly itineraryModel: Model<ItineraryAccessRecord>,
+
+     private readonly accounts: AccountsService,
   ) {}
 
 
@@ -57,11 +60,24 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
   const itinerary = await this.findTargetItinerary(target);
 
   const isOwner = actor !== null && itinerary.ownerId.toString() === actor.id;
+
+  if (isOwner) {
+    return;
+  }
+
   const isPublic =
     itinerary.visibility === 'Public' &&
     itinerary.moderationState === 'Visible';
 
-  if (!isOwner && !isPublic) {
+  if (!isPublic) {
+    throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
+  }
+
+  const ownerStatus = await this.accounts.readAccountStatus(
+    itinerary.ownerId.toString(),
+  );
+
+  if (ownerStatus !== 'Active') {
     throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
   }
 }

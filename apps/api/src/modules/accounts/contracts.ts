@@ -18,6 +18,7 @@ export interface AccountReadOperations {
   readBookingEligibility(accountId: string): Promise<AccountEligibility>;
   readPublicAuthors(accountIds: readonly string[]): Promise<readonly PublicAuthorSummary[]>;
   findPublicAuthorIdsByName(searchText: string): Promise<readonly string[]>;
+  readAccountStatus(accountId: string): Promise<'Active' | 'Suspended' | 'Deactivated' | null>;
 }
 /** ACC-12/16: public interaction attribution survives deactivation without exposing an author page. */
 export function publicAuthorSummary(accountId: string, name: string, status: AccountStatus): PublicAuthorSummary {

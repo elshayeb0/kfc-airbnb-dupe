@@ -190,28 +190,5 @@ export class MediaController {
         });
     }
 
-    @Post('media/:assetId/clone')
-    @UseGuards(AuthGuard)
-    async clone(
-        @ActorParam() actor: Actor,
-        @Param('assetId') assetId: string,
-        @Query('sourceKind', new ParseEnumPipe(mediaTargetKinds))
-        sourceKind: MediaTargetKind,
-        @Query('sourceId') sourceId: string,
-        @Query('destinationKind', new ParseEnumPipe(mediaTargetKinds))
-        destinationKind: MediaTargetKind,
-        @Query('destinationId') destinationId: string,
-    ): Promise<MediaAttachmentRead> {
-        return this.media.cloneAndAttach({
-            actor,
-            source: {
-                target: { kind: sourceKind, id: sourceId },
-                assetId,
-            },
-            destination: {
-                kind: destinationKind,
-                id: destinationId,
-            },
-        });
-    }
+
 }

@@ -25,7 +25,7 @@ import type {
   MediaAttachmentRead,
   MediaOperations,
   UploadMediaRequest,
-  CloneMediaRequest
+
 } from './shared.contracts';
 import {
   MEDIA_AUTHORIZATION,
@@ -179,9 +179,7 @@ url: `/api/media/${asset._id.toString()}?targetKind=${request.target.kind}&targe
       request.target,
     );
 
-    const file = await this.mediaFileModel
-      .findById(asset.fileId)
-      .lean();
+    const file = await this.mediaFileModel.findById(asset.fileId);
 
     if (!file) {
       throw new ApiException(
@@ -195,71 +193,7 @@ return {
   bytes: Buffer.from(file.bytes),
   mimeType: file.mimeType,
 };  }
-async cloneAndAttach(
-  request: CloneMediaRequest,
-): Promise<MediaAttachmentRead> {
-  await this.authorization.assertCanRead(
-    request.actor,
-    request.source.target,
-  );
 
-  await this.authorization.assertCanAttach(
-    request.actor,
-    request.destination,
-  );
-
-  return runDatabaseTransaction(
-    this.connection,
-    async (scope: TransactionScope) => {
-      const session = transactionSession(this.connection, scope);
-
-      const sourceAsset = await this.mediaAssetModel.findOne({
-        _id: this.toObjectId(request.source.assetId),
-        uploadTargetKind: request.source.target.kind,
-        uploadTargetId: this.toObjectId(request.source.target.id),
-      }).session(session).lean();
-
-      if (!sourceAsset || !sourceAsset.fileId) {
-        throw new ApiException(
-          404,
-          'MEDIA_NOT_FOUND',
-          'Source media was not found',
-        );
-      }
-
-      const [createdAsset] = await this.mediaAssetModel.create(
-        [{
-          uploadedBy: this.toObjectId(request.actor.id),
-          uploadTargetKind: request.destination.kind,
-          uploadTargetId: this.toObjectId(request.destination.id),
-          fileId: sourceAsset.fileId,
-          storageKey: `${new Types.ObjectId().toString()}.${sourceAsset.mimeType === 'image/jpeg' ? 'jpg' : 'png'}`,
-          mimeType: sourceAsset.mimeType,
-          byteSize: sourceAsset.byteSize,
-          contentHash: sourceAsset.contentHash,
-        }],
-        { session },
-      );
-
-      if (!createdAsset) {
-        throw new Error('Media asset creation returned no record');
-      }
-
-      await this.authorization.attachAsset(
-        request.destination,
-        createdAsset._id.toString(),
-        scope,
-      );
-
-      return {
-        assetId: createdAsset._id.toString(),
-        url: `/api/media/${createdAsset._id.toString()}?targetKind=${request.destination.kind}&targetId=${request.destination.id}`,
-        mimeType: createdAsset.mimeType,
-        byteSize: createdAsset.byteSize,
-      };
-    },
-  );
-}
   async removeAttachment(
     request: AuthorizedMediaRead,
   ): Promise<void> {

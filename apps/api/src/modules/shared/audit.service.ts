@@ -14,7 +14,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import type {
     AuditOperations,
     AuditWriter,
-    AppendAuditRequest,
+    AuditEntry,
     AuditPageRequest,
     AuditRead,
 } from './shared.contracts';
@@ -31,20 +31,22 @@ export class AuditService implements AuditOperations, AuditWriter {
     ) {}
 
     async append(
-        request: AppendAuditRequest,
+        entry: AuditEntry,
         scope: TransactionScope,
     ): Promise<string> {
         const session = transactionSession(this.connection, scope);
 
         const [created] = await this.auditModel.create(
             [{
-                actorId: this.toObjectId(request.actorId),
-                action: request.action,
-                targetKind: request.targetKind,
-                targetId: this.toObjectId(request.targetId),
-                occurredAt: request.occurredAt,
-                correlationId: request.correlationId,
-                context: request.context,
+                actorId: this.toObjectId(entry.actorId),
+    action: entry.action,
+    targetKind: entry.targetKind,
+    targetId: this.toObjectId(entry.targetId),
+    occurredAt: entry.occurredAt,
+    correlationId: entry.correlationId,
+    context: {
+        reason: entry.reason,
+    },
             }],
             { session },
         );

@@ -8,6 +8,7 @@ import { AuditReader } from './audit.reader';
 import { AccountAuthorizationModule } from '../accounts/account-authorization.module';
 import { NotificationService } from './notification.service';
 import { NotificationController } from './notification.controller';
+import { AuditService } from './audit.service';
 
 @Module({
   imports: [
@@ -19,11 +20,13 @@ import { NotificationController } from './notification.controller';
     AccountAuditWriter,
     AuditReader,
     NotificationService,
+    AuditService,
   ],
   exports: [
     AccountAuditWriter,
     AuditReader,
     NotificationService,
+    AuditService,
   ],
 })
 export class SharedModule {}

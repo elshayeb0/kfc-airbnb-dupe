@@ -88,9 +88,7 @@ test('appends an audit record using the supplied transaction scope', async () =>
         targetId,
         occurredAt: new Date('2026-11-18T00:00:00.000Z'),
         correlationId: 'test-correlation-001',
-        context: {
-            reason: 'Test suspension',
-        },
+       reason: 'Test suspension',
     };
 
     const result = await runDatabaseTransaction(
@@ -98,6 +96,7 @@ test('appends an audit record using the supplied transaction scope', async () =>
         (scope) => service.append(request, scope),
     );
 
+    assert.equal(createdDocuments[0].context.reason, 'Test suspension');
     assert.equal(result, auditId);
     assert.equal(usedSession, session);
     assert.equal(createdDocuments.length, 1);

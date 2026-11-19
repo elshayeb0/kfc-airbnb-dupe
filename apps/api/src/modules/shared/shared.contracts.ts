@@ -54,14 +54,7 @@ export interface UploadMediaRequest {
     declaredMimeType: 'image/jpeg' | 'image/png';
 }
 
-export interface CloneMediaRequest {
-    actor: Actor;
-    source: {
-        target: MediaTarget;
-        assetId: string;
-    };
-    destination: MediaTarget;
-}
+
 
 export interface AuthorizedMediaRead {
     actor: Actor | null;
@@ -86,7 +79,6 @@ export interface MediaOperations {
         mimeType: 'image/jpeg' | 'image/png';
     }>;
     removeAttachment(request: AuthorizedMediaRead): Promise<void>;
-    cloneAndAttach(request: CloneMediaRequest): Promise<MediaAttachmentRead>;
 }
 
 export interface NotificationRead {
@@ -213,15 +205,22 @@ import type {
     AuditContext,
 } from './shared.types';
 
-export interface AppendAuditRequest {
+/**
+ * Shared transaction-scoped audit entry.
+ * Compatible with the contract used by Community.
+ */
+export interface AuditEntry {
     actorId: string;
     action: AuditAction;
     targetKind: AuditTargetKind;
     targetId: string;
     occurredAt: Date;
     correlationId: string;
-    context: AuditContext;
+    reason: string;
 }
+
+
+
 
 export interface AuditPageRequest {
     beforeId: string | null;
@@ -246,7 +245,7 @@ export interface AuditRead {
 
 /** Audit records are append-only and written in the source mutation transaction. */
 export interface AuditWriter {
-    append(request: AppendAuditRequest, scope: TransactionScope): Promise<string>;
+    append(entry: AuditEntry, scope: TransactionScope): Promise<string>;
 }
 
 /** Audit history is restricted to administrators. */
