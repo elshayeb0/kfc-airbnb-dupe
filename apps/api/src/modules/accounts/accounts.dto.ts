@@ -66,6 +66,16 @@ export class AccountProfileDto {
 }
 export class EmptyBodyDto {}
 
+/** ACC-12: explicit confirmation for self-deactivation. */
+export class ConfirmedActionDto {
+  @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
+}
+
+/** ACC-15/16: explicit confirmation and reason for an administrative status action. */
+export class ReasonActionDto extends ConfirmedActionDto {
+  @ApiProperty({ minLength: 1 }) @IsString() @MinLength(1) reason!: string;
+}
+
 export class ProviderAssignmentDto implements ProviderAssignment {
   @ApiProperty({ enum: ['Airline', 'Hotel'] }) kind!: 'Airline' | 'Hotel';
   @ApiProperty() providerId!: string;

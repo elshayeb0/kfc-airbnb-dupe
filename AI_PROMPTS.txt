@@ -598,3 +598,12 @@ Related task: Issue #3, PR #36 (ACC-07a/08/09/13/14)
 Prompt summary: Review account acceptance, integrate current develop and preserve the existing local provider-assignment fix before merging.
 Output and review: Reconciled the account and itinerary branches with ordinary merges, preserved both assistance logs, reconciled the 41 registered collections, and added an isolated HTTP scenario proving an account currency change updates itinerary budget conversion. Preserved the existing provider-module decoupling commit. A read-only readiness check against the explicitly selected shared development database confirmed all 41 registered validators and required unique indexes; no migration or data mutation was performed.
 Verification: npm run check passed with 199 isolated backend tests, including the account and profile-to-budget scenarios. npm run test:browser and node tools/check-project-plan.mjs passed. The read-only shared metadata check passed; no shared account mutations were tested.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #12 (ACC-12/15/16)
+Prompt summary: Begin the blocked account lifecycle issue on its own branch while respecting the approved contracts and pending booking integrations.
+Output and review: Added input DTOs for explicit self-deactivation confirmation and administrative status-action confirmation with a reason. No lifecycle endpoint or state transition is exposed; booking guards, invalidation, notifications and audit integration remain required before those operations can be implemented safely.
+Verification: The focused DTO validation scenario passed after first failing because the DTOs were absent. Plan, boundary, typecheck, lint and build checks passed; the existing backend suite passed 199 tests on isolated MongoDB. No shared database operations were performed.
