@@ -607,3 +607,12 @@ Related task: Issue #12 (ACC-12/15/16)
 Prompt summary: Begin the blocked account lifecycle issue on its own branch while respecting the approved contracts and pending booking integrations.
 Output and review: Added input DTOs for explicit self-deactivation confirmation and administrative status-action confirmation with a reason. No lifecycle endpoint or state transition is exposed; booking guards, invalidation, notifications and audit integration remain required before those operations can be implemented safely.
 Verification: The focused DTO validation scenario passed after first failing because the DTOs were absent. Plan, boundary, typecheck, lint and build checks passed; the existing backend suite passed 199 tests on isolated MongoDB. No shared database operations were performed.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #12 (ACC-15)
+Prompt summary: Continue account lifecycle work safely while flight, hotel and shared integration work remains in review.
+Output and review: Added an unwired moderator-only transaction coordinator with administrator recheck, confirmation and reason validation, guarded status changes, session revocation on suspension, and required transactional audit and notification writer interfaces. Repeated transitions produce no duplicate target effects; the provider is untouched. Actual shared writer adapters and HTTP wiring are not implemented, and registered-user lifecycle operations and claim invalidation remain outstanding.
+Verification: An isolated real-MongoDB scenario exercises authorization, rollback on writer failure, concurrent duplicate suspension, session revocation, reactivation, and validated audit/notification records through test adapters. The pinned-toolchain npm run check passed all stages and 201 backend tests; a focused recheck passed after a type-visibility cleanup. Actual shared writer integration and shared Atlas mutations were not tested.
