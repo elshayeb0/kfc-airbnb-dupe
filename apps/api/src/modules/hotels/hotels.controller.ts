@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
-  ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNoContentResponse, ApiNotFoundResponse,
+  ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNoContentResponse, ApiNotFoundResponse,
   ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { Actor, ActorParam } from '../accounts/actor';
-import { AuthGuard } from '../accounts/auth.guard';
+import { Actor, ActorParam, OptionalActorParam } from '../accounts/actor';
+import { AuthGuard, OptionalAuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import {
   AvailabilityChangeDto, AvailabilityInputDto, AvailabilityResultView, CalendarPage, CalendarQueryDto, RoomDeleteDto, HotelDateQueryDto,
@@ -14,12 +14,14 @@ import {
 import { BookingListQueryDto, HotelBookingPage, PageQueryDto, ReviewPage } from './hotel-bookings.dto';
 import { HotelReservationsService } from './hotel-reservations.service';
 import { HotelReviewsService } from './hotel-reviews.service';
+import { requireIdempotencyKey } from './hotel-idempotency';
 import { HotelsService } from './hotels.service';
 import { RoomsService } from './rooms.service';
 
 const UNAUTHORIZED: string = 'AUTH_REQUIRED, ACCESS_EXPIRED or INVALID_SESSION';
 const MODERATOR_FORBIDDEN: string = 'ORIGIN_REJECTED (mutations), PASSWORD_CHANGE_REQUIRED, ROLE_FORBIDDEN, or PROVIDER_FORBIDDEN for another hotel';
-const NOT_IMPLEMENTED_IDEMPOTENCY: string = 'The catalog Idempotency-Key header is not implemented yet: a hotel-owned design is pending review, so the header is ignored.';
+const IDEMPOTENCY_HEADER = { name: 'Idempotency-Key', required: true, description: '1-128 visible ASCII characters; the same key and input replay the original result, other input is 409' } as const;
+const IDEMPOTENCY_CONFLICT: string = 'STATE_CONFLICT when this Idempotency-Key was already used for a different request';
 
 /**
  * HTTP adapter for the hotel domain (HTL-01..06, 08..12, 15). It only validates transport input, picks the
@@ -39,7 +41,8 @@ export class HotelsController {
   /** HTL-01: an administrator creates an unconfigured hotel profile. */
   @Post()
   @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['Administrator']) @ApiCookieAuth()
-  @ApiOperation({ summary: 'HTL-01: create a hotel profile (administrator)', description: NOT_IMPLEMENTED_IDEMPOTENCY })
+  @ApiOperation({ summary: 'HTL-01: create a hotel profile (administrator)' })
+  @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiCreatedResponse({ type: HotelView })
   @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors, or HOTEL_CITY_COUNTRY_MISMATCH' })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
@@ -47,8 +50,8 @@ export class HotelsController {
   @ApiNotFoundResponse({ description: 'CITY_NOT_FOUND' })
   @ApiConflictResponse({ description: 'HOTEL_CITY_TIME_ZONE_AMBIGUOUS' })
   @ApiUnprocessableEntityResponse({ description: 'HOTEL_CITY_TIME_ZONE_UNAVAILABLE or HOTEL_CITY_TIME_ZONE_INVALID' })
-  createHotel(@Body() input: HotelInputDto, @ActorParam() actor: Actor): Promise<HotelView> {
-    return this.hotels.createHotel(actor, input, new Date());
+  createHotel(@Body() input: HotelInputDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelView> {
+    return this.hotels.createHotel(actor, input, requireIdempotencyKey(key), new Date());
   }
 
   /** HTL-11/12: public available-stay search. Declared before `:id` so "search" is not read as an id. */
@@ -67,14 +70,16 @@ export class HotelsController {
 
   /** HTL-02: public hotel details; with stay dates it also reports the cheapest qualifying nightly price. */
   @Get(':id')
+  @UseGuards(OptionalAuthGuard)
+  @ApiUnauthorizedResponse({ description: 'Only when an access cookie is sent but is invalid or expired; no cookie reads as a guest' })
   @ApiParam({ name: 'id', description: 'Hotel id' })
   @ApiOperation({ summary: 'HTL-02: public hotel details, policies and rating; optional stay adds the cheapest qualifying nightly price' })
   @ApiOkResponse({ type: HotelView })
   @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID or HOTEL_STAY_IN_PAST' })
-  @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND (also for deactivated hotels)' })
-  readHotel(@Param('id') hotelId: string, @Query() query: HotelDetailQueryDto): Promise<HotelView> {
-    if (query.checkInDate === undefined || query.checkOutDate === undefined) return this.hotels.getHotel(null, hotelId);
-    return this.hotels.getHotelForStay(null, hotelId, {
+  @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND (also for deactivated hotels, except for their assigned moderator)' })
+  readHotel(@Param('id') hotelId: string, @Query() query: HotelDetailQueryDto, @OptionalActorParam() actor: Actor | null): Promise<HotelView> {
+    if (query.checkInDate === undefined || query.checkOutDate === undefined) return this.hotels.getHotel(actor, hotelId);
+    return this.hotels.getHotelForStay(actor, hotelId, {
       stay: { startDate: query.checkInDate, endDate: query.checkOutDate }, guests: query.guests ?? 1, rooms: query.rooms ?? 1,
     }, new Date());
   }
@@ -162,15 +167,16 @@ export class HotelsController {
   @Post(':id/rooms')
   @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['HotelModerator']) @ApiCookieAuth()
   @ApiParam({ name: 'id', description: 'Hotel id' })
-  @ApiOperation({ summary: 'HTL-03: add a room with a number/name unique within the hotel', description: NOT_IMPLEMENTED_IDEMPOTENCY })
+  @ApiOperation({ summary: 'HTL-03: add a room with a number/name unique within the hotel' })
+  @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiCreatedResponse({ type: RoomView })
   @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors' })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
-  @ApiConflictResponse({ description: 'HOTEL_ROOM_NUMBER_TAKEN' })
-  createRoom(@Param('id') hotelId: string, @Body() input: RoomInputDto, @ActorParam() actor: Actor): Promise<RoomView> {
-    return this.rooms.createRoom(actor, hotelId, input);
+  @ApiConflictResponse({ description: `HOTEL_ROOM_NUMBER_TAKEN, or ${IDEMPOTENCY_CONFLICT}` })
+  createRoom(@Param('id') hotelId: string, @Body() input: RoomInputDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<RoomView> {
+    return this.rooms.createRoom(actor, hotelId, input, requireIdempotencyKey(key));
   }
 
   /** HTL-05/06: the assigned moderator edits or (de)activates a room. */
@@ -208,15 +214,16 @@ export class HotelsController {
   @Post(':id/rooms/:roomId/availability')
   @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['HotelModerator']) @ApiCookieAuth()
   @ApiParam({ name: 'id', description: 'Hotel id' }) @ApiParam({ name: 'roomId', description: 'Room id' })
-  @ApiOperation({ summary: 'HTL-04: add non-overlapping bookable ranges [startDate, endDate)', description: NOT_IMPLEMENTED_IDEMPOTENCY })
+  @ApiOperation({ summary: 'HTL-04: add non-overlapping bookable ranges [startDate, endDate)' })
+  @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiCreatedResponse({ type: AvailabilityResultView })
   @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_DATE_RANGE_INVALID or HOTEL_AVAILABILITY_OVERLAP (within the request)' })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'HOTEL_ROOM_NOT_FOUND' })
-  @ApiConflictResponse({ description: 'HOTEL_AVAILABILITY_OVERLAP (with an existing range)' })
-  addAvailability(@Param('id') hotelId: string, @Param('roomId') roomId: string, @Body() input: AvailabilityInputDto, @ActorParam() actor: Actor): Promise<AvailabilityResultView> {
-    return this.rooms.addAvailability(actor, hotelId, roomId, input.ranges);
+  @ApiConflictResponse({ description: `HOTEL_AVAILABILITY_OVERLAP (with an existing range), or ${IDEMPOTENCY_CONFLICT}` })
+  addAvailability(@Param('id') hotelId: string, @Param('roomId') roomId: string, @Body() input: AvailabilityInputDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<AvailabilityResultView> {
+    return this.rooms.addAvailability(actor, hotelId, roomId, input.ranges, requireIdempotencyKey(key));
   }
 
   /** HTL-05/06: the assigned moderator replaces a room's bookable and blocked ranges. */

@@ -20,10 +20,12 @@ let night = 20;
 
 function cookies(response) { return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); }
 
+/** Every POST gets a fresh Idempotency-Key unless the test passes its own `key`, or `key: null` to send none. */
 async function call(method, path, options = {}) {
+  const key = options.key === undefined ? (method === 'POST' ? `key-${new Types.ObjectId()}` : undefined) : options.key;
   const headers = {
     ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), ...(options.origin === false ? {} : { Origin: ORIGIN }),
-    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(options.key ? { 'Idempotency-Key': options.key } : {}),
+    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(key ? { 'Idempotency-Key': key } : {}),
   };
   const response = await fetch(`${base}/api${path}`, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
   const text = await response.text();
@@ -179,7 +181,7 @@ test('HTL-26 blank, too long and missing bodies or keys give the standard 400', 
     assert.equal(response.status, 400, JSON.stringify(body));
     assert.ok(response.body.fieldErrors.some(error => error.field === 'body'), JSON.stringify(response.body));
   }
-  const noKey = await call('POST', `/reviews/${reviewId}/reply`, { cookie: hotel.moderator, body: { body: 'Hello' } });
+  const noKey = await call('POST', `/reviews/${reviewId}/reply`, { cookie: hotel.moderator, key: null, body: { body: 'Hello' } });
   assert.equal(noKey.status, 400); assert.ok(noKey.body.fieldErrors.some(error => error.field === 'Idempotency-Key'));
   assert.equal((await reply(reviewId, hotel.moderator, 'exact-1000', 'y'.repeat(1000))).status, 201, '1000 characters accepted');
 });

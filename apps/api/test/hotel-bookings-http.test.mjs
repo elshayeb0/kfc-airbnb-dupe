@@ -19,10 +19,12 @@ const MARCH = [{ startDate: '2030-03-01', endDate: '2030-04-01' }];
 
 function cookies(response) { return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); }
 
+/** Every POST gets a fresh Idempotency-Key unless the test passes its own `key`, or `key: null` to send none. */
 async function call(method, path, options = {}) {
+  const key = options.key === undefined ? (method === 'POST' ? `key-${new Types.ObjectId()}` : undefined) : options.key;
   const headers = {
     ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }), Origin: ORIGIN,
-    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(options.key ? { 'Idempotency-Key': options.key } : {}),
+    ...(options.cookie ? { Cookie: options.cookie } : {}), ...(key ? { 'Idempotency-Key': key } : {}),
   };
   const response = await fetch(`${base}/api${path}`, { method, headers, body: options.body === undefined ? undefined : JSON.stringify(options.body) });
   const text = await response.text();
@@ -123,7 +125,7 @@ test('HTL-16/18 preview reserves nothing; the hold claims every room-night for e
   assert.equal((await claimsOf({ bookingId: stored._id })).length, 6);
   const reused = await call('POST', '/hotel-bookings', { cookie, key: 'hold-key-1', body: { selection: { ...chosen, checkOutDate: '2030-03-14' }, expectedPreviewFingerprint: preview.body.fingerprint } });
   assert.deepEqual([reused.status, reused.body.code], [409, 'IDEMPOTENCY_KEY_REUSED']);
-  const noKey = await call('POST', '/hotel-bookings', { cookie, body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
+  const noKey = await call('POST', '/hotel-bookings', { cookie, key: null, body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
   assert.equal(noKey.status, 400); assert.ok(noKey.body.fieldErrors.some(error => error.field === 'Idempotency-Key'));
 
   const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-03-10&endDate=2030-03-11`, { cookie: hotel.moderator });

@@ -16,3 +16,19 @@ export class AuthGuard implements CanActivate {
     Object.assign(req, { actor }); return true;
   }
 }
+/**
+ * Public routes that show more to a signed-in actor (for example HTL-02 details of an assigned moderator's own
+ * inactive hotel). No access cookie means a guest (`actor: null`). A cookie that is present is authenticated
+ * exactly like AuthGuard: an invalid, expired or revoked session is rejected, never silently downgraded to a
+ * guest. A temporary-password actor is attached as-is; owning operations decide what such an actor may see.
+ */
+@Injectable()
+export class OptionalAuthGuard implements CanActivate {
+  constructor(private readonly accounts: AccountsService) {}
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const req: Request = context.switchToHttp().getRequest<Request>();
+    const access: string = readCookie(req, ACCESS_COOKIE);
+    const actor = access === '' ? null : await this.accounts.authenticate(access);
+    Object.assign(req, { actor }); return true;
+  }
+}

@@ -48,7 +48,7 @@ function NonBlankText(): PropertyDecorator {
 export class HotelInputDto {
   @ApiProperty() @NonBlankText() name!: string;
   @ApiProperty() @NonBlankText() address!: string;
-  @ApiProperty() @NonBlankText() description!: string;
+  @ApiProperty({ description: 'May be empty, as the catalog HotelInput allows' }) @Transform(trimText) @IsString() description!: string;
   @ApiProperty() @NonBlankText() cityId!: string;
   @ApiProperty() @NonBlankText() countryCode!: string;
   @ApiProperty({ minimum: 1, maximum: 5 }) @IsInt() @Min(1) @Max(5) starClass!: number;

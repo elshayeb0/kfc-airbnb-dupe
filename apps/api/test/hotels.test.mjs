@@ -21,6 +21,13 @@ async function rejectsWith(promise, status, code) {
   await assert.rejects(promise, error => error.getStatus() === status && error.getResponse().code === code);
 }
 
+/** Catalog 400 for invalid references: fieldErrors name the submitted field. */
+async function rejectsField(promise, field) {
+  await assert.rejects(promise, error => error.getStatus() === 400 && error.getResponse().fieldErrors.some(item => item.field === field));
+}
+let keyCounter = 0;
+const key = () => `service-key-${keyCounter += 1}`;
+
 before(async () => {
   database = await startTestDatabase();
   app = await createApplication(readConfig(testEnvironment(database)));
@@ -38,21 +45,22 @@ before(async () => {
 after(async () => { if (app) await app.close(); if (database) await database.server.stop(); });
 
 test('HTL-01 administrator creates an unconfigured hotel with a zone derived from its city', async () => {
-  const hotel = await service.createHotel(admin, input, new Date());
+  const hotel = await service.createHotel(admin, input, key(), new Date());
   assert.equal(hotel.status, 'Active');
   assert.equal(hotel.policies, null);
   assert.equal(hotel.bookable, false);
   const stored = await connection.collection('hotels').findOne({ _id: new Types.ObjectId(hotel.id) });
   assert.equal(stored.timeZone, 'Africa/Cairo');
   assert.equal(stored.checkInTime, null);
-  await rejectsWith(service.createHotel(actor('HotelModerator', hotel.id), input, new Date()), 403, 'ROLE_FORBIDDEN');
-  await rejectsWith(service.createHotel(admin, { ...input, countryCode: 'US' }, new Date()), 400, 'HOTEL_CITY_COUNTRY_MISMATCH');
-  await rejectsWith(service.createHotel(admin, { ...input, cityId: 'NOPE' }, new Date()), 404, 'CITY_NOT_FOUND');
-  await rejectsWith(service.createHotel(admin, { ...input, cityId: 'ALX' }, new Date()), 422, 'HOTEL_CITY_TIME_ZONE_UNAVAILABLE');
+  await rejectsWith(service.createHotel(actor('HotelModerator', hotel.id), input, key(), new Date()), 403, 'ROLE_FORBIDDEN');
+  // Invalid references are the catalog 400 with fieldErrors on the submitted field.
+  await rejectsField(service.createHotel(admin, { ...input, countryCode: 'US' }, key(), new Date()), 'countryCode');
+  await rejectsField(service.createHotel(admin, { ...input, cityId: 'NOPE' }, key(), new Date()), 'cityId');
+  await rejectsField(service.createHotel(admin, { ...input, cityId: 'ALX' }, key(), new Date()), 'cityId');
 });
 
 test('HTL-09/10 assigned moderator versions the policies and becomes bookable', async () => {
-  const hotel = await service.createHotel(admin, input, new Date());
+  const hotel = await service.createHotel(admin, input, key(), new Date());
   const moderator = actor('HotelModerator', hotel.id);
   const configured = await service.setPolicies(moderator, hotel.id, policies);
   assert.equal(configured.bookable, true);
@@ -68,7 +76,7 @@ test('HTL-09/10 assigned moderator versions the policies and becomes bookable', 
 });
 
 test('HTL-01/02 visibility of inactive hotels and moderator edits', async () => {
-  const hotel = await service.createHotel(admin, input, new Date());
+  const hotel = await service.createHotel(admin, input, key(), new Date());
   const moderator = actor('HotelModerator', hotel.id);
   assert.equal((await service.getHotel(null, hotel.id)).name, 'Nile View');
   await connection.collection('hotels').updateOne({ _id: new Types.ObjectId(hotel.id) }, { $set: { status: 'Deactivated' } });
@@ -77,5 +85,5 @@ test('HTL-01/02 visibility of inactive hotels and moderator edits', async () => 
   await rejectsWith(service.getHotel(null, 'not-an-id'), 404, 'HOTEL_NOT_FOUND');
   await rejectsWith(service.updateHotel(moderator, hotel.id, {}), 400, 'HOTEL_PATCH_EMPTY');
   assert.equal((await service.updateHotel(moderator, hotel.id, { name: 'Renamed' })).name, 'Renamed');
-  await rejectsWith(service.updateHotel(moderator, hotel.id, { countryCode: 'US' }), 400, 'HOTEL_CITY_COUNTRY_MISMATCH');
+  await rejectsField(service.updateHotel(moderator, hotel.id, { countryCode: 'US' }), 'countryCode');
 });

@@ -142,3 +142,15 @@ test('ITN-EDITOR acceptance 2: original nonnegative amounts, activities and tran
   ]);
   assert.deepEqual([summary.total, summary.days[0].total, summary.cityGroups[0].total, summary.cityGroups[0].dayCount], ['20.13', '20.13', '20.13', 1]);
 });
+
+
+test('ACC-09/ITN-18: a profile currency change updates the itinerary budget summary', async () => {
+  const trip = await expect(201, 'POST', '/itineraries', { title: 'Currency integration', countryCodes: ['EG'], startDate: '2027-04-01' }, owner, true);
+  const day = await expect(201, 'POST', `/itineraries/${trip.id}/days`, { cityId: 'cairo' }, owner, true);
+  await expect(201, 'POST', `/itineraries/${trip.id}/days/${day.id}/budgets`, { category: 'Food', amount: '10', currency: 'USD' }, owner, true);
+  const before = await expect(200, 'GET', `/itineraries/${trip.id}/budget-summary`, undefined, owner);
+  assert.deepEqual([before.currency, before.total], ['USD', '10.00']);
+  await expect(200, 'PATCH', '/users/me', { name: 'Traveller', phone: null, preferredCurrency: 'EUR' }, owner);
+  const after = await expect(200, 'GET', `/itineraries/${trip.id}/budget-summary`, undefined, owner);
+  assert.deepEqual([after.currency, after.total], ['EUR', '8.00']);
+});

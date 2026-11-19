@@ -106,20 +106,32 @@ export function isRoomFreeForStay(room: RoomCalendarFacts, stay: DateRange, now:
     && !room.claims.some((claim: NightClaim): boolean => rangeContains(stay, claim.stayDate) && claimOccupies(claim, now));
 }
 
-/**
- * HTL-11: a hotel qualifies when it has at least `roomCount` free rooms whose combined maximum occupancy
- * covers `guests`. The best possible choice is the `roomCount` largest rooms, so checking them is enough.
- */
-export function hotelQualifies(freeRooms: readonly FreeRoom[], roomCount: number, guests: number): boolean {
-  if (freeRooms.length < roomCount) return false;
-  const largest: number[] = freeRooms.map((room: FreeRoom): number => room.maxOccupancy).sort((left: number, right: number): number => right - left).slice(0, roomCount);
-  return largest.reduce((sum: number, capacity: number): number => sum + capacity, 0) >= guests;
+/** Sum of the `count` largest capacities in `capacities`. */
+function largestCapacity(capacities: readonly number[], count: number): number {
+  return [...capacities].sort((left: number, right: number): number => right - left).slice(0, count)
+    .reduce((sum: number, capacity: number): number => sum + capacity, 0);
 }
 
-/** HTL-12: the nightly price of the cheapest free room, or null when no room is free. */
-export function cheapestNightlyPrice(freeRooms: readonly FreeRoom[]): number | null {
-  return freeRooms.reduce((cheapest: number | null, room: FreeRoom): number | null =>
-    cheapest === null || room.nightlyPriceUsdMinor < cheapest ? room.nightlyPriceUsdMinor : cheapest, null);
+/**
+ * HTL-12: a room qualifies when it can be part of a feasible selection: it plus the `roomCount - 1` largest
+ * other free rooms hold all `guests`. (If any feasible selection contains the room, this one does.)
+ */
+export function canJoinFeasibleSelection(room: FreeRoom, freeRooms: readonly FreeRoom[], roomCount: number, guests: number): boolean {
+  if (freeRooms.length < roomCount) return false;
+  const others: number[] = freeRooms.filter((other: FreeRoom): boolean => other.roomId !== room.roomId).map((other: FreeRoom): number => other.maxOccupancy);
+  return room.maxOccupancy + largestCapacity(others, roomCount - 1) >= guests;
+}
+
+/**
+ * HTL-12: the nightly price of the cheapest room that can belong to a feasible `roomCount`-room selection for
+ * `guests`, or null when the hotel cannot hold the party. A cheap room that no feasible selection can use
+ * (for example a single room when four guests need one room) never sets the price.
+ */
+export function cheapestQualifyingNightlyPrice(freeRooms: readonly FreeRoom[], roomCount: number, guests: number): number | null {
+  return freeRooms
+    .filter((room: FreeRoom): boolean => canJoinFeasibleSelection(room, freeRooms, roomCount, guests))
+    .reduce((cheapest: number | null, room: FreeRoom): number | null =>
+      cheapest === null || room.nightlyPriceUsdMinor < cheapest ? room.nightlyPriceUsdMinor : cheapest, null);
 }
 
 /**
