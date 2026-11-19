@@ -11022,6 +11022,11 @@
           "status": 400,
           "code": "HOTEL_STAY_IN_PAST",
           "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

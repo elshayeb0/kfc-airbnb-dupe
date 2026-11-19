@@ -76,6 +76,7 @@ function samePolicies(record: HotelRecord, input: HotelPoliciesInputDto): boolea
 
 /** HTL-11/12: validate search inputs every caller must respect. */
 function assertSearchCriteria(criteria: HotelSearchCriteria, now: Date): void {
+  assertSearchNumbers(criteria);
   if (criteria.cityId === null && criteria.countryCode === null) {
     throw new ApiException(400, 'HOTEL_SEARCH_LOCATION_REQUIRED', 'Search by city or by country');
   }
@@ -83,6 +84,26 @@ function assertSearchCriteria(criteria: HotelSearchCriteria, now: Date): void {
   if (criteria.minNightlyPriceUsdMinor !== null && criteria.maxNightlyPriceUsdMinor !== null && criteria.minNightlyPriceUsdMinor > criteria.maxNightlyPriceUsdMinor) {
     throw new ApiException(400, 'HOTEL_SEARCH_PRICE_RANGE_INVALID', 'The minimum nightly price cannot exceed the maximum');
   }
+}
+
+/**
+ * HTL-11/12, ITN-25: the numeric search rules the HTTP DTO states, enforced in the owning operation for every
+ * caller (including the exported `searchStays`): guests, rooms and page are positive safe integers, price
+ * bounds are non-negative safe integers, and a minimum rating is between 1 and 5. Errors use the standard
+ * 400 `fieldErrors` shape.
+ */
+function assertSearchNumbers(criteria: HotelSearchCriteria): void {
+  const positive: readonly [string, number][] = [['guests', criteria.guests], ['rooms', criteria.rooms], ['page', criteria.page]];
+  const bounds: readonly [string, number | null][] = [['minNightlyPriceUsdMinor', criteria.minNightlyPriceUsdMinor], ['maxNightlyPriceUsdMinor', criteria.maxNightlyPriceUsdMinor]];
+  const fieldErrors: { field: string; code: string; message: string }[] = [
+    ...positive.filter(([, value]: [string, number]): boolean => !Number.isSafeInteger(value) || value < 1)
+      .map(([field]: [string, number]) => ({ field, code: 'min', message: `${field} must be a positive whole number` })),
+    ...bounds.filter(([, value]: [string, number | null]): boolean => value !== null && (!Number.isSafeInteger(value) || value < 0))
+      .map(([field]: [string, number | null]) => ({ field, code: 'min', message: `${field} must be a non-negative whole number of USD cents` })),
+    ...(criteria.minRating !== null && !(Number.isFinite(criteria.minRating) && criteria.minRating >= 1 && criteria.minRating <= 5)
+      ? [{ field: 'minRating', code: 'max', message: 'minRating must be between 1 and 5' }] : []),
+  ];
+  if (fieldErrors.length > 0) throw new BadRequestException({ message: fieldErrors.map((error) => error.message), fieldErrors });
 }
 
 /** HTL-12: inclusive price bounds and a minimum rating that excludes unrated hotels. */

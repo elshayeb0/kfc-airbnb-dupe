@@ -412,6 +412,53 @@ test('HTL-01 a hotel creation replay returns the committed hotel even after its 
   assert.equal((await call('POST', '/hotels', { cookie: (await moderatorFor(first.body.id)), key: 'giza-hotel', body })).body.code, 'ROLE_FORBIDDEN', 'authorization is still checked on replay');
 });
 
+test('HTL-15 stay totals stay exact: an unsafe total is an actionable 400, never a rounded amount', async () => {
+  const maxSafe = Number.MAX_SAFE_INTEGER;
+  const free = async (hotel, checkOutDate) => call('GET', `/hotels/${hotel.id}/rooms/available?checkInDate=2032-03-01&checkOutDate=${checkOutDate}`);
+  const window = [{ startDate: '2032-03-01', endDate: '2032-04-01' }];
+
+  // The reviewer's probe: 3,002,399,751,580,331 cents for three nights is 9,007,199,254,740,993 exactly.
+  const probe = await hotelWithModerator({ name: 'Unsafe Total Probe', cityId: 'CAI' }, true);
+  await roomIn(probe, { roomNumber: 'P1', type: 'Suite', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 3002399751580331 }, window);
+  const threeNights = await free(probe, '2032-03-04');
+  assert.equal(threeNights.status, 400, JSON.stringify(threeNights.body));
+  assert.equal(threeNights.body.code, 'HOTEL_STAY_TOTAL_TOO_LARGE');
+  assert.match(threeNights.body.message, /room P1.*shorter stay/);
+  const twoNights = await free(probe, '2032-03-03');
+  assert.equal(twoNights.status, 200);
+  assert.equal(twoNights.body.items[0].stayTotalUsdMinor, 6004799503160662, 'two nights are exact');
+
+  // The boundary: a total of exactly Number.MAX_SAFE_INTEGER is allowed; one cent-night more is rejected.
+  const edge = await hotelWithModerator({ name: 'Safe Total Edge', cityId: 'CAI' }, true);
+  await roomIn(edge, { roomNumber: 'E1', type: 'Suite', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: maxSafe }, window);
+  const oneNight = await free(edge, '2032-03-02');
+  assert.equal(oneNight.status, 200);
+  assert.equal(oneNight.body.items[0].stayTotalUsdMinor, maxSafe);
+  assert.equal((await free(edge, '2032-03-03')).body.code, 'HOTEL_STAY_TOTAL_TOO_LARGE');
+});
+
+test('HTL-11/ITN-25 the exported search operation itself rejects invalid numbers for every caller', async () => {
+  const exported = app.get(HOTEL_SEARCH_OPERATIONS, { strict: false });
+  const stay = { cityId: 'CAI', checkInDate: '2030-02-02', checkOutDate: '2030-02-04' };
+  const fieldsOf = error => error.getStatus() === 400 ? error.getResponse().fieldErrors.map(item => item.field).sort() : null;
+  const rejected = async (input, fields, label) => {
+    let caught = null;
+    await exported.searchStays({ ...stay, ...input }, new Date()).catch(error => { caught = error; });
+    assert.ok(caught, `${label}: rejected`);
+    assert.deepEqual(fieldsOf(caught), fields, label);
+  };
+  await rejected({ guests: 0, rooms: 0, page: 0 }, ['guests', 'page', 'rooms'], 'the reviewer probe: all three zero');
+  await rejected({ guests: -1, rooms: 1, page: 1 }, ['guests'], 'negative guests');
+  await rejected({ guests: 1.5, rooms: 1, page: 1 }, ['guests'], 'fractional guests');
+  await rejected({ guests: 2, rooms: Number.NaN, page: 1 }, ['rooms'], 'NaN rooms');
+  await rejected({ guests: 2, rooms: 1, page: Number.MAX_SAFE_INTEGER + 1 }, ['page'], 'unsafe page');
+  const valid = await exported.searchStays({ ...stay, guests: 1, rooms: 1, page: 1 }, new Date());
+  assert.equal(valid.page, 1);
+  assert.equal(valid.pageSize, 10);
+  // The HTTP route keeps its DTO 400 for the same input.
+  assert.equal((await call('GET', '/hotels/search?cityId=CAI&checkInDate=2030-02-02&checkOutDate=2030-02-04&guests=0&rooms=0&page=0')).status, 400);
+});
+
 test('HTL catalog routes are documented in Swagger with requirement IDs', async () => {
   const document = await (await fetch(`${base}/api/openapi.json`)).json();
   const expected = {
