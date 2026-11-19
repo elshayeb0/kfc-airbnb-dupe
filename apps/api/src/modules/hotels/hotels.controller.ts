@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNoContentResponse, ApiNotFoundResponse,
-  ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnauthorizedResponse, ApiUnprocessableEntityResponse,
+  ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Actor, ActorParam, OptionalActorParam } from '../accounts/actor';
 import { AuthGuard, OptionalAuthGuard } from '../accounts/auth.guard';
@@ -44,12 +44,10 @@ export class HotelsController {
   @ApiOperation({ summary: 'HTL-01: create a hotel profile (administrator)' })
   @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiCreatedResponse({ type: HotelView })
-  @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors, or HOTEL_CITY_COUNTRY_MISMATCH' })
+  @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors: invalid or unknown fields, a missing Idempotency-Key, an unknown city or a city without one valid time zone (cityId), or a city in another country (countryCode)' })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: 'ORIGIN_REJECTED, PASSWORD_CHANGE_REQUIRED or ROLE_FORBIDDEN' })
-  @ApiNotFoundResponse({ description: 'CITY_NOT_FOUND' })
-  @ApiConflictResponse({ description: 'HOTEL_CITY_TIME_ZONE_AMBIGUOUS' })
-  @ApiUnprocessableEntityResponse({ description: 'HOTEL_CITY_TIME_ZONE_UNAVAILABLE or HOTEL_CITY_TIME_ZONE_INVALID' })
+  @ApiConflictResponse({ description: IDEMPOTENCY_CONFLICT })
   createHotel(@Body() input: HotelInputDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelView> {
     return this.hotels.createHotel(actor, input, requireIdempotencyKey(key), new Date());
   }
@@ -90,10 +88,10 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel id' })
   @ApiOperation({ summary: 'HTL-01: edit the assigned hotel profile (hotel moderator)' })
   @ApiOkResponse({ type: HotelView })
-  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_PATCH_EMPTY or HOTEL_CITY_COUNTRY_MISMATCH' })
+  @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors (invalid or null fields, an unknown or zoneless city, a city in another country) or HOTEL_PATCH_EMPTY' })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
-  @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND or CITY_NOT_FOUND' })
+  @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
   @ApiConflictResponse({ description: 'HOTEL_REVISION_CONFLICT' })
   updateHotel(@Param('id') hotelId: string, @Body() patch: HotelPatchDto, @ActorParam() actor: Actor): Promise<HotelView> {
     return this.hotels.updateHotel(actor, hotelId, patch);
@@ -109,7 +107,7 @@ export class HotelsController {
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
-  @ApiConflictResponse({ description: 'HOTEL_REVISION_CONFLICT' })
+  @ApiConflictResponse({ description: 'HOTEL_REVISION_CONFLICT, or STATE_CONFLICT when the stored city no longer resolves to one time zone' })
   setPolicies(@Param('id') hotelId: string, @Body() input: HotelPoliciesInputDto, @ActorParam() actor: Actor): Promise<HotelView> {
     return this.hotels.setPolicies(actor, hotelId, input);
   }
@@ -185,7 +183,7 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel id' }) @ApiParam({ name: 'roomId', description: 'Room id' })
   @ApiOperation({ summary: 'HTL-05/06: edit beds, occupancy, price or status; prices apply to new reservations only' })
   @ApiOkResponse({ type: RoomView })
-  @ApiBadRequestResponse({ description: 'HTTP_400 or HOTEL_ROOM_PATCH_EMPTY' })
+  @ApiBadRequestResponse({ description: 'HTTP_400 with fieldErrors (invalid or null fields) or HOTEL_ROOM_PATCH_EMPTY' })
   @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
   @ApiForbiddenResponse({ description: MODERATOR_FORBIDDEN })
   @ApiNotFoundResponse({ description: 'HOTEL_ROOM_NOT_FOUND' })

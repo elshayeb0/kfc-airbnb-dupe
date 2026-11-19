@@ -7,7 +7,7 @@ import { ReferenceService } from '../reference/reference.service';
 import { cheapestQualifyingNightlyPrice, DateRange, FreeRoom, localToday } from './hotel-availability';
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import { HotelInventoryReader, toFreeRoom } from './hotel-inventory.reader';
-import { assertStayDates, HotelRecord, isHotelBookable, NO_RATING, parseObjectId, RatingSummary, RoomRecord, StoredPolicy, StoredTier, toHotelView } from './hotel-records';
+import { assertNoNullFields, assertStayDates, HotelRecord, isHotelBookable, NO_RATING, parseObjectId, RatingSummary, RoomRecord, StoredPolicy, StoredTier, toHotelView } from './hotel-records';
 import type { HotelSearchOperations, HotelStaySearch } from './contracts';
 import type { HotelInputDto, HotelPage, HotelPatchDto, HotelPoliciesInputDto, HotelSort, HotelView } from './hotels.dto';
 
@@ -121,10 +121,12 @@ export class HotelsService implements HotelSearchOperations {
       name: input.name, address: input.address, description: input.description, cityId: input.cityId,
       countryCode: input.countryCode, starClass: input.starClass, amenities: [...input.amenities],
     };
-    const timeZone: string = await this.zoneForInput(input.cityId, input.countryCode, 'cityId');
     return this.requestKeys.run(
       { actorId: actor.id, operation: 'CreateHotel', requestKey, requestFingerprint: requestFingerprint('CreateHotel', canonical) },
       async (session: ClientSession): Promise<Types.ObjectId> => {
+        // Only a new request resolves the reference city; a replay returns the committed hotel even if the
+        // city's zone mapping changed since (authorization above is still checked on every request).
+        const timeZone: string = await this.zoneForInput(input.cityId, input.countryCode, 'cityId');
         const [created] = await this.hotels.create([{
           ...canonical, timeZone, photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null,
           revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now,
@@ -159,6 +161,7 @@ export class HotelsService implements HotelSearchOperations {
   /** HTL-01: the assigned moderator edits the profile; a changed city or country is re-verified. */
   async updateHotel(actor: Actor, hotelId: string, patch: HotelPatchDto): Promise<HotelView> {
     assertHotelScope(actor, hotelId);
+    assertNoNullFields(patch);
     const supplied: [string, unknown][] = Object.entries(patch).filter(([, value]: [string, unknown]): boolean => value !== undefined);
     if (supplied.length === 0) throw new ApiException(400, 'HOTEL_PATCH_EMPTY', 'Supply at least one field to change');
     const current: HotelRecord = await this.loadHotel(hotelId);
