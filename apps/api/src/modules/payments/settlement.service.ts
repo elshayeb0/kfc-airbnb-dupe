@@ -18,7 +18,7 @@ import { PAYMENT_CLOCK, PaymentClock } from './payments.service';
 import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
 import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
 import {
-  checkRefundInstruction, compensationReason, isTimelySuccess, MAX_RECOVERY_ATTEMPTS, nextRecoveryAttemptAt, refundStatusFromProvider, stripeEventCategory,
+  checkRefundInstruction, compensationReason, isTimelySuccess, MAX_RECOVERY_ATTEMPTS, nextRecoveryAttemptAt, notConfirmableContractViolation, refundStatusFromProvider, stripeEventCategory,
 } from './settlement-rules';
 import type { VerifiedStripeEvent } from './stripe-event';
 import {
@@ -535,6 +535,8 @@ export class PaymentSettlementService implements RefundOperations {
   /**
    * PAY-01, GEN-11: one transaction marks the payment succeeded and either confirms the booking through its
    * owner or creates the single full compensation refund. Replays find the payment already succeeded.
+   * `ClaimsUnavailable`/`PolicyNotAccepted` are compensated as `UnconfirmableBookingPayment`; an outcome that breaks
+   * the cause contract rolls back unrefunded and stays flagged; an owner error is retried within bounds.
    */
   private async settleSuccess(payment: Stored<PaymentRecord>, attempt: Stored<PaymentIntentAttemptRecord>, intent: ProviderPaymentIntent, succeededAt: Date, correlationId: string): Promise<void> {
     const compensation: Stored<RefundRecord> | null = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Stored<RefundRecord> | null> => {
@@ -559,7 +561,10 @@ export class PaymentSettlementService implements RefundOperations {
       const facts: PaymentBookingFacts = await this.requireFacts(succeeded, scope);
       const unconfirmable: { reason: BookingNotConfirmableReason | 'LateSuccess'; cause: HoldInvalidationCause | null } | null = await this.confirmOrExplain(succeeded, facts, succeededAt, scope);
       if (unconfirmable === null) return null;
-      if (unconfirmable.reason === 'HoldInvalidated' && unconfirmable.cause === null) throw new SettlementIntegrityError('invalidation_cause_missing', 'An invalidated booking must state its cause');
+      const violation: string | null = notConfirmableContractViolation(unconfirmable.reason, unconfirmable.cause);
+      if (violation !== null) throw new SettlementIntegrityError(violation, 'The owner outcome breaks the confirmation contract; nothing is refunded and the receipt stays flagged for reconciliation');
+      // Payments blocks intent creation before acceptance, so this outcome signals an integrity gap worth investigating.
+      if (unconfirmable.reason === 'PolicyNotAccepted') this.logger.warn({ event: 'captured_without_policy_acceptance', correlationId, paymentId: current._id.toHexString() });
       return this.insertRefund(succeeded, compensationReason(unconfirmable.reason), unconfirmable.reason === 'HoldInvalidated' ? unconfirmable.cause : null, succeeded.amountUsdMinor,
         { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: this.clock.now() }, session);
     });

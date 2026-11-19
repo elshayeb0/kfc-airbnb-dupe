@@ -1,4 +1,5 @@
 import type { BookingNotConfirmableReason } from './payment-booking-source';
+import type { HoldInvalidationCause } from './payment.types';
 import type { TrustedRefundInstruction } from './payment.contracts';
 import type { RefundReason, RefundStatus } from './payment.types';
 import type { ProviderRefundStatus } from './stripe-gateway';
@@ -36,10 +37,23 @@ export function refundStatusFromProvider(status: ProviderRefundStatus): RefundSt
 
 /**
  * PAY-01, GEN-11: a captured charge that cannot confirm its booking is compensated in full. An invalidated
- * hold is `InvalidatedBookingPayment`; an expired, released or already-final hold is `ExpiredBookingPayment`.
+ * hold is `InvalidatedBookingPayment`; unavailable claims or missing policy acceptance (no source cause) are
+ * `UnconfirmableBookingPayment`; an expired, late or already-final hold is `ExpiredBookingPayment`.
  */
 export function compensationReason(reason: BookingNotConfirmableReason | 'LateSuccess'): RefundReason {
-  return reason === 'HoldInvalidated' ? 'InvalidatedBookingPayment' : 'ExpiredBookingPayment';
+  if (reason === 'HoldInvalidated') return 'InvalidatedBookingPayment';
+  if (reason === 'ClaimsUnavailable' || reason === 'PolicyNotAccepted') return 'UnconfirmableBookingPayment';
+  return 'ExpiredBookingPayment';
+}
+
+/**
+ * PAY-01, GEN-11: the owner outcome contract requires `invalidationCause` exactly for `HoldInvalidated`. Returns
+ * the integrity code of a violation, or null. A violation is never compensated automatically: the settlement
+ * rolls back and stays flagged for reconciliation, and no cause is invented.
+ */
+export function notConfirmableContractViolation(reason: BookingNotConfirmableReason | 'LateSuccess', cause: HoldInvalidationCause | null): string | null {
+  if (reason === 'HoldInvalidated') return cause === null ? 'invalidation_cause_missing' : null;
+  return cause === null ? null : 'unexpected_invalidation_cause';
 }
 
 /** Exponential recovery backoff from 30 s, capped at 15 minutes. */

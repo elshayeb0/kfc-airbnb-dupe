@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkRefundInstruction, compensationReason, isTimelySuccess, nextRecoveryAttemptAt, policyRefundUsdMinor, refundStatusFromProvider, stripeEventCategory } from '../dist/modules/payments/settlement-rules.js';
+import { checkRefundInstruction, compensationReason, isTimelySuccess, nextRecoveryAttemptAt, notConfirmableContractViolation, policyRefundUsdMinor, refundStatusFromProvider, stripeEventCategory } from '../dist/modules/payments/settlement-rules.js';
 import { parseVerifiedStripeEvent } from '../dist/modules/payments/stripe-event.js';
 
 const deadline = 1_900_000_600;
@@ -65,4 +65,17 @@ test('PAY-01/03 Stripe events are parsed from verified bytes and categorized wit
   assert.equal(stripeEventCategory('charge.refund.updated', 'refund'), 'Refund');
   assert.equal(stripeEventCategory('charge.succeeded', 'charge'), 'Ignored');
   assert.equal(stripeEventCategory('payment_intent.succeeded', 'charge'), 'Ignored');
+});
+
+test('PAY-01/GEN-11 owner outcome contract: unconfirmable reasons compensate without inventing a cause', () => {
+  assert.equal(compensationReason('ClaimsUnavailable'), 'UnconfirmableBookingPayment');
+  assert.equal(compensationReason('PolicyNotAccepted'), 'UnconfirmableBookingPayment');
+  assert.equal(compensationReason('NotPendingPayment'), 'ExpiredBookingPayment');
+  assert.equal(compensationReason('LateSuccess'), 'ExpiredBookingPayment');
+  assert.equal(notConfirmableContractViolation('HoldInvalidated', 'ProviderDeactivated'), null);
+  assert.equal(notConfirmableContractViolation('HoldInvalidated', null), 'invalidation_cause_missing');
+  assert.equal(notConfirmableContractViolation('ClaimsUnavailable', null), null);
+  assert.equal(notConfirmableContractViolation('ClaimsUnavailable', 'ProviderDeactivated'), 'unexpected_invalidation_cause');
+  assert.equal(notConfirmableContractViolation('PolicyNotAccepted', null), null);
+  assert.equal(notConfirmableContractViolation('LateSuccess', null), null);
 });

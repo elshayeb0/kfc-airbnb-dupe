@@ -25,7 +25,7 @@ export function createStandInBookings(ownerClock, defaultOwnerId) {
       const record = {
         bookingKind: 'Flight', bookingId: new mongoose.Types.ObjectId().toHexString(), ownerId: defaultOwnerId, status: 'PendingPayment', totalUsdMinor: 48_250,
         holdExpiresAtEpochSeconds: Math.floor(ownerClock.now().getTime() / 1000) + 600, invalidated: false, policyFingerprint: 'policy-fp-1',
-        policyAcceptedAt: '2030-03-17T17:46:41.000Z', bookingReference: null, invalidationCause: null, released: false, confirmedByPaymentId: null, ...overrides,
+        policyAcceptedAt: '2030-03-17T17:46:41.000Z', bookingReference: null, invalidationCause: null, released: false, confirmedByPaymentId: null, claimsUnavailable: false, ...overrides,
       };
       facts.set(key(record.bookingKind, record.bookingId), record);
       return record;
@@ -57,7 +57,7 @@ export function createStandInBookings(ownerClock, defaultOwnerId) {
       facts.set(key(command.bookingKind, command.bookingId), { ...record, policyAcceptedAt: acceptedAt });
       return { accepted: true, policyFingerprint: record.policyFingerprint, acceptedAt };
     },
-    /** Mirrors isHeldPaymentEligible: PendingPayment, not invalidated/released, success strictly before the deadline. */
+    /** Mirrors the approved outcome order: NotPendingPayment, HoldInvalidated (cause as stored), HoldExpired, PolicyNotAccepted, ClaimsUnavailable. */
     async confirmPaidBooking(command, scope) {
       assert.ok(scope, 'confirmation must join the settlement transaction');
       calls.confirm.push(command);
@@ -67,6 +67,8 @@ export function createStandInBookings(ownerClock, defaultOwnerId) {
       if (record.status !== 'PendingPayment') return { outcome: 'NotConfirmable', reason: record.status === 'Expired' ? 'HoldExpired' : 'NotPendingPayment', invalidationCause: null };
       if (record.invalidated) return { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: record.invalidationCause };
       if (record.released || command.providerSucceededAt.getTime() >= record.holdExpiresAtEpochSeconds * 1000) return { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: null };
+      if (!record.policyAcceptedAt) return { outcome: 'NotConfirmable', reason: 'PolicyNotAccepted', invalidationCause: null };
+      if (record.claimsUnavailable) return { outcome: 'NotConfirmable', reason: 'ClaimsUnavailable', invalidationCause: record.reportedCause ?? null };
       const bookingReference = `${record.bookingKind === 'Flight' ? 'FLT' : 'HTL'}-${record.bookingId.slice(-6).toUpperCase()}`;
       facts.set(key(command.bookingKind, command.bookingId), { ...record, status: 'Confirmed', bookingReference, confirmedByPaymentId: command.paymentId });
       return { outcome: 'Confirmed', bookingReference };

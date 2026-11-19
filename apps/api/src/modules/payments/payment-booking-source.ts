@@ -35,7 +35,16 @@ export interface BookingConfirmationCommand {
   readonly paymentId: string;
   readonly providerSucceededAt: Date;
 }
-export type BookingNotConfirmableReason = 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment';
+/**
+ * PAY-01, GEN-11 (owner outcome contract approved by Ziad on 19 Nov 2026). The owner checks in this order and returns
+ * the first that applies: `NotPendingPayment`; `HoldInvalidated` (a real source invalidation, cause required);
+ * `HoldExpired` (success not strictly before the original deadline); `PolicyNotAccepted` (no valid acceptance
+ * evidence); `ClaimsUnavailable` (the exact expected claims are missing, released, substituted or extra, with no
+ * source invalidation). `invalidationCause` is non-null exactly for `HoldInvalidated`; a cause is never invented.
+ * A transient owner failure is thrown for bounded retry, never reported as an outcome. On any NotConfirmable the
+ * owner books no claim and sends no notification.
+ */
+export type BookingNotConfirmableReason = 'HoldExpired' | 'HoldInvalidated' | 'NotPendingPayment' | 'ClaimsUnavailable' | 'PolicyNotAccepted';
 export type BookingConfirmationResult =
   | { readonly outcome: 'Confirmed' | 'AlreadyConfirmed'; readonly bookingReference: string }
   | { readonly outcome: 'NotConfirmable'; readonly reason: BookingNotConfirmableReason; readonly invalidationCause: HoldInvalidationCause | null };

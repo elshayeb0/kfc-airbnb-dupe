@@ -915,3 +915,85 @@ test('PAY-03 findSucceededBookingPayment gives an authorized cancellation only i
     assert.equal(await connection.collection('refunds').countDocuments({}), 1);
   });
 });
+
+/** Asserts the single full compensation of an unconfirmable captured charge, and that a replay keeps it single. */
+async function assertUnconfirmableCompensation({ stripe, paidBooking, deliver, doc, count, bookings, bookingOf, notifications }, unconfirmable) {
+  const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalUsdMinor: 61_234 });
+  bookings.update(booking, unconfirmable);
+  stripe.setIntent(intentId, { status: 'succeeded' });
+  assert.equal((await deliver('payment_intent.succeeded', intentId, start + 100)).outcome, 'Processed');
+  assert.equal(bookingOf(booking).status, 'PendingPayment', 'the booking is never confirmed');
+  assert.equal((await doc('payments', { _id: oid(paymentId) })).state, 'Succeeded', 'the verified capture is recorded');
+  const refund = await doc('refunds', { paymentId: oid(paymentId) });
+  assert.equal(refund.reason, 'UnconfirmableBookingPayment');
+  assert.equal(refund.invalidationCause, null, 'no cause is invented');
+  assert.equal(refund.policyBasis.refundPercentage, 100);
+  assert.equal(refund.amountUsdMinor, 61_234, 'the full captured amount');
+  assert.equal(refund.status, 'Refunded');
+  assert.equal(notifications.entries.at(-1).message.reason, 'UnconfirmableBookingPayment');
+  assert.equal((await deliver('payment_intent.succeeded', intentId, start + 101)).outcome, 'Processed');
+  assert.equal(await count('refunds', { paymentId: oid(paymentId) }), 1, 'a replayed success never creates a second refund');
+  assert.equal(stripe.calls.createRefund.length, 1);
+}
+
+test('PAY-01/GEN-11 ClaimsUnavailable compensates a timely captured charge once as UnconfirmableBookingPayment', async () => {
+  await withSettlement(async context => {
+    await assertUnconfirmableCompensation(context, { claimsUnavailable: true });
+    assert.ok(!context.logged.some(entry => entry.level === 'warn' && JSON.stringify(entry.entries).includes('captured_without_policy_acceptance')));
+  });
+});
+
+test('PAY-01/02 PolicyNotAccepted compensates once as UnconfirmableBookingPayment and warns about the integrity gap', async () => {
+  await withSettlement(async context => {
+    await assertUnconfirmableCompensation(context, { policyAcceptedAt: null });
+    const warnings = context.logged.filter(entry => entry.level === 'warn' && JSON.stringify(entry.entries).includes('captured_without_policy_acceptance'));
+    assert.equal(warnings.length, 1, 'one structured warning, not repeated on replay');
+  });
+});
+
+test('PAY-01/GEN-11 an outcome that breaks the cause contract is flagged with no refund and no confirmation', async () => {
+  await withSettlement(async ({ stripe, paidBooking, deliver, doc, count, bookings, bookingOf, notifications }) => {
+    const invalidated = await paidBooking({});
+    bookings.update(invalidated.booking, { invalidated: true, invalidationCause: null });
+    stripe.setIntent(invalidated.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', invalidated.intentId, start + 100)).outcome, 'Failed');
+    const receipt = await doc('stripeEventReceipts', { providerObjectId: invalidated.intentId });
+    assert.equal(receipt.lastErrorCode, 'integrity:invalidation_cause_missing');
+    assert.equal(receipt.nextAttemptAt, null, 'an integrity failure is never retried automatically');
+    assert.equal((await doc('payments', { _id: oid(invalidated.paymentId) })).state, 'Pending', 'the settlement rolled back');
+    assert.equal(await count('refunds'), 0, 'no compensation without a real cause');
+    assert.equal(bookingOf(invalidated.booking).status, 'PendingPayment');
+
+    const invented = await paidBooking({});
+    bookings.update(invented.booking, { claimsUnavailable: true, reportedCause: 'ProviderDeactivated' });
+    stripe.setIntent(invented.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', invented.intentId, start + 100)).outcome, 'Failed');
+    assert.equal((await doc('stripeEventReceipts', { providerObjectId: invented.intentId })).lastErrorCode, 'integrity:unexpected_invalidation_cause');
+    assert.equal(await count('refunds'), 0);
+    assert.equal(notifications.entries.length, 0);
+  });
+});
+
+test('PAY-01/GEN-11 a transient owner failure is retried within bounds, never treated as ClaimsUnavailable', async () => {
+  await withSettlement(async ({ clock, stripe, settlementWith, paidBooking, doc, count, bookings, bookingOf, notifications }) => {
+    const { booking, paymentId, intentId } = await paidBooking({});
+    let failures = 1;
+    const flaky = { ...bookings, async confirmPaidBooking(command, scope) {
+      if (failures > 0) { failures -= 1; throw new ApiException(503, 'BOOKING_INTEGRATION_UNAVAILABLE', 'Simulated owner outage'); }
+      return bookings.confirmPaidBooking(command, scope);
+    } };
+    const settlement = settlementWith(flaky, notifications);
+    stripe.setIntent(intentId, { status: 'succeeded' });
+    const outcome = await settlement.acceptStripeEvent({ id: 'evt_flaky_owner', type: 'payment_intent.succeeded', createdAt: new Date((start + 100) * 1000), objectType: 'payment_intent', objectId: intentId, livemode: false }, 'corr');
+    assert.equal(outcome.outcome, 'Failed');
+    const receipt = await doc('stripeEventReceipts', { stripeEventId: 'evt_flaky_owner' });
+    assert.equal(receipt.lastErrorCode, 'BOOKING_INTEGRATION_UNAVAILABLE');
+    assert.ok(receipt.nextAttemptAt instanceof Date, 'scheduled for bounded retry');
+    assert.equal(await count('refunds'), 0, 'an outage is not a conclusive outcome');
+    assert.equal((await doc('payments', { _id: oid(paymentId) })).state, 'Pending');
+    clock.current = new Date(receipt.nextAttemptAt.getTime());
+    await settlement.runRecovery(10);
+    assert.equal(bookingOf(booking).status, 'Confirmed', 'the retry confirms once the owner answers');
+    assert.equal(await count('refunds'), 0);
+  });
+});
