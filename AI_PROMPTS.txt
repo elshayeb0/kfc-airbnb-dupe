@@ -941,6 +941,15 @@ Verification: new isolated scenarios with a scripted clock (an attempt after dep
 Date: 20 November 2026
 Student: Ahmed Saadallah
 Tool: Claude
+Related requirement: PAY-01, PAY-03, GEN-01 (#9)
+Prompt summary: Asked to fix the missing UnconfirmableBookingPayment reason in Shared refund notifications in a separate PR, proving the bug with a failing test first, without touching PR #46 or Payments wiring.
+Output and review: Added UnconfirmableBookingPayment to the Shared refund-message reason enum, which the notifications collection validator is generated from. Payments behavior, payments.module.ts and the fail-closed writer are unchanged. I reviewed the diff and the tests.
+Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude
 Related requirement: GEN-01, GEN-07, GEN-13, PAY-03 (#13, #14, #15; PR #46 review fixes, agreed with Yaseen and Ziad)
 Prompt summary: Asked to apply my PR #46 review fixes on Yaseen's branch: catalog contract alignment for notifications, media and audit, multipart upload limits, removing the global Accounts module, provider id validation, scope reverts, real-database tests, the Payments docstrings and formatting, with one commit per item and failing tests first.
 Output and review: Notifications return the catalog NotificationPage and Notification, with plain-text messages rendered per kind. The duplicate audit route and AuditService.list are removed; AuditReader stays the single read path. Media uses the catalog routes, Media shape, confirmed 204 removals and the catalog upload error codes. Multer limits are applied before buffering. NotificationModule and MediaModule receive the Accounts module explicitly, so it is no longer global. Hotel and airline providers validate ids. The out-of-scope tool and test changes are reverted. NotificationWriter.append is unchanged. I reviewed every diff and test.
