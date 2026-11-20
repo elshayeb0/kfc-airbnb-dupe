@@ -6,32 +6,36 @@ import { AccountsService } from './accounts.service';
 import { ACCESS_COOKIE, readCookie } from './cookies';
 const TEMPORARY_ACCESS = Symbol('TEMPORARY_ACCESS');
 export const AllowTemporaryPassword = (): MethodDecorator => SetMetadata(TEMPORARY_ACCESS, true);
-/** ACC-10: verify the access credential and attach the live actor, applying the temporary-password restriction. */
-async function attachActor(accounts: AccountsService, reflector: Reflector, context: ExecutionContext, req: Request, access: string): Promise<void> {
-  const actor = await accounts.authenticate(access);
-  if (actor.mustChangePassword && !reflector.get<boolean>(TEMPORARY_ACCESS, context.getHandler())) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
-  Object.assign(req, { actor });
-}
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private readonly accounts: AccountsService, private readonly reflector: Reflector) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req: Request = context.switchToHttp().getRequest<Request>();
-    await attachActor(this.accounts, this.reflector, context, req, readCookie(req, ACCESS_COOKIE));
-    return true;
+    const actor = await this.accounts.authenticate(readCookie(req, ACCESS_COOKIE));
+    if (actor.mustChangePassword && !this.reflector.get<boolean>(TEMPORARY_ACCESS, context.getHandler())) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+    Object.assign(req, { actor }); return true;
   }
 }
+/** True only when the request carries the cookie at all, even with an empty value. */
+function hasCookie(req: Request, name: string): boolean {
+  const cookies: unknown = req.cookies;
+  return typeof cookies === 'object' && cookies !== null && name in cookies;
+}
 /**
- * ACC-10, BLG-02: for routes open to guests. Without an access cookie the request continues as a guest;
- * a present but invalid or expired cookie is rejected exactly like AuthGuard, so the browser refreshes instead of downgrading.
+ * Public routes that show more to a signed-in actor (for example HTL-02 details of an assigned moderator's own
+ * inactive hotel). Only an absent access cookie means a guest (`actor: null`). A cookie that is present, even
+ * empty, is authenticated exactly like AuthGuard: an empty, invalid, expired or revoked credential is rejected,
+ * never silently downgraded to a guest, and a temporary-password session must change its password first unless
+ * the handler allows it (ACC-07a), just as AuthGuard does.
  */
 @Injectable()
 export class OptionalAuthGuard implements CanActivate {
   constructor(private readonly accounts: AccountsService, private readonly reflector: Reflector) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req: Request = context.switchToHttp().getRequest<Request>();
-    const access: string = readCookie(req, ACCESS_COOKIE);
-    if (access !== '') await attachActor(this.accounts, this.reflector, context, req, access);
-    return true;
+    if (!hasCookie(req, ACCESS_COOKIE)) { Object.assign(req, { actor: null }); return true; }
+    const actor = await this.accounts.authenticate(readCookie(req, ACCESS_COOKIE));
+    if (actor.mustChangePassword && !this.reflector.get<boolean>(TEMPORARY_ACCESS, context.getHandler())) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+    Object.assign(req, { actor }); return true;
   }
 }

@@ -1,10 +1,19 @@
 import type { Types } from 'mongoose';
+import type { AuthorDirectory } from './author-directory';
 import { deriveDayDate } from './itinerary-rules';
-import type { ItineraryDayRecord, ItineraryRecord } from './persistence/itinerary.records';
+import type { CloneAttributionRecord, ItineraryDayRecord, ItineraryRecord } from './persistence/itinerary.records';
 
 export interface AuthorView {
   readonly id: string | null;
   readonly name: string;
+}
+
+/** ITN-21: root creator and immediate source of a clone, with their current public names. */
+export interface CloneAttributionView {
+  readonly originalItineraryId: string;
+  readonly originalAuthor: AuthorView;
+  readonly sourceItineraryId: string;
+  readonly sourceAuthor: AuthorView;
 }
 
 export interface DayView {
@@ -25,7 +34,7 @@ export interface ItineraryView {
   readonly days: readonly DayView[];
   readonly visibility: 'Private' | 'Public';
   readonly moderationState: 'Visible' | 'Hidden';
-  readonly cloneAttribution: null;
+  readonly cloneAttribution: CloneAttributionView | null;
   readonly updatedAt: string;
 }
 
@@ -59,13 +68,32 @@ function toDayView(day: ItineraryDayRecord, startDate: string, index: number, ac
   };
 }
 
-/** ITN-01/03: the owner's representation of an itinerary, with each day's activity IDs. */
-export function toItineraryView(record: ItineraryRecord, owner: AuthorView, activityIds: ActivityIdsByDay): ItineraryView {
-  if (record.cloneAttribution !== null) throw new Error('Clone attribution responses are delivered with ITN-25/26 (issue 18)');
+/** ITN-21: the account IDs whose names a view of these itineraries needs for clone attribution. */
+export function attributionAuthorIds(records: readonly ItineraryRecord[]): string[] {
+  return records.flatMap((record: ItineraryRecord): string[] => (record.cloneAttribution === null ? []
+    : [record.cloneAttribution.originalAuthorId.toHexString(), record.cloneAttribution.sourceAuthorId.toHexString()]));
+}
+
+function authorFrom(authors: AuthorDirectory, accountId: Types.ObjectId): AuthorView {
+  const author: AuthorView | undefined = authors.get(accountId.toHexString());
+  if (author === undefined) throw new Error(`Author ${accountId.toHexString()} was not loaded for clone attribution`);
+  return author;
+}
+
+function toAttributionView(attribution: CloneAttributionRecord, authors: AuthorDirectory): CloneAttributionView {
+  return {
+    originalItineraryId: attribution.originalItineraryId.toHexString(), originalAuthor: authorFrom(authors, attribution.originalAuthorId),
+    sourceItineraryId: attribution.sourceItineraryId.toHexString(), sourceAuthor: authorFrom(authors, attribution.sourceAuthorId),
+  };
+}
+
+/** ITN-01/03/21: the representation of an itinerary, with each day's activity IDs and any clone attribution. */
+export function toItineraryView(record: ItineraryRecord, owner: AuthorView, activityIds: ActivityIdsByDay, authors: AuthorDirectory): ItineraryView {
   return {
     id: record._id.toHexString(), owner, title: record.title, countryCodes: [...record.countryCodes], startDate: record.startDate,
     days: record.days.map((day: ItineraryDayRecord, index: number): DayView => toDayView(day, record.startDate, index, activityIds)),
-    visibility: record.visibility, moderationState: record.moderationState, cloneAttribution: null,
+    visibility: record.visibility, moderationState: record.moderationState,
+    cloneAttribution: record.cloneAttribution === null ? null : toAttributionView(record.cloneAttribution, authors),
     updatedAt: record.updatedAt.toISOString(),
   };
 }

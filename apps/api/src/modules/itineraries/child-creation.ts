@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /** ITN-10/14/16: the kinds of itinerary child created with an Idempotency-Key. */
-export type ItineraryChildKind = 'Activity' | 'Budget' | 'Transport';
+export type ItineraryChildKind = 'Activity' | 'Budget' | 'Transport' | 'Clone';
 
 /** The stored facts of a previous child creation; no response body is retained. */
 export interface ChildCreationRecordFacts {

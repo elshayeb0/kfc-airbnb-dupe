@@ -1,5 +1,10 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiGoneResponse, ApiHeader, ApiNoContentResponse, ApiNotFoundResponse,
+  ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { ErrorResponseDto } from '../payments/payments.dto';
+import { ItineraryDto, ItineraryPageDto } from './itinerary-response.dto';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
@@ -10,6 +15,7 @@ import { BudgetSummaryService, type BudgetSummaryView } from './budget-summary.s
 import { CreateBudgetDto, CreateTransportDto } from './expenses.dto';
 import { BudgetsService, TransportCostsService, type BudgetView, type TransportView } from './expenses.service';
 import { ItinerariesService } from './itineraries.service';
+import { PublicItinerariesService } from './public-itineraries.service';
 import type { ChildPage } from './itinerary-access';
 import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
 
@@ -25,6 +31,7 @@ export class ItinerariesController {
     private readonly budgets: BudgetsService,
     private readonly transports: TransportCostsService,
     private readonly summaries: BudgetSummaryService,
+    private readonly publicItineraries: PublicItinerariesService,
   ) {}
 
   /** ITN-01: the guards establish identity and role only; the service enforces ownership and every business rule. */
@@ -119,6 +126,30 @@ export class ItinerariesController {
   @ApiOkResponse({ description: 'A page of the itinerary\'s transport costs, oldest first' })
   listTransports(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ListItinerariesQueryDto): Promise<ChildPage<TransportView>> {
     return this.transports.list(actor, params.id, query.page ?? 1);
+  }
+
+  @Post(':id/clone')
+  @ApiOperation({ summary: 'ITN-21: clone a public itinerary into a new private itinerary, exactly once per Idempotency-Key' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters. A repeat for the same source returns the same clone; another source answers 409; a deleted clone answers 410.' })
+  @ApiCreatedResponse({ type: ItineraryDto, description: 'The private clone with independent days and children, crediting the root creator and the immediate source' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors: invalid ID or missing/invalid Idempotency-Key' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED' })
+  @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ROLE_FORBIDDEN (not an active registered traveller), ACCOUNT_SUSPENDED, PASSWORD_CHANGE_REQUIRED, or ORIGIN_REJECTED without a trusted Origin' })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'NOT_FOUND: the source is missing, private, hidden or by a deactivated author' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: the key was used for another source or with changed input, the source changed during the copy, or (partial, until SHR-MEDIA) the source has activities with images' })
+  @ApiGoneResponse({ type: ErrorResponseDto, description: 'GONE: the clone this key created has since been deleted; nothing is created' })
+  clone(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined): Promise<ItineraryView> {
+    return this.publicItineraries.clone(actor, params.id, idempotencyKey ?? '');
+  }
+
+  @Get(':id/clones')
+  @ApiOperation({ summary: 'ITN-21: your own clones of an itinerary (immediate source), ten per page' })
+  @ApiOkResponse({ type: ItineraryPageDto, description: 'A page of the caller\'s own clones; other users\' clones are never listed' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors: invalid ID or page' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED' })
+  @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ROLE_FORBIDDEN (not an active registered traveller), ACCOUNT_SUSPENDED or PASSWORD_CHANGE_REQUIRED' })
+  clones(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ListItinerariesQueryDto): Promise<ItineraryPageView> {
+    return this.publicItineraries.clones(actor, params.id, query.page ?? 1);
   }
 
   @Get(':id/budget-summary')

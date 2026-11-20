@@ -4,12 +4,19 @@ import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { isEmail, validateSync } from 'class-validator';
 import { randomBytes } from 'node:crypto';
-import { Connection, Model, Types } from 'mongoose';
-import { TransactionScope, transactionSession } from '../../database/transaction';
+import { Connection, Model, QueryFilter, Types, mongo } from 'mongoose';
+import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
-import { RegisterDto } from './accounts.dto';
+import { AccountListItemDto, AccountListQueryDto, AccountPageDto, AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
+import { AccountRequestRecord } from './persistence/account-request.schema';
+import { AccountAuditWriter } from '../shared/account-audit.writer';
+import { AirlineAssignmentService } from '../flights/airline-assignment.service';
+import { HotelAssignmentService } from '../hotels/hotel-assignment.service';
+import { AuditReader } from '../shared/audit.reader';
+import { AuditPageDto, AuditQueryDto } from '../shared/audit.dto';
+import { ReferenceService } from '../reference/reference.service';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
@@ -26,6 +33,9 @@ function actorOf(user: UserRecord): Actor {
   return { id: user._id.toHexString(), name: user.name, role: user.role, status: user.status, preferredCurrency: user.preferredCurrency,
     moderatorAssignment: user.moderatorAssignment ? { kind: user.moderatorAssignment.kind, providerId: user.moderatorAssignment.providerId.toHexString() } : null, mustChangePassword: user.mustChangePassword };
 }
+function profileOf(user: UserRecord): AccountProfileDto {
+  return { id: user._id.toHexString(), name: user.name, email: user.email, phone: user.phone, preferredCurrency: user.preferredCurrency, role: user.role, status: user.status, registeredAt: user.createdAt };
+}
 function requireActive(user: UserRecord | null): UserRecord {
   if (user?.status === 'Suspended') throw new ApiException(403, 'ACCOUNT_SUSPENDED', 'Account suspended');
   if (!user || user.status !== 'Active') throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
@@ -38,7 +48,128 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader) {}
+
+  /** GEN-07: recheck the administrator before reading sanitized audit records. */
+  async listAudit(actorId: string, query: AuditQueryDto): Promise<AuditPageDto> {
+    if (!Types.ObjectId.isValid(actorId)) throw new BadRequestException('Invalid administrator identity');
+    const actor = await this.users.findOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }).select('_id').exec();
+    if (!actor) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Audit reads require an active administrator');
+    return this.auditReader.list(actorId, query);
+  }
+
+  /** ACC-13: create an audited moderator only for an existing provider of the matching type. */
+  async createModerator(actorId: string, input: ModeratorCreateDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
+    const candidate: ModeratorCreateDto = plainToInstance(ModeratorCreateDto, input);
+    if (!Types.ObjectId.isValid(actorId) || !/^[\x21-\x7e]{1,128}$/.test(requestKey) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Invalid moderator fields or Idempotency-Key');
+    const name: string = candidate.name.trim(); const email: string = candidate.email.trim(); const providerId: string = new Types.ObjectId(candidate.providerId).toHexString();
+    const fingerprint: string = hashCredential(JSON.stringify(['CreateModerator', name, email, candidate.role, providerId]));
+    const passwordHash: string = await hashPassword(candidate.temporaryPassword);
+    const identity = { actorId: new Types.ObjectId(actorId), operation: 'CreateModerator' as const, requestKey };
+    try {
+      return await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AccountProfileDto> => {
+        const session = transactionSession(this.connection, scope);
+        const admin = await this.users.updateOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
+        if (admin.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Moderator creation requires an active administrator');
+        const previous = await this.requests.findOne(identity).select('+passwordVerifier').session(session).lean<AccountRequestRecord>().exec();
+        if (previous) {
+          if (previous.fingerprint !== fingerprint || !await verifyPassword(candidate.temporaryPassword, previous.passwordVerifier)) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
+          return previous.response;
+        }
+        if (candidate.role === 'AirlineModerator') await this.airlines.guardAssignment(providerId, scope);
+        else await this.hotels.guardAssignment(providerId, scope);
+        const now: Date = new Date();
+        const user = new this.users({ eligibilityEpoch: 0, eligibilityChangedAt: now, name, email, emailNormalized: email.toLowerCase(), passwordHash, phone: null, preferredCurrency: 'USD', role: candidate.role, status: 'Active', moderatorAssignment: { kind: candidate.role === 'AirlineModerator' ? 'Airline' : 'Hotel', providerId: new Types.ObjectId(providerId) }, registrationConsent: null, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: now, updatedAt: now });
+        await user.validate();
+        await this.users.collection.insertOne(user.toObject(), { session });
+        await this.audit.append({ actorId, targetId: user._id.toHexString(), action: 'AccountCreated', occurredAt: now, correlationId }, scope);
+        const response: AccountProfileDto = profileOf(user);
+        const request = new this.requests({ ...identity, fingerprint, passwordVerifier: passwordHash, response, createdAt: now, updatedAt: now });
+        await request.validate();
+        await this.requests.collection.insertOne(request.toObject(), { session });
+        return response;
+      });
+    } catch (error: unknown) {
+      if (error instanceof mongo.MongoServerError && error.code === 11000) throw new ApiException(409, 'STATE_CONFLICT', 'Account email or Idempotency-Key conflicts with an existing request');
+      throw error;
+    }
+  }
+
+  /** ACC-07a: reset a non-administrator credential, revoke sessions and audit atomically with replay protection. */
+  async resetPassword(actorId: string, targetId: string, input: TemporaryPasswordDto, requestKey: string, correlationId: string): Promise<AccountProfileDto> {
+    const candidate: TemporaryPasswordDto = plainToInstance(TemporaryPasswordDto, input);
+    if (!Types.ObjectId.isValid(actorId) || !Types.ObjectId.isValid(targetId) || !/^[\x21-\x7e]{1,128}$/.test(requestKey) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Invalid reset identity, password or Idempotency-Key');
+    const fingerprint: string = hashCredential(JSON.stringify(['ResetPassword', targetId.toLowerCase()]));
+    const passwordHash: string = await hashPassword(candidate.temporaryPassword);
+    const identity = { actorId: new Types.ObjectId(actorId), operation: 'ResetPassword' as const, requestKey };
+    try {
+      return await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AccountProfileDto> => {
+        const session = transactionSession(this.connection, scope);
+        const admin = await this.users.updateOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
+        if (admin.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Password reset requires an active administrator');
+        const previous = await this.requests.findOne(identity).select('+passwordVerifier').session(session).lean<AccountRequestRecord>().exec();
+        if (previous) {
+          if (previous.fingerprint !== fingerprint || !await verifyPassword(candidate.temporaryPassword, previous.passwordVerifier)) throw new ApiException(409, 'STATE_CONFLICT', 'Idempotency-Key was used for a different request');
+          return previous.response;
+        }
+        const user = await this.users.findOneAndUpdate({ _id: targetId, role: { $in: ['RegisteredUser', 'AirlineModerator', 'HotelModerator'] } }, { $set: { passwordHash, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session, returnDocument: 'after' }).exec();
+        if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'User or moderator account not found');
+        const now: Date = new Date();
+        await this.sessions.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
+        await this.audit.append({ actorId, targetId, action: 'TemporaryPasswordIssued', occurredAt: now, correlationId }, scope);
+        const response: AccountProfileDto = profileOf(user);
+        const request = new this.requests({ ...identity, fingerprint, passwordVerifier: passwordHash, response, createdAt: now, updatedAt: now });
+        await request.validate();
+        await this.requests.collection.insertOne(request.toObject(), { session });
+        return response;
+      });
+    } catch (error: unknown) {
+      if (error instanceof mongo.MongoServerError && error.code === 11000) throw new ApiException(409, 'STATE_CONFLICT', 'Concurrent reset is in progress; retry with the same Idempotency-Key');
+      throw error;
+    }
+  }
+
+  /** ACC-09: return only the authenticated account's safe profile. */
+  async readProfile(accountId: string): Promise<UserProfileDto> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Invalid account identity');
+    const user = requireActive(await this.users.findById(accountId).exec());
+    if (user.mustChangePassword) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+    return profileOf(user);
+  }
+
+  /** ACC-09: validate the complete profile before saving any field. */
+  async updateProfile(accountId: string, input: ProfileUpdateDto): Promise<UserProfileDto> {
+    const candidate: ProfileUpdateDto = plainToInstance(ProfileUpdateDto, input);
+    if (!Types.ObjectId.isValid(accountId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Profile fields are invalid');
+    try { await this.reference.supportedCurrencyFacts(candidate.preferredCurrency, null); }
+    catch (error: unknown) {
+      if (error instanceof ApiException && error.getStatus() === 404) throw new BadRequestException('Preferred currency is not supported');
+      throw error;
+    }
+    const user = await this.users.findOneAndUpdate({ _id: accountId, status: 'Active', mustChangePassword: false }, { $set: { name: candidate.name.trim(), phone: candidate.phone, preferredCurrency: candidate.preferredCurrency }, $inc: { revision: 1 } }, { returnDocument: 'after', runValidators: true }).exec();
+    if (!user) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account is no longer eligible for a profile update');
+    return profileOf(user);
+  }
+
+  /** ACC-14: authorize and filter accounts before calculating the page and total. */
+  async listAccounts(actorId: string, input: AccountListQueryDto): Promise<AccountPageDto> {
+    const candidate: AccountListQueryDto = plainToInstance(AccountListQueryDto, input);
+    if (!Types.ObjectId.isValid(actorId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Account list query is invalid');
+    const actor = await this.users.findOne({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false }).select('_id').exec();
+    if (!actor) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Account listing requires an active administrator');
+    const filter: QueryFilter<UserRecord> = {};
+    if (candidate.role !== undefined) filter.role = candidate.role;
+    if (candidate.status !== undefined) filter.status = candidate.status;
+    if (candidate.keyword !== undefined && candidate.keyword.trim() !== '') {
+      const literal: string = candidate.keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [{ name: { $regex: literal, $options: 'i' } }, { emailNormalized: { $regex: literal, $options: 'i' } }];
+    }
+    const page: number = candidate.page ?? 1;
+    const total: number = await this.users.countDocuments(filter).exec();
+    const records: UserRecord[] = page > Math.ceil(total / 10) ? [] : await this.users.find(filter).select('_id name email phone preferredCurrency role status createdAt').sort({ createdAt: -1, _id: -1 }).skip((page - 1) * 10).limit(10).lean<UserRecord[]>().exec();
+    const items: AccountListItemDto[] = records.map((user: UserRecord): AccountListItemDto => ({ id: user._id.toHexString(), name: user.name, email: user.email, phone: user.phone, preferredCurrency: user.preferredCurrency, role: user.role, status: user.status, registeredAt: user.createdAt }));
+    return { items, page, pageSize: 10, total };
+  }
 
   /** ACC-01/GEN-13: owning registration operation ignores no privilege fields and never accepts roles. */
   async register(input: RegisterDto): Promise<Actor> {
@@ -125,6 +256,21 @@ export class AccountsService implements AccountReadOperations {
     await this.sessions.updateOne({ _id: id, revokedAt: null }, { $set: { revokedAt: new Date() }, $inc: { revision: 1 } }).exec();
   }
 
+  /** ACC-08: verify the current credential and atomically revoke all sessions on replacement. */
+  async changePassword(accountId: string, input: ChangePasswordDto): Promise<void> {
+    const candidate: ChangePasswordDto = plainToInstance(ChangePasswordDto, input);
+    if (!Types.ObjectId.isValid(accountId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Password change input is invalid');
+    const user = requireActive(await this.users.findById(accountId).select('+passwordHash').exec());
+    if (!await verifyPassword(candidate.currentPassword, user.passwordHash)) throw new ApiException(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
+    const passwordHash: string = await hashPassword(candidate.newPassword);
+    const now: Date = new Date();
+    await this.connection.transaction(async (session): Promise<void> => {
+      const updated = await this.users.updateOne({ _id: user._id, revision: user.revision, status: 'Active' }, { $set: { passwordHash, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session }).exec();
+      if (updated.modifiedCount !== 1) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account changed during password replacement; retry');
+      await this.sessions.updateMany({ userId: user._id, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
+    });
+  }
+
   /** ACC-18: explicit idempotent admin setup never resets existing credentials or elevates a traveller. */
   async seedAdministrator(email: string, password: string): Promise<Actor> {
     if (!isEmail(email.trim())) throw new Error('ADMIN_EMAIL must be a valid email address');
@@ -153,6 +299,18 @@ export class AccountsService implements AccountReadOperations {
     const user: AccountEligibilityRecord | null = await this.users.findOneAndUpdate({ _id: accountId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, eligibilityEpoch: acceptedEpoch }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
     if (!user) throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'Booking account is no longer an eligible traveller at the accepted epoch');
     return eligibilityOf(user);
+  }
+
+  /**
+   * ITN-21, ACC-12/16: guard a public author inside the caller's transaction. The guarded revision write makes a
+   * concurrent deactivation (a lifecycle write to the same account) conflict, so a public action such as cloning never
+   * commits after the author's deactivation wins. Active and Suspended authors stay public; returns null when the
+   * author is deactivated or missing, and the caller decides how to conceal that. Account records never leave Accounts.
+   */
+  async guardPublicAuthor(accountId: string, scope: TransactionScope): Promise<PublicAuthorSummary | null> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Author identity must be a valid application ID');
+    const user: PublicAuthorRecord | null = await this.users.findOneAndUpdate({ _id: accountId, status: { $ne: 'Deactivated' } }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select('_id name status').lean<PublicAuthorRecord>().exec();
+    return user === null ? null : publicAuthorSummary(user._id.toHexString(), user.name, user.status);
   }
 
   /** ACC-12/16, BLG-07: safe batch attribution includes Deleted user labels while withholding private account data. */
