@@ -1519,7 +1519,11 @@
           ]
         },
         "refundUsdMinor": {
-          "$ref": "#/$defs/Money"
+          "description": "Refund amount is hidden from airline moderators.",
+          "anyOf": [
+            { "$ref": "#/$defs/Money" },
+            { "type": "null" }
+          ]
         },
         "occurredAt": {
           "$ref": "#/$defs/Instant"

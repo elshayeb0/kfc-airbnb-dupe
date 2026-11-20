@@ -1000,3 +1000,12 @@ Prompt summary: Approved the late Stripe webhook and compensation policy for fli
 Output and review: Preserved the existing payment and booking business logic. Documented that verified provider success must occur strictly before the original hold deadline. Delayed processing can confirm only while the booking remains PendingPayment and retains its original valid claims. Released or expired claims cannot be revived; Payments must compensate a successful charge with an idempotent full refund. Added an isolated Flights regression covering delayed confirmation with retained inventory and rejection after expiry released inventory.
 Verification: API build, typecheck, lint, repository checks, whitespace validation and all 86 affected Flights and Payments tests passed. Payment tests use simulated integrations and provider adapters; real Flights-Payments-Shared composition remains unverified. No shared Atlas mutations.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-25, FLT-29, PAY-03 (PR #65)
+Prompt summary: Align the cancellation response contract with the approved moderator refund redaction and streamline the PR description.
+Output and review: Updated BookingCancellation.refundUsdMinor to accept null while retaining the required field, matching the existing Flights presenter. Shortened the PR description and restored the plain Related issues label required by the issue-reference checker.
+Verification: node tools/check-project-plan.mjs passed under Node 26.10.0; git diff --check passed. The project toolchain check reported Node/npm mismatch in this worktree; no npm checks were run in this session. The application behavior and live cross-domain integration were not retested.
+================================================
