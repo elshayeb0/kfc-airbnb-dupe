@@ -156,6 +156,23 @@ test('PAY-01/FLT-23 not-confirmable holds return their outcome, in order, and wr
   assert.deepEqual(await confirm(invalidTime, new Date()), notConfirmable('NotPendingPayment', null));
 });
 
+test('PAY-01/FLT-23 departure cuts off confirmation before the original hold expires', async () => {
+  const person = await traveler('departure-cutoff@example.com');
+  const flight = await scheduled('2030-06-07', 5);
+  const bookingId = await held(person, flight);
+  assert.equal((await accept(bookingId, person.id)).accepted, true);
+  const before = await snapshot(bookingId, flight);
+  const notices = ports.notices.length;
+  const departureAt = new Date(before.holdExpiresAt.getTime() - 120_000);
+  await connection.collection('flights').updateOne({ _id: new Types.ObjectId(flight) }, { $set: { departureAt } });
+
+  for (const offset of [0, 1_000]) {
+    assert.deepEqual(await confirm(bookingId, new Date(departureAt.getTime() + offset)), notConfirmable('HoldExpired', null));
+    await assertUntouched(bookingId, flight, before, notices);
+  }
+  assert.equal((await confirm(bookingId, new Date(departureAt.getTime() - 1_000))).outcome, 'Confirmed');
+});
+
 test('PAY-01/ACC-15/FLT-01 a traveler or airline no longer eligible at the captured epoch invalidates the hold with its real cause', async () => {
   const person = await traveler('suspended@example.com');
   const flight = await scheduled('2030-06-04', 9);

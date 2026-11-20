@@ -1018,3 +1018,12 @@ Prompt summary: Asked to fix the missing UnconfirmableBookingPayment reason in S
 Output and review: Added UnconfirmableBookingPayment to the Shared refund-message reason enum, which the notifications collection validator is generated from. Payments behavior, payments.module.ts and the fail-closed writer are unchanged. I reviewed the diff and the tests.
 Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-23, PAY-01, PAY-03 (PR #65)
+Prompt summary: Restore the flight-departure guard identified during final review.
+Output and review: Confirmation uses the earlier of the original hold deadline and the current departures of all legs, compared against verified provider success time. Existing live invalidation checks keep precedence. The late-payment outcome uses the existing Payments compensation path.
+Verification: The isolated regression reproduced confirmation at departure before the fix. After the fix it verifies rejection at and after departure without booking, seat or notification changes, and confirmation just before departure. All 56 focused Flights and Payments tests passed, along with API build, lint, project-plan and whitespace checks. Live Stripe and cross-domain composition were outside this verification.
+================================================

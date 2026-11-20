@@ -114,7 +114,7 @@ export class FlightPaymentOperations implements PaymentBookingSource {
 
   /**
    * PAY-01/FLT-23: confirm a hold after Payments verified the provider success. Outcomes are checked in the agreed order:
-   * NotPendingPayment, HoldInvalidated (recorded or live source invalidation, with its real cause), HoldExpired,
+   * NotPendingPayment, HoldInvalidated (recorded or live source invalidation, with its real cause), HoldExpired (hold deadline or leg departure),
    * PolicyNotAccepted, ClaimsUnavailable. On success held seats become booked, a unique `FLT-` reference is issued and the
    * confirmation notice is written in the same transaction. On any NotConfirmable nothing is written.
    */
@@ -126,9 +126,8 @@ export class FlightPaymentOperations implements PaymentBookingSource {
     if (booking.status !== 'PendingPayment') return notConfirmable('NotPendingPayment');
     if (booking.invalidation !== null) return invalidated(booking.invalidation.reason);
     const session: ClientSession = transactionSession(this.connection, scope);
-    const liveCause: HoldInvalidationCause | null = await this.liveInvalidation(booking, session);
-    if (liveCause !== null) return invalidated(liveCause);
-    if (command.providerSucceededAt.getTime() >= booking.holdExpiresAt.getTime()) return notConfirmable('HoldExpired');
+    const cutoffFailure: NotConfirmable | null = await this.confirmationCutoffFailure(booking, command.providerSucceededAt, session);
+    if (cutoffFailure !== null) return cutoffFailure;
     if (booking.policyAcceptedAt === undefined || booking.policyAcceptedAt === null || booking.policyAcceptedAt.getTime() >= booking.holdExpiresAt.getTime()) return notConfirmable('PolicyNotAccepted');
     if (!ownsExactClaims(booking)) return notConfirmable('ClaimsUnavailable');
     // Serialize with concurrent account and airline changes; a conflict here is transient and retried by Payments.
@@ -174,18 +173,20 @@ export class FlightPaymentOperations implements PaymentBookingSource {
     return this.bookings.findById(bookingId).session(transactionSession(this.connection, scope)).lean<FlightBookingRecord>().exec();
   }
 
-  /** ACC-15/16, FLT-01/06: a traveler, airline or flight that is no longer eligible at the captured epoch invalidates the hold. */
-  private async liveInvalidation(booking: FlightBookingRecord, session: ClientSession): Promise<HoldInvalidationCause | null> {
+  /** FLT-23/PAY-01: check live invalidation before testing the hold deadline and current departure of each leg. */
+  private async confirmationCutoffFailure(booking: FlightBookingRecord, providerSucceededAt: Date, session: ClientSession): Promise<NotConfirmable | null> {
     // This Accounts read is outside the transaction (its operation takes no session). It is still safe: before any write,
     // confirmPaidBooking calls guardBookingEligibility in the same transaction, which fails if the epoch changed meanwhile.
     const account: AccountEligibility = await this.accounts.readBookingEligibility(booking.ownerId.toHexString());
-    if (account.role !== 'RegisteredUser' || account.status !== 'Active' || account.mustChangePassword || account.eligibilityEpoch !== booking.ownerEligibilityEpoch) return 'TravellerIneligible';
+    if (account.role !== 'RegisteredUser' || account.status !== 'Active' || account.mustChangePassword || account.eligibilityEpoch !== booking.ownerEligibilityEpoch) return invalidated('TravellerIneligible');
+    let cutoff: number = booking.holdExpiresAt.getTime();
     for (const segment of booking.segments) {
       const airline: Pick<AirlineRecord, 'status' | 'eligibilityEpoch'> | null = await this.airlines.findById(segment.airlineId, { status: 1, eligibilityEpoch: 1 }).session(session).lean<Pick<AirlineRecord, 'status' | 'eligibilityEpoch'>>().exec();
-      if (!airline || airline.status !== 'Active' || airline.eligibilityEpoch !== segment.airlineEligibilityEpoch) return 'ProviderDeactivated';
-      const flight: Pick<FlightRecord, 'status' | 'eligibilityEpoch'> | null = await this.flights.findById(segment.flightId, { status: 1, eligibilityEpoch: 1 }).session(session).lean<Pick<FlightRecord, 'status' | 'eligibilityEpoch'>>().exec();
-      if (!flight || flight.status === 'Cancelled' || flight.eligibilityEpoch !== segment.flightEligibilityEpoch) return 'FlightCancelled';
+      if (!airline || airline.status !== 'Active' || airline.eligibilityEpoch !== segment.airlineEligibilityEpoch) return invalidated('ProviderDeactivated');
+      const flight: Pick<FlightRecord, 'status' | 'eligibilityEpoch' | 'departureAt'> | null = await this.flights.findById(segment.flightId, { status: 1, eligibilityEpoch: 1, departureAt: 1 }).session(session).lean<Pick<FlightRecord, 'status' | 'eligibilityEpoch' | 'departureAt'>>().exec();
+      if (!flight || flight.status === 'Cancelled' || flight.eligibilityEpoch !== segment.flightEligibilityEpoch) return invalidated('FlightCancelled');
+      cutoff = Math.min(cutoff, flight.departureAt.getTime());
     }
-    return null;
+    return providerSucceededAt.getTime() >= cutoff ? notConfirmable('HoldExpired') : null;
   }
 }
