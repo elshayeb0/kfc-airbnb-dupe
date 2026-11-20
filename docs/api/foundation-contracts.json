@@ -11770,6 +11770,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11948,6 +11958,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12021,6 +12036,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_BOOKING_NOT_FOUND",
+          "when": "Reservation missing, malformed id, or not visible to this actor (foreign reservations are concealed)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12173,6 +12198,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_BOOKING_NOT_FOUND",
+          "when": "Reservation missing, malformed id, or not visible to this actor (foreign reservations are concealed)."
+        },
+        {
+          "status": 409,
+          "code": "REVIEW_STAY_NOT_COMPLETED",
+          "when": "The stay is not Completed (reconciled with the clock)."
+        },
+        {
+          "status": 409,
+          "code": "REVIEW_ALREADY_EXISTS",
+          "when": "The reservation already has its one lifetime review."
+        },
+        {
+          "status": 409,
+          "code": "REVIEW_DELETED",
+          "when": "The reservation review was deleted; its tombstone prevents a new one."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12249,6 +12299,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "REVIEW_NOT_FOUND",
+          "when": "Review missing, deleted, or not written by this actor."
+        },
+        {
+          "status": 400,
+          "code": "REVIEW_PATCH_EMPTY",
+          "when": "PATCH supplied neither rating nor text."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -12325,6 +12390,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "REVIEW_NOT_FOUND",
+          "when": "Review missing, deleted, or not written by this actor."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -12397,6 +12472,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id or not active."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -16891,6 +16971,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_BOOKING_NOT_FOUND",
+          "when": "Reservation missing, malformed id, or not visible to this actor (foreign reservations are concealed)."
+        },
+        {
+          "status": 409,
+          "code": "CANCELLATION_NOT_ALLOWED",
+          "when": "The reservation is not Confirmed (reconciled with the clock)."
+        },
+        {
+          "status": 409,
+          "code": "CANCELLATION_CLOSED",
+          "when": "The local check-in date has started; cancellation is closed."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

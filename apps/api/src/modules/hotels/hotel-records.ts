@@ -61,6 +61,57 @@ export interface BookingStatusRecord {
   readonly reference?: string;
 }
 
+export interface RoomSnapshotRecord {
+  readonly roomId: Types.ObjectId;
+  readonly roomNumber: string;
+  readonly type: string;
+  readonly bedCount: number;
+  readonly maxOccupancy: number;
+  readonly adultCount: number;
+  readonly childrenAges: readonly number[];
+  readonly nightlyPriceUsdMinor: number;
+  readonly priceVersion: number;
+  readonly stayTotalUsdMinor: number;
+}
+export interface HotelBookingRecord {
+  readonly _id: Types.ObjectId;
+  readonly ownerId: Types.ObjectId;
+  readonly hotelId: Types.ObjectId;
+  readonly reference?: string;
+  readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
+  readonly checkInDate: string;
+  readonly checkOutDate: string;
+  readonly rooms: readonly RoomSnapshotRecord[];
+  readonly nightCount: number;
+  readonly totalUsdMinor: number;
+  readonly policySnapshot: { readonly version: number; readonly timeZone: string; readonly checkInTime: string; readonly checkOutTime: string; readonly tiers: readonly StoredTier[] };
+  readonly policyAcceptedAt?: Date;
+  readonly holdExpiresAt: Date;
+  readonly holdCreatedAtEpochSeconds: number;
+  readonly holdExpiresAtEpochSeconds: number;
+  readonly ownerEligibilityEpoch: number;
+  readonly hotelEligibilityEpoch: number;
+  readonly effectiveCheckInAt: Date;
+  readonly effectiveCompletionAt: Date;
+  readonly invalidation: null;
+  readonly inventoryReleasedAt: Date | null;
+  readonly clientRequestKey: string;
+  readonly requestFingerprint: string;
+  readonly revision: number;
+}
+export interface ReviewRecord {
+  readonly _id: Types.ObjectId;
+  readonly hotelBookingId: Types.ObjectId;
+  readonly hotelId: Types.ObjectId;
+  readonly authorId: Types.ObjectId;
+  readonly rating: number;
+  readonly body?: string;
+  readonly moderationState: 'Visible' | 'Hidden';
+  readonly deletedAt: Date | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
 /** HTL-02/12: public rating aggregate over visible, non-deleted reviews. */
 export interface RatingSummary { readonly averageRating: number | null; readonly ratingCount: number }
 export const NO_RATING: RatingSummary = { averageRating: null, ratingCount: 0 };

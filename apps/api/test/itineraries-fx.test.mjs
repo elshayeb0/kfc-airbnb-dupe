@@ -50,7 +50,7 @@ const startDay = day => { clock.current = new Date(`${day}T08:00:00Z`); };
 async function startInstance() {
   const config = readConfig(testEnvironment(database));
   const accounts = AccountsModule.register(config);
-  const hotels = HotelsModule.register(accounts);
+  const hotels = HotelsModule.register(config, accounts);
   const flights = FlightsModule.register(accounts);
   const itineraries = ItinerariesModule.compose(accounts, {
     provider: new FxRatesApiProvider({ apiKey: fakeKey, baseUrl: provider.url, timeoutMilliseconds: 2_000 }),

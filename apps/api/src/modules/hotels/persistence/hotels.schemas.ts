@@ -160,7 +160,7 @@ bookingSchema.index({
  * operation and key; it stores only the canonical-input fingerprint and the created resource id, never the input.
  */
 const requestKeySchema = new Schema({
-    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability'], immutable: true },
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview'], immutable: true },
     requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
     requestFingerprint: { type: String, required: true, minlength: 64, maxlength: 64, match: /^[a-f0-9]{64}$/, immutable: true },
     resultId: { ...objectId, immutable: true }

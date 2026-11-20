@@ -1,6 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsDefined, IsInt, IsNotEmpty, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, Equals, IsArray, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { HotelPoliciesView, HotelView, IsLocalDate, RoomView } from './hotels.dto';
 
 const OBJECT_ID: RegExp = /^[a-fA-F0-9]{24}$/;
@@ -83,4 +83,75 @@ export class HotelBookingView {
   @ApiProperty({ type: HotelPoliciesView }) policies!: HotelPoliciesView;
   @ApiProperty({ type: String, nullable: true }) policyAcceptedAt!: string | null;
   @ApiProperty({ type: Object, nullable: true, description: 'Cancellation arrives with HTL-SERVICE' }) cancellation!: null;
+}
+
+export const bookingGroups = ['Upcoming', 'Past', 'Cancelled', 'PendingPayment', 'Expired'] as const;
+export type BookingGroupName = typeof bookingGroups[number];
+
+/** HTL-20/22: page of ten reservations, optionally one group. */
+export class BookingListQueryDto {
+  @ApiPropertyOptional({ minimum: 1, default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) page?: number;
+  @ApiPropertyOptional({ enum: bookingGroups, description: 'Without a group, every reservation is listed' }) @IsOptional() @IsIn(bookingGroups) group?: BookingGroupName;
+}
+
+/** HTL-24: page of ten. */
+export class PageQueryDto {
+  @ApiPropertyOptional({ minimum: 1, default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) page?: number;
+}
+
+/** HTL-20/22: ten reservations per page. */
+export class HotelBookingPage {
+  @ApiProperty({ type: [HotelBookingView] }) items!: HotelBookingView[];
+  @ApiProperty({ minimum: 1 }) page!: number;
+  @ApiProperty({ enum: [10] }) pageSize!: 10;
+  @ApiProperty({ minimum: 0 }) total!: number;
+}
+
+/** HTL-21: refund the owner would receive if they cancelled now. */
+export class CancellationQuoteView {
+  @ApiProperty() bookingId!: string;
+  @ApiProperty({ enum: bookingStatuses }) status!: BookingStatus;
+  @ApiProperty({ description: 'USD cents, from the accepted tiers on the full total' }) refundUsdMinor!: number;
+  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty() policyVersion!: number;
+  @ApiProperty({ description: 'ISO instant: start of the local check-in date' }) eligibleUntil!: string;
+  @ApiProperty() fingerprint!: string;
+  @ApiProperty({ description: 'ISO instant' }) computedAt!: string;
+}
+
+/** HTL-23: one rating 1-5 with an optional plain-text review. */
+export class ReviewInputDto {
+  @ApiProperty({ minimum: 1, maximum: 5 }) @IsInt() @Min(1) @Max(5) rating!: number;
+  @ApiPropertyOptional({ maxLength: 1000 }) @IsOptional() @IsString() @MaxLength(1000) body?: string;
+}
+
+/** HTL-23: edit rating and/or text; at least one field. */
+export class ReviewPatchDto {
+  @ApiPropertyOptional({ minimum: 1, maximum: 5 }) @IsOptional() @IsInt() @Min(1) @Max(5) rating?: number;
+  @ApiPropertyOptional({ maxLength: 1000 }) @IsOptional() @IsString() @MaxLength(1000) body?: string;
+}
+
+/** HTL-23: destructive review deletion requires explicit confirmation. */
+export class ReviewDeleteDto {
+  @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
+}
+
+/** HTL-23/24: a review as shown publicly. */
+export class ReviewView {
+  @ApiProperty() id!: string;
+  @ApiProperty() hotelId!: string;
+  @ApiProperty() bookingId!: string;
+  @ApiProperty({ type: AuthorView }) author!: AuthorView;
+  @ApiProperty({ minimum: 1, maximum: 5 }) rating!: number;
+  @ApiPropertyOptional({ maxLength: 1000 }) body?: string;
+  @ApiProperty({ description: 'ISO instant' }) createdAt!: string;
+  @ApiProperty({ description: 'ISO instant' }) updatedAt!: string;
+}
+
+/** HTL-24: ten reviews per page, newest first. */
+export class ReviewPage {
+  @ApiProperty({ type: [ReviewView] }) items!: ReviewView[];
+  @ApiProperty({ minimum: 1 }) page!: number;
+  @ApiProperty({ enum: [10] }) pageSize!: 10;
+  @ApiProperty({ minimum: 0 }) total!: number;
 }
