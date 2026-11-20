@@ -16,11 +16,7 @@ import { referenceDefinitions } from '../dist/modules/reference/reference.schema
 import { seedReferenceData } from '../dist/setup/reference-seed.js';
 import { startTestDatabase } from './helpers.mjs';
 
-
 const sourcePath = fileURLToPath(new URL('../../../docs/requirements/reference-data.json', import.meta.url));
-
-
-
 
 test('reference seed preserves source records, reruns safely and exposes stable pages', async () => {
   const database = await startTestDatabase();

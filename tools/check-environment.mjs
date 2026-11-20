@@ -1,8 +1,7 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
-const npm = execSync(process.platform === 'win32' ? 'npm.cmd --version' : 'npm --version', { encoding: 'utf8' }).trim();
-
+const npm = execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--version'], { encoding: 'utf8' }).trim();
 if (process.versions.node !== manifest.engines.node || npm !== manifest.engines.npm) {
   console.error(`[TOOLCHAIN_VERSION_MISMATCH] Expected Node ${manifest.engines.node} and npm ${manifest.engines.npm}; detected Node ${process.versions.node} and npm ${npm}.`);
   process.exitCode = 2;
