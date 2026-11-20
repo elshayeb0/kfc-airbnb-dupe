@@ -81,7 +81,7 @@ export class BookingCancellationView {
 }
 
 /** HTL-21: confirm a whole-reservation cancellation against the quote the owner saw. */
-export class CancellationConfirmDto {
+export class HotelCancellationConfirmDto {
   @ApiProperty({ enum: [true], description: 'Must be exactly true' }) @Equals(true) confirmed!: true;
   @ApiProperty({ description: 'The fingerprint returned by GET /hotel-bookings/:id/cancellation-quote' }) @IsString() @IsNotEmpty() quoteFingerprint!: string;
 }

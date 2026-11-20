@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
@@ -131,6 +131,46 @@ test('HTL-16/18 preview reserves nothing; the hold claims every room-night for e
   const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-03-10&endDate=2030-03-11`, { cookie: hotel.moderator });
   assert.deepEqual(calendar.body.items.map(cell => [cell.status, cell.reservationReference]), [['Held', null], ['Held', null]]);
   assert.equal((await call('DELETE', `/hotels/${hotel.id}/rooms/${hotel.rooms.A1}`, { cookie: hotel.moderator, body: { confirmed: true } })).body.code, 'HOTEL_ROOM_HAS_RESERVATIONS');
+
+  const past = new Date(1000 * Math.floor(Date.now() / 1000) - 60_000);
+  await connection.collection('hotelBookings').updateOne({ _id: stored._id }, { $set: {
+    holdExpiresAt: past, holdExpiresAtEpochSeconds: past.getTime() / 1000, holdCreatedAtEpochSeconds: past.getTime() / 1000 - 600,
+  } });
+  await connection.collection('roomNightInventory').updateMany({ bookingId: stored._id }, { $set: { holdExpiresAt: past } });
+  const expiredReplay = await call('POST', '/hotel-bookings', { cookie, key: 'hold-key-1', body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
+  assert.equal(expiredReplay.status, 201);
+  assert.deepEqual([expiredReplay.body.summary.id, expiredReplay.body.summary.status, expiredReplay.body.summary.holdExpiresAt], [held.body.summary.id, 'Expired', null]);
+  assert.equal((await claimsOf({ bookingId: stored._id })).length, 0);
+});
+
+test('HTL-05/06/18 a calendar block and real hold cannot both commit on the same nights', async () => {
+  const hotel = await hotelWithRooms([room('R1', 2, 10000)], true);
+  const cookie = await traveller();
+  const roomId = hotel.rooms.R1;
+  const chosen = selection(hotel, '2030-03-10', '2030-03-12', [guests(roomId, 2, [])]);
+  const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+  assert.equal(preview.status, 200);
+  const [hold, block] = await Promise.all([
+    call('POST', '/hotel-bookings', { cookie, body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } }),
+    call('PATCH', `/hotels/${hotel.id}/rooms/${roomId}/availability`, {
+      cookie: hotel.moderator,
+      body: { bookableRanges: MARCH, blockedRanges: [{ startDate: chosen.checkInDate, endDate: chosen.checkOutDate }] },
+    }),
+  ]);
+  const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=${chosen.checkInDate}&endDate=${chosen.checkOutDate}`, { cookie: hotel.moderator });
+  assert.equal(calendar.status, 200);
+  const claims = await claimsOf({ roomId: new Types.ObjectId(roomId) });
+  if (hold.status === 201) {
+    assert.deepEqual([block.status, block.body.code], [409, 'HOTEL_BLOCK_OVERLAPS_RESERVATION']);
+    assert.deepEqual(calendar.body.items.map(cell => cell.status), ['Held', 'Held']);
+    assert.equal(claims.length, 2);
+    assert.ok(claims.every(claim => claim.state === 'Held' && claim.bookingId.toHexString() === hold.body.summary.id));
+  } else {
+    assert.deepEqual([block.status, hold.status, hold.body.code], [200, 409, 'INVENTORY_UNAVAILABLE']);
+    assert.deepEqual(calendar.body.items.map(cell => cell.status), ['Blocked', 'Blocked']);
+    assert.equal(claims.length, 0);
+    assert.equal(await connection.collection('hotelBookings').countDocuments({ hotelId: new Types.ObjectId(hotel.id) }), 0);
+  }
 });
 
 test('HTL-16/18 invalid parties, roles, stale previews and taken nights are rejected with nothing held', async () => {
@@ -235,13 +275,129 @@ test('HTL-16 a hold without a selection is the standard 400 on selection, not a 
     assert.ok(response.body.fieldErrors.some(error => error.field === 'selection'), `${label}: selection field error`);
   }
   assert.equal(await connection.collection('hotelBookings').countDocuments(), bookingsBefore, 'nothing was held');
-  assert.equal(await connection.collection('hotelRequestKeys').countDocuments({ requestKey: { $in: ['no-selection-missing', 'no-selection-null'] } }), 0, 'no key record');
+  assert.equal(await connection.collection('hotelBookings').countDocuments({ clientRequestKey: { $in: ['no-selection-missing', 'no-selection-null'] } }), 0, 'no booking stores either key');
 
   // The valid hold still works.
   const chosen = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.M1, 1, [])]);
   const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
   const held = await call('POST', '/hotel-bookings', { cookie, key: 'selection-valid', body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
   assert.equal(held.status, 201, JSON.stringify(held.body));
+});
+
+test('HTL-16 preview and hold totals stay exact: a total beyond the safe-integer range is an actionable 400, never rounded', async () => {
+  const maxSafe = Number.MAX_SAFE_INTEGER;
+  const half = 2 ** 52;
+  const hotel = await hotelWithRooms([room('X1', 2, maxSafe), room('X2', 2, half), room('X3', 2, half)], true);
+  const cookie = await traveller();
+  const preview = body => call('POST', '/hotel-bookings/preview', { cookie, body });
+  const tooLarge = async (body, code, hint, label) => {
+    const response = await preview(body);
+    assert.equal(response.status, 400, `${label}: ${JSON.stringify(response.body)}`);
+    assert.equal(response.body.code, code, label);
+    assert.match(response.body.message, hint, label);
+  };
+
+  // One room whose own stay total is unsafe (two nights at Number.MAX_SAFE_INTEGER cents): the free-room search's exact rule and code.
+  const unsafeRoom = selection(hotel, '2030-03-20', '2030-03-22', [guests(hotel.rooms.X1, 1, [])]);
+  await tooLarge(unsafeRoom, 'HOTEL_STAY_TOTAL_TOO_LARGE', /room X1 .*shorter stay/, 'unsafe room total');
+  const heldUnsafe = await call('POST', '/hotel-bookings', { cookie, key: 'unsafe-room-hold', body: { selection: unsafeRoom, expectedPreviewFingerprint: 'f'.repeat(64) } });
+  assert.deepEqual([heldUnsafe.status, heldUnsafe.body.code], [400, 'HOTEL_STAY_TOTAL_TOO_LARGE'], 'the hold applies the same per-room rule');
+  // Two safe room totals (2^52 each) whose sum is 2^53, one above the limit.
+  await tooLarge(selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X2, 1, []), guests(hotel.rooms.X3, 1, [])]), 'HOTEL_TOTAL_TOO_LARGE', /fewer rooms or a shorter stay/, 'unsafe booking total');
+
+  // Exactly Number.MAX_SAFE_INTEGER is accepted, and the hold stores it exactly.
+  const exact = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X1, 1, [])]);
+  const quoted = await preview(exact);
+  assert.equal(quoted.status, 200, JSON.stringify(quoted.body));
+  assert.equal(quoted.body.totalUsdMinor, maxSafe);
+  const held = await call('POST', '/hotel-bookings', { cookie, key: 'exact-max-total', body: { selection: exact, expectedPreviewFingerprint: quoted.body.fingerprint } });
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+  assert.equal((await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(held.body.summary.id) })).totalUsdMinor, maxSafe);
+});
+
+/** A labelled transient error makes the driver rerun the whole transaction callback, as after a real write conflict. */
+function transientConflict() {
+  const error = new mongoose.mongo.MongoError('Simulated write conflict before the hold commits');
+  error.addErrorLabel('TransientTransactionError');
+  return error;
+}
+/** Test clock: returns (or throws) the scripted steps in order, then keeps returning the last instant. */
+function steppingClock(steps) {
+  let last = null;
+  return {
+    now: () => {
+      const step = steps.length > 0 ? steps.shift() : last;
+      if (step instanceof Error) throw step;
+      last = step;
+      return new Date(step.getTime());
+    },
+  };
+}
+
+test('HTL-18 every hold transaction attempt uses fresh time: a retried attempt sets its own deadline and day, and a replay never extends it', async () => {
+  const hotel = await hotelWithRooms([room('T1', 2, 10_000), room('T2', 2, 10_000)], true);
+  const email = `clock-${new Types.ObjectId()}@example.com`;
+  assert.equal((await call('POST', '/auth/register', { body: { name: 'Clock Traveller', email, password: PASSWORD, consent: true } })).status, 201);
+  const cookie = await login(email);
+  const user = await connection.collection('users').findOne({ emailNormalized: email });
+  const actor = { id: user._id.toHexString(), name: 'Clock Traveller', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const service = app.get(HotelBookingsService);
+  const previewed = async chosen => {
+    const response = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return { selection: chosen, expectedPreviewFingerprint: response.body.fingerprint };
+  };
+
+  // (a) The first attempt hits a write conflict; the retry two minutes later sets the deadline from its own time.
+  const delayed = await previewed(selection(hotel, '2030-03-10', '2030-03-12', [guests(hotel.rooms.T1, 1, [])]));
+  const attemptAt = new Date(Date.now() + 120_000);
+  const created = await service.holdSelection(actor, delayed, 'clock-delayed', steppingClock([transientConflict(), attemptAt]));
+  const stored = await connection.collection('hotelBookings').findOne({ clientRequestKey: 'clock-delayed' });
+  assert.equal(stored.holdCreatedAtEpochSeconds, Math.floor(attemptAt.getTime() / 1000), 'created at the committing attempt');
+  assert.equal(stored.holdExpiresAtEpochSeconds, Math.floor(attemptAt.getTime() / 1000) + 600, 'a full ten minutes from the committing attempt');
+  const claims = await claimsOf({ bookingId: stored._id });
+  assert.equal(claims.length, 2);
+  assert.ok(claims.every(claim => claim.holdExpiresAt.getTime() === stored.holdExpiresAt.getTime()), 'the claims share the attempt deadline');
+
+  // (c) A later replay of the same key returns the same reservation and never extends its deadline or claims more.
+  const replayed = await service.holdSelection(actor, delayed, 'clock-delayed', steppingClock([new Date(attemptAt.getTime() + 400_000)]));
+  assert.equal(replayed.summary.id, created.summary.id);
+  const afterReplay = await connection.collection('hotelBookings').findOne({ _id: stored._id });
+  assert.equal(afterReplay.holdExpiresAt.getTime(), stored.holdExpiresAt.getTime(), 'a replay never extends the deadline');
+  assert.equal((await claimsOf({ bookingId: stored._id })).length, 2);
+
+  // (b) The retry runs just after local midnight in Cairo: check-in is validated against the attempt's new day.
+  const lateNight = await previewed(selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.T2, 1, [])]));
+  const justAfterMidnight = new Date('2030-03-20T22:00:10Z'); // 2030-03-21 00:00:10 in Africa/Cairo (UTC+2)
+  await assert.rejects(service.holdSelection(actor, lateNight, 'clock-midnight', steppingClock([transientConflict(), justAfterMidnight])),
+    error => error.getStatus?.() === 400 && error.getResponse().code === 'HOTEL_STAY_IN_PAST');
+  assert.equal(await connection.collection('hotelBookings').countDocuments({ clientRequestKey: 'clock-midnight' }), 0, 'no booking');
+  assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.T2) })).length, 0, 'no claims');
+});
+
+test('HTL-16 the preview fingerprint covers the displayed room number, type and beds: a change before the hold is a stale preview', async () => {
+  const hotel = await hotelWithRooms([room('F1', 2, 12_000)], true);
+  const cookie = await traveller();
+  const chosen = selection(hotel, '2030-03-15', '2030-03-16', [guests(hotel.rooms.F1, 1, [])]);
+  const roomDoc = () => connection.collection('rooms').findOne({ _id: new Types.ObjectId(hotel.rooms.F1) });
+  const priceVersion = (await roomDoc()).priceVersion;
+  for (const [index, patch] of [{ type: 'Suite' }, { roomNumber: 'F1-B' }, { bedCount: 2 }].entries()) {
+    const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    assert.equal((await call('PATCH', `/hotels/${hotel.id}/rooms/${hotel.rooms.F1}`, { cookie: hotel.moderator, body: patch })).status, 200, JSON.stringify(patch));
+    assert.equal((await roomDoc()).priceVersion, priceVersion, 'no price change, so only the displayed details differ');
+    const key = `room-details-${index}`;
+    const held = await call('POST', '/hotel-bookings', { cookie, key, body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
+    assert.equal(held.status, 409, `${JSON.stringify(patch)}: ${JSON.stringify(held.body)}`);
+    assert.equal(held.body.code, 'PREVIEW_CHANGED');
+    assert.equal(await connection.collection('hotelBookings').countDocuments({ clientRequestKey: key }), 0, 'no booking');
+    assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.F1) })).length, 0, 'no claims');
+  }
+  // A fresh preview of the changed room holds normally and snapshots what the traveller saw.
+  const fresh = await previewAndHold(cookie, chosen, 'room-details-fresh');
+  assert.equal(fresh.status, 201, JSON.stringify(fresh.body));
+  const booked = await connection.collection('hotelBookings').findOne({ clientRequestKey: 'room-details-fresh' });
+  assert.deepEqual([booked.rooms[0].roomNumber, booked.rooms[0].type, booked.rooms[0].bedCount], ['F1-B', 'Suite', 2]);
 });
 
 test('HTL-16/18 booking routes are documented in Swagger with requirement IDs and the Idempotency-Key header', async () => {

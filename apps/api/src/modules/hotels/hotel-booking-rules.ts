@@ -82,16 +82,26 @@ export function assertGuestRules(selection: HotelSelection, rooms: ReadonlyMap<s
 }
 
 /**
- * HTL-16: total = sum over rooms of nights x that room's current nightly price. A total beyond the safe
- * integer range cannot be stored exactly, so it is rejected instead of being rounded.
+ * HTL-16: total = sum over rooms of nights x that room's current nightly price, never rounded. Each room's stay
+ * total uses the same exact rule as the free-room search (`exactStayTotalUsdMinor`, HTL-15): beyond the safe
+ * integer range it is 400 HOTEL_STAY_TOTAL_TOO_LARGE. A multi-room sum beyond the range is 400
+ * HOTEL_TOTAL_TOO_LARGE; floating-point addition of safe totals is monotonic, so that one check on the sum is exact.
  */
 export function quoteSelection(selection: HotelSelection, rooms: ReadonlyMap<string, RoomPriceFacts>, nights: number): QuoteFacts {
   const quoted: RoomQuoteFacts[] = selection.rooms.map((selected: RoomGuests): RoomQuoteFacts => {
     const room: RoomPriceFacts = rooms.get(selected.roomId) as RoomPriceFacts;
-    return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalUsdMinor: room.nightlyPriceUsdMinor * nights };
+    const exactStayTotal: bigint = BigInt(room.nightlyPriceUsdMinor) * BigInt(nights);
+    if (exactStayTotal > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new ApiException(400, 'HOTEL_STAY_TOTAL_TOO_LARGE',
+        `The ${nights}-night total for room ${room.roomNumber} exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); select a shorter stay`);
+    }
+    return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalUsdMinor: Number(exactStayTotal) };
   });
   const totalUsdMinor: number = quoted.reduce((sum: number, room: RoomQuoteFacts): number => sum + room.stayTotalUsdMinor, 0);
-  if (!Number.isSafeInteger(totalUsdMinor)) throw new ApiException(400, 'HOTEL_TOTAL_TOO_LARGE', 'The reservation total is too large to price exactly');
+  if (!Number.isSafeInteger(totalUsdMinor)) {
+    throw new ApiException(400, 'HOTEL_TOTAL_TOO_LARGE',
+      `The reservation total exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); select fewer rooms or a shorter stay`);
+  }
   return { rooms: quoted, totalUsdMinor };
 }
 
@@ -110,15 +120,17 @@ function sha256(text: string): string {
 }
 
 /**
- * HTL-16/PAY-02: fingerprint of everything the traveller agreed to in the preview: the selection, each
- * room's price/version/capacity and the policy version and terms. The hold recomputes it from current
- * facts; any difference means the preview is stale.
+ * HTL-16/PAY-02: fingerprint of everything the traveller agreed to in the preview: the selection, each room's
+ * displayed details (number, type, beds), price/version/capacity, and the policy version and terms. The hold
+ * recomputes it from current facts; any difference means the preview is stale. It is never stored: a hold stores
+ * only its request fingerprint, so changing what is fingerprinted cannot affect existing reservations or replays.
  */
 export function previewFingerprint(selection: HotelSelection, quote: QuoteFacts, policies: PolicyFacts): string {
   return sha256(canonicalJson({
     hotelId: selection.hotelId, checkInDate: selection.checkInDate, checkOutDate: selection.checkOutDate,
     rooms: quote.rooms.map((room: RoomQuoteFacts) => ({
-      roomId: room.room.roomId, adultCount: room.adultCount, childrenAges: room.childrenAges, maxOccupancy: room.room.maxOccupancy,
+      roomId: room.room.roomId, roomNumber: room.room.roomNumber, type: room.room.type, bedCount: room.room.bedCount,
+      adultCount: room.adultCount, childrenAges: room.childrenAges, maxOccupancy: room.room.maxOccupancy,
       nightlyPriceUsdMinor: room.room.nightlyPriceUsdMinor, priceVersion: room.room.priceVersion,
     })),
     totalUsdMinor: quote.totalUsdMinor, policies,

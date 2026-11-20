@@ -93,9 +93,9 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Flights
 
-- `modules/flights/flights.module.ts`: registers flight-domain models; no full flight controller is registered yet.
+- `modules/flights/flights.module.ts`: registers flight-domain models, the airline/airport/flight/booking controllers and services with the shared Accounts registration; exports `FlightLifecycleService` (payment confirmation and booking reads) and `FlightSearchService` (itinerary flight search).
 - `modules/flights/contracts.ts`: flight booking read capabilities and pure airline readiness, fare qualification, membership and refund rules.
-- `modules/flights/persistence/flights.schemas.ts`: airlines, flights, cabin/policy snapshots, passenger/segment history, booking holds, inventory claims and flight revision membership.
+- `modules/flights/persistence/flights.schemas.ts`: airlines, flights, cabin/policy snapshots, passenger/segment history, booking holds, inventory claims, flight revision membership and actor/operation-scoped creation request keys (`flightRequestKeys`).
 
 #### Hotels
 
@@ -128,6 +128,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/fx-rates.provider.ts`, `fx-refresh.ts`, `fx-rates.service.ts`, `fx.controller.ts`: FXRatesAPI client (Bearer key, no key in URLs), pure daily-claim rules, the shared once-per-UTC-day refresh with lease fencing and cached fallback, and `GET /api/fx/rates` (ITN-18).
 - `modules/itineraries/public-itineraries.controller.ts`, `public-itineraries.service.ts`, `public-itineraries.dto.ts`: guest-readable public search, public view, public activities and budget, and the authenticated clone operation and clone history (ITN-20/21).
 - `modules/itineraries/author-directory.ts`, `optional-actor.ts`: author names and deactivation status through Accounts' readPublicAuthors, and an optional session read so public routes can use a signed-in viewer's currency.
+- `modules/itineraries/travel-search.ports.ts`, `travel-search.rules.ts`, `travel-search.service.ts`, `travel-search.dto.ts`: the Hotels/Flights search adapters wired to the owners' exported searches, pure city-group stay and trip-date rules, and the owner-only hotel and flight search routes (ITN-25/26).
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
 - `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary, day and child creation-idempotency records.
 

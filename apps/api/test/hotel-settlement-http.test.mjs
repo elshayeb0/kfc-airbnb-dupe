@@ -429,4 +429,6 @@ test('HTL-21 the cancel route is documented in Swagger', async () => {
   assert.ok(operation?.summary.includes('HTL-21'));
   assert.ok(operation.parameters.some(parameter => parameter.name === 'Idempotency-Key' && parameter.required));
   assert.ok(operation.responses['503']);
+  assert.equal(operation.requestBody.content['application/json'].schema.$ref, '#/components/schemas/HotelCancellationConfirmDto');
+  assert.ok(document.components.schemas.CancellationConfirmDto, 'Flights retains its own cancellation request schema');
 });

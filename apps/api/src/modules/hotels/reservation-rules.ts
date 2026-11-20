@@ -60,12 +60,3 @@ export function selectRefundPercentage(tiers: readonly AcceptedTier[], daysBefor
   if (applicable.length === 0) return 0;
   return applicable.reduce((best: AcceptedTier, tier: AcceptedTier): AcceptedTier => tier.daysBefore > best.daysBefore ? tier : best).refundPercentage;
 }
-
-/**
- * HTL-21/PAY-03: refund of the full accepted total for a tier percentage, rounded half-up to whole cents
- * (BACKEND money rule); 100% returns the exact total. Integer arithmetic on basis points avoids float error.
- */
-export function refundUsdMinor(totalUsdMinor: number, refundPercentage: number): number {
-  const basisPoints: bigint = BigInt(Math.round(refundPercentage * 100));
-  return Number((BigInt(totalUsdMinor) * basisPoints + 5_000n) / 10_000n);
-}

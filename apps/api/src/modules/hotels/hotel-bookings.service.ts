@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
+import type { HotelClock } from './hotel-clock';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import { Actor } from '../accounts/actor';
@@ -14,7 +15,7 @@ import {
 import type { HotelBookingView, HotelPreviewView, RoomQuoteView } from './hotel-bookings.dto';
 import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { HotelInventoryReader } from './hotel-inventory.reader';
-import { assertStayDates, ClaimRecord, HotelBookingRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, NO_RATING, parseObjectId, RoomRecord, toHotelView } from './hotel-records';
+import { assertStayDates, ClaimRecord, HotelBookingRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, parseObjectId, RoomRecord, toHotelPoliciesView } from './hotel-records';
 import type { HotelPoliciesView } from './hotels.dto';
 
 /** HTL-18: the request to hold a previewed selection. */
@@ -35,7 +36,7 @@ function assertTraveller(actor: Actor): void {
 
 /** HTL-09/10: the hotel's current policy terms, which a bookable hotel always has. */
 function policyFacts(hotel: HotelRecord): PolicyFacts {
-  const policies: HotelPoliciesView | null = toHotelView(hotel, NO_RATING, null).policies;
+  const policies: HotelPoliciesView | null = toHotelPoliciesView(hotel);
   if (policies === null) throw new ApiException(409, 'HOTEL_NOT_BOOKABLE', 'The hotel has not configured its check-in/out times and cancellation policy');
   return { version: policies.version, timeZone: policies.timeZone, checkInTime: policies.checkInTime, checkOutTime: policies.checkOutTime, tiers: policies.tiers };
 }
@@ -118,25 +119,31 @@ export class HotelBookingsService {
    * eligibility, reprices and compares the preview fingerprint, releases expired holds on the requested
    * nights, checks availability and inserts one claim per room-night (the unique room/night index is the
    * final arbiter). The Idempotency-Key is stored on the booking: the same key and input return the same
-   * reservation; the same key with other input is 409.
+   * reservation; the same key with other input is 409. `clock` is read at the start of every transaction attempt, so a
+   * delayed or retried attempt checks the stay date, releases expired claims, checks availability and sets the ten-minute
+   * deadline with its own fresh server time; a replay returns the stored reservation and never extends its deadline.
    */
-  async holdSelection(actor: Actor, request: HoldRequest, requestKey: string, now: Date): Promise<HotelBookingView> {
+  async holdSelection(actor: Actor, request: HoldRequest, requestKey: string, clock: HotelClock): Promise<HotelBookingView> {
     assertTraveller(actor);
     const requestFingerprint: string = holdRequestFingerprint(request.selection, request.expectedPreviewFingerprint);
     const replay: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
-    if (replay !== null) return this.replayed(replay, requestFingerprint, now);
+    if (replay !== null) return this.replayed(replay, requestFingerprint, clock.now());
     const account: AccountEligibility = await this.accounts.readBookingEligibility(actor.id);
     if (!isAcceptedTravellerEligible(account, account.eligibilityEpoch)) {
       throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'This account cannot book right now');
     }
     try {
-      const bookingId: Types.ObjectId = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<Types.ObjectId> =>
-        this.holdInTransaction(scope, actor, request, { requestKey, requestFingerprint, ownerEpoch: account.eligibilityEpoch }, now));
-      return this.presentOne(await this.loadBooking(bookingId), now);
+      const committed: { readonly bookingId: Types.ObjectId; readonly attemptedAt: Date } = await runDatabaseTransaction(this.connection,
+        async (scope: TransactionScope): Promise<{ readonly bookingId: Types.ObjectId; readonly attemptedAt: Date }> => {
+          const attemptedAt: Date = clock.now();
+          const bookingId: Types.ObjectId = await this.holdInTransaction(scope, actor, request, { requestKey, requestFingerprint, ownerEpoch: account.eligibilityEpoch }, attemptedAt);
+          return { bookingId, attemptedAt };
+        });
+      return this.presentOne(await this.loadBooking(committed.bookingId), committed.attemptedAt);
     } catch (error: unknown) {
       if (isDuplicateKeyError(error) && this.duplicateOn(error, 'clientRequestKey')) {
         const winner: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
-        if (winner !== null) return this.replayed(winner, requestFingerprint, now);
+        if (winner !== null) return this.replayed(winner, requestFingerprint, clock.now());
       }
       throw this.holdFailure(error);
     }
@@ -159,6 +166,7 @@ export class HotelBookingsService {
     return expired;
   }
 
+  /** One hold transaction attempt; `now` is this attempt's fresh server time (read when the attempt starts). */
   private async holdInTransaction(
     scope: TransactionScope, actor: Actor, request: HoldRequest,
     identity: { readonly requestKey: string; readonly requestFingerprint: string; readonly ownerEpoch: number }, now: Date,
@@ -281,12 +289,17 @@ export class HotelBookingsService {
     if (booking.requestFingerprint !== requestFingerprint) {
       throw new ApiException(409, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different hold request');
     }
-    return this.presentOne(booking, now);
+    if (booking.status !== 'PendingPayment' || booking.holdExpiresAt.getTime() > now.getTime()) return this.presentOne(booking, now);
+
+    await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<boolean> =>
+      this.expireOverdueHold(booking._id, now, transactionSession(this.connection, scope)));
+    return this.presentOne(await this.loadBooking(booking._id), now);
   }
 
   private async presentOne(booking: HotelBookingRecord, now: Date): Promise<HotelBookingView> {
     const [view]: HotelBookingView[] = await this.presenter.present([booking], now);
-    return view as HotelBookingView;
+    if (view === undefined) throw new Error(`Missing view for hotel reservation ${booking._id.toHexString()}`);
+    return view;
   }
 
   private async loadBooking(bookingId: Types.ObjectId): Promise<HotelBookingRecord> {

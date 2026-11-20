@@ -6,7 +6,7 @@ import { isEmail, validateSync } from 'class-validator';
 import { randomBytes } from 'node:crypto';
 import { Connection, Model, QueryFilter, Types, mongo } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
-import { AccountEligibility, AccountReadOperations, PublicAuthorSummary, publicAuthorSummary } from './contracts';
+import { AccountEligibility, AccountReadOperations, PublicAuthorProfile, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
 import { Actor } from './actor';
 import { AccountListItemDto, AccountListQueryDto, AccountPageDto, AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
@@ -292,6 +292,12 @@ export class AccountsService implements AccountReadOperations {
     if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'Booking account does not exist');
     return eligibilityOf(user);
   }
+  /** GEN-13: the current account status for visibility checks (for example a deactivated author's media); null if absent. */
+  async readAccountStatus(accountId: string): Promise<'Active' | 'Suspended' | 'Deactivated' | null> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Account identity must be a valid application ID');
+    const user = await this.users.findById(accountId).select('status').lean<Pick<UserRecord, 'status'>>().exec();
+    return user?.status ?? null;
+  }
 
   /** ACC-12/15/16: confirmation and lifecycle writers serialize through this account revision in the same transaction. */
   async guardBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility> {
@@ -311,6 +317,14 @@ export class AccountsService implements AccountReadOperations {
     if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Author identity must be a valid application ID');
     const user: PublicAuthorRecord | null = await this.users.findOneAndUpdate({ _id: accountId, status: { $ne: 'Deactivated' } }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select('_id name status').lean<PublicAuthorRecord>().exec();
     return user === null ? null : publicAuthorSummary(user._id.toHexString(), user.name, user.status);
+  }
+
+  /** BLG-12: expose only an eligible author's public name and registration time. */
+  async readPublicAuthorProfile(accountId: string): Promise<PublicAuthorProfile> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Author identity must be a valid application ID');
+    const user: Pick<UserRecord, '_id' | 'name' | 'createdAt'> | null = await this.users.findOne({ _id: accountId, status: { $ne: 'Deactivated' } }).select('_id name createdAt').lean<Pick<UserRecord, '_id' | 'name' | 'createdAt'>>().exec();
+    if (user === null) throw new ApiException(404, 'NOT_FOUND', 'Author not found');
+    return { accountId: user._id.toHexString(), displayName: user.name, joinedAt: user.createdAt };
   }
 
   /** ACC-12/16, BLG-07: safe batch attribution includes Deleted user labels while withholding private account data. */

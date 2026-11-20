@@ -1,3 +1,4 @@
+import { policyRefundUsdMinor } from '../payments/settlement-rules';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'node:crypto';
@@ -12,7 +13,7 @@ import type { BookingGroupName, CancellationQuoteView, HotelBookingPage, HotelBo
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import { ClaimRecord, HotelBookingRecord, parseObjectId, StoredTier } from './hotel-records';
 import { HOTEL_REFUND_REQUESTS, HotelRefundRequests } from './settlement-contracts';
-import { calendarDaysBetween, effectiveStatus, groupFilter, refundUsdMinor, selectRefundPercentage } from './reservation-rules';
+import { calendarDaysBetween, effectiveStatus, groupFilter, selectRefundPercentage } from './reservation-rules';
 
 const PAGE_SIZE = 10 as const;
 
@@ -46,7 +47,7 @@ function cancellationTerms(booking: HotelBookingRecord, now: Date): Cancellation
   if (now.getTime() >= eligibleUntil.getTime()) throw new ApiException(409, 'CANCELLATION_CLOSED', 'Cancellation closed at the start of the local check-in date');
   const daysBefore: number = calendarDaysBetween(localToday(policy.timeZone, now), booking.checkInDate);
   const percentage: number = selectRefundPercentage(policy.tiers.map((tier: StoredTier) => ({ daysBefore: tier.daysBeforeCheckIn, refundPercentage: tier.refundPercentage })), daysBefore);
-  const refund: number = refundUsdMinor(booking.totalUsdMinor, percentage);
+  const refund: number = policyRefundUsdMinor(booking.totalUsdMinor, percentage);
   const fingerprint: string = createHash('sha256').update(canonicalJson({
     bookingId: booking._id.toString(), revision: booking.revision, policyVersion: policy.version, daysBefore, refundUsdMinor: refund,
   })).digest('hex');

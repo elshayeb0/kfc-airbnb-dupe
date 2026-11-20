@@ -131,3 +131,25 @@ test('refund outcome notifications identify never-confirmed bookings without cla
     assert.equal(await notifications.countDocuments(), 2);
   });
 });
+
+test('PAY-01/03 GEN-01 every Payments refund reason, including UnconfirmableBookingPayment, can be stored as a refund notification', async () => {
+  await withFinancialDatabase(async connection => {
+    const notifications = connection.model('Notification');
+    // Mirrors PaymentSettlementService's refund outcome notice: `reason: current.reason`, a cause only for invalidated holds.
+    const refundNotice = (reason, invalidationCause) => {
+      const bookingId = id();
+      const refundId = id();
+      return {
+        recipientId: id(), sourceEventId: `refund:${refundId.toHexString()}:1:Refunded`, kind: 'Refund', subjectKind: 'FlightBooking', subjectId: bookingId,
+        messageData: { kind: 'Refund', bookingKind: 'Flight', bookingId, bookingReference: 'KFC-REF-1', refundId, amountUsdMinor: 1500, status: 'Refunded', reason, invalidationCause, providerStatusVerifiedAt: now },
+      };
+    };
+    const reasons = [['UserCancellation', null], ['ProviderCancellation', null], ['ExpiredBookingPayment', null], ['InvalidatedBookingPayment', 'FlightCancelled'], ['UnconfirmableBookingPayment', null]];
+    for (const [reason, invalidationCause] of reasons) {
+      await connection.transaction(session => notifications.create([refundNotice(reason, invalidationCause)], { session }));
+    }
+    // The generated collection validator must accept the reason on its own, not only the Mongoose model.
+    await connection.collection('notifications').insertOne(refundNotice('UnconfirmableBookingPayment', null));
+    assert.deepEqual((await notifications.find().sort({ _id: 1 }).lean()).map(stored => stored.messageData.reason), [...reasons.map(([reason]) => reason), 'UnconfirmableBookingPayment']);
+  });
+});
