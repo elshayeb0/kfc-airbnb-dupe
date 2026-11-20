@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageUploadInterceptor } from './image-upload.interceptor';
 import { ApiBody, ApiConsumes, ApiCookieAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../accounts/auth.guard';
@@ -29,7 +29,7 @@ export class MediaController {
     @Post('posts/:id/images')
     @ApiCookieAuth() @ApiConsumes('multipart/form-data') @ApiBody({ type: ImageUploadDto }) @ApiCreatedResponse({ type: MediaDto })
     @UseGuards(AuthGuard)
-    @UseInterceptors(FileInterceptor('file'))
+    @UseInterceptors(ImageUploadInterceptor)
     uploadPostImage(@ActorParam() actor: Actor, @Param('id') id: string, @UploadedFile() file: UploadedImage | undefined): Promise<MediaAttachmentRead> {
         return this.upload(actor, 'Post', id, file);
     }
@@ -37,7 +37,7 @@ export class MediaController {
     @Post('activities/:id/images')
     @ApiCookieAuth() @ApiConsumes('multipart/form-data') @ApiBody({ type: ImageUploadDto }) @ApiCreatedResponse({ type: MediaDto })
     @UseGuards(AuthGuard)
-    @UseInterceptors(FileInterceptor('file'))
+    @UseInterceptors(ImageUploadInterceptor)
     uploadActivityImage(@ActorParam() actor: Actor, @Param('id') id: string, @UploadedFile() file: UploadedImage | undefined): Promise<MediaAttachmentRead> {
         return this.upload(actor, 'Activity', id, file);
     }
@@ -45,7 +45,7 @@ export class MediaController {
     @Post('hotels/:id/images')
     @ApiCookieAuth() @ApiConsumes('multipart/form-data') @ApiBody({ type: ImageUploadDto }) @ApiCreatedResponse({ type: MediaDto })
     @UseGuards(AuthGuard)
-    @UseInterceptors(FileInterceptor('file'))
+    @UseInterceptors(ImageUploadInterceptor)
     uploadHotelImage(@ActorParam() actor: Actor, @Param('id') id: string, @UploadedFile() file: UploadedImage | undefined): Promise<MediaAttachmentRead> {
         return this.upload(actor, 'Hotel', id, file);
     }
@@ -53,7 +53,7 @@ export class MediaController {
     @Post('airlines/:id/images')
     @ApiCookieAuth() @ApiConsumes('multipart/form-data') @ApiBody({ type: ImageUploadDto }) @ApiCreatedResponse({ type: MediaDto })
     @UseGuards(AuthGuard)
-    @UseInterceptors(FileInterceptor('file'))
+    @UseInterceptors(ImageUploadInterceptor)
     uploadAirlineImage(@ActorParam() actor: Actor, @Param('id') id: string, @UploadedFile() file: UploadedImage | undefined): Promise<MediaAttachmentRead> {
         return this.upload(actor, 'Airline', id, file);
     }

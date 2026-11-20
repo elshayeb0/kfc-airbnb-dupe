@@ -128,3 +128,29 @@ test('GEN-13 upload errors use the contract codes and non-contract generic route
   assert.equal((await remove(`/api/media/${new Types.ObjectId()}?targetKind=Hotel&targetId=${hotelId}`, cookie, { confirmed: true })).status, 404);
   assert.equal((await fetch(`${base}/api/media/Bogus/${hotelId}/${new Types.ObjectId()}`)).status, 400);
 });
+
+test('GEN-13 multipart limits reject an oversized file, a second file or extra fields before the handler runs', async () => {
+  const hotelId = new Types.ObjectId();
+  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Limits Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
+  const cookie = await moderator('HotelModerator', 'Hotel', hotelId);
+  // A missing hotel would be a 404 inside the handler; 413 proves multer stopped the upload first.
+  const missingHotel = new Types.ObjectId();
+  const oversized = await upload(`/api/hotels/${missingHotel}/images`, cookie, Buffer.alloc(5_000_001, 0xff), 'image/jpeg');
+  assert.equal(oversized.status, 413);
+  assert.equal((await oversized.json()).code, 'IMAGE_TOO_LARGE');
+
+  const twoFiles = new FormData();
+  twoFiles.append('file', new Blob([png], { type: 'image/png' }), 'a.png');
+  twoFiles.append('file', new Blob([png], { type: 'image/png' }), 'b.png');
+  const many = await fetch(`${base}/api/hotels/${hotelId}/images`, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: twoFiles });
+  assert.equal(many.status, 400);
+  assert.equal((await many.json()).code, 'IMAGE_UPLOAD_INVALID');
+
+  const extraField = new FormData();
+  extraField.append('caption', 'not allowed');
+  extraField.append('file', new Blob([png], { type: 'image/png' }), 'a.png');
+  const withField = await fetch(`${base}/api/hotels/${hotelId}/images`, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: extraField });
+  assert.equal(withField.status, 400);
+  assert.equal((await withField.json()).code, 'IMAGE_UPLOAD_INVALID');
+  assert.equal((await connection.collection('hotels').findOne({ _id: hotelId })).photoAssetIds.length, 0);
+});
