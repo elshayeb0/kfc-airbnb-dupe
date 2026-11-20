@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
@@ -20,7 +21,8 @@ export interface ReadablePost {
 export class PostAccess {
   constructor(
     @InjectModel('Post') private readonly posts: Model<PostRecord>,
-    @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors'>,
+    @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors' | 'guardPublicAuthor'>,
+    @InjectConnection() private readonly connection: Connection,
   ) {}
 
   /**
@@ -41,8 +43,23 @@ export class PostAccess {
     return { record, author: { id: author.publicProfileVisible ? author.accountId : null, name: author.displayName } };
   }
 
-  /** BLG-05/06: new interactions need a currently public post (Published, Visible, author not deactivated), whoever asks. */
-  async requirePublicPost(postId: Types.ObjectId): Promise<PostRecord> {
-    return (await this.requireReadablePost(postId, null)).record;
+  /**
+   * BLG-05/06, ACC-16: guard a currently public post (Published, Visible, author not deactivated) inside the caller's
+   * transaction before a new like or comment. The guarded revision write on the post and Accounts' guarded write on the
+   * author make a concurrent delete, hide or deactivation conflict, so the transaction retries and sees the new state
+   * instead of committing an interaction on hidden or deleted content. The write does not change the post's updatedAt.
+   * A missing, unpublished, hidden or deactivated-author post is the same 404.
+   */
+  async guardPublicPost(postId: Types.ObjectId, scope: TransactionScope): Promise<PostRecord> {
+    const session = transactionSession(this.connection, scope);
+    const guarded: PostRecord | null = await this.posts.findOneAndUpdate(
+      { _id: postId, publicationStatus: 'Published', moderationState: 'Visible' },
+      { $inc: { revision: 1 } },
+      { session, returnDocument: 'after', timestamps: false },
+    ).lean<PostRecord>().exec();
+    if (guarded === null) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+    const author: PublicAuthorSummary | null = await this.accounts.guardPublicAuthor(guarded.authorId.toHexString(), scope);
+    if (author === null) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+    return guarded;
   }
 }
