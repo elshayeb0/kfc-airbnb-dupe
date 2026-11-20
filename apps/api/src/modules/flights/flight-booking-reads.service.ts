@@ -63,17 +63,24 @@ export class FlightBookingReadsService {
     return this.page(filter, page, now, (view: FlightBookingView): FlightBookingView => view);
   }
 
+
   /** FLT-25: full details for the owner, an administrator or the moderator of an airline on the booking; others get 404. */
   async readOne(actor: Actor, bookingId: string, now: Date): Promise<FlightBookingView> {
     const booking: FlightBookingRecord = await this.reconciled(bookingId, now);
-    const view: FlightBookingView = await this.presenter.view(booking, now);
-    if (booking.ownerId.toHexString() === actor.id) return view;
+
+    // Authorize before presentation, which may perform a Payments refund lookup.
+    if (booking.ownerId.toHexString() === actor.id) return this.presenter.view(booking, now);
+
     const administrator: boolean = actor.role === 'Administrator' && actor.status === 'Active' && !actor.mustChangePassword;
     const airlineModerator: boolean = booking.segments.some((segment: StoredSegment): boolean => actor.role === 'AirlineModerator' && actor.status === 'Active'
       && actor.moderatorAssignment?.kind === 'Airline' && actor.moderatorAssignment.providerId === segment.airlineId.toHexString());
+
     if (!administrator && !airlineModerator) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
-    return maskDocumentNumbers(view);
+
+    // Authorized staff receive masked passenger documents.
+    return maskDocumentNumbers(await this.presenter.view(booking, now));
   }
+
 
   /** FLT-23: the owner's PDF e-ticket, available once the booking is Confirmed (or Completed). */
   async eTicket(actor: Actor, bookingId: string, now: Date): Promise<Buffer> {

@@ -964,3 +964,12 @@ Prompt summary: Asked to fix Ziad's two PR #48 findings (a stale clock in hold t
 Output and review: Added a FlightClock (systemFlightClock in the controllers). FlightHoldsService.hold reads fresh time for each transaction attempt; that time sets the hold clock and rechecks departure (409 FLIGHT_NOT_BOOKABLE), and replays still return the existing hold unchanged. createFlight checks the future-departure rule inside the creating attempt, after the key lookup, so the same key and body replay the created flight after departure while a reused key with other input stays 409. I reviewed the diff and the tests.
 Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, PAY-03 (#65)
+Prompt summary: Reviewed flight booking details authorization and corrected a financial lookup occurring before access control.
+Output and review: Updated FlightBookingReadsService.readOne to authorize the booking owner, administrator or assigned airline moderator before invoking FlightBookingPresenter, which may call Payments readRefund. Preserved the existing owner response and staff document masking. Added a real HTTP regression covering foreign travelers, unrelated airline moderators, authorized owners and assigned moderators. Verified that unauthorized requests produce 404 without invoking the refund adapter.
+Verification: API build, typecheck, lint and boundary checks passed. All 37 focused Flights integration tests passed using isolated MongoDB. GitHub Repository checks passed on the original PR #65 head before this correction. The corrected head has not yet been pushed or verified by GitHub CI. Real Payments/Shared integration and Stripe remain outside this focused fix.
+================================================

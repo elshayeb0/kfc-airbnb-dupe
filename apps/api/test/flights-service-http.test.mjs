@@ -207,6 +207,66 @@ test('FLT-26/PAY-03 a refundable cancellation requests the tier refund in the sa
   assert.equal(await errorCode(await call('GET', `/flight-bookings/${departed}/cancellation-quote`, traveler)), 'CANCELLATION_AFTER_DEPARTURE');
 });
 
+
+test('FLT-25 unauthorized refunded booking reads return 404 without invoking Payments', async () => {
+  const flight = await scheduled('AT153', 'CAI', 'LHR', '2030-02-04', '10:00', '14:30', 10);
+  const bookingId = await confirmed(traveler, [flight], [adult()], 'refund-auth-1');
+
+  const quoteResponse = await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler);
+  assert.equal(quoteResponse.status, 200);
+
+  const quote = await quoteResponse.json();
+  assert.ok(quote.refundUsdMinor > 0);
+
+  const cancelled = await call(
+    'POST',
+    `/flight-bookings/${bookingId}/cancel`,
+    traveler,
+    { confirmed: true, quoteFingerprint: quote.fingerprint },
+    { 'Idempotency-Key': 'refund-auth-cancel-1' },
+  );
+
+  assert.equal(cancelled.status, 200);
+
+  const originalReadRefund = ports.refunds.readRefund;
+  let refundLookups = 0;
+
+  ports.refunds.readRefund = async (...args) => {
+    refundLookups += 1;
+    return originalReadRefund(...args);
+  };
+
+  try {
+    // A foreign traveler must not trigger a financial lookup.
+    const foreign = await call('GET', `/flight-bookings/${bookingId}`, otherTraveler);
+    assert.equal(foreign.status, 404);
+    assert.equal(refundLookups, 0);
+
+    // An unrelated airline moderator must also be denied.
+    const unrelatedModerator = await call('GET', `/flight-bookings/${bookingId}`, otherModerator);
+    assert.equal(unrelatedModerator.status, 404);
+    assert.equal(refundLookups, 0);
+
+    // The booking owner retains access to the refund details.
+    const ownerResponse = await call('GET', `/flight-bookings/${bookingId}`, traveler);
+    assert.equal(ownerResponse.status, 200);
+
+    const ownerView = await ownerResponse.json();
+    assert.equal(ownerView.summary.refund.status, 'Pending');
+    assert.equal(refundLookups, 1);
+
+    // Authorized airline staff retain access with masked documents.
+    const staffResponse = await call('GET', `/flight-bookings/${bookingId}`, moderator);
+    assert.equal(staffResponse.status, 200);
+
+    const staffView = await staffResponse.json();
+    assert.equal(staffView.passengers[0].documentNumber, '****4567');
+  } finally {
+    ports.refunds.readRefund = originalReadRefund;
+  }
+});
+
+
 test('FLT-26/PAY-03 a fractional tier on an odd total requests exactly the Payments basis-point refund', async () => {
   const airlineId = (await connection.collection('airlines').findOne({ code: 'AT' }))._id.toHexString();
   const setTiers = tiers => call('PUT', `/airlines/${airlineId}/cancellation-policy`, moderator, { tiers });
