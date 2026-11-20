@@ -125,6 +125,8 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/expenses.controller.ts`, `expenses.service.ts`, `expenses.dto.ts`: budget entry (ITN-14) and intercity transport cost (ITN-16) routes, owning operations sharing one composed child store, and request validation.
 - `modules/itineraries/budget-summary.ts`, `budget-summary.service.ts`: pure category/day/city-group totals and the summary operation that converts each entry with the newest complete stored rate snapshot (ITN-09/14).
 - `modules/itineraries/fx-rates.provider.ts`, `fx-refresh.ts`, `fx-rates.service.ts`, `fx.controller.ts`: FXRatesAPI client (Bearer key, no key in URLs), pure daily-claim rules, the shared once-per-UTC-day refresh with lease fencing and cached fallback, and `GET /api/fx/rates` (ITN-18).
+- `modules/itineraries/public-itineraries.controller.ts`, `public-itineraries.service.ts`, `public-itineraries.dto.ts`: guest-readable public search, public view, public activities and budget, and the authenticated clone operation and clone history (ITN-20/21).
+- `modules/itineraries/author-directory.ts`, `optional-actor.ts`: author names and deactivation status through Accounts' readPublicAuthors, and an optional session read so public routes can use a signed-in viewer's currency.
 - `modules/itineraries/contracts.ts`: typed public-itinerary and clone-source readiness reads plus pure clone attribution/readiness rules.
 - `modules/itineraries/persistence/itineraries.schemas.ts`: itineraries, days, activities, budget entries, transport costs, cached FX snapshots and shared refresh claims, and itinerary, day and child creation-idempotency records.
 

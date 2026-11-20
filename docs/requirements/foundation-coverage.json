@@ -2466,7 +2466,9 @@
         "GET /api/itineraries/public/search",
         "GET /api/itineraries/public/:id",
         "POST /api/itineraries/:id/clone",
-        "GET /api/itineraries/:id/clones"
+        "GET /api/itineraries/:id/clones",
+        "GET /api/itineraries/public/:id/days/:dayId/activities",
+        "GET /api/itineraries/public/:id/budget-summary"
       ],
       "backendStatus": "planned",
       "frontendStatus": "planned",

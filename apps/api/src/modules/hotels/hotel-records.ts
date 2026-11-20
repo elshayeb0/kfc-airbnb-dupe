@@ -182,5 +182,18 @@ export function toRoomView(record: RoomRecord): RoomView {
 
 /** HTL-15: map a free room with the total price of the searched stay (nightly price times nights). */
 export function toPricedRoomView(record: RoomRecord, nights: number): RoomView {
-  return { ...toRoomView(record), stayTotalUsdMinor: record.nightlyPriceUsdMinor * nights };
+  return { ...toRoomView(record), stayTotalUsdMinor: exactStayTotalUsdMinor(record, nights) };
+}
+
+/**
+ * HTL-15: the exact stay total in USD cents (nightly price times nights), computed without floating-point
+ * rounding. A total beyond the safe-integer money range is rejected with an actionable error, never rounded.
+ */
+export function exactStayTotalUsdMinor(record: RoomRecord, nights: number): number {
+  const exact: bigint = BigInt(record.nightlyPriceUsdMinor) * BigInt(nights);
+  if (exact > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new ApiException(400, 'HOTEL_STAY_TOTAL_TOO_LARGE',
+      `The ${nights}-night total for room ${record.roomNumber} exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); search a shorter stay`);
+  }
+  return Number(exact);
 }

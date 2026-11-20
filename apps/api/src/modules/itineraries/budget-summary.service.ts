@@ -49,14 +49,22 @@ export class BudgetSummaryService {
    */
   async summary(actor: Actor, itineraryId: string): Promise<BudgetSummaryView> {
     assertTraveller(actor);
-    const target: SupportedCurrencyFacts = await this.targetCurrency(actor.preferredCurrency);
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
+    return this.summarize(actor.preferredCurrency, id, (session: ClientSession): Promise<ItineraryRecord> => readOwnedParent(this.itineraries, ownerId, id, null, session));
+  }
+
+  /**
+   * ITN-09/14/21: the shared summary core. `readParent` loads the itinerary inside the snapshot transaction and enforces
+   * who may read it (the owner, or anyone for a public eligible itinerary); `currencyCode` is the target currency.
+   */
+  async summarize(currencyCode: string, id: Types.ObjectId, readParent: (session: ClientSession) => Promise<ItineraryRecord>): Promise<BudgetSummaryView> {
+    const target: SupportedCurrencyFacts = await this.targetCurrency(currencyCode);
     const supported: readonly string[] = await this.fx.supportedCurrencyCodes();
     await this.fx.refreshTodayIfDue(supported);
-    const id: Types.ObjectId = new Types.ObjectId(itineraryId);
-    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<BudgetSummaryView> => {
       const session: ClientSession = transactionSession(this.connection, scope);
-      const parent: ItineraryRecord = await readOwnedParent(this.itineraries, ownerId, id, null, session);
+      const parent: ItineraryRecord = await readParent(session);
       const snapshot: ExchangeRateSnapshotRecord = await this.fx.newestCompleteSnapshot(supported, session);
       const rates: ReadonlyMap<string, ExactDecimal> = snapshotRates(snapshot);
       const entries: OriginalEntry[] = await this.originalEntries(id, session);

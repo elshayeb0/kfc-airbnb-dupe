@@ -12,6 +12,7 @@ export interface CloneAttributionRecord {
   originalItineraryId: Types.ObjectId;
   originalAuthorId: Types.ObjectId;
   sourceItineraryId: Types.ObjectId;
+  sourceAuthorId: Types.ObjectId;
   authorName: string;
 }
 
@@ -56,7 +57,7 @@ export interface DayCreationRecordRecord {
 export interface ChildCreationRecordRecord {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
-  kind: 'Activity' | 'Budget' | 'Transport';
+  kind: 'Activity' | 'Budget' | 'Transport' | 'Clone';
   idempotencyKey: string;
   fingerprint: string;
   itineraryId: Types.ObjectId;
