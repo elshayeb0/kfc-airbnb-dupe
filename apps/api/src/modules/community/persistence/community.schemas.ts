@@ -12,7 +12,9 @@ const postSchema = new Schema({
         type: [Schema.Types.ObjectId], required: true, default: undefined, validate: (values: Types.ObjectId[]): boolean => values.length <= 5 && new Set(values.map(value => value.toString())).size === values.length
     }, revision: {
         type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
-    }
+    },
+    /** BLG-13: optional reference to one of the author's itineraries; only shown while that itinerary is public. */
+    attachedItineraryId: { type: Schema.Types.ObjectId, default: undefined }
 }, {
     collection: 'posts', timestamps: true, strict: 'throw'
 });
