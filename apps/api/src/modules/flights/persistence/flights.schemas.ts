@@ -2,6 +2,7 @@ import { eligibilityFields } from '../../../database/eligibility';
 import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
+import { isSupportedRefundPercentage } from '../flights.rules';
 export const maximumCabinClasses: number = 4;
 const integer = {
     type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
@@ -12,7 +13,7 @@ const text = {
 } as const;
 const localDate = { ...text, validate: (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value } as const;
 const tierSchema = new Schema({ daysBeforeDeparture: integer, refundPercentage: {
-        type: Number, required: true, min: 0, max: 100
+        type: Number, required: true, min: 0, max: 100, validate: isSupportedRefundPercentage
     } }, { _id: false, strict: 'throw' });
 const cancellationSchema = new Schema({ version: integer, tiers: {
         type: [tierSchema], required: true, default: undefined, validate: (tiers: {
@@ -36,6 +37,7 @@ const airlineSchema = new Schema({
 }, {
     collection: 'airlines', timestamps: true, strict: 'throw'
 });
+airlineSchema.index({ code: 1 }, { unique: true });
 const flightSchema = new Schema({
     ...eligibilityFields,
     airlineId: { type: Schema.Types.ObjectId, required: true }, flightNumber: { ...text, uppercase: true }, departureAirportCode: text,
@@ -173,8 +175,24 @@ bookingSchema.index({
 bookingSchema.index({
     status: 1, holdExpiresAt: 1, _id: 1
 });
-/** FLT-01/03/04/05/08/09: private catalog schemas; setup tooling only. No booking operation is implemented. */
-export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }];
+/** FLT-01/03/04: the catalog POST operations that carry an Idempotency-Key. */
+export const flightRequestOperations = ['CreateAirline', 'CreateFlight', 'AddCabin'] as const;
+/**
+ * FLT-01/03/04: one record per actor, operation and Idempotency-Key. It stores only the canonical-input fingerprint and
+ * the created resource id (the flight for AddCabin), never the request body. Records are kept, not TTL-deleted.
+ */
+const requestKeySchema = new Schema({
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: flightRequestOperations, immutable: true },
+    requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
+    requestFingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/, immutable: true },
+    resultId: { ...objectId, immutable: true }
+}, {
+    collection: 'flightRequestKeys', timestamps: true, strict: 'throw'
+});
+// The concurrency backstop: two requests with the same actor, operation and key can never both commit.
+requestKeySchema.index({ actorId: 1, operation: 1, requestKey: 1 }, { unique: true });
+/** FLT-01/03/04/05/08/09/22: private catalog, booking and request-key schemas; indexes are applied by the reviewed setup commands. */
+export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }];
 
 /** FLT-03/04/05: database backstops for raw writes; transactions and live eligibility remain operations. */
 export const flightCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
@@ -222,6 +240,8 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
         { $eq: [{ $type: '$extraBaggagePolicy' }, { $cond: [{ $eq: ['$extraBaggagePolicy', null] }, 'null', 'object'] }] },
         { $eq: [{ $type: '$cancellationPolicy' }, { $cond: [{ $eq: ['$cancellationPolicy', null] }, 'null', 'object'] }] },
         { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $eq: [{ $size: '$cancellationPolicy.tiers' }, { $size: { $setUnion: ['$cancellationPolicy.tiers.daysBeforeDeparture', []] } }] }] },
+        // FLT-09/PAY-03: at most two decimal places, the precision Payments re-checks refunds with.
+        { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $allElementsTrue: { $map: { input: '$cancellationPolicy.tiers', as: 'tier', in: { $regexMatch: { input: { $toString: '$$tier.refundPercentage' }, regex: '^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$' } } } } }] },
     ] } },
     Flight: { $expr: { $and: [
         { $lte: [{ $size: '$cabins' }, maximumCabinClasses] },

@@ -727,7 +727,7 @@
         "byteSize": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 5242880
+          "maximum": 5000000
         }
       },
       "required": [
@@ -1519,7 +1519,11 @@
           ]
         },
         "refundUsdMinor": {
-          "$ref": "#/$defs/Money"
+          "description": "Refund amount is hidden from airline moderators.",
+          "anyOf": [
+            { "$ref": "#/$defs/Money" },
+            { "type": "null" }
+          ]
         },
         "occurredAt": {
           "$ref": "#/$defs/Instant"
@@ -4903,7 +4907,43 @@
           "$ref": "#/$defs/Id"
         },
         "action": {
-          "$ref": "#/$defs/Text"
+          "type": "string",
+          "enum": [
+            "AccountCreated",
+            "AccountUpdated",
+            "TemporaryPasswordIssued",
+            "AccountSuspended",
+            "AccountReactivated",
+            "AccountDeactivated",
+            "ProviderCreated",
+            "ProviderStatusChanged",
+            "ProviderPoliciesChanged",
+            "ContentHidden",
+            "ContentDeleted",
+            "ReportDismissed",
+            "FlightCancelled",
+            "FlightScheduleChanged",
+            "RoomBlocked",
+            "RoomDeleted"
+          ]
+        },
+        "targetKind": {
+          "type": "string",
+          "enum": [
+            "User",
+            "Airline",
+            "Hotel",
+            "Flight",
+            "FlightBooking",
+            "HotelBooking",
+            "Room",
+            "Post",
+            "Comment",
+            "Review",
+            "Itinerary",
+            "Activity",
+            "Report"
+          ]
         },
         "from": {
           "$ref": "#/$defs/Instant"
@@ -5026,7 +5066,7 @@
           "type": "string",
           "format": "binary",
           "contentMediaType": "image/jpeg or image/png",
-          "maxLength": 5242880
+          "maxLength": 5000000
         }
       },
       "required": [
@@ -6865,6 +6905,23 @@
         "id"
       ],
       "additionalProperties": false
+    },
+    "AuthorPageQuery": {
+      "type": "object",
+      "properties": {
+        "postsPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        },
+        "itinerariesPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -8659,13 +8716,20 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8732,13 +8796,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -8808,13 +8878,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8883,13 +8959,18 @@
       "requirementIds": [
         "FLT-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airports.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -8959,13 +9040,20 @@
       "requirementIds": [
         "FLT-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9033,13 +9121,19 @@
         "FLT-12",
         "FLT-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9107,13 +9201,19 @@
         "FLT-17",
         "FLT-30"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9174,6 +9274,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "NOTIFICATION_INTEGRATION_UNAVAILABLE",
+          "when": "The Shared notification writer is not composed yet; the whole change rolls back."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -9250,6 +9355,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "The Payments refund operations are not composed yet; the whole cancellation rolls back."
+        },
+        {
+          "status": 503,
+          "code": "NOTIFICATION_INTEGRATION_UNAVAILABLE",
+          "when": "The Shared notification writer is not composed yet; the whole change rolls back."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_NOT_FOUND",
+          "when": "A positive refund is due but the booking has no succeeded payment."
+        },
+        {
+          "status": 409,
+          "code": "PAYER_MISMATCH",
+          "when": "The succeeded payment was not made by the booking owner."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -9335,13 +9460,20 @@
       "requirementIds": [
         "FLT-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9412,13 +9544,20 @@
         "FLT-04",
         "FLT-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9489,13 +9628,20 @@
         "FLT-04",
         "FLT-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9565,13 +9711,20 @@
       "requirementIds": [
         "FLT-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9636,13 +9789,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9707,13 +9866,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9803,13 +9968,19 @@
       "requirementIds": [
         "FLT-22"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9880,13 +10051,19 @@
         "FLT-19",
         "FLT-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9951,13 +10128,19 @@
       "requirementIds": [
         "FLT-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10015,6 +10198,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "Showing the refund of a refunded cancellation needs the Payments refund read, which is not composed yet."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10091,6 +10279,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "The Payments refund operations are not composed yet; the whole cancellation rolls back."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_NOT_FOUND",
+          "when": "A positive refund is due but the booking has no succeeded payment."
+        },
+        {
+          "status": 409,
+          "code": "PAYER_MISMATCH",
+          "when": "The succeeded payment was not made by the booking owner."
+        },
+        {
+          "status": 409,
+          "code": "UNSUPPORTED_REFUND_PERCENTAGE",
+          "when": "The accepted tier has more than two decimal places and cannot match the PAY-03 refund calculation."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10248,13 +10456,19 @@
       "requirementIds": [
         "FLT-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13848,6 +14062,26 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -13925,6 +14159,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -15917,6 +16161,26 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -15994,6 +16258,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -16091,7 +16365,7 @@
           "$ref": "#/$defs/GetapiauthorsidParams"
         },
         "query": {
-          "$ref": "#/$defs/PageQuery"
+          "$ref": "#/$defs/AuthorPageQuery"
         },
         "headers": {
           "$ref": "#/$defs/Empty"
@@ -16111,7 +16385,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Active author only, name/join date and separate public post/itinerary pages; deactivated author404."
+        "Public author name and join date, with independently paged public posts and itineraries; deactivated author returns 404; suspended author remains public."
       ],
       "errors": [
         {
@@ -16147,13 +16421,19 @@
       "requirementIds": [
         "BLG-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-author-posts.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/authors.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -16504,6 +16784,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 409,
+          "code": "UNSUPPORTED_REFUND_PERCENTAGE",
+          "when": "The accepted tier has more than two decimal places and cannot match the PAY-03 refund calculation."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -16513,13 +16798,19 @@
       "requirementIds": [
         "FLT-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-lifecycle.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16802,6 +17093,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "NOTIFICATION_NOT_FOUND",
+          "when": "The notification does not exist for the current recipient."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17631,6 +17932,31 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "The target hotel does not exist."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -17708,6 +18034,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "The target hotel does not exist."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17800,6 +18141,31 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
+        },
+        {
+          "status": 404,
+          "code": "AIRLINE_NOT_FOUND",
+          "when": "The target airline does not exist."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -17877,6 +18243,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
+        },
+        {
+          "status": 404,
+          "code": "AIRLINE_NOT_FOUND",
+          "when": "The target airline does not exist."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17953,6 +18334,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

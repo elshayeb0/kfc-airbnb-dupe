@@ -54,6 +54,66 @@ test('GEN-07 account audit participates in the caller transaction', async () => 
   assert.equal(stored.action, 'TemporaryPasswordIssued'); assert.equal(stored.targetId.toString(), targetId);
   assert.equal(JSON.stringify(stored).includes('passwordHash'), false);
 });
+
+test('GEN-07 shared AuditService commits and rolls back with the caller transaction', async () => {
+  const { AuditService } = await import('../dist/modules/shared/audit.service.js');
+  const { runDatabaseTransaction } = await import('../dist/database/transaction.js');
+  const { Types } = await import('mongoose');
+
+  const audit = app.get(AuditService);
+  const actorId = new Types.ObjectId().toString();
+  const targetId = new Types.ObjectId().toString();
+
+  const rollbackCorrelationId = 'audit-service-rollback-test';
+
+  await assert.rejects(
+    runDatabaseTransaction(connection, async scope => {
+      await audit.append({
+        actorId,
+        action: 'AccountSuspended',
+        targetKind: 'User',
+        targetId,
+        occurredAt: new Date(),
+        correlationId: rollbackCorrelationId,
+        reason: 'Rollback verification',
+      }, scope);
+
+      throw new Error('abort audit transaction');
+    }),
+    /abort audit transaction/,
+  );
+
+  assert.equal(
+    await connection.collection('auditRecords').countDocuments({
+      correlationId: rollbackCorrelationId,
+    }),
+    0,
+  );
+
+  const commitCorrelationId = 'audit-service-commit-test';
+
+  const committedId = await runDatabaseTransaction(connection, scope =>
+    audit.append({
+      actorId,
+      action: 'AccountSuspended',
+      targetKind: 'User',
+      targetId,
+      occurredAt: new Date(),
+      correlationId: commitCorrelationId,
+      reason: 'Commit verification',
+    }, scope),
+  );
+
+  const stored = await connection.collection('auditRecords').findOne({
+    correlationId: commitCorrelationId,
+  });
+
+  assert.ok(stored);
+  assert.equal(stored._id.toString(), committedId);
+  assert.equal(stored.action, 'AccountSuspended');
+  assert.equal(stored.context.reason, 'Commit verification');
+});
+
 test('ACC-07a administrator reset revokes sessions, audits once and replays the same key', async () => {
   const { setupCollections } = await import('../dist/setup/model-registry.js');
   await setupCollections(connection);
@@ -86,6 +146,76 @@ test('ACC-07a administrator reset revokes sessions, audits once and replays the 
   const racing = await Promise.all([reset(admin, 'temporary123'), reset(admin, 'temporary123')]);
   assert.deepEqual(racing.map(response => response.status), [200, 200]);
   assert.equal(await connection.collection('auditRecords').countDocuments({ targetId: new (await import('mongoose')).Types.ObjectId(actor.id), action: 'TemporaryPasswordIssued' }), 1);
+});
+test('ACC-07a rolls back password, sessions and audit when audit validation fails', async () => {
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  const service = app.get(AccountsService);
+
+  await service.seedAdministrator('rollback-admin@example.com', 'AdminPassword123');
+
+  const user = {
+    name: 'Rollback user',
+    email: 'rollback-user@example.com',
+    password: 'original123',
+    consent: true,
+  };
+
+  const actor = await (await post('register', user, '')).json();
+  const existingSession = cookies(
+    await post('login', { email: user.email, password: user.password }, ''),
+  );
+
+  const admin = await connection.collection('users').findOne({
+    emailNormalized: 'rollback-admin@example.com',
+  });
+
+  const targetObjectId = new (await import('mongoose')).Types.ObjectId(actor.id);
+
+  await assert.rejects(
+    service.resetPassword(
+      admin._id.toString(),
+      actor.id,
+      { temporaryPassword: 'replacement123' },
+      'rollback-reset-key',
+      '',
+    ),
+    /Invalid account audit/,
+  );
+
+  // The password update must have rolled back.
+  assert.equal(
+    (await post('login', { email: user.email, password: 'original123' }, '')).status,
+    200,
+  );
+  assert.equal(
+    (await post('login', { email: user.email, password: 'replacement123' }, '')).status,
+    401,
+  );
+
+  // The existing session must not have been revoked.
+  assert.equal(
+    (await fetch(`${base}/api/auth/me`, {
+      headers: { Cookie: existingSession },
+    })).status,
+    200,
+  );
+
+  // Neither the audit entry nor the idempotency record may survive.
+  assert.equal(
+    await connection.collection('auditRecords').countDocuments({
+      targetId: targetObjectId,
+      action: 'TemporaryPasswordIssued',
+    }),
+    0,
+  );
+
+  assert.equal(
+    await connection.collection('accountRequestKeys').countDocuments({
+      actorId: admin._id,
+      requestKey: 'rollback-reset-key',
+    }),
+    0,
+  );
 });
 test('ACC-13 creates a moderator only for a matching provider and records audit once', async () => {
   const { setupCollections } = await import('../dist/setup/model-registry.js');
@@ -176,6 +306,10 @@ test('GEN-07 audit reads reject other roles and filter sanitized records for adm
   const page = await (await read(admin, `?actorId=${adminActor.id}&action=TemporaryPasswordIssued`)).json();
   assert.equal(page.total, 1); assert.equal(page.items[0].targetId, target.id); assert.equal(page.items[0].correlationId, 'audit-read-test');
   assert.equal(page.items[0].context, undefined);
+  // The targetKind filter folded in from #46 lives on this single read path.
+  assert.equal((await (await read(admin, `?actorId=${adminActor.id}&targetKind=User`)).json()).total, 1);
+  assert.equal((await (await read(admin, `?actorId=${adminActor.id}&targetKind=Post`)).json()).total, 0);
+  assert.equal((await read(admin, '?targetKind=Bogus')).status, 400);
 });
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');

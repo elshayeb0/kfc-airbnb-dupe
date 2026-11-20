@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
+import sharp from 'sharp';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
@@ -222,16 +223,27 @@ test('GEN-10: an administrator deletes a post directly with its likes and commen
   await assertCode(evidence('Post', postId), 404, 'NOT_FOUND');
 });
 
-test('GEN-10: moderation evidence shows hidden content, its author and its reports', async () => {
+test('GEN-10: moderation evidence shows hidden content, its author, its media and its reports', async () => {
   const postId = await createPost('Evidence');
   const reportId = await report(reporterA, 'Post', postId, 'Check this');
+  const png = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#203040' } }).png().toBuffer();
+  const form = new FormData();
+  form.append('file', new Blob([png], { type: 'image/png' }), 'evidence.png');
+  const image = await ok(fetch(`${base}/api/posts/${postId}/images`, {
+    method: 'POST', headers: { Origin: headers.Origin, Cookie: author.cookie }, body: form,
+  }), 201);
   await connection.collection('posts').updateOne({ _id: objectId(postId) }, { $set: { moderationState: 'Hidden' } });
   const body = await ok(evidence('Post', postId));
   assert.equal(body.targetKind, 'Post');
   assert.equal(body.targetId, postId);
   assert.deepEqual(body.author, { id: author.id, name: 'Author' });
   assert.equal(body.plainText, 'Evidence\n\nStory of Evidence.');
-  assert.deepEqual(body.media, []);
+  assert.deepEqual(body.media, [image]);
+  const adminMedia = await call('GET', image.url, admin.cookie);
+  assert.equal(adminMedia.status, 200);
+  assert.deepEqual(Buffer.from(await adminMedia.arrayBuffer()), png);
+  assert.equal((await call('GET', image.url, reporterA.cookie)).status, 404);
+  assert.equal((await call('GET', image.url)).status, 404);
   assert.equal(body.moderationState, 'Hidden');
   assert.deepEqual(body.reportIds, [reportId]);
   await assertCode(evidence('Post', new Types.ObjectId().toHexString()), 404, 'NOT_FOUND');

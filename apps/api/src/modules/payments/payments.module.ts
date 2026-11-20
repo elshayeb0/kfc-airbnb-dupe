@@ -2,7 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
 import { PAYMENT_BOOKING_SOURCE } from './payment-booking-source';
-import { PAYMENT_NOTIFICATION_WRITER, UnavailableNotificationWriter } from './payment-notifications';
+import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import { REFUND_OPERATIONS } from './payment.contracts';
 import { PaymentsController } from './payments.controller';
 import { PAYMENT_CLOCK, PaymentClock, PaymentsService } from './payments.service';
@@ -16,6 +16,8 @@ import { STRIPE_PAYMENT_GATEWAY, StripePaymentGateway } from './stripe-gateway';
 import { STRIPE_API_BASE_URL, StripeRestGateway } from './stripe-rest.gateway';
 import { UnavailablePaymentBookingSource } from './unavailable-booking-source';
 import { UnconfiguredStripeGateway } from './unconfigured-stripe.gateway';
+import { SharedModule } from '../shared/shared.module';
+import { NotificationService } from '../shared/notification.service';
 
 const systemClock: PaymentClock = { now: (): Date => new Date() };
 const providerRetryPolicy: RetryPolicy = { maxAttempts: 3, delayMilliseconds: 200, maxDelayMilliseconds: 2_000 };
@@ -32,13 +34,13 @@ export class PaymentsModule {
   /**
    * PAY-01/02/03/04 wiring (pending Ziad's approval). `accounts` must be the same AccountsModule instance
    * AppModule imports: Nest identifies dynamic modules by reference, so a second register() call would
-   * create a duplicate accounts module. The booking source and notification writer fail closed until
-   * Flights/Hotels and Shared publish their approved operations. Only RefundOperations is exported.
+   * create a duplicate accounts module. The booking source stays fail-closed until Flights/Hotels publish their
+   * approved operations; Shared's NotificationService is the notification writer. Only RefundOperations is exported.
    */
   static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
     return {
       module: PaymentsModule,
-      imports: [MongooseModule.forFeature(paymentDefinitions), accounts],
+      imports: [MongooseModule.forFeature(paymentDefinitions), SharedModule, accounts],
       controllers: [PaymentsController, PaymentWebhookController, RefundsController],
       providers: [
         PaymentsService,
@@ -46,7 +48,7 @@ export class PaymentsModule {
         PaymentRecoveryWorker,
         { provide: REFUND_OPERATIONS, useExisting: PaymentSettlementService },
         { provide: PAYMENT_BOOKING_SOURCE, useClass: UnavailablePaymentBookingSource },
-        { provide: PAYMENT_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
+        { provide: PAYMENT_NOTIFICATION_WRITER, useExisting: NotificationService },
         { provide: STRIPE_PAYMENT_GATEWAY, useValue: stripeGateway(config) },
         { provide: PAYMENT_WEBHOOK_SECRET, useValue: config.stripeWebhookSecret },
         { provide: PAYMENT_CLOCK, useValue: systemClock },

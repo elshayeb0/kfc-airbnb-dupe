@@ -6,8 +6,9 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
-import { AccountAuditWriter } from '../shared/account-audit.writer';
-import type { AuditWriter, ModerationAuditEntry } from '../shared/shared.contracts';
+import { AuditService } from '../shared/audit.service';
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
+import type { AuditEntry, AuditWriter, MediaAttachmentRead } from '../shared/shared.contracts';
 import { throwIfProblems } from './community-checks';
 import type { ReasonActionDto, ReportQueryDto, ReportResolveDto } from './moderation.dto';
 import {
@@ -20,13 +21,13 @@ import type { AuthorView } from './post-view';
 import { postPageSize } from './post-view';
 import { toReportView, type ReportView } from './reports.service';
 
-/** GEN-10: the contract's ModerationEvidence. Post images arrive with SHR-MEDIA. */
+/** GEN-10: the contract's ModerationEvidence. Includes images the administrator can read through Shared media. */
 export interface ModerationEvidenceView {
   readonly targetKind: CommunityTargetKind;
   readonly targetId: string;
   readonly author: AuthorView;
   readonly plainText: string;
-  readonly media: readonly never[];
+  readonly media: readonly MediaAttachmentRead[];
   readonly moderationState: 'Visible' | 'Hidden';
   readonly reportIds: readonly string[];
 }
@@ -79,7 +80,8 @@ export class ModerationService {
     @InjectModel('Comment') private readonly comments: Model<CommentRecord>,
     @InjectConnection() private readonly connection: Connection,
     @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors'>,
-    @Inject(AccountAuditWriter) private readonly audit: AuditWriter,
+    @Inject(AuditService) private readonly audit: AuditWriter,
+    private readonly media: MediaAttachmentReader,
     private readonly postsService: PostsService,
   ) {}
 
@@ -168,17 +170,20 @@ export class ModerationService {
     assertAdministrator(actor);
     const target: CommunityTargetKind = requireCommunityTarget(kind);
     const id: Types.ObjectId = new Types.ObjectId(targetId);
-    const content: { readonly authorId: Types.ObjectId; readonly plainText: string; readonly moderationState: 'Visible' | 'Hidden' } | null = target === 'Post'
-      ? await this.posts.findById(id).lean<PostRecord>().exec().then((post: PostRecord | null) => post === null ? null : { authorId: post.authorId, plainText: postEvidenceText(post.title, post.body), moderationState: post.moderationState })
-      : await this.comments.findById(id).lean<CommentRecord>().exec().then((comment: CommentRecord | null) => comment === null ? null : { authorId: comment.authorId, plainText: comment.body, moderationState: comment.moderationState });
+    const content: { readonly authorId: Types.ObjectId; readonly plainText: string; readonly moderationState: 'Visible' | 'Hidden'; readonly imageAssetIds: readonly Types.ObjectId[] } | null = target === 'Post'
+      ? await this.posts.findById(id).lean<PostRecord>().exec().then((post: PostRecord | null) => post === null ? null : { authorId: post.authorId, plainText: postEvidenceText(post.title, post.body), moderationState: post.moderationState, imageAssetIds: post.publicationStatus === 'Published' ? post.imageAssetIds : [] })
+      : await this.comments.findById(id).lean<CommentRecord>().exec().then((comment: CommentRecord | null) => comment === null ? null : { authorId: comment.authorId, plainText: comment.body, moderationState: comment.moderationState, imageAssetIds: [] });
     if (content === null) throw new ApiException(404, 'NOT_FOUND', `${target} not found`);
     const [author]: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors([content.authorId.toHexString()]);
     if (author === undefined) throw new Error('Moderated content has an author that Accounts could not resolve');
-    const reports: ReportRecord[] = await this.reports.find({ targetKind: target, targetId: id }).sort({ createdAt: 1, _id: 1 }).lean<ReportRecord[]>().exec();
+    const [reports, media] = await Promise.all([
+      this.reports.find({ targetKind: target, targetId: id }).sort({ createdAt: 1, _id: 1 }).lean<ReportRecord[]>().exec(),
+      this.media.readOne('Post', { id, assetIds: content.imageAssetIds }, null),
+    ]);
     return {
       targetKind: target, targetId: id.toHexString(),
       author: { id: author.publicProfileVisible ? author.accountId : null, name: author.displayName },
-      plainText: content.plainText, media: [], moderationState: content.moderationState,
+      plainText: content.plainText, media, moderationState: content.moderationState,
       reportIds: reports.map((report: ReportRecord): string => report._id.toHexString()),
     };
   }
@@ -230,7 +235,7 @@ export class ModerationService {
     return result.modifiedCount;
   }
 
-  private async record(action: ModerationAuditEntry['action'], targetKind: ModerationAuditEntry['targetKind'], targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {
+  private async record(action: Extract<AuditEntry['action'], 'ContentHidden' | 'ContentDeleted' | 'ReportDismissed'>, targetKind: CommunityTargetKind | 'Report', targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {
     await this.audit.append({
       actorId: context.actor.id, action, targetKind, targetId: targetId.toHexString(), occurredAt: context.now, correlationId: context.correlationId, reason: context.reason,
     }, scope);

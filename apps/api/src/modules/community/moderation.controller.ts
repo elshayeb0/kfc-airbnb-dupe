@@ -33,7 +33,7 @@ export class ModerationController {
 
   @Get('content/:type/:id')
   @ApiOperation({ summary: 'GEN-10: moderation evidence for a post or comment, including hidden content' })
-  @ApiOkResponse({ description: 'Author, plain text, moderation state and report IDs. Reviews and itineraries are 409 until available.' })
+  @ApiOkResponse({ description: 'Author, plain text, accessible media, moderation state and report IDs. Reviews and itineraries are 409 until available.' })
   evidence(@ActorParam() actor: Actor, @Param() params: ContentParamDto): Promise<ModerationEvidenceView> {
     return this.moderation.evidence(actor, params.type, params.id);
   }
