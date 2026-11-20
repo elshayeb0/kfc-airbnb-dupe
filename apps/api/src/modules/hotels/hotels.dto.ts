@@ -17,7 +17,7 @@ export const hotelSorts = ['PriceAsc', 'PriceDesc', 'RatingDesc'] as const;
 export type HotelSort = typeof hotelSorts[number];
 
 /** A real calendar date in strict YYYY-MM-DD form (2026-02-30 is rejected). */
-function IsLocalDate(): PropertyDecorator {
+export function IsLocalDate(): PropertyDecorator {
   return ValidateBy({
     name: 'isLocalDate',
     validator: {

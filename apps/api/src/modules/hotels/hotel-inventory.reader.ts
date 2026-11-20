@@ -29,10 +29,9 @@ export class HotelInventoryReader {
   /** HTL-08/11/15: availability facts per room, limited to ranges and claims touching `window`. */
   async roomFacts(rooms: readonly RoomRecord[], window: DateRange, session: ClientSession | null): Promise<Map<string, RoomCalendarFacts>> {
     const roomIds: Types.ObjectId[] = rooms.map((room: RoomRecord): Types.ObjectId => room._id);
-    const [ranges, claims]: [RangeRecord[], ClaimRecord[]] = await Promise.all([
-      this.ranges.find({ roomId: { $in: roomIds }, startDate: { $lt: window.endDate }, endDate: { $gt: window.startDate } }).session(session).lean<RangeRecord[]>().exec(),
-      this.claims.find({ roomId: { $in: roomIds }, stayDate: { $gte: window.startDate, $lt: window.endDate } }).session(session).lean<ClaimRecord[]>().exec(),
-    ]);
+    // Sequential on purpose: a transaction session must not run two operations at once.
+    const ranges: RangeRecord[] = await this.ranges.find({ roomId: { $in: roomIds }, startDate: { $lt: window.endDate }, endDate: { $gt: window.startDate } }).session(session).lean<RangeRecord[]>().exec();
+    const claims: ClaimRecord[] = await this.claims.find({ roomId: { $in: roomIds }, stayDate: { $gte: window.startDate, $lt: window.endDate } }).session(session).lean<ClaimRecord[]>().exec();
     return new Map(rooms.map((room: RoomRecord): [string, RoomCalendarFacts] => {
       const own = (record: { readonly roomId: Types.ObjectId }): boolean => record.roomId.equals(room._id);
       const roomRanges: RangeRecord[] = ranges.filter(own);

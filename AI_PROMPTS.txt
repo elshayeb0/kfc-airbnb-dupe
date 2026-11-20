@@ -572,6 +572,15 @@ Output and review: Added hotels.controller.ts (public GET search/details/free ro
 Verification: npm test 77/80 on Windows; the 3 failures are the existing reference tests (ENOENT on a doubled drive-letter path), unrelated to hotels. New hotels-http.test.mjs: 5 HTTP scenarios with real cookies on a disposable MongoDB 8.0.38 replica set, all passed; hotels.test.mjs 3/3. check:boundaries, typecheck, lint and build exit 0. Hold/confirmation rows in the HTTP tests are stand-ins inserted directly because HTL-HOLD does not exist; the race test shows concurrent calendar replacements never mix ranges but does not isolate the guard from MongoDB write conflicts. Shared Atlas was not used. The web build rewrote apps/web/next-env.d.ts; it is left unstaged.
 
 ================================================
+Date: 17 November 2026
+Student: Youssef Koury
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related task: Issue #7 HTL-HOLD (HTL-16, HTL-18), branch feature/HTL-16-hotel-holds stacked on PR #35 (issue #5 not merged yet)
+Prompt summary: Start the next assigned issue. The assistant read issue #7, the HTL-16/18 records and the hotel-booking contracts, proposed a plan with open points (stacked branch, expiry trigger, payment hookup, 503 meaning), and the user approved starting on a branch stacked on PR #35.
+Output and review: Added pure booking rules (distinct rooms, at least one adult, per-room occupancy with children 0-17, nights x price totals, canonical fingerprints, local time to UTC instant with daylight saving), DTOs, HotelBookingsService and HotelBookingsController. Preview reserves nothing and returns a fingerprint of rooms, prices, price versions and policy terms. The hold runs in one transaction: guards the hotel and rooms (revision bumps, hasReservationHistory), rechecks account eligibility through Accounts, reprices and rejects a stale fingerprint (PREVIEW_CHANGED), releases expired holds on the requested nights, checks availability, creates the PendingPayment booking with an exact 600-second clock and policy/room snapshots, and inserts one Held claim per room-night; the unique room/night index is the final arbiter (INVENTORY_UNAVAILABLE, nothing held). Idempotency-Key uses the existing booking fields clientRequestKey/requestFingerprint (same key and input replays, other input 409). expireDueHolds expires overdue holds once and deletes only their own claims; no scheduler calls it yet. Bumping the hotel revision on every hold serializes holds per hotel and can make a simultaneous moderator profile edit return HOTEL_REVISION_CONFLICT; flagged for review. Payments is not yet connected to hotel booking facts (PaymentBookingSource is still a proposal); HTL-17 confirmation is out of scope.
+Verification: npm test 82/85 on Windows; the 3 failures are the existing reference tests (doubled drive-letter path). New hotel-bookings-http.test.mjs: 5 HTTP scenarios with real cookies on a disposable MongoDB 8.0.38 replica set, all passed, including four concurrent overlapping holds (exactly one wins, no partial booking or claim) and expiry (once, only owned claims). check:boundaries, typecheck, lint and build exit 0. Expiry tests move deadlines into the past in the test database because the server clock cannot be moved. Shared Atlas was not used.
+
+================================================
 Date: 18 November 2026
 Student: Ziad Elshayeb
 Tool: Codex
@@ -692,6 +701,12 @@ Related task: HTL-10 and PAY-03, issue #5, PR #35
 Prompt summary: Apply the approved two-decimal refund percentage rule on the existing hotel feature branch, preserve teammate changes, and integrate current develop.
 Output and review: Hotel policies enforce the agreed basis-point precision in transport validation, the owning operation, Mongoose and the explicit database validator; the existing Payments calculation remains unchanged. The develop merge retains both contributors' assistance records. Existing invalid shared records require owner preflight and are not silently rounded.
 Verification: See PR checks for focused HTTP, direct-operation, isolated MongoDB validation and Payments compatibility; no shared migration was run.
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 review comment on head 0cef93b (HTL-16)
+Prompt summary: Ziad found that POST /api/hotel-bookings with an Idempotency-Key and no selection returned 500 INTERNAL_ERROR; add @IsDefined() to HotelHoldDto.selection and verify missing and null selection give the standard 400 with a selection field error, keeping the valid hold scenario.
+Output and review: Added @IsDefined() next to @ValidateNested() on HotelHoldDto.selection (ValidateNested alone skips an absent or null value, so the service received no selection). No booking rule changed.
+Verification: hotel-bookings-http.test.mjs 6/6 on a disposable MongoDB 8.0.38 replica set, including a new scenario: missing and null selection each return 400 HTTP_400 with a selection field error, no booking and no key record are written, and a valid hold still returns 201. With the decorator temporarily removed, the new scenario failed with the reported 500 INTERNAL_ERROR. check:boundaries, typecheck, lint, check:repo and check-project-plan pass. Shared Atlas was not used.
 
 ================================================
 Date: 18 November 2026
@@ -844,6 +859,21 @@ Prompt summary: Address Ziad's #59 review: merge the reviewed GEN-09 branch with
 Output and review: Replaced this branch's AuditService with develop's Shared AccountAuditWriter extended behind one AuditWriter contract (AccountAuditEntry or ModerationAuditEntry); Accounts' writer behaviour, the AuditReader and the single audit-logs route are unchanged and no Shared to Community import exists. Hiding already-hidden content now writes ContentHidden when it newly resolves reports, while a pure retry writes nothing. GET /api/admin/reports accepts targetKind and targetId together (400 for only one), listing an item's reports even after the content was deleted, and the API catalog records the filter.
 Verification: Three new scenarios (audit on already-hidden content, its rollback when the audit write is rejected, and the target filter with dismissal of a report on author-deleted content) failed before the fixes and passed afterwards; the 13 Accounts tests still pass on the shared writer. The full check results are recorded in the PR reply; Shared Atlas was not accessed.
 ================================================
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 hold totals (HTL-16)
+Prompt summary: While merging the stack I flagged that the hold quote multiplies nightly price by nights and sums the rooms without the safe-integer check that PR #35 added for free-room totals; the user asked to fix it on #40.
+Output and review: On inspection the existing check in quoteSelection is already exact: floating-point rounding is monotonic, so any room total or sum above Number.MAX_SAFE_INTEGER stays above it and HOTEL_TOTAL_TOO_LARGE is raised, while every accepted total is exact. The earlier flag overstated the problem and was corrected on the PR. What was missing was coverage and documentation: the docstring now explains why one check suffices, the message is actionable (select fewer rooms or a shorter stay), and Swagger and the catalog list HOTEL_TOTAL_TOO_LARGE for preview and hold. The #40 selection test now checks the hold key where holds store it (booking clientRequestKey) instead of hotelRequestKeys, which holds do not use.
+Verification: hotel-bookings-http.test.mjs 7/7 on a disposable MongoDB 8.0.38 replica set, including a new boundary scenario: two nights at MAX_SAFE_INTEGER (unsafe room total) and two 2^52 rooms (unsafe sum) both return 400 HOTEL_TOTAL_TOO_LARGE, and a total of exactly MAX_SAFE_INTEGER previews and is held and stored exactly. check:boundaries, typecheck, lint, build, check:repo and check-project-plan pass. Shared Atlas was not used.
+
+================================================
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #7 HTL-HOLD, PR #40 review fixes on Youssef's branch (HTL-15, HTL-16, HTL-18, PAY-02), with Youssef's agreement
+Prompt summary: Ziad asked Ahmed to review PR #40; Youssef agreed that Ahmed implements the confirmed findings. Ahmed asked the assistant to use fresh server time for every hold transaction attempt, add the displayed room details to the preview fingerprint after checking whether it is stored or used for replay, and optionally align the single-room overflow code with the free-room search in a separate commit. Each fix needed a test and a mutation check, isolated databases only, a stack merge check against #45/#63/#50, and nothing pushed until Ahmed confirms.
+Output and review: holdSelection takes a hotels-local HotelClock and reads it inside the runDatabaseTransaction callback, so each attempt's time drives the stay-date check, expired-claim release, availability and the hold deadline; replays keep the stored deadline. previewFingerprint now includes roomNumber, type and bedCount; it is never stored (holds store only the request fingerprint), so existing holds and replays are unaffected. An optional separate commit returns HOTEL_STAY_TOTAL_TOO_LARGE for one over-large room in preview and hold and updates the catalog and Swagger for Ziad's review. The stack merge check found two small conflicts plus one unflagged compile break (#45's replayed(..., now)); the resolution is documented for the stack merge.
+Verification: hotel-bookings-http 9/9 (including a forced driver retry, a midnight crossing and a stale room-details preview), hotels-http 16/16, hotels 3/3 and migration 4/4 on in-memory MongoDB 8.0.38. Each new test fails with its bug re-introduced. Typecheck, lint, check:boundaries and check-foundation-contracts pass. Shared Atlas was not used.
 
 ================================================
 Date: 20 November 2026
@@ -1118,4 +1148,13 @@ Related requirements: ITN-25, ITN-26, GEN-01, GEN-08 (PR #44)
 Prompt summary: Reconcile PR #44 with develop after Shared PR #46 merged.
 Output and review: Preserved the Shared media and notification wiring and reused the registered Hotels and Flights modules in Itineraries. Kept the AI log entries from both branches.
 Verification: API build, lint, import boundaries and project-plan checks passed. All 41 focused travel search, FX, public itinerary, media route and notification HTTP tests passed using disposable MongoDB. No shared database changes.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: HTL-05, HTL-06, HTL-16, HTL-18, GEN-08 (PR #40)
+Prompt summary: Reconcile Hotel holds with develop and verify the catalog and hold acceptance boundary.
+Output and review: Preserved the existing Hotels search and media exports, registered the booking controller and service, and reused the Shared attachment reader for booking responses. An overdue hold replay now expires the same booking with the existing transaction-scoped expiry operation. The bulk expiry operation still needs runtime scheduling.
+Verification: The expired replay regression failed on the unmodified booking logic and passed after the fix. An isolated HTTP race between a calendar block and a real hold verified that only one can succeed and the calendar and claims reflect the winner. The catalog suite also verified that confirmed dates cannot be removed using seeded confirmed claims. All 39 focused Hotel, itinerary travel-search, and media tests passed, along with API build, lint, module boundaries, plan and whitespace checks. No shared Atlas changes.
 ================================================
