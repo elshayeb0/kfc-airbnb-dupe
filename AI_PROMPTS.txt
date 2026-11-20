@@ -713,6 +713,68 @@ Related task: ITN-PUBLIC (#18) supporting operation for Community's public autho
 Prompt summary: Hana asked Renad whether Itineraries could expose a read such as listPublicByAuthor(authorId, page) returning an author's Public, Visible itineraries from an active author, ten per page, in the contract's ItineraryPage shape, without Community touching itinerary collections. Renad replied yes with a drafted message and asked the assistant to build it.
 Output and review: The assistant added PublicItinerariesService.listPublicByAuthor, reusing the public search's page-of-ten query (extracted into one private helper, so ordering and presentation stay identical), and exported it from ItinerariesModule only through the narrow PUBLIC_AUTHOR_ITINERARIES token typed as PublicAuthorItineraries. A deactivated author lists nothing (the author page answers 404 from Accounts), suspension alone keeps itineraries visible, Accounts' own errors are passed through for an invalid (400) or unknown (404 AUTHOR_NOT_FOUND) author, and the page bounds of the HTTP list routes are enforced for programmatic callers. BACKEND.md records the exported operation. No schema, index or collection change.
 Verification: On 19 November 2026 on Windows with isolated test databases only: the new integration test failed before the operation existed and passed after it; itineraries-public.test.mjs passed 8 of 8; mutation checks (no moderation filter, no deactivation check, no page check, no author filter) each made the new test fail. Full-suite and repository check results are recorded in the PR. Not verified: Community's own author page calling it, which is Hana's work.
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02, BLG-09)
+Prompt summary: Implement GET /api/posts as the public post feed: write a failing integration test first, then the code, using only existing Accounts read operations and without touching shared Atlas.
+Output and review: Added a public feed operation that keeps only Published and Visible posts of authors who are not deactivated, applies literal case-insensitive keyword search over title, tags and author name and an exact normalized tag filter before paging and the total, and ranks by visible likes plus visible comments, then newest first publication, then highest ID. Added the query DTO, a pure tag-filter rule, the page view and Swagger documentation. The ID tie-breaker direction and treating a blank tag as no filter are proposals awaiting Ziad's confirmation.
+Verification: The seven feed scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; typecheck, lint, boundary checks, API build and the create-post scenarios were run with the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-03)
+Prompt summary: Implement GET /api/posts/mine for the author's own posts: write a failing integration test first, then the code, declaring the route before any future :id route.
+Output and review: Added an own-post list for active registered travellers that always filters by the session author and returns Draft, Published and Hidden summaries, newest update first, ten per page, with current like and visible comment counts. Moved the interaction count stages into one helper shared with the public feed. The order, newest update first and then ID, follows Ziad's agreed default.
+Verification: The five own-post scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-08)
+Prompt summary: Implement GET /api/tags/:tag/posts as the public clickable-tag page: write a failing integration test first, then the code, reusing the public feed rules.
+Output and review: Added a public tag page that normalizes the path tag by trimming and lowercasing, rejects blank or over-long tags, and returns the same visibility, ranking and paging as the public feed filtered by that exact tag; both routes now share one private feed operation. An unknown tag returns an empty page, which is a proposal awaiting Ziad's confirmation.
+Verification: The five tag-page scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed, own-post and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04, BLG-08)
+Prompt summary: Implement PATCH /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code, reusing the creation validation rules.
+Output and review: Added an author-only edit that conceals other users' and missing posts as 404, validates supplied title, body and tags with the creation rules, rejects an empty body and server-owned fields, and writes only changed fields. A pure rule sets publishedAt only on first publication, so unpublishing and republishing keep it; likes, comments and moderation state are never touched. The approved contract has no client revision field, so the server reads the revision and writes only if it is unchanged, answering 409 STATE_CONFLICT otherwise; an edit that changes nothing writes nothing.
+Verification: The nine edit scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 151 of 154, the three failures being the unrelated Windows reference-data path in reference.test.mjs. Pinned Node 24.22.2 and npm 11.21.2 were run through fnm because tools/check-environment.mjs cannot spawn npm.cmd on Windows. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04)
+Prompt summary: Implement DELETE /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added an author-only delete that requires { confirmed: true } in the DTO and again in the owning operation, conceals other users' and missing posts as 404, and removes the post with its likes and comments in one transaction. Reports on the post and its comments are kept as moderation evidence with their target identities, and the creation record is kept so repeating the original create answers 410. Deleting other users' comments with the post was a choice Hana approved; post images await SHR-MEDIA.
+Verification: The seven delete scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 161 of 161 using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02)
+Prompt summary: Implement GET /api/posts/:id as the post page for guests and signed-in readers: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added OptionalAuthGuard and OptionalActorParam in Accounts, sharing the session check with AuthGuard: no cookie continues as a guest, while an invalid cookie is 401; this Accounts change awaits Ziad's review. Added a pure canReadPost rule reusing isContentPubliclyVisible: the author reads every own post, an administrator reads published posts including hidden and deactivated-author ones but not drafts, and everyone else gets 404 for non-public posts. The response reuses the post view of create and edit with likedByMe for the signed-in reader and visible comments oldest first. The administrator scope was Hana's approved choice.
+Verification: The eight read scenarios failed before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 169 of 169, and check:boundaries, typecheck and lint passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
+Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
+Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
+Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
 
 ================================================
 Date: 20 November 2026
