@@ -1,72 +1,72 @@
-import { ApiException } from '../../platform/http';
+import { Inject, Injectable, type DynamicModule, type Provider } from '@nestjs/common';
+import { FlightSearchService, type FlightSearchResultView, type FlightTripSearchRequest } from '../flights/flight-search.service';
+import { HOTEL_SEARCH_OPERATIONS, type HotelSearchOperations, type HotelStaySearch } from '../hotels/contracts';
+import type { HotelPage } from '../hotels/hotels.dto';
 
 /**
- * ITN-25/26: the narrow Hotels and Flights search operations Itineraries needs. These are PROPOSALS awaiting the
- * owners (HTL-CATALOG #5 / PR #35, FLT-CATALOG #4): Itineraries only derives the inputs from an itinerary and passes
- * the owner's result through unchanged; availability, prices and policies stay in the owning domains.
+ * ITN-25/26: the narrow Hotels and Flights search operations Itineraries calls. Itineraries only derives the inputs
+ * from an itinerary and returns the owner's result unchanged; availability, prices and policies stay in the owning
+ * domains. The tokens let the derivation be tested against recording stand-ins as well as the real owners.
  */
 export const ITINERARY_HOTEL_SEARCH: unique symbol = Symbol('ITINERARY_HOTEL_SEARCH');
 export const ITINERARY_FLIGHT_SEARCH: unique symbol = Symbol('ITINERARY_FLIGHT_SEARCH');
+export const TRAVEL_SEARCH_CLOCK: unique symbol = Symbol('TRAVEL_SEARCH_CLOCK');
 
-/** One result item exactly as the owning domain returns it; Itineraries never reads or changes its fields. */
-export type OwnerSearchItem = Readonly<Record<string, unknown>>;
-
-/** The ten-per-page shape both owners' searches already return. */
-export interface OwnerSearchPage {
-  readonly items: readonly OwnerSearchItem[];
-  readonly page: number;
-  readonly pageSize: number;
-  readonly total: number;
-}
-
-/** ITN-25: available stays for one city and date range, reusing the Hotels search (HTL-11). */
-export interface HotelStaySearchRequest {
-  readonly cityId: string;
-  readonly checkInDate: string;
-  readonly checkOutDate: string;
-  readonly guests: number;
-  readonly rooms: number;
-  readonly page: number;
-}
-
+/** ITN-25: available stays for one city and date range, exactly the Hotels search (HTL-11). */
 export interface ItineraryHotelSearch {
-  searchStays(request: HotelStaySearchRequest): Promise<OwnerSearchPage>;
+  searchStays(request: HotelStaySearch): Promise<HotelPage>;
 }
 
-export const cabinClasses = ['Economy', 'PremiumEconomy', 'Business', 'First'] as const;
-export type CabinClass = typeof cabinClasses[number];
-
-/** ITN-26: one-way or round-trip flights to any of the destination airports, reusing the Flights search (FLT-11/12). */
-export interface FlightTripSearchRequest {
-  readonly originAirportCode: string;
-  readonly destinationAirportCodes: readonly string[];
-  readonly outboundDate: string;
-  readonly returnDate: string | null;
-  readonly passengerCount: number;
-  readonly cabinClass: CabinClass | null;
-  readonly page: number;
-}
-
-/** The outbound page and, for a round trip, the return page, as the Flights search returns them. */
-export interface OwnerFlightSearchResult {
-  readonly outbound: OwnerSearchPage;
-  readonly return: OwnerSearchPage | null;
-}
-
+/** ITN-26: one-way or round-trip flights to any of the destination airports, exactly the Flights search (FLT-11/12). */
 export interface ItineraryFlightSearch {
-  searchFlights(request: FlightTripSearchRequest): Promise<OwnerFlightSearchResult>;
+  searchFlights(request: FlightTripSearchRequest): Promise<FlightSearchResultView>;
 }
 
-/** Used until Hotels exports its search: fails visibly instead of inventing results. */
-export class UnavailableHotelSearch implements ItineraryHotelSearch {
-  searchStays(): Promise<OwnerSearchPage> {
-    return Promise.reject(new ApiException(503, 'HOTEL_SEARCH_UNAVAILABLE', 'Hotel search is not available to itineraries yet'));
+/** The server clock the Hotels search needs to reject stays that start in the past. */
+export interface TravelSearchClock {
+  now(): Date;
+}
+
+/** ITN-25: the Hotels-owned search, called with the server clock passed explicitly. */
+@Injectable()
+export class HotelsStaySearch implements ItineraryHotelSearch {
+  constructor(
+    @Inject(HOTEL_SEARCH_OPERATIONS) private readonly hotels: HotelSearchOperations,
+    @Inject(TRAVEL_SEARCH_CLOCK) private readonly clock: TravelSearchClock,
+  ) {}
+
+  searchStays(request: HotelStaySearch): Promise<HotelPage> {
+    return this.hotels.searchStays(request, this.clock.now());
   }
 }
 
-/** Used until Flights exports its search: fails visibly instead of inventing results. */
-export class UnavailableFlightSearch implements ItineraryFlightSearch {
-  searchFlights(): Promise<OwnerFlightSearchResult> {
-    return Promise.reject(new ApiException(503, 'FLIGHT_SEARCH_UNAVAILABLE', 'Flight search is not available to itineraries yet'));
+/** ITN-26: the Flights-owned multi-airport search (it reads the server clock itself). */
+@Injectable()
+export class FlightsTripSearch implements ItineraryFlightSearch {
+  constructor(private readonly flights: FlightSearchService) {}
+
+  searchFlights(request: FlightTripSearchRequest): Promise<FlightSearchResultView> {
+    return this.flights.searchFlights(request);
   }
+}
+
+/** The modules and providers that supply ITINERARY_HOTEL_SEARCH and ITINERARY_FLIGHT_SEARCH to the Itineraries module. */
+export interface TravelSearchWiring {
+  readonly imports: readonly DynamicModule[];
+  readonly providers: readonly Provider[];
+}
+
+/**
+ * ITN-25/26: wire the owners' searches. `hotels` and `flights` must be the application's single HotelsModule and
+ * FlightsModule registrations (Nest identifies dynamic modules by reference), so no second instance is built.
+ */
+export function ownerTravelSearch(hotels: DynamicModule, flights: DynamicModule, clock: TravelSearchClock): TravelSearchWiring {
+  return {
+    imports: [hotels, flights],
+    providers: [
+      { provide: TRAVEL_SEARCH_CLOCK, useValue: clock },
+      { provide: ITINERARY_HOTEL_SEARCH, useClass: HotelsStaySearch },
+      { provide: ITINERARY_FLIGHT_SEARCH, useClass: FlightsTripSearch },
+    ],
+  };
 }

@@ -11,6 +11,7 @@ import { AccountsModule } from '../dist/modules/accounts/accounts.module.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { ItinerariesModule } from '../dist/modules/itineraries/itineraries.module.js';
 import { UnconfiguredFxRatesProvider } from '../dist/modules/itineraries/fx-rates.provider.js';
+import { ITINERARY_FLIGHT_SEARCH, ITINERARY_HOTEL_SEARCH } from '../dist/modules/itineraries/travel-search.ports.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
@@ -60,7 +61,8 @@ before(async () => {
   const database = await startTestDatabase();
   const config = readConfig(testEnvironment(database));
   const accounts = AccountsModule.register(config);
-  const itineraries = ItinerariesModule.compose(accounts, { provider: new UnconfiguredFxRatesProvider(), clock: { now: () => new Date() }, retryPolicy: { maxAttempts: 1, delayMilliseconds: 1, maxDelayMilliseconds: 1 } }, travel);
+  const standIns = { imports: [], providers: [{ provide: ITINERARY_HOTEL_SEARCH, useValue: travel.hotels }, { provide: ITINERARY_FLIGHT_SEARCH, useValue: travel.flights }] };
+  const itineraries = ItinerariesModule.compose(accounts, { provider: new UnconfiguredFxRatesProvider(), clock: { now: () => new Date() }, retryPolicy: { maxAttempts: 1, delayMilliseconds: 1, maxDelayMilliseconds: 1 } }, standIns);
   class TestRootModule {}
   Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, itineraries] })(TestRootModule);
   const app = await NestFactory.create(TestRootModule, { logger: ['error'], abortOnError: false, rawBody: true, bodyParser: false });
@@ -85,17 +87,86 @@ after(async () => {
   for (const side of [composed, real]) if (side) { await side.app.close(); await side.database.server.stop(); }
 });
 
-test('ITN-25/26: until Hotels and Flights export their search, the real application answers 503 to the owner only', async () => {
+/** A registered user turned into the given provider's moderator, signed in (the owners' own test pattern). */
+async function providerModerator(side, role, kind, providerId) {
+  const email = `${kind.toLowerCase()}-mod-${randomUUID().slice(0, 8)}@example.com`;
+  const user = await side.api.signIn('Moderator', email);
+  await side.app.get(getConnectionToken()).collection('users').updateOne({ emailNormalized: email }, { $set: { role, moderatorAssignment: { kind, providerId: new Types.ObjectId(providerId) }, registrationConsent: null } });
+  return user;
+}
+const post = async (side, path, body, user) => {
+  const response = await side.api.call('POST', path, body, user, `k-${randomUUID()}`);
+  assert.equal(response.status, 201, `${path}: ${await response.clone().text()}`);
+  return response.json();
+};
+const put = async (side, path, body, user) => assert.equal((await side.api.call('PUT', path, body, user)).status, 200, path);
+
+/** A configured hotel in the city with one double room available on the nights [startDate, endDate). */
+async function hotelWithNights(side, name, cityId, countryCode, startDate, endDate) {
+  const hotel = await post(side, '/hotels', { name, address: '1 Street', description: 'Test hotel', cityId, countryCode, starClass: 4, amenities: ['WiFi'] }, side.admin);
+  const moderator = await providerModerator(side, 'HotelModerator', 'Hotel', hotel.id);
+  await put(side, `/hotels/${hotel.id}/policies`, { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 7, refundPercentage: 100 }] }, moderator);
+  const room = await post(side, `/hotels/${hotel.id}/rooms`, { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 10000 }, moderator);
+  await post(side, `/hotels/${hotel.id}/rooms/${room.id}/availability`, { ranges: [{ startDate, endDate }] }, moderator);
+  return hotel.id;
+}
+
+test('ITN-25 acceptance (real Hotels search): a city group finds exactly the hotels free from its first day to the day after its last', async () => {
+  const side = real;
+  const { api, owner } = side;
+  const fullStay = await hotelWithNights(side, 'Cairo two nights', 'cairo', 'EG', '2030-03-01', '2030-03-03');
+  await hotelWithNights(side, 'Cairo one night short', 'cairo', 'EG', '2030-03-01', '2030-03-02');
+  await hotelWithNights(side, 'Paris hotel', 'paris', 'FR', '2030-03-01', '2030-03-10');
+  const { id, days } = await trip(api, owner, '2030-03-01', ['cairo', 'cairo', 'paris']);
+  const response = await api.call('GET', `/itineraries/${id}/hotels?groupFirstDayId=${days[0].id}&guests=2`, undefined, owner);
+  assert.equal(response.status, 200, await response.clone().text());
+  const page = await response.json();
+  // Check-in 1 March and check-out 3 March need the nights of 1 and 2 March: the one-night-short hotel and the other city are excluded.
+  assert.deepEqual(page.items.map(item => item.id), [fullStay], 'only the hotel free for the whole derived stay');
+  const direct = await (await api.call('GET', '/hotels/search?cityId=cairo&checkInDate=2030-03-01&checkOutDate=2030-03-03&guests=2&rooms=1')).json();
+  assert.deepEqual(page, direct, 'the result is the Hotels search for the derived city and dates, unchanged');
+});
+
+test('ITN-26 acceptance (real Flights search): flights go to every airport of the first-day city on the derived dates', async () => {
+  const side = real;
+  const { api, owner } = side;
+  const airline = await post(side, '/airlines', { name: 'Itinerary Air', code: 'IA' }, side.admin);
+  const moderator = await providerModerator(side, 'AirlineModerator', 'Airline', airline.id);
+  await put(side, `/airlines/${airline.id}/baggage-policy`, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 }, moderator);
+  await put(side, `/airlines/${airline.id}/cancellation-policy`, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] }, moderator);
+  const flight = async (number, from, to, date) => {
+    const created = await post(side, '/flights', { flightNumber: number, departureAirportCode: from, arrivalAirportCode: to, departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: '14:00' } }, moderator);
+    await post(side, `/flights/${created.id}/cabins`, { cabinClass: 'Economy', capacity: 5, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 }, moderator);
+    return created.id;
+  };
+  const toCairo = await flight('IA201', 'CDG', 'CAI', '2030-03-01');
+  const toSphinx = await flight('IA202', 'CDG', 'SPX', '2030-03-01');
+  await flight('IA203', 'CDG', 'CAI', '2030-03-02');
+  const home = await flight('IA205', 'CAI', 'CDG', '2030-03-03');
+  await flight('IA206', 'SPX', 'CDG', '2030-03-04');
+  const { id } = await trip(api, owner, '2030-03-01', ['cairo', 'cairo', 'paris']);
+  const ids = slice => slice.items.map(item => item.id).sort();
+  const roundTrip = await api.call('GET', `/itineraries/${id}/flights?originAirportCode=CDG&trip=RoundTrip&passengerCount=1`, undefined, owner);
+  assert.equal(roundTrip.status, 200, await roundTrip.clone().text());
+  const result = await roundTrip.json();
+  assert.deepEqual(ids(result.outbound), [toCairo, toSphinx].sort(), 'outbound on the start date to both Cairo airports, not the next day');
+  assert.deepEqual(ids(result.return), [home], 'return on the last day\'s date from a Cairo airport');
+  const oneWay = await (await api.call('GET', `/itineraries/${id}/flights?originAirportCode=CDG&trip=OneWay&passengerCount=1&outboundDate=2030-03-02`, undefined, owner)).json();
+  assert.equal(oneWay.return, null);
+  assert.equal(oneWay.outbound.total, 1, 'an explicit outbound date replaces the default');
+});
+
+test('ITN-25/26: the real application lets only the itinerary owner search', async () => {
   const { api, owner, other, admin } = real;
-  const { id, days } = await trip(api, owner, '2027-05-30', ['cairo', 'paris']);
-  const hotels = await api.call('GET', `/itineraries/${id}/hotels?groupFirstDayId=${days[0].id}&guests=2`, undefined, owner);
-  assert.deepEqual([hotels.status, (await hotels.json()).code], [503, 'HOTEL_SEARCH_UNAVAILABLE']);
-  const flights = await api.call('GET', `/itineraries/${id}/flights?originAirportCode=CDG&trip=OneWay&passengerCount=1`, undefined, owner);
-  assert.deepEqual([flights.status, (await flights.json()).code], [503, 'FLIGHT_SEARCH_UNAVAILABLE']);
-  assert.equal((await api.call('GET', `/itineraries/${id}/hotels?groupFirstDayId=${days[0].id}&guests=2`)).status, 401);
-  assert.equal((await api.call('GET', `/itineraries/${id}/hotels?groupFirstDayId=${days[0].id}&guests=2`, undefined, admin)).status, 403);
-  assert.equal((await api.call('GET', `/itineraries/${id}/hotels?groupFirstDayId=${days[0].id}&guests=2`, undefined, other)).status, 404);
-  assert.equal((await api.call('GET', `/itineraries/${id}/flights?originAirportCode=CDG&trip=OneWay&passengerCount=1`, undefined, other)).status, 404);
+  const { id, days } = await trip(api, owner, '2030-03-01', ['cairo', 'paris']);
+  const hotels = `/itineraries/${id}/hotels?groupFirstDayId=${days[0].id}&guests=2`;
+  const flights = `/itineraries/${id}/flights?originAirportCode=CDG&trip=OneWay&passengerCount=1`;
+  for (const path of [hotels, flights]) {
+    assert.equal((await api.call('GET', path)).status, 401, `guest: ${path}`);
+    assert.equal((await api.call('GET', path, undefined, admin)).status, 403, `administrator: ${path}`);
+    assert.equal((await api.call('GET', path, undefined, other)).status, 404, `another user: ${path}`);
+    assert.equal((await api.call('GET', path, undefined, owner)).status, 200, `owner: ${path}`);
+  }
 });
 
 test('ITN-25 acceptance: a city group searches hotels from its first day to the day after its last day', async () => {

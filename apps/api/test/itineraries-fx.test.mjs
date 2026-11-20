@@ -8,7 +8,10 @@ import { getConnectionToken, MongooseModule } from '@nestjs/mongoose';
 import { configureApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsModule } from '../dist/modules/accounts/accounts.module.js';
-import { ItinerariesModule, unavailableTravelSearch } from '../dist/modules/itineraries/itineraries.module.js';
+import { FlightsModule } from '../dist/modules/flights/flights.module.js';
+import { HotelsModule } from '../dist/modules/hotels/hotels.module.js';
+import { ItinerariesModule } from '../dist/modules/itineraries/itineraries.module.js';
+import { ownerTravelSearch } from '../dist/modules/itineraries/travel-search.ports.js';
 import { FxRatesApiProvider } from '../dist/modules/itineraries/fx-rates.provider.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
@@ -47,12 +50,14 @@ const startDay = day => { clock.current = new Date(`${day}T08:00:00Z`); };
 async function startInstance() {
   const config = readConfig(testEnvironment(database));
   const accounts = AccountsModule.register(config);
+  const hotels = HotelsModule.register(accounts);
+  const flights = FlightsModule.register(accounts);
   const itineraries = ItinerariesModule.compose(accounts, {
     provider: new FxRatesApiProvider({ apiKey: fakeKey, baseUrl: provider.url, timeoutMilliseconds: 2_000 }),
     clock, retryPolicy: { maxAttempts: 3, delayMilliseconds: 1, maxDelayMilliseconds: 2_000 },
-  }, unavailableTravelSearch);
+  }, ownerTravelSearch(hotels, flights, clock));
   class TestRootModule {}
-  Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, itineraries] })(TestRootModule);
+  Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, hotels, flights, itineraries] })(TestRootModule);
   const app = await NestFactory.create(TestRootModule, { logger: ['error'], abortOnError: false, rawBody: true, bodyParser: false });
   configureApplication(app, config);
   await app.listen(0, '127.0.0.1');

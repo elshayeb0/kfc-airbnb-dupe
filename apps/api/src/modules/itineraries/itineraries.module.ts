@@ -17,7 +17,7 @@ import { itineraryDefinitions } from './persistence/itineraries.schemas';
 import { PUBLIC_AUTHOR_ITINERARIES } from './public-author-itineraries';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { PublicItinerariesService } from './public-itineraries.service';
-import { ITINERARY_FLIGHT_SEARCH, ITINERARY_HOTEL_SEARCH, UnavailableFlightSearch, UnavailableHotelSearch, type ItineraryFlightSearch, type ItineraryHotelSearch } from './travel-search.ports';
+import { ownerTravelSearch, type TravelSearchWiring } from './travel-search.ports';
 import { TravelSearchService } from './travel-search.service';
 
 /** ITN-18: the exchange-rate provider, clock and retry policy the FX refresh depends on. */
@@ -32,15 +32,6 @@ export const fxProviderRetryPolicy: RetryPolicy = { maxAttempts: 3, delayMillise
 
 const systemClock: FxClock = { now: (): Date => new Date() };
 
-/** ITN-25/26: the Hotels and Flights search operations used from an itinerary (proposed interfaces, see travel-search.ports). */
-export interface TravelSearchDependencies {
-  readonly hotels: ItineraryHotelSearch;
-  readonly flights: ItineraryFlightSearch;
-}
-
-/** ITN-25/26: until Hotels and Flights export their search operations, itinerary travel searches answer 503. */
-export const unavailableTravelSearch: TravelSearchDependencies = { hotels: new UnavailableHotelSearch(), flights: new UnavailableFlightSearch() };
-
 /** ITN-18: the real FXRatesAPI client when FX_RATES_API_KEY is configured; otherwise refreshes fail visibly and cache is served. */
 function fxDependencies(config: AppConfig): FxDependencies {
   const provider: FxRatesProvider = config.fxRatesApiKey === null
@@ -51,21 +42,23 @@ function fxDependencies(config: AppConfig): FxDependencies {
 
 @Module({})
 export class ItinerariesModule {
-  /** ITN-01/ITN-18: reuses the application's single Accounts registration and builds the FX provider from configuration. */
-  static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
-    return ItinerariesModule.compose(accounts, fxDependencies(config), unavailableTravelSearch);
+  /**
+   * ITN-01/18/25/26: reuses the application's single Accounts, Hotels and Flights registrations (Nest identifies
+   * dynamic modules by reference) and builds the FX provider from configuration.
+   */
+  static register(config: AppConfig, accounts: DynamicModule, hotels: DynamicModule, flights: DynamicModule): DynamicModule {
+    return ItinerariesModule.compose(accounts, fxDependencies(config), ownerTravelSearch(hotels, flights, systemClock));
   }
 
-  /** The module with explicit FX and travel-search dependencies; the application uses register, tests supply stand-ins. */
-  static compose(accounts: DynamicModule, fx: FxDependencies, travel: TravelSearchDependencies): DynamicModule {
+  /** The module with explicit FX and travel-search dependencies; the application uses register, tests may supply stand-ins. */
+  static compose(accounts: DynamicModule, fx: FxDependencies, travel: TravelSearchWiring): DynamicModule {
     return {
       module: ItinerariesModule,
-      imports: [MongooseModule.forFeature(itineraryDefinitions), accounts, ReferenceModule],
+      imports: [MongooseModule.forFeature(itineraryDefinitions), accounts, ReferenceModule, ...travel.imports],
       controllers: [PublicItinerariesController, ItinerariesController, ActivitiesController, BudgetsController, TransportCostsController, FxController],
       providers: [
         ItinerariesService, ActivitiesService, BudgetsService, TransportCostsService, BudgetSummaryService, FxRatesService, PublicItinerariesService, TravelSearchService,
-        { provide: ITINERARY_HOTEL_SEARCH, useValue: travel.hotels },
-        { provide: ITINERARY_FLIGHT_SEARCH, useValue: travel.flights },
+        ...travel.providers,
         { provide: FX_RATES_PROVIDER, useValue: fx.provider },
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },

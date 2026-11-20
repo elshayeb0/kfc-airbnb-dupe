@@ -17,7 +17,9 @@ import { BudgetsService, TransportCostsService, type BudgetView, type TransportV
 import { ItinerariesService } from './itineraries.service';
 import { PublicItinerariesService } from './public-itineraries.service';
 import { ItineraryFlightQueryDto, ItineraryHotelQueryDto } from './travel-search.dto';
-import type { OwnerFlightSearchResult, OwnerSearchPage } from './travel-search.ports';
+import { FlightSearchResultDto } from '../flights/flight-search.dto';
+import type { FlightSearchResultView } from '../flights/flight-search.service';
+import { HotelPage } from '../hotels/hotels.dto';
 import { TravelSearchService } from './travel-search.service';
 import type { ChildPage } from './itinerary-access';
 import type { DayView, ItineraryPageView, ItineraryView } from './itinerary-view';
@@ -134,15 +136,24 @@ export class ItinerariesController {
 
   @Get(':id/hotels')
   @ApiOperation({ summary: 'ITN-25: hotels for a city group of your itinerary (check-in its first day, check-out the day after its last day)' })
-  @ApiOkResponse({ description: 'The Hotels search page for the derived city and dates; 503 HOTEL_SEARCH_UNAVAILABLE until Hotels exports its search' })
-  hotels(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ItineraryHotelQueryDto): Promise<OwnerSearchPage> {
+  @ApiOkResponse({ type: HotelPage, description: 'The Hotels search page (HTL-11) for the derived city and dates, unchanged' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors: invalid query, groupFirstDayId unknownDay or notGroupStart, or a stay the Hotels search rejects' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED' })
+  @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ROLE_FORBIDDEN (not an active registered traveller), ACCOUNT_SUSPENDED or PASSWORD_CHANGE_REQUIRED' })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'NOT_FOUND: not your itinerary' })
+  hotels(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ItineraryHotelQueryDto): Promise<HotelPage> {
     return this.travel.hotelsForGroup(actor, params.id, query);
   }
 
   @Get(':id/flights')
   @ApiOperation({ summary: 'ITN-26: one-way or round-trip flights from your origin airport to the city of the first day' })
-  @ApiOkResponse({ description: 'The Flights search result for the derived airports and dates; 503 FLIGHT_SEARCH_UNAVAILABLE until Flights exports its search' })
-  flights(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ItineraryFlightQueryDto): Promise<OwnerFlightSearchResult> {
+  @ApiOkResponse({ type: FlightSearchResultDto, description: 'The Flights search result (FLT-11/12) for the derived airports and dates, unchanged; return is null for a one-way trip' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors: invalid query, unknownAirport, oneWayReturn or returnBeforeOutbound, or dates the Flights search rejects' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED' })
+  @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ROLE_FORBIDDEN (not an active registered traveller), ACCOUNT_SUSPENDED or PASSWORD_CHANGE_REQUIRED' })
+  @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'NOT_FOUND: not your itinerary' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: the itinerary has no days, or its first-day city has no reference airport' })
+  flights(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Query() query: ItineraryFlightQueryDto): Promise<FlightSearchResultView> {
     return this.travel.flightsToStart(actor, params.id, query);
   }
 

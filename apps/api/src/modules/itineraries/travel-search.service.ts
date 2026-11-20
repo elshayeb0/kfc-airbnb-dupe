@@ -8,7 +8,9 @@ import { assertTraveller, readOwnedParent } from './itinerary-access';
 import { deriveDayDate } from './itinerary-rules';
 import type { ItineraryDayRecord, ItineraryRecord } from './persistence/itinerary.records';
 import type { ItineraryFlightQueryDto, ItineraryHotelQueryDto } from './travel-search.dto';
-import { ITINERARY_FLIGHT_SEARCH, ITINERARY_HOTEL_SEARCH, type ItineraryFlightSearch, type ItineraryHotelSearch, type OwnerFlightSearchResult, type OwnerSearchPage } from './travel-search.ports';
+import type { FlightSearchResultView } from '../flights/flight-search.service';
+import type { HotelPage } from '../hotels/hotels.dto';
+import { ITINERARY_FLIGHT_SEARCH, ITINERARY_HOTEL_SEARCH, type ItineraryFlightSearch, type ItineraryHotelSearch } from './travel-search.ports';
 import { cityGroupStay, tripDates, type CityGroupStay, type DatedDay, type TripDates } from './travel-search.rules';
 
 function validationFailed(field: string, code: string, message: string): BadRequestException {
@@ -18,7 +20,7 @@ function validationFailed(field: string, code: string, message: string): BadRequ
 /**
  * ITN-25/26: hotel and flight searches started from an own itinerary. Itineraries only derives the inputs (city-group
  * stay dates, first-day city airports, default travel dates) and passes them to the owning Hotels or Flights search,
- * returning its result unchanged; until those searches are exported the calls fail visibly with 503.
+ * returning its result unchanged.
  */
 @Injectable()
 export class TravelSearchService {
@@ -30,7 +32,7 @@ export class TravelSearchService {
   ) {}
 
   /** ITN-25: hotels for the city group that starts at the chosen day; check-in that day, check-out the day after its last day. */
-  async hotelsForGroup(actor: Actor, itineraryId: string, query: ItineraryHotelQueryDto): Promise<OwnerSearchPage> {
+  async hotelsForGroup(actor: Actor, itineraryId: string, query: ItineraryHotelQueryDto): Promise<HotelPage> {
     assertTraveller(actor);
     const parent: ItineraryRecord = await readOwnedParent(this.itineraries, new Types.ObjectId(actor.id), new Types.ObjectId(itineraryId), null, null);
     const stay: CityGroupStay = cityGroupStay(datedDays(parent), query.groupFirstDayId);
@@ -43,7 +45,7 @@ export class TravelSearchService {
   }
 
   /** ITN-26: flights from the chosen origin airport to any airport in the city of the itinerary's first day. */
-  async flightsToStart(actor: Actor, itineraryId: string, query: ItineraryFlightQueryDto): Promise<OwnerFlightSearchResult> {
+  async flightsToStart(actor: Actor, itineraryId: string, query: ItineraryFlightQueryDto): Promise<FlightSearchResultView> {
     assertTraveller(actor);
     const parent: ItineraryRecord = await readOwnedParent(this.itineraries, new Types.ObjectId(actor.id), new Types.ObjectId(itineraryId), null, null);
     const days: DatedDay[] = datedDays(parent);

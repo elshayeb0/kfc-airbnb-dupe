@@ -2,7 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams, Type } from 'class-transformer';
 import { IsIn, IsInt, IsISO8601, IsString, Matches, Max, Min, MinLength, ValidateIf } from 'class-validator';
 import { maximumListPage } from './itineraries.dto';
-import { cabinClasses, type CabinClass } from './travel-search.ports';
+import type { FlightCabinClass } from '../flights/contracts';
+import { cabinClasses } from '../flights/flight-catalog.rules';
 
 /** An omitted field is allowed, but an explicit empty value still fails the checks. */
 function isSupplied(_object: object, value: unknown): boolean {
@@ -42,7 +43,7 @@ export class ItineraryFlightQueryDto {
 
   @ApiProperty({ minimum: 1 }) @Type(() => Number) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) passengerCount!: number;
 
-  @ApiPropertyOptional({ enum: cabinClasses }) @ValidateIf(isSupplied) @IsIn(cabinClasses) cabinClass?: CabinClass;
+  @ApiPropertyOptional({ enum: cabinClasses }) @ValidateIf(isSupplied) @IsIn(cabinClasses) cabinClass?: FlightCabinClass;
 
   @ApiPropertyOptional({ minimum: 1, maximum: maximumListPage })
   @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumListPage) page?: number;
