@@ -157,7 +157,7 @@ test('ITN-21: guests read a public itinerary, its activities and budget; a signe
   assert.equal((await call('GET', `/itineraries/${trip.id}/budget-summary`, undefined, reader)).status, 404, 'owner routes stay owner-only');
 });
 
-test('ITN-12/GEN-08 activity images survive normal reads, edits and create replay until removed', async () => {
+test('ITN-12/21/GEN-08 activity images survive normal reads, edits and independent cloning', async () => {
   const trip = await publicTrip(author, 'Activity media trip', ['cairo']);
   const path = `/itineraries/${trip.id}/days/${trip.days[0].id}/activities`;
   const publicPath = `/itineraries/public/${trip.id}/days/${trip.days[0].id}/activities`;
@@ -177,9 +177,32 @@ test('ITN-12/GEN-08 activity images survive normal reads, edits and create repla
   assert.deepEqual((await json(await call('PATCH', `/activities/${activity.id}`, { name: 'New name' }, author), 200)).images, [image]);
   assert.deepEqual((await json(await call('POST', path, input, author, requestKey), 201)).images, [image]);
 
+  const cloneKey = key();
+  const clonePath = `/itineraries/${trip.id}/clone`;
+  const clone = await json(await call('POST', clonePath, undefined, reader, cloneKey), 201);
+  assert.equal(clone.visibility, 'Private');
+  assert.equal((await json(await call('POST', clonePath, undefined, reader, cloneKey), 201)).id, clone.id);
+  const cloneActivitiesPath = `/itineraries/${clone.id}/days/${clone.days[0].id}/activities`;
+  const [clonedActivity] = (await json(await call('GET', cloneActivitiesPath, undefined, reader), 200)).items;
+  assert.notEqual(clonedActivity.id, activity.id);
+  assert.equal(clonedActivity.images.length, 1);
+  const [clonedImage] = clonedActivity.images;
+  assert.notEqual(clonedImage.id, image.id);
+  assert.equal((await fetch(`${base}${clonedImage.url}`, { headers: { Cookie: author.cookie } })).status, 404);
+  assert.equal((await fetch(`${base}/api/media/Activity/${clonedActivity.id}/${image.id}`, { headers: { Cookie: reader.cookie } })).status, 404);
+  const originalAsset = await connection.collection('mediaAssets').findOne({ _id: objectId(image.id) });
+  const clonedAsset = await connection.collection('mediaAssets').findOne({ _id: objectId(clonedImage.id) });
+  assert.ok(clonedAsset.fileId.equals(originalAsset.fileId), 'the independent associations share one immutable file');
+
   await json(await call('DELETE', `/activities/${activity.id}/images/${image.id}`, { confirmed: true }, author), 204);
   assert.deepEqual((await json(await call('GET', publicPath), 200)).items[0].images, []);
   assert.equal((await fetch(`${base}${image.url}`)).status, 404);
+  const surviving = await fetch(`${base}${clonedImage.url}`, { headers: { Cookie: reader.cookie } });
+  assert.equal(surviving.status, 200);
+  assert.deepEqual(Buffer.from(await surviving.arrayBuffer()), png);
+  await json(await call('DELETE', `/activities/${clonedActivity.id}/images/${clonedImage.id}`, { confirmed: true }, reader), 204);
+  assert.equal(await connection.collection('mediaFiles').findOne({ _id: originalAsset.fileId }), null);
+
 });
 
 test('ITN-21 acceptance: a clone is private, complete, independent and credits the root and immediate source', async () => {

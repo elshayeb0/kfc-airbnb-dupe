@@ -178,4 +178,18 @@ assert.equal(upload.status, 201, `Upload failed: ${upload.status}`);
     );
 
     assert.equal(download.headers.get('content-type')?.split(';')[0], 'image/png');
+
+    const uploadAnother = () => {
+        const next = new FormData();
+        next.append('file', new Blob([originalBytes], { type: 'image/png' }), 'test.png');
+        return fetch(`${base}/api/posts/${postId}/images`, {
+            method: 'POST', headers: { Cookie: session, Origin: 'http://localhost:3000' }, body: next,
+        });
+    };
+    for (let i = 0; i < 3; i += 1) assert.equal((await uploadAnother()).status, 201);
+    const concurrent = await Promise.all([uploadAnother(), uploadAnother()]);
+    assert.deepEqual(concurrent.map(response => response.status).sort(), [201, 409]);
+    assert.equal((await concurrent.find(response => response.status === 409).json()).code, 'IMAGE_LIMIT_REACHED');
+    assert.equal(await connection.collection('mediaAssets').countDocuments({ uploadTargetKind: 'Post', uploadTargetId: postId }), 5);
+
 });

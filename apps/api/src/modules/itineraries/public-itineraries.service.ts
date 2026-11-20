@@ -1,3 +1,4 @@
+import { ActivityImageCloner } from '../shared/activity-image-cloner';
 import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -44,7 +45,6 @@ function activityContent(record: ActivityRecord): Record<string, unknown> {
     ...(record.time === undefined ? {} : { time: record.time }),
     ...(record.cost === undefined ? {} : { cost: { amount: record.cost.amount, currency: record.cost.currency } }),
     ...(record.attractionId === undefined ? {} : { attractionId: record.attractionId }),
-    imageAssetIds: [],
   };
 }
 
@@ -67,6 +67,7 @@ function transportContent(record: TransportRecord): Record<string, unknown> {
 export class PublicItinerariesService implements PublicAuthorItineraries {
   constructor(
     private readonly media: MediaAttachmentReader,
+    private readonly imageCloner: ActivityImageCloner,
     @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
     @InjectModel('Activity') private readonly activities: Model<ActivityRecord>,
     @InjectModel('BudgetEntry') private readonly budgets: Model<BudgetRecord>,
@@ -224,7 +225,7 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
       const author: PublicAuthorSummary | null = await this.accounts.guardPublicAuthor(source.ownerId.toHexString(), scope);
       if (author === null) throw notFound();
       if (record !== null) await this.creationRecords.deleteOne({ _id: record._id }).session(session).exec();
-      const created: ItineraryRecord = await this.copy(source, ownerId, author.displayName, session);
+      const created: ItineraryRecord = await this.copy(source, ownerId, author.displayName, scope);
       await new this.creationRecords({ ownerId, kind: 'Clone', idempotencyKey: key, fingerprint, itineraryId: created._id, childId: created._id, expiresAt: creationRecordExpiry(now) }).save({ session });
       return created;
     });
@@ -232,7 +233,8 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
   }
 
   /** Copy a source itinerary and all of its children with new identities into a private itinerary of the new owner. */
-  private async copy(source: ItineraryRecord, ownerId: Types.ObjectId, sourceAuthorName: string, session: ClientSession): Promise<ItineraryRecord> {
+  private async copy(source: ItineraryRecord, ownerId: Types.ObjectId, sourceAuthorName: string, scope: TransactionScope): Promise<ItineraryRecord> {
+    const session: ClientSession = transactionSession(this.connection, scope);
     const dayIds: ReadonlyMap<string, Types.ObjectId> = new Map(source.days.map((day: ItineraryDayRecord): [string, Types.ObjectId] => [day._id.toHexString(), new Types.ObjectId()]));
     const newDay = (dayId: Types.ObjectId): Types.ObjectId => {
       const mapped: Types.ObjectId | undefined = dayIds.get(dayId.toHexString());
@@ -244,7 +246,7 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
       sourceItineraryId: source.cloneAttribution.sourceItineraryId.toHexString(), authorName: source.cloneAttribution.authorName,
     };
     const attribution: CloneAttribution = cloneAttributionForSource(source._id.toHexString(), source.ownerId.toHexString(), sourceAuthorName, prior);
-    const [created] = await this.itineraries.create([{
+    const [created] = await this.itineraries.insertMany([{
       ownerId, title: source.title, countryCodes: [...source.countryCodes], startDate: source.startDate,
       days: source.days.map((day: ItineraryDayRecord): ItineraryDayRecord => ({ ...day, _id: newDay(day._id) })),
       visibility: 'Private', moderationState: 'Visible', revision: 0,
@@ -255,13 +257,16 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
     }], { session });
     if (created === undefined) throw new Error('The clone was not created');
     const activities: ActivityRecord[] = await this.activities.find({ itineraryId: source._id }).session(session).lean<ActivityRecord[]>().exec();
-    if (activities.some((activity: ActivityRecord): boolean => activity.imageAssetIds.length > 0)) {
-      throw new ApiException(409, 'STATE_CONFLICT', 'Activities with images cannot be cloned until shared media associations are available');
-    }
     const budgets: BudgetRecord[] = await this.budgets.find({ itineraryId: source._id }).session(session).lean<BudgetRecord[]>().exec();
     const transports: TransportRecord[] = await this.transports.find({ itineraryId: source._id }).session(session).lean<TransportRecord[]>().exec();
     const parentLinks = (dayId: Types.ObjectId): Record<string, unknown> => ({ itineraryId: created._id, dayId: newDay(dayId) });
-    if (activities.length > 0) await this.activities.insertMany(activities.map((record: ActivityRecord): Record<string, unknown> => ({ ...activityContent(record), ...parentLinks(record.dayId) })), { session });
+    const activityCopies: Record<string, unknown>[] = [];
+    for (const activity of activities) {
+      const id: Types.ObjectId = new Types.ObjectId();
+      const imageAssetIds: Types.ObjectId[] = await this.imageCloner.copy({ id: activity._id, assetIds: activity.imageAssetIds }, id, ownerId, scope);
+      activityCopies.push({ _id: id, ...activityContent(activity), ...parentLinks(activity.dayId), imageAssetIds });
+    }
+    if (activityCopies.length > 0) await this.activities.insertMany(activityCopies, { session });
     if (budgets.length > 0) await this.budgets.insertMany(budgets.map((record: BudgetRecord): Record<string, unknown> => ({ ...budgetContent(record), ...parentLinks(record.dayId) })), { session });
     if (transports.length > 0) await this.transports.insertMany(transports.map((record: TransportRecord): Record<string, unknown> => ({ ...transportContent(record), ...parentLinks(record.dayId) })), { session });
     return created.toObject<ItineraryRecord>();

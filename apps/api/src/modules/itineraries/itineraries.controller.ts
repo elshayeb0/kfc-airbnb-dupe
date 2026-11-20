@@ -165,7 +165,7 @@ export class ItinerariesController {
   @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED' })
   @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ROLE_FORBIDDEN (not an active registered traveller), ACCOUNT_SUSPENDED, PASSWORD_CHANGE_REQUIRED, or ORIGIN_REJECTED without a trusted Origin' })
   @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'NOT_FOUND: the source is missing, private, hidden or by a deactivated author' })
-  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: the key was used for another source or with changed input, the source changed during the copy, or (partial, until SHR-MEDIA) the source has activities with images' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: the key was used for another source or with changed input, or the source content or an image association could not be copied' })
   @ApiGoneResponse({ type: ErrorResponseDto, description: 'GONE: the clone this key created has since been deleted; nothing is created' })
   clone(@ActorParam() actor: Actor, @Param() params: ItineraryIdParamDto, @Headers('idempotency-key') idempotencyKey: string | undefined): Promise<ItineraryView> {
     return this.publicItineraries.clone(actor, params.id, idempotencyKey ?? '');

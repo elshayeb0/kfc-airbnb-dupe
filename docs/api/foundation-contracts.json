@@ -14938,10 +14938,16 @@
         "ITN-20",
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -15012,10 +15018,16 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -15049,7 +15061,7 @@
       "rules": [
         "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution.",
         "Under the clone guard the source revision is incremented without changing its updatedAt, so a concurrent privacy, moderation or content change collides with the clone instead of producing a stale or mixed copy. In the same transaction the Accounts guardPublicAuthor operation writes the author's account revision, so a concurrent deactivation conflicts and the retry conceals the source as 404; Active and Suspended authors remain cloneable.",
-        "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activities with images answer 409 until shared media associations exist (SHR-MEDIA); this is an explicitly partial ITN-21 slice that completes only when Shared supports authorized independent image associations for the clone."
+        "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activity images get new target-specific associations to the same immutable files in the clone transaction. Each association follows its own activity's authorization and removal."
       ],
       "errors": [
         {
@@ -15095,10 +15107,17 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts",
+        "apps/api/src/modules/shared/activity-image-cloner.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -17937,10 +17956,16 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -18891,10 +18916,16 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -18970,10 +19001,16 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }

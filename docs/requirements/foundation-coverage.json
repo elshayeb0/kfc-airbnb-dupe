@@ -2334,15 +2334,24 @@
         "POST /api/activities/:id/images",
         "DELETE /api/activities/:id/images/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner activity JPEG/PNG upload enforces byte/size/count limits and authorized URL; detach leaves independent clone association usable."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-public.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs"
+          ],
+          "scope": "Authorized activity upload, independent clone media and removal plus the common media upload constraints."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner activity JPEG/PNG upload enforces byte/size/count limits and authorized URL; detach leaves independent clone association usable.",
         "taskIds": [
           "SHR-MEDIA"
@@ -2518,15 +2527,23 @@
         "GET /api/itineraries/public/:id/days/:dayId/activities",
         "GET /api/itineraries/public/:id/budget-summary"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Public active-author literal keyword/country/city/duration search page10; coherent clone is private with independent children/media associations, root creator+immediate source; race to private yields no clone."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Public search, visibility and pagination; private clones with independent activities, budget, media, and attribution."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Public active-author literal keyword/country/city/duration search page10; coherent clone is private with independent children/media associations, root creator+immediate source; race to private yields no clone.",
         "taskIds": [
           "ITN-PUBLIC"
@@ -2934,15 +2951,26 @@
         "POST /api/posts/:id/images",
         "DELETE /api/posts/:id/images/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Author attaches<=5 verified JPEG/PNG each<=5,000,000 bytes and removes own association; race for final slot yields one success; private bytes never public by ID alone."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/media-http.test.mjs",
+            "apps/api/test/media-storage-http.test.mjs",
+            "apps/api/test/media-service.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs"
+          ],
+          "scope": "Authorized post upload, immutable bytes, a concurrent final-slot claim, removal and shared MIME and size constraints."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Author attaches<=5 verified JPEG/PNG each<=5,000,000 bytes and removes own association; race for final slot yields one success; private bytes never public by ID alone.",
         "taskIds": [
           "SHR-MEDIA"
@@ -3272,15 +3300,26 @@
         "DELETE /api/airlines/:id/images/:imageId",
         "GET /api/media/:targetKind/:targetId/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Inspect actual JPEG/PNG bytes <=5,000,000 bytes; target limits hotel/post/activity5 airline1; immutable DB files and independent authorized target links; reject spoofed MIME/cross-target copy/oversize and preserve clone bytes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/media-http.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs",
+            "apps/api/test/media-storage-http.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Shared format and byte limits, target slot counts and authorization, MongoDB binary storage, and preservation after source attachment removal."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Inspect actual JPEG/PNG bytes <=5,000,000 bytes; target limits hotel/post/activity5 airline1; immutable DB files and independent authorized target links; reject spoofed MIME/cross-target copy/oversize and preserve clone bytes.",
         "taskIds": [
           "SHR-MEDIA"

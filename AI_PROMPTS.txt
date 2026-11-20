@@ -1274,3 +1274,11 @@ Tool: Codex (GPT-6)
 Related requirements: FLT-05, GEN-01 (issue #4)
 Prompt summary: Verify the flight schedule-notification requirement through the composed application.
 Verification: An isolated MongoDB test creates and confirms a real Flight hold, applies a compatible schedule edit, and reads exactly one schedule-change notice through the traveler's authenticated notifications endpoint. The targeted test passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: GEN-08, ITN-12, ITN-21, BLG-10 (issues #13 and #18)
+Prompt summary: Complete independent activity-image cloning and verify Shared media acceptance.
+Verification: The clone uses a distinct authorized association to immutable MongoDB bytes and stays private. A retry returns the same clone and its image survives source detach. Focused tests verified cross-target URL rejection and concurrent use of the final image slot. API build, 21 itinerary and media HTTP regressions, scoped lint, import boundaries and the project-plan check passed.

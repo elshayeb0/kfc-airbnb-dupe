@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import type { Connection, Model } from 'mongoose';
+import type { ClientSession, Connection, Model } from 'mongoose';
 
 import { transactionSession } from '../../database/transaction';
 import type { TransactionScope } from '../../database/transaction';
@@ -90,6 +90,7 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
     const session = transactionSession(this.connection, scope);
     const activityId = this.toObjectId(target.id);
     const imageId = this.toObjectId(assetId);
+    await this.guardParent(activityId, session);
 
     const alreadyAttached = await this.activityModel.exists({
       _id: activityId,
@@ -135,10 +136,12 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
     this.assertActivityTarget(target);
 
     const session = transactionSession(this.connection, scope);
+    const activityId: Types.ObjectId = this.toObjectId(target.id);
+    await this.guardParent(activityId, session);
 
     const result = await this.activityModel.updateOne(
       {
-        _id: this.toObjectId(target.id),
+        _id: activityId,
         imageAssetIds: this.toObjectId(assetId),
       },
       { $pull: { imageAssetIds: this.toObjectId(assetId) } },
@@ -147,13 +150,21 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
 
     if (result.matchedCount === 0) {
       const activityExists = await this.activityModel.exists({
-        _id: this.toObjectId(target.id),
+        _id: activityId,
       }).session(session);
 
       if (!activityExists) {
         throw new ApiException(404, 'ACTIVITY_NOT_FOUND', 'Activity was not found');
       }
     }
+  }
+
+  /** ITN-21: image writes coordinate with the revision guard of an in-flight clone. */
+  private async guardParent(activityId: Types.ObjectId, session: ClientSession): Promise<void> {
+    const activity = await this.activityModel.findById(activityId).select('itineraryId').session(session).lean().exec();
+    if (!activity) throw new ApiException(404, 'ACTIVITY_NOT_FOUND', 'Activity was not found');
+    const guarded = await this.itineraryModel.updateOne({ _id: activity.itineraryId }, { $inc: { revision: 1 } }, { session });
+    if (guarded.matchedCount !== 1) throw new ApiException(404, 'ITINERARY_NOT_FOUND', 'Itinerary was not found');
   }
 
   private async findTargetItinerary(

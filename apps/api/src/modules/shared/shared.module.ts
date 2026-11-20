@@ -6,6 +6,7 @@ import { AuditReader } from './audit.reader';
 import { AccountAuthorizationModule } from '../accounts/account-authorization.module';
 import { NotificationService } from './notification.service';
 import { MediaAttachmentReader } from './media-attachment.reader';
+import { ActivityImageCloner } from './activity-image-cloner';
 import { AuditService } from './audit.service';
 
 /**
@@ -15,7 +16,7 @@ import { AuditService } from './audit.service';
  */
 @Module({
   imports: [AccountAuthorizationModule, MongooseModule.forFeature(sharedDefinitions)],
-  providers: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader],
-  exports: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader],
+  providers: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader, ActivityImageCloner],
+  exports: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader, ActivityImageCloner],
 })
 export class SharedModule {}
