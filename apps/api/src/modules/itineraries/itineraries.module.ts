@@ -19,6 +19,8 @@ import { ItineraryMediaProvider } from './itinerary-media.provider';
 import { PUBLIC_AUTHOR_ITINERARIES } from './public-author-itineraries';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { PublicItinerariesService } from './public-itineraries.service';
+import { ownerTravelSearch, type TravelSearchWiring } from './travel-search.ports';
+import { TravelSearchService } from './travel-search.service';
 
 /** ITN-18: the exchange-rate provider, clock and retry policy the FX refresh depends on.*/
 export interface FxDependencies {
@@ -51,13 +53,13 @@ function fxDependencies(config: AppConfig): FxDependencies {
 
 @Module({})
 export class ItinerariesModule {
-  /** ITN-01/ITN-18: reuses the application's single Accounts registration and builds the FX provider from configuration. */
-  static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
-    return ItinerariesModule.compose(accounts, fxDependencies(config));
+  /** ITN-18/25/26: reuse the application's Accounts, Hotels and Flights registrations. */
+  static register(config: AppConfig, accounts: DynamicModule, hotels: DynamicModule, flights: DynamicModule): DynamicModule {
+    return ItinerariesModule.compose(accounts, fxDependencies(config), ownerTravelSearch(hotels, flights, systemClock));
   }
 
-  /** The module with explicit FX dependencies; the application uses register, tests supply a local fake provider and clock. */
-  static compose(accounts: DynamicModule, fx: FxDependencies): DynamicModule {
+  /** Compose the module with explicit FX and travel-search dependencies. */
+  static compose(accounts: DynamicModule, fx: FxDependencies, travel: TravelSearchWiring): DynamicModule {
     return {
       module: ItinerariesModule,
       imports: [
@@ -65,6 +67,7 @@ export class ItinerariesModule {
         MongooseModule.forFeature(itineraryDefinitions),
         accounts,
         ReferenceModule,
+        ...travel.imports,
       ],
       controllers: [
         PublicItinerariesController,
@@ -83,6 +86,8 @@ export class ItinerariesModule {
         FxRatesService,
         ItineraryMediaProvider,
         PublicItinerariesService,
+        TravelSearchService,
+        ...travel.providers,
         { provide: FX_RATES_PROVIDER, useValue: fx.provider },
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },

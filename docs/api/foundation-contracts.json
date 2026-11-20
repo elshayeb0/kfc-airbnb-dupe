@@ -14984,7 +14984,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner city group resolves first day to day-after-last; reuse Hotels search and caller guest/room values."
+        "Owner city group resolves first day to day-after-last; reuse Hotels search and caller guest/room values.",
+        "groupFirstDayId must be the first day of a run of consecutive days in one city (otherwise 400 notGroupStart; a day not in the itinerary is 400 unknownDay). Check-in is that day's date and check-out the day after the group's last day; rooms default to 1; guests and rooms pass through unchanged.",
+        "Reuses the Hotels-owned HOTEL_SEARCH_OPERATIONS.searchStays (HTL-11) through the application's single Hotels registration, passing the derived city, check-in, check-out, guests, rooms and page together with the server clock, and returns its HotelPage unchanged; availability, price, policy and past-date rules stay with Hotels."
       ],
       "errors": [
         {
@@ -15055,7 +15057,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search."
+        "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search.",
+        "Destinations are the reference airports of the first day's city, sorted by code, excluding the origin. An itinerary without days or whose first-day city has no airport is 409. The origin must be a reference airport (400 unknownAirport). If the origin is the city's only airport, return 400 SAME_AIRPORTS.",
+        "outboundDate defaults to the start date; for RoundTrip returnDate defaults to the last day's date and may not be before the outbound date; OneWay takes no returnDate (400 oneWayReturn).",
+        "Reuses the Flights-owned FlightSearchService.searchFlights (FLT-11/12) through the application's single Flights registration, passing the origin, the eligible first-day-city airports, the derived dates, passengers, cabin and page, and returns its outbound/return result unchanged; seat, fare and schedule rules stay with Flights."
       ],
       "errors": [
         {

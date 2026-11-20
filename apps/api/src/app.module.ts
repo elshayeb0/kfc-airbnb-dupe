@@ -30,11 +30,13 @@ export class AppModule {
     // Reuse one Accounts instance for all modules that need its guards.
     const accounts: DynamicModule = AccountsModule.register(config);
     const flights: DynamicModule = FlightsModule.register(accounts);
+    const hotels: DynamicModule = HotelsModule.register(accounts);
     const itineraries: DynamicModule = ItinerariesModule.register(
       config,
       accounts,
+      hotels,
+      flights,
     );
-    const hotels: DynamicModule = HotelsModule.register(accounts);
     const community: DynamicModule = CommunityModule.register(
       accounts,
       itineraries,
