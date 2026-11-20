@@ -4,11 +4,13 @@ import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
+import { AccountsService } from '../accounts/accounts.service';
 import { ReferenceService } from '../reference/reference.service';
+import { readAuthorDirectory, type AuthorDirectory } from './author-directory';
 import { assertTraveller, isDuplicateKey, normalizeIdempotencyKey } from './itinerary-access';
 import type { CreateDayDto, CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateDayDto, UpdateItineraryDto } from './itineraries.dto';
 import { countriesRemovedWhileInUse, creationRecordExpiry, decideItineraryCreation, isExactDayPermutation, itineraryCreationFingerprint, type CreationDecision, type ItineraryCreationInput, applyDayChanges, type DayChanges, dayCreationFingerprint, decideDayCreation, type DayCreationInput, type DayCreationDecision } from './itinerary-rules';
-import { groupActivityIds, itineraryPageSize, toItineraryView, type ActivityDayLink, type ActivityIdsByDay, type AuthorView, type ItineraryPageView, type ItineraryView, toSingleDayView, type DayView } from './itinerary-view';
+import { attributionAuthorIds, groupActivityIds, itineraryPageSize, toItineraryView, type ActivityDayLink, type ActivityIdsByDay, type AuthorView, type ItineraryPageView, type ItineraryView, toSingleDayView, type DayView } from './itinerary-view';
 import type { CreationRecordRecord, ItineraryChildRecord, ItineraryRecord, ItineraryDayRecord, DayCreationRecordRecord } from './persistence/itinerary.records';
 import { maximumItineraryDays } from './persistence/itineraries.schemas';
 
@@ -31,6 +33,7 @@ export class ItinerariesService {
     @InjectModel('TransportCost') private readonly transportCosts: Model<ItineraryChildRecord>,
     @InjectConnection() private readonly connection: Connection,
     private readonly reference: ReferenceService,
+    private readonly accounts: AccountsService,
   ) {}
 
   /**
@@ -81,7 +84,7 @@ export class ItinerariesService {
       if (decision.kind === 'Gone') throw new ApiException(410, 'GONE', 'The itinerary created with this Idempotency-Key was deleted');
       if (decision.kind === 'ReturnExisting') {
         if (current === null) throw new ApiException(410, 'GONE', 'The itinerary created with this Idempotency-Key was deleted');
-        return toItineraryView(current, { id: actor.id, name: actor.name }, await this.activityIdsOf([current._id], session));
+        return this.presentOne(current, { id: actor.id, name: actor.name }, session);
       }
       // 'Create': a record that is still stored here has expired, so it is replaced.
       if (record !== null) await this.creationRecords.deleteOne({ _id: record._id }).session(session).exec();
@@ -90,7 +93,7 @@ export class ItinerariesService {
         visibility: 'Private', moderationState: 'Visible', cloneAttribution: null, revision: 0,
       }).save({ session });
       await new this.creationRecords({ ownerId, idempotencyKey: key, fingerprint, itineraryId: created._id, expiresAt: creationRecordExpiry(now) }).save({ session });
-      return toItineraryView(created.toObject<ItineraryRecord>(), { id: actor.id, name: actor.name }, new Map());
+      return this.presentOne(created.toObject<ItineraryRecord>(), { id: actor.id, name: actor.name }, session);
     });
   }
 
@@ -103,8 +106,7 @@ export class ItinerariesService {
       this.itineraries.countDocuments({ ownerId }).exec(),
     ]);
     const owner: AuthorView = { id: actor.id, name: actor.name };
-    const activityIds: ActivityIdsByDay = await this.activityIdsOf(records.map((record: ItineraryRecord): Types.ObjectId => record._id), null);
-    return { items: records.map((record: ItineraryRecord): ItineraryView => toItineraryView(record, owner, activityIds)), page, pageSize: itineraryPageSize, total };
+    return { items: await this.present(records, owner, null), page, pageSize: itineraryPageSize, total };
   }
 
   /** ITN-03: open one itinerary; another user's itinerary is indistinguishable from a missing one. */
@@ -112,7 +114,7 @@ export class ItinerariesService {
     assertTraveller(actor);
     const record: ItineraryRecord | null = await this.itineraries.findOne({ _id: new Types.ObjectId(itineraryId), ownerId: new Types.ObjectId(actor.id) }).lean<ItineraryRecord>().exec();
     if (record === null) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
-    return toItineraryView(record, { id: actor.id, name: actor.name }, await this.activityIdsOf([record._id], null));
+    return this.presentOne(record, { id: actor.id, name: actor.name }, null);
   }
 
   /**
@@ -144,7 +146,7 @@ export class ItinerariesService {
         { session, returnDocument: 'after', runValidators: true },
       ).lean<ItineraryRecord>().exec();
       if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while it was being edited; retry the edit');
-      return toItineraryView(updated, { id: actor.id, name: actor.name }, await this.activityIdsOf([updated._id], session));
+      return this.presentOne(updated, { id: actor.id, name: actor.name }, session);
     });
   }
 
@@ -220,7 +222,7 @@ export class ItinerariesService {
         { session, returnDocument: 'after', runValidators: true },
       ).lean<ItineraryRecord>().exec();
       if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The itinerary changed while its days were being reordered; retry the request');
-      return toItineraryView(updated, { id: actor.id, name: actor.name }, await this.activityIdsOf([updated._id], session));
+      return this.presentOne(updated, { id: actor.id, name: actor.name }, session);
     });
   }
 
@@ -256,7 +258,7 @@ export class ItinerariesService {
       await this.activities.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       await this.budgetEntries.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       await this.transportCosts.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
-      return toItineraryView(updated, { id: actor.id, name: actor.name }, await this.activityIdsOf([updated._id], session));
+      return this.presentOne(updated, { id: actor.id, name: actor.name }, session);
     });
   }
 
@@ -376,6 +378,19 @@ export class ItinerariesService {
         throw new ApiException(409, 'STATE_CONFLICT', 'The day\'s city cannot change while one of its activities names an attraction in another city');
       }
     }
+  }
+
+  /** ITN-03/10/21: views of the given itineraries with their activity IDs and clone-attribution author names. */
+  async present(records: readonly ItineraryRecord[], owner: AuthorView, session: ClientSession | null): Promise<ItineraryView[]> {
+    const activityIds: ActivityIdsByDay = await this.activityIdsOf(records.map((record: ItineraryRecord): Types.ObjectId => record._id), session);
+    const authors: AuthorDirectory = await readAuthorDirectory(this.accounts, attributionAuthorIds(records));
+    return records.map((record: ItineraryRecord): ItineraryView => toItineraryView(record, owner, activityIds, authors));
+  }
+
+  private async presentOne(record: ItineraryRecord, owner: AuthorView, session: ClientSession | null): Promise<ItineraryView> {
+    const [view] = await this.present([record], owner, session);
+    if (view === undefined) throw new Error('A view was expected for the itinerary');
+    return view;
   }
 
   /** ITN-10: activity IDs of the given itineraries grouped by day, oldest first, read in the caller's transaction when given. */

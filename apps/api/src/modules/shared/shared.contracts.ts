@@ -1,6 +1,34 @@
 import type { TransactionScope } from '../../database/transaction';
 import { MediaTargetKind, BookingNotificationMessage, FlightScheduleMessage, RefundNotificationMessage, StatusNotificationMessage, IntegrationTaskPayload } from './shared.types';
 
+export interface AccountAuditEntry {
+    readonly actorId: string;
+    readonly targetId: string;
+    readonly action: 'AccountCreated' | 'TemporaryPasswordIssued';
+    readonly occurredAt: Date;
+    readonly correlationId: string;
+}
+/** GEN-10: a sanitized content-moderation fact; the reason is the administrator's plain text, 1 to 250 characters. */
+export interface ModerationAuditEntry {
+    readonly actorId: string;
+    readonly action: 'ContentHidden' | 'ContentDeleted' | 'ReportDismissed';
+    readonly targetKind: 'Post' | 'Comment' | 'Report';
+    readonly targetId: string;
+    readonly occurredAt: Date;
+    readonly correlationId: string;
+    readonly reason: string;
+}
+export type AuditEntry = AccountAuditEntry | ModerationAuditEntry;
+/**
+ * GEN-07/10: the one append-only Shared audit writer. Every caller passes its active transaction scope, so the audited
+ * change and its audit record commit or roll back together. Account and moderation entries use the same contract.
+ */
+export interface AuditWriter {
+    append(entry: AuditEntry, scope: TransactionScope): Promise<void>;
+}
+/** GEN-07: Accounts' name for the same contract. */
+export type AccountAuditOperations = AuditWriter;
+
 export interface MediaTarget {
     kind: MediaTargetKind;
     id: string;
@@ -49,25 +77,6 @@ export interface RequiredNotification {
 /** GEN-01: required notifications share the owning state-change transaction and originating event identity. */
 export interface NotificationWriter {
     append(request: RequiredNotification, scope: TransactionScope): Promise<string>;
-}
-export type AuditAction =
-    | 'AccountCreated' | 'AccountUpdated' | 'TemporaryPasswordIssued' | 'AccountSuspended' | 'AccountReactivated' | 'AccountDeactivated'
-    | 'ProviderCreated' | 'ProviderStatusChanged' | 'ProviderPoliciesChanged' | 'ContentHidden' | 'ContentDeleted' | 'ReportDismissed'
-    | 'FlightCancelled' | 'FlightScheduleChanged' | 'RoomBlocked' | 'RoomDeleted';
-export type AuditTargetKind = 'User' | 'Airline' | 'Hotel' | 'Flight' | 'FlightBooking' | 'HotelBooking' | 'Room' | 'Post' | 'Comment' | 'Review' | 'Itinerary' | 'Activity' | 'Report';
-/** GEN-10/12: one sanitized administrative fact; the reason is plain text of at most 250 characters and never a provider payload. */
-export interface AuditEntry {
-    actorId: string;
-    action: AuditAction;
-    targetKind: AuditTargetKind;
-    targetId: string;
-    occurredAt: Date;
-    correlationId: string;
-    reason: string;
-}
-/** GEN-10/12: append-only audit inside the owning state-change transaction, so the change and its audit commit together. */
-export interface AuditWriter {
-    append(entry: AuditEntry, scope: TransactionScope): Promise<string>;
 }
 /** GEN-01: recipient identity comes from authentication, never another recipient selected by the caller. */
 export interface NotificationOperations {

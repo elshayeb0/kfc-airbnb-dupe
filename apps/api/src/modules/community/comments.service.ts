@@ -53,7 +53,6 @@ export class CommentsService {
     const key: string = normalizeIdempotencyKey(idempotencyKey);
     const body: string = normalizeCommentBody(input.body);
     const id: Types.ObjectId = new Types.ObjectId(postId);
-    await this.postAccess.requirePublicPost(id);
     const normalized: CommentCreationInput = { postId: id.toHexString(), body };
     let commentId: Types.ObjectId;
     try {
@@ -71,6 +70,8 @@ export class CommentsService {
     const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
     const fingerprint: string = commentCreationFingerprint(input);
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Types.ObjectId> => {
+      // BLG-05: guarded in this transaction, so a concurrent delete, hide or author deactivation cannot leave an orphan comment.
+      await this.postAccess.guardPublicPost(new Types.ObjectId(input.postId), scope);
       const session = transactionSession(this.connection, scope);
       const now: Date = new Date();
       const record: CommentCreationRecordRecord | null = await this.creationRecords.findOne({ authorId, idempotencyKey: key }).session(session).lean<CommentCreationRecordRecord>().exec();

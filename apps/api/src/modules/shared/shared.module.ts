@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { AuditService } from './audit.service';
 import { sharedDefinitions } from './persistence/shared.schemas';
+import { AccountAuditWriter } from './account-audit.writer';
+import { AuditReader } from './audit.reader';
+import { AccountAuthorizationModule } from '../accounts/account-authorization.module';
 
-/** GEN-10/12: AuditService is the only exported capability so far; other domains depend on the AuditWriter contract. */
-@Module({ imports: [MongooseModule.forFeature(sharedDefinitions)], providers: [AuditService], exports: [AuditService] })
+@Module({ imports: [AccountAuthorizationModule, MongooseModule.forFeature(sharedDefinitions)], providers: [AccountAuditWriter, AuditReader], exports: [AccountAuditWriter, AuditReader] })
 export class SharedModule {}

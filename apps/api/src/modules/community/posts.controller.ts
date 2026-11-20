@@ -58,7 +58,7 @@ export class PostsController {
   @RequireRoles(['RegisteredUser'])
   @ApiCookieAuth()
   @ApiOperation({ summary: 'BLG-04/08: edit or unpublish an own post; moderation state and first publication time are never reset' })
-  @ApiOkResponse({ description: 'The updated post. A post of another user is 404; a concurrent change is 409 STATE_CONFLICT.' })
+  @ApiOkResponse({ description: 'The updated post. A post of another user is 404; a change committed while this edit is being written is 409 STATE_CONFLICT. Forms loaded earlier are not detected.' })
   update(@ActorParam() actor: Actor, @Param() params: PostIdParamDto, @Body() input: UpdatePostDto): Promise<PostView> {
     return this.posts.update(actor, params.id, input);
   }

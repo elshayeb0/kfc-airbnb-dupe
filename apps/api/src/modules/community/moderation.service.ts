@@ -6,8 +6,8 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
-import { AuditService } from '../shared/audit.service';
-import type { AuditAction, AuditWriter } from '../shared/shared.contracts';
+import { AccountAuditWriter } from '../shared/account-audit.writer';
+import type { AuditWriter, ModerationAuditEntry } from '../shared/shared.contracts';
 import { throwIfProblems } from './community-checks';
 import type { ReasonActionDto, ReportQueryDto, ReportResolveDto } from './moderation.dto';
 import {
@@ -79,7 +79,7 @@ export class ModerationService {
     @InjectModel('Comment') private readonly comments: Model<CommentRecord>,
     @InjectConnection() private readonly connection: Connection,
     @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors'>,
-    @Inject(AuditService) private readonly audit: AuditWriter,
+    @Inject(AccountAuditWriter) private readonly audit: AuditWriter,
     private readonly postsService: PostsService,
   ) {}
 
@@ -217,7 +217,7 @@ export class ModerationService {
     }, { runValidators: true }).session(transactionSession(this.connection, scope)).exec();
   }
 
-  private async record(action: AuditAction, targetKind: 'Report' | CommunityTargetKind, targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {
+  private async record(action: ModerationAuditEntry['action'], targetKind: ModerationAuditEntry['targetKind'], targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {
     await this.audit.append({
       actorId: context.actor.id, action, targetKind, targetId: targetId.toHexString(), occurredAt: context.now, correlationId: context.correlationId, reason: context.reason,
     }, scope);
