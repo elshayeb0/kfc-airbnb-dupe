@@ -29,6 +29,8 @@ export interface HotelPaymentFacts {
   readonly policyFingerprint: string;
   /** ISO 8601 UTC instant set by the hotel domain's own clock; null until the owner accepts. */
   readonly policyAcceptedAt: string | null;
+  /** PAY-03: the `HTL-` reference once confirmed (kept after a later cancellation); null for a hold that was never confirmed. */
+  readonly bookingReference: string | null;
 }
 
 /** PAY-02: the accepted hotel policy snapshot of a hold. */

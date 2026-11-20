@@ -293,6 +293,36 @@ test('PAY-01/GEN-11 refusals follow the approved owner outcome order, write noth
   await refused(suspended, await deadline(suspended), { reason: 'HoldInvalidated', invalidationCause: 'TravellerIneligible' }, 'traveller ineligible and late');
 });
 
+test('PAY-03 payment facts carry the hotel booking reference once confirmed and null otherwise', async () => {
+  connectNotifications();
+  const hotel = await hotelWithRoom(3333);
+  const owner = await traveller('Reference Owner');
+  // Check-in 3 days ahead: no tier applies, so cancelling refunds 0 and never calls the (fail-closed) refund port.
+  const referenceOf = async id => (await inTransaction(scope => settlement.readPaymentFacts(id, scope))).bookingReference;
+
+  // Not confirmed: a pending hold, also after acceptance, and an expired hold have no reference.
+  const pending = await hold(owner.cookie, hotel, 3, 1);
+  assert.equal(await referenceOf(pending), null, 'pending hold');
+  const facts = await inTransaction(scope => settlement.readPaymentFacts(pending, scope));
+  await inTransaction(scope => settlement.recordPolicyAcceptance({ bookingId: pending, actorId: facts.ownerId, policyFingerprint: facts.policyFingerprint }, scope));
+  assert.equal(await referenceOf(pending), null, 'accepted but unpaid hold');
+  const expired = await hold(owner.cookie, hotel, 5, 1);
+  await pastDeadline(expired);
+  await inTransaction(scope => settlement.expireUnpaidHold(expired, scope));
+  assert.equal(await referenceOf(expired), null, 'never-confirmed expired hold');
+
+  // Confirmed: the reference the confirmation returned, kept after the booking is cancelled (refund notification).
+  const confirmed = await confirmRaw(pending, new Date());
+  assert.equal(confirmed.outcome, 'Confirmed');
+  assert.equal(await referenceOf(pending), confirmed.bookingReference);
+  assert.equal(confirmed.bookingReference, `HTL-${pending.toUpperCase()}`);
+  const quote = (await call('GET', `/hotel-bookings/${pending}/cancellation-quote`, { cookie: owner.cookie })).body;
+  const cancelled = await call('POST', `/hotel-bookings/${pending}/cancel`, { cookie: owner.cookie, key: 'reference-cancel', body: { confirmed: true, quoteFingerprint: quote.fingerprint } });
+  assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+  const afterCancel = await inTransaction(scope => settlement.readPaymentFacts(pending, scope));
+  assert.deepEqual([afterCancel.status, afterCancel.bookingReference], ['Cancelled', confirmed.bookingReference]);
+});
+
 test('HTL-17 a failing notification rolls the whole confirmation back', async () => {
   const hotel = await hotelWithRoom(10000);
   const owner = await traveller('Rollback Owner');

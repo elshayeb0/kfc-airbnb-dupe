@@ -58,6 +58,8 @@ export class HotelSettlementService implements HotelSettlementOperations {
       bookingId: booking._id.toString(), ownerId: booking.ownerId.toString(), status: booking.status, totalUsdMinor: booking.totalUsdMinor,
       holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
       policyFingerprint: bookingPolicyFingerprint(booking), policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null,
+      // PAY-03: only confirmation assigns the reference, so a never-confirmed hold has none.
+      bookingReference: booking.reference ?? null,
     };
   }
 
