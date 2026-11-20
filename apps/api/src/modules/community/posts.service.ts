@@ -327,12 +327,21 @@ export class PostsService {
     const id: Types.ObjectId = new Types.ObjectId(postId);
     const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
-      const session = transactionSession(this.connection, scope);
-      const deleted = await this.posts.deleteOne({ _id: id, authorId }).session(session).exec();
-      if (deleted.deletedCount !== 1) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
-      await this.likes.deleteMany({ postId: id }).session(session).exec();
-      await this.comments.deleteMany({ postId: id }).session(session).exec();
+      if (!(await this.deleteWithInteractions({ _id: id, authorId }, scope))) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
     });
+  }
+
+  /**
+   * BLG-04, GEN-10: delete one post matching the filter with its likes and comments inside the caller's transaction.
+   * Shared by author deletion and administrative moderation; reports and creation records are kept. False when nothing matched.
+   */
+  async deleteWithInteractions(filter: { readonly _id: Types.ObjectId; readonly authorId?: Types.ObjectId }, scope: TransactionScope): Promise<boolean> {
+    const session = transactionSession(this.connection, scope);
+    const deleted = await this.posts.deleteOne(filter).session(session).exec();
+    if (deleted.deletedCount !== 1) return false;
+    await this.likes.deleteMany({ postId: filter._id }).session(session).exec();
+    await this.comments.deleteMany({ postId: filter._id }).session(session).exec();
+    return true;
   }
 
   /** BLG-01: the post just created by this request; a concurrent delete makes the key's post gone. */

@@ -146,7 +146,7 @@ test('any user can read images from published visible posts', async () => {
   );
 });
 
-test('only the author can read images from drafts or hidden posts', async () => {
+test('a guest or another traveller cannot read images from drafts or hidden posts', async () => {
   const provider = createProvider({
     authorId: { toString: () => authorId },
     publicationStatus: 'Draft',

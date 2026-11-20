@@ -826,6 +826,24 @@ Related task: Project task scope and backend acceptance
 Prompt summary: Remove frontend implementation and acceptance obligations from project issues and focus work exclusively on backend delivery.
 Output and review: Aligned the authored sprint tasks and developer guidance with backend-only work; retained the out-of-scope WEB-01 entry solely for source traceability and preserved the authoritative course requirement snapshots. Frontend-only issue #23 was marked not planned; other issues retain their backend acceptance criteria.
 Verification: Project planning validation is recorded with the change.
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #21 BLG-MODERATE, branch feature/GEN-10-moderation (GEN-09, GEN-10)
+Prompt summary: Plan GEN-10 and wait for approval, then implement the admin report queue, report resolution, direct hide and delete, and moderation evidence test first, adding the missing Shared audit writer for review.
+Output and review: Added AuditWriter and AuditService in Shared, append-only and inside the caller's transaction, mirroring NotificationWriter, for Yaseen's and Ziad's review. Added ModerationService: an Open-first oldest-first queue; Dismissed closes one report with ReportDismissed; Hidden and Deleted act on the post or comment through Community's own operations, write ContentHidden or ContentDeleted and close every open report on that item; repeats of the same resolution change nothing and a different one is 409; direct hide and delete need confirmation and a 1 to 250 character reason matching the audit limit; evidence shows hidden content, author and report IDs. Post deletion is shared with the author delete. Review and Itinerary targets answer 409.
+Verification: The nine moderation scenarios, including a rollback when the audit collection rejects writes, failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 301 of 301, and check:boundaries, typecheck, lint, build, check:config, test:browser, check-project-plan and the repository hygiene check passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 20 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #21 BLG-MODERATE, PR #59 review fixes (GEN-10)
+Prompt summary: Address Ziad's #59 review: merge the reviewed GEN-09 branch with develop's Shared audit (#46), use one transaction-scoped AuditWriter, audit newly resolved reports on already-hidden content, and add a narrow report target filter, test first.
+Output and review: Replaced this branch's AuditService with develop's Shared AccountAuditWriter extended behind one AuditWriter contract (AccountAuditEntry or ModerationAuditEntry); Accounts' writer behaviour, the AuditReader and the single audit-logs route are unchanged and no Shared to Community import exists. Hiding already-hidden content now writes ContentHidden when it newly resolves reports, while a pure retry writes nothing. GET /api/admin/reports accepts targetKind and targetId together (400 for only one), listing an item's reports even after the content was deleted, and the API catalog records the filter.
+Verification: Three new scenarios (audit on already-hidden content, its rollback when the audit write is rejected, and the target filter with dismissal of a report on author-deleted content) failed before the fixes and passed afterwards; the 13 Accounts tests still pass on the shared writer. The full check results are recorded in the PR reply; Shared Atlas was not accessed.
+================================================
 
 ================================================
 Date: 20 November 2026
@@ -1082,6 +1100,15 @@ Related requirements: FLT-23, PAY-01, PAY-03, GEN-08 (PR #46 after PR #65)
 Prompt summary: Reconcile PR #46 with develop after PR #65 merged and verify both scopes together.
 Output and review: FlightsModule keeps its settlement composition ports and exports the airline media provider with Shared's attachment reader available. Preserved both branches' AI records and inspected the auto-merged Flights services and API contract.
 Verification: 129 focused Flights, Payments, media, itinerary and notification tests passed with disposable MongoDB. API build, lint, import boundaries, repository checks and diff checks passed. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: GEN-07, GEN-08, GEN-09, GEN-10 (#21; PR #59)
+Prompt summary: Reconcile PR #59 against develop after #46, verify the affected behavior, retarget and push.
+Output and review: Community now uses the existing Shared AuditService in the caller's transaction. Shared contracts and the Accounts adapter stay on develop's implementation. Preserved author-page and media wiring, and included accessible post images in moderation evidence using the existing post read policy.
+Verification: 40 focused moderation, report, deletion, audit and media tests passed, including real MongoDB rollback and hidden-image authorization. API build, focused lint, project-plan and import-boundary checks passed. Shared Atlas was not used.
 ================================================
 
 Date: 20 November 2026

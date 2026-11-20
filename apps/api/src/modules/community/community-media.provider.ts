@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
-import { isContentPubliclyVisible } from './contracts';
+import { canReadPost } from './post-rules';
 
 import {
   transactionSession,
@@ -56,20 +56,15 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
 
   if (!post) throw new ApiException(404, 'POST_NOT_FOUND', 'Post was not found');
 
-  const isAuthor = actor !== null && post.authorId.toString() === actor.id;
-  const authorStatus = await this.accounts.readAccountStatus(
-    post.authorId.toString(),
-  );
-
-  const isPublic =
-    authorStatus !== null &&
-    isContentPubliclyVisible({
-      publicationStatus: post.publicationStatus,
-      moderationState: post.moderationState,
-      authorStatus,
-    });
-
-  if (!isAuthor && !isPublic) {
+  const authorId: string = post.authorId.toString();
+  const authorStatus = await this.accounts.readAccountStatus(authorId);
+  const canRead: boolean = canReadPost({
+    authorId,
+    publicationStatus: post.publicationStatus,
+    moderationState: post.moderationState,
+    authorDeactivated: authorStatus === null || authorStatus === 'Deactivated',
+  }, actor === null ? null : { id: actor.id, isAdministrator: actor.role === 'Administrator' });
+  if (!canRead) {
     throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
   }
 }

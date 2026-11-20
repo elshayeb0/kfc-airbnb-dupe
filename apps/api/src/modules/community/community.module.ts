@@ -6,6 +6,8 @@ import { CommentsController } from './comments.controller';
 import { CommentsService } from './comments.service';
 import { LikesController } from './likes.controller';
 import { LikesService } from './likes.service';
+import { ModerationController } from './moderation.controller';
+import { ModerationService } from './moderation.service';
 import { OwnCommentsController } from './own-comments.controller';
 import { AuthorsController } from './authors.controller';
 import { communityDefinitions } from './persistence/community.schemas';
@@ -32,6 +34,7 @@ export class CommunityModule {
         CommentsController,
         OwnCommentsController,
         ReportsController,
+        ModerationController,
       ],
       providers: [
         PostsService,
@@ -39,6 +42,7 @@ export class CommunityModule {
         LikesService,
         CommentsService,
         ReportsService,
+        ModerationService,
         CommunityMediaProvider,
       ],
       exports: [CommunityMediaProvider],
