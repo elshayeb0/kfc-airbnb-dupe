@@ -34,8 +34,8 @@ export class PaymentsModule {
   /**
    * PAY-01/02/03/04 wiring (pending Ziad's approval). `accounts` must be the same AccountsModule instance
    * AppModule imports: Nest identifies dynamic modules by reference, so a second register() call would
-   * create a duplicate accounts module. The booking source remains fail-closed until Flights/Hotels publish their approved operations. Shared provides the real notification writer.
-   *  Only RefundOperations is exported.
+   * create a duplicate accounts module. The booking source stays fail-closed until Flights/Hotels publish their
+   * approved operations; Shared's NotificationService is the notification writer. Only RefundOperations is exported.
    */
   static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
     return {
