@@ -991,3 +991,12 @@ Prompt summary: Clarified temporary password-reset eligibility for active flight
 Output and review: Preserved the existing Accounts and Flights business logic. Documented that a forced password reset revokes sessions and temporarily blocks booking operations and confirmation, without automatically invalidating existing holds or changing their original deadlines. Added an isolated HTTP and transaction regression verifying session revocation, blocked booking access, unchanged pending inventory, preservation of existing Confirmed bookings, and successful confirmation after password replacement.
 Verification: API build, typecheck, lint, repository checks and all 38 affected Flights integration tests passed. No shared Atlas mutations. Real Stripe payment compensation remains outside this regression. The new commit has not yet undergone GitHub CI.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: PAY-01, PAY-03, FLT-22, FLT-23, GEN-11 (PR #65)
+Prompt summary: Approved the late Stripe webhook and compensation policy for flight holds.
+Output and review: Preserved the existing payment and booking business logic. Documented that verified provider success must occur strictly before the original hold deadline. Delayed processing can confirm only while the booking remains PendingPayment and retains its original valid claims. Released or expired claims cannot be revived; Payments must compensate a successful charge with an idempotent full refund. Added an isolated Flights regression covering delayed confirmation with retained inventory and rejection after expiry released inventory.
+Verification: API build, typecheck, lint, repository checks, whitespace validation and all 86 affected Flights and Payments tests passed. Payment tests use simulated integrations and provider adapters; real Flights-Payments-Shared composition remains unverified. No shared Atlas mutations.
+================================================

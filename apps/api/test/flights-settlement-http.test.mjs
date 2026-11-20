@@ -227,6 +227,64 @@ test('PAY-01/ACC-07a password reset temporarily blocks existing hold confirmatio
   assert.equal((await cabinOf(flight)).bookedSeats, 2);
 });
 
+test('PAY-01/FLT-23 delayed settlement confirms only retained claims and never revives released inventory', async () => {
+  const person = await traveler('late-settlement@example.com');
+  const flight = await scheduled('2030-06-08', 5);
+
+  // Create both holds before moving their clocks into the past.
+  const retained = await held(person, flight);
+  await accept(retained, person.id);
+  const released = await held(person, flight);
+  await accept(released, person.id);
+
+  // Simulate a delayed provider event without waiting ten real minutes.
+  // Keep the accepted policy timestamp inside the simulated hold window.
+  async function historicalSuccess(bookingId) {
+    await overdue(bookingId);
+    const booking = await bookingDoc(bookingId);
+    const deadline = booking.holdExpiresAt;
+    assert.ok(deadline.getTime() < Date.now());
+
+    await connection.collection('flightBookings').updateOne(
+      { _id: new Types.ObjectId(bookingId) },
+      { $set: { policyAcceptedAt: new Date(deadline.getTime() - 60_000) } },
+    );
+
+    return new Date(deadline.getTime() - 1);
+  }
+
+  // Processing is late, but the original inventory claims still belong
+  // to the booking and Stripe's verified success was before its deadline.
+  const retainedSuccess = await historicalSuccess(retained);
+  assert.equal((await bookingDoc(retained)).status, 'PendingPayment');
+  assert.equal((await confirm(retained, retainedSuccess)).outcome, 'Confirmed');
+  assert.equal((await bookingDoc(retained)).status, 'Confirmed');
+  assert.equal((await cabinOf(flight)).bookedSeats, 1);
+
+  // Once expiry releases the second booking's claims, an equally
+  // timely provider success cannot resurrect that booking or inventory.
+  const releasedSuccess = await historicalSuccess(released);
+  assert.deepEqual(
+    await inScope(scope => source.expireUnpaidHold({
+      bookingKind: 'Flight', bookingId: released,
+    }, scope)),
+    { outcome: 'Expired' },
+  );
+
+  const before = await snapshot(released, flight);
+  const noticesBefore = ports.notices.length;
+
+  assert.deepEqual(
+    await confirm(released, releasedSuccess),
+    notConfirmable('NotPendingPayment', null),
+  );
+  await assertUntouched(released, flight, before, noticesBefore);
+
+  assert.equal((await bookingDoc(released)).status, 'Expired');
+  assert.equal((await cabinOf(flight)).heldSeats, 0);
+  assert.equal((await cabinOf(flight)).bookedSeats, 1);
+});
+
 test('PAY-01/GEN-11 expireUnpaidHold uses the owner clock: NotYetDue, then Expired once releasing seats, then AlreadyFinal', async () => {
   const person = await traveler('expiry@example.com');
   const flight = await scheduled('2030-06-05', 9);
