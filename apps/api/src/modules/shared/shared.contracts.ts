@@ -99,8 +99,35 @@ export interface NotificationRead {
 
 export interface NotificationPageRequest {
     recipientId: string;
-    beforeId: string | null;
-    limit: number;
+    page: number;
+}
+
+/** Catalog `Notification` kinds, as the HTTP contract names them. */
+export type NotificationViewKind =
+    | 'BookingConfirmed'
+    | 'BookingCancelled'
+    | 'RefundStatus'
+    | 'FlightScheduleChanged'
+    | 'AccountStatusChanged'
+    | 'ProviderStatusChanged';
+
+/** Catalog `Notification`: one recipient notice with its rendered text message. */
+export interface NotificationView {
+    id: string;
+    kind: NotificationViewKind;
+    subjectKind: 'FlightBooking' | 'HotelBooking' | 'Flight' | 'Account' | 'Airline' | 'Hotel';
+    subjectId: string;
+    message: string;
+    createdAt: string;
+    readAt: string | null;
+}
+
+/** Catalog `NotificationPage`: newest first, ten per page. */
+export interface NotificationPage {
+    items: NotificationView[];
+    page: number;
+    pageSize: 10;
+    total: number;
 }
 
 export interface RequiredNotification {
@@ -127,13 +154,13 @@ export interface NotificationWriter {
 
 /** GEN-01: recipient identity comes from authentication, never another recipient selected by the caller. */
 export interface NotificationOperations {
-    list(request: NotificationPageRequest): Promise<readonly NotificationRead[]>;
+    list(request: NotificationPageRequest): Promise<NotificationPage>;
     unreadCount(recipientId: string): Promise<number>;
     markRead(
         recipientId: string,
         notificationId: string,
         readAt: Date,
-    ): Promise<void>;
+    ): Promise<NotificationView>;
 }
 
 export interface TaskLease {
