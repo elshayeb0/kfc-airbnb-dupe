@@ -6,9 +6,11 @@ import { before, after, test } from 'node:test';
 import { JwtService } from '@nestjs/jwt';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
+import sharp from 'sharp';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { PUBLIC_AUTHOR_ITINERARIES } from '../dist/modules/itineraries/public-author-itineraries.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, author, reader, third, admin;
@@ -155,6 +157,31 @@ test('ITN-21: guests read a public itinerary, its activities and budget; a signe
   assert.equal((await call('GET', `/itineraries/${trip.id}/budget-summary`, undefined, reader)).status, 404, 'owner routes stay owner-only');
 });
 
+test('ITN-12/GEN-08 activity images survive normal reads, edits and create replay until removed', async () => {
+  const trip = await publicTrip(author, 'Activity media trip', ['cairo']);
+  const path = `/itineraries/${trip.id}/days/${trip.days[0].id}/activities`;
+  const publicPath = `/itineraries/public/${trip.id}/days/${trip.days[0].id}/activities`;
+  const input = { name: 'Museum', description: 'Photo stop' };
+  const requestKey = key();
+  const activity = await json(await call('POST', path, input, author, requestKey), 201);
+  const png = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#203040' } }).png().toBuffer();
+  const form = new FormData();
+  form.append('file', new Blob([png], { type: 'image/png' }), 'museum.png');
+  const upload = await fetch(`${base}/api/activities/${activity.id}/images`, {
+    method: 'POST', headers: { Cookie: author.cookie, Origin: headers.Origin }, body: form,
+  });
+  const image = await json(upload, 201);
+
+  assert.deepEqual((await json(await call('GET', path, undefined, author), 200)).items[0].images, [image]);
+  assert.deepEqual((await json(await call('GET', publicPath), 200)).items[0].images, [image]);
+  assert.deepEqual((await json(await call('PATCH', `/activities/${activity.id}`, { name: 'New name' }, author), 200)).images, [image]);
+  assert.deepEqual((await json(await call('POST', path, input, author, requestKey), 201)).images, [image]);
+
+  await json(await call('DELETE', `/activities/${activity.id}/images/${image.id}`, { confirmed: true }, author), 204);
+  assert.deepEqual((await json(await call('GET', publicPath), 200)).items[0].images, []);
+  assert.equal((await fetch(`${base}${image.url}`)).status, 404);
+});
+
 test('ITN-21 acceptance: a clone is private, complete, independent and credits the root and immediate source', async () => {
   const source = await publicTrip(author, 'Clone source', ['cairo', 'paris']);
   const [cairo, paris] = source.days;
@@ -226,6 +253,35 @@ test('ITN-21: cloning racing a privacy change never yields a clone of a private 
     assert.equal(stored.revision, expected, 'every committed clone went through the source guard');
     assert.equal(clones, cloned.status === 201 ? 1 : 0);
   }
+});
+
+test('BLG-12/ITN-21: listPublicByAuthor pages only an active author\'s public, visible itineraries for other domains', async () => {
+  const writer = await signIn('Wen Writer', 'writer@example.com');
+  const listing = app.get(PUBLIC_AUTHOR_ITINERARIES);
+  for (let index = 1; index <= 11; index += 1) await publicTrip(writer, `Writer trip ${index}`, ['paris']);
+  const hidden = await publicTrip(writer, 'Writer hidden', ['paris']);
+  await itineraries().updateOne({ _id: objectId(hidden.id) }, { $set: { moderationState: 'Hidden' } });
+  await json(await call('POST', '/itineraries', { title: 'Writer private', countryCodes: ['FR'], startDate: '2027-04-01' }, writer, key()), 201);
+  await publicTrip(author, 'Someone else public', ['paris']);
+
+  const first = await listing.listPublicByAuthor(writer.id, 1);
+  const second = await listing.listPublicByAuthor(writer.id, 2);
+  assert.deepEqual([first.page, first.pageSize, first.total, first.items.length], [1, 10, 11, 10]);
+  assert.deepEqual([second.page, second.total, second.items.length], [2, 11, 1]);
+  assert.equal(first.items[0].title, 'Writer trip 11', 'newest first, like public search');
+  const listed = [...first.items, ...second.items];
+  assert.deepEqual(listed.map(item => item.title).sort(), Array.from({ length: 11 }, (_, index) => `Writer trip ${index + 1}`).sort(), 'no private, hidden or other author\'s itinerary');
+  assert.ok(listed.every(item => item.owner.id === writer.id && item.visibility === 'Public'));
+
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Suspended' } });
+  assert.equal((await listing.listPublicByAuthor(writer.id, 1)).total, 11, 'suspension alone keeps public itineraries visible');
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Deactivated' } });
+  assert.deepEqual(await listing.listPublicByAuthor(writer.id, 1), { items: [], page: 1, pageSize: 10, total: 0 }, 'a deactivated author lists nothing');
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Active' } });
+
+  await assert.rejects(listing.listPublicByAuthor(new Types.ObjectId().toHexString(), 1), error => error.getStatus() === 404 && error.getResponse().code === 'AUTHOR_NOT_FOUND');
+  await assert.rejects(listing.listPublicByAuthor('not-an-id', 1), error => error.getStatus() === 400);
+  for (const page of [0, 1.5, 214748365]) await assert.rejects(listing.listPublicByAuthor(writer.id, page), error => error.getStatus() === 400, `page ${page}`);
 });
 
 test('ITN-20/21 OpenAPI: public, clone and clone-history routes document catalog-shaped responses and their errors', async () => {
@@ -337,4 +393,20 @@ test('ITN-21/ACC-12: a clone never commits after the source author\'s deactivati
   assert.ok(guardCalls >= 2, 'the conflicting transaction retried and rechecked the author');
   assert.equal(await itineraries().countDocuments({ 'cloneAttribution.sourceItineraryId': objectId(source.id) }), 0, 'no clone committed');
   assert.equal(await connection.collection('itineraryChildCreationRecords').countDocuments({ ownerId: objectId(reader.id), idempotencyKey: cloneKey }), 0, 'no clone-creation record committed');
+});
+
+test('BLG-12: author page independently pages real public posts and itineraries', async () => {
+  const writer = await signIn('Page Writer', 'page-writer@example.com');
+  for (let index = 1; index <= 11; index += 1) {
+    await json(await call('POST', '/posts', { title: `Page post ${index}`, body: 'Travel story', tags: [], publicationStatus: 'Published' }, writer, key()), 201);
+  }
+  const shown = await publicTrip(writer, 'Page public itinerary', ['paris']);
+  await json(await call('POST', '/itineraries', { title: 'Page private itinerary', countryCodes: ['FR'], startDate: '2027-04-01' }, writer, key()), 201);
+  const page = await json(await call('GET', `/authors/${writer.id}?postsPage=2&itinerariesPage=1`), 200);
+  assert.deepEqual([page.posts.page, page.posts.total, page.posts.items.length], [2, 11, 1]);
+  assert.deepEqual([page.itineraries.page, page.itineraries.total, page.itineraries.items.map(item => item.id)], [1, 1, [shown.id]]);
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Suspended' } });
+  assert.equal((await call('GET', `/authors/${writer.id}`)).status, 200);
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Deactivated' } });
+  assert.equal((await call('GET', `/authors/${writer.id}`)).status, 404);
 });

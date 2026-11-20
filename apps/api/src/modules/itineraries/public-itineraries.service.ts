@@ -1,18 +1,20 @@
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types, type QueryFilter } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { PublicAuthorSummary } from '../accounts/contracts';
 import { ReferenceService, type ReferenceKind, type ReferencePage } from '../reference/reference.service';
-import { toActivityView, type ActivityView } from './activities.service';
+import { activityViews, type ActivityView } from './activities.service';
 import { isPublicAuthor, toAuthorView } from './author-directory';
 import { BudgetSummaryService, type BudgetSummaryView } from './budget-summary.service';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision } from './child-creation';
 import { cloneAttributionForSource, type CloneAttribution } from './contracts';
 import type { PublicSearchQueryDto } from './public-itineraries.dto';
+import { assertPublicListPage, type PublicAuthorItineraries } from './public-author-itineraries';
 import { ItinerariesService } from './itineraries.service';
 import { assertTraveller, childPageSize, isDuplicateKey, normalizeIdempotencyKey, type ChildPage } from './itinerary-access';
 import { creationRecordExpiry } from './itinerary-rules';
@@ -62,8 +64,9 @@ function transportContent(record: TransportRecord): Record<string, unknown> {
  * is Public, Visible and its author is not deactivated, rechecked on every read and clone.
  */
 @Injectable()
-export class PublicItinerariesService {
+export class PublicItinerariesService implements PublicAuthorItineraries {
   constructor(
+    private readonly media: MediaAttachmentReader,
     @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
     @InjectModel('Activity') private readonly activities: Model<ActivityRecord>,
     @InjectModel('BudgetEntry') private readonly budgets: Model<BudgetRecord>,
@@ -105,14 +108,32 @@ export class PublicItinerariesService {
     const candidateOwners: Types.ObjectId[] = distinctOwners.filter((value: unknown): value is Types.ObjectId => value instanceof Types.ObjectId);
     const authors: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors(candidateOwners.map((id: Types.ObjectId): string => id.toHexString()));
     const active: readonly PublicAuthorSummary[] = authors.filter(isPublicAuthor);
-    const filter = { $and: [...conditions, { ownerId: { $in: active.map((author: PublicAuthorSummary): Types.ObjectId => new Types.ObjectId(author.accountId)) } }] };
+    const filter: QueryFilter<ItineraryRecord> = { $and: [...conditions, { ownerId: { $in: active.map((author: PublicAuthorSummary): Types.ObjectId => new Types.ObjectId(author.accountId)) } }] };
+    const owners: ReadonlyMap<string, AuthorView> = new Map(active.map((author: PublicAuthorSummary): [string, AuthorView] => [author.accountId, toAuthorView(author)]));
+    return this.pageOf(filter, page, (record: ItineraryRecord): AuthorView => this.ownerOf(owners, record));
+  }
+
+  /**
+   * BLG-12/ITN-21: one author's Public, Visible itineraries for the public author page, newest first, ten per page.
+   * Exported to other domains as PublicAuthorItineraries. Accounts rejects an invalid (400) or unknown (404) author;
+   * a deactivated author lists nothing, and suspension alone keeps public itineraries visible.
+   */
+  async listPublicByAuthor(authorId: string, page: number): Promise<ItineraryPageView> {
+    assertPublicListPage(page);
+    const [summary] = await this.accounts.readPublicAuthors([authorId]);
+    if (summary === undefined || !isPublicAuthor(summary)) return { items: [], page, pageSize: itineraryPageSize, total: 0 };
+    const owner: AuthorView = toAuthorView(summary);
+    return this.pageOf({ ...publicFilter, ownerId: new Types.ObjectId(summary.accountId) }, page, (): AuthorView => owner);
+  }
+
+  /** ITN-21/BLG-12: one page of ten matching itineraries, newest first, each shown with its author's public view. */
+  private async pageOf(filter: QueryFilter<ItineraryRecord>, page: number, ownerOf: (record: ItineraryRecord) => AuthorView): Promise<ItineraryPageView> {
     const [records, total] = await Promise.all([
       this.itineraries.find(filter).sort({ updatedAt: -1, _id: -1 }).skip((page - 1) * itineraryPageSize).limit(itineraryPageSize).lean<ItineraryRecord[]>().exec(),
       this.itineraries.countDocuments(filter).exec(),
     ]);
-    const owners: ReadonlyMap<string, AuthorView> = new Map(active.map((author: PublicAuthorSummary): [string, AuthorView] => [author.accountId, toAuthorView(author)]));
     const items: ItineraryView[] = [];
-    for (const record of records) items.push(...(await this.views.present([record], this.ownerOf(owners, record), null)));
+    for (const record of records) items.push(...(await this.views.present([record], ownerOf(record), null)));
     return { items, page, pageSize: itineraryPageSize, total };
   }
 
@@ -134,7 +155,7 @@ export class PublicItinerariesService {
       this.activities.find(filter).sort({ _id: 1 }).skip((page - 1) * childPageSize).limit(childPageSize).lean<ActivityRecord[]>().exec(),
       this.activities.countDocuments(filter).exec(),
     ]);
-    return { items: records.map(toActivityView), page, pageSize: childPageSize, total };
+    return { items: await activityViews(this.media, records, null), page, pageSize: childPageSize, total };
   }
 
   /** ITN-21: the public budget summary in the signed-in viewer's preferred currency, or USD for a guest. */

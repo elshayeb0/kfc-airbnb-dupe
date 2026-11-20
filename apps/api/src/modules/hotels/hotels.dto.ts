@@ -1,3 +1,4 @@
+import { MediaDto } from '../shared/media.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
@@ -16,7 +17,7 @@ export const hotelSorts = ['PriceAsc', 'PriceDesc', 'RatingDesc'] as const;
 export type HotelSort = typeof hotelSorts[number];
 
 /** A real calendar date in strict YYYY-MM-DD form (2026-02-30 is rejected). */
-function IsLocalDate(): PropertyDecorator {
+export function IsLocalDate(): PropertyDecorator {
   return ValidateBy({
     name: 'isLocalDate',
     validator: {
@@ -118,7 +119,7 @@ export class HotelView {
   @ApiProperty() description!: string;
   @ApiProperty({ minimum: 1, maximum: 5 }) starClass!: number;
   @ApiProperty({ type: [String] }) amenities!: string[];
-  @ApiProperty({ type: [Object] }) photos!: unknown[];
+  @ApiProperty({ type: [MediaDto], maxItems: 5 }) photos!: MediaDto[];
   @ApiProperty({ enum: ['Active', 'Deactivated'] }) status!: 'Active' | 'Deactivated';
   @ApiProperty({ type: HotelPoliciesView, nullable: true }) policies!: HotelPoliciesView | null;
   @ApiProperty({ type: Number, nullable: true }) averageRating!: number | null;

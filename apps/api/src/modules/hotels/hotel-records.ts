@@ -1,3 +1,4 @@
+import type { MediaAttachmentRead } from '../shared/shared.contracts';
 import { Types } from 'mongoose';
 import { BadRequestException } from '@nestjs/common';
 import { ApiException } from '../../platform/http';
@@ -60,6 +61,68 @@ export interface BookingStatusRecord {
   readonly reference?: string;
 }
 
+export interface RoomSnapshotRecord {
+  readonly roomId: Types.ObjectId;
+  readonly roomNumber: string;
+  readonly type: string;
+  readonly bedCount: number;
+  readonly maxOccupancy: number;
+  readonly adultCount: number;
+  readonly childrenAges: readonly number[];
+  readonly nightlyPriceUsdMinor: number;
+  readonly priceVersion: number;
+  readonly stayTotalUsdMinor: number;
+}
+export interface HotelBookingRecord {
+  readonly _id: Types.ObjectId;
+  readonly ownerId: Types.ObjectId;
+  readonly hotelId: Types.ObjectId;
+  readonly reference?: string;
+  readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
+  readonly checkInDate: string;
+  readonly checkOutDate: string;
+  readonly rooms: readonly RoomSnapshotRecord[];
+  readonly nightCount: number;
+  readonly totalUsdMinor: number;
+  readonly policySnapshot: { readonly version: number; readonly timeZone: string; readonly checkInTime: string; readonly checkOutTime: string; readonly tiers: readonly StoredTier[] };
+  readonly policyAcceptedAt?: Date;
+  readonly holdExpiresAt: Date;
+  readonly holdCreatedAtEpochSeconds: number;
+  readonly holdExpiresAtEpochSeconds: number;
+  readonly ownerEligibilityEpoch: number;
+  readonly hotelEligibilityEpoch: number;
+  readonly effectiveCheckInAt: Date;
+  readonly effectiveCompletionAt: Date;
+  readonly invalidation: { readonly reason: 'FlightCancelled' | 'TravellerIneligible' | 'ProviderDeactivated' } | null;
+  readonly inventoryReleasedAt: Date | null;
+  readonly confirmedAt?: Date;
+  readonly cancelledAt?: Date;
+  readonly cancellation?: BookingCancellationRecord;
+  readonly clientRequestKey: string;
+  readonly requestFingerprint: string;
+  readonly revision: number;
+}
+/** HTL-21: frozen facts of a traveller cancellation. */
+export interface BookingCancellationRecord {
+  readonly actorId: Types.ObjectId;
+  readonly cause: string;
+  readonly refundUsdMinor: number;
+  readonly policyVersion: number;
+  readonly occurredAt: Date;
+}
+export interface ReviewRecord {
+  readonly _id: Types.ObjectId;
+  readonly hotelBookingId: Types.ObjectId;
+  readonly hotelId: Types.ObjectId;
+  readonly authorId: Types.ObjectId;
+  readonly rating: number;
+  readonly body?: string;
+  readonly moderationState: 'Visible' | 'Hidden';
+  readonly deletedAt: Date | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
 /** HTL-02/12: public rating aggregate over visible, non-deleted reviews. */
 export interface RatingSummary { readonly averageRating: number | null; readonly ratingCount: number }
 export const NO_RATING: RatingSummary = { averageRating: null, ratingCount: 0 };
@@ -104,19 +167,23 @@ export function isHotelBookable(record: HotelRecord): boolean {
   return record.status === 'Active' && hotelReadiness(record).ready;
 }
 
-/** HTL-01/02/09/10/12: map a stored hotel to the agreed API shape; photos arrive with shared media (GEN-08). */
-export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapestNightlyPriceUsdMinor: number | null): HotelView {
+/** HTL-09/10: map the configured cancellation and local check-in/out policy. */
+export function toHotelPoliciesView(record: HotelRecord): HotelPoliciesView | null {
   const policy: StoredPolicy | null = record.cancellationPolicy;
-  const policies: HotelPoliciesView | null = policy !== null && record.checkInTime !== null && record.checkOutTime !== null
+  return policy !== null && record.checkInTime !== null && record.checkOutTime !== null
     ? {
       version: policy.version, timeZone: record.timeZone, checkInTime: record.checkInTime, checkOutTime: record.checkOutTime,
       tiers: policy.tiers.map((tier: StoredTier): HotelTierView => ({ daysBefore: tier.daysBeforeCheckIn, refundPercentage: tier.refundPercentage })),
     }
     : null;
+}
+
+/** HTL-01/02/09/10/12: map a stored hotel to the agreed API shape with its current photos (GEN-08). */
+export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapestNightlyPriceUsdMinor: number | null, photos: readonly MediaAttachmentRead[]): HotelView {
   return {
     id: record._id.toString(), name: record.name, address: record.address, cityId: record.cityId, countryCode: record.countryCode,
-    description: record.description, starClass: record.starClass, amenities: [...record.amenities], photos: [],
-    status: record.status, policies, averageRating: rating.averageRating, ratingCount: rating.ratingCount,
+    description: record.description, starClass: record.starClass, amenities: [...record.amenities], photos: [...photos],
+    status: record.status, policies: toHotelPoliciesView(record), averageRating: rating.averageRating, ratingCount: rating.ratingCount,
     cheapestQualifyingNightlyPriceUsdMinor: cheapestNightlyPriceUsdMinor, bookable: isHotelBookable(record),
   };
 }
