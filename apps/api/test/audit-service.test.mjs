@@ -60,52 +60,57 @@ test('appends an audit record using the supplied transaction scope', async () =>
         inTransaction: () => true,
     };
 
-    const connection = {
-        id: 1,
-        transaction: async (operation) => operation(session),
-    };
-
-    let createdDocuments;
+   const connection = {
+    id: 1,
+    transaction: async (operation) => {
+        session.inTransaction = () => true;
+        return operation(session);
+    },
+};
+    let insertedDocument;
     let usedSession;
 
-    const model = {
-        create: async (documents, options) => {
-            createdDocuments = documents;
+    function model(document) {
+        return {
+            validate: async () => {},
+            toObject: () => document,
+        };
+    }
+
+    model.collection = {
+        insertOne: async (document, options) => {
+            insertedDocument = document;
             usedSession = options.session;
 
-            return [{
-                _id: { toString: () => auditId },
-            }];
+            return {
+                insertedId: { toString: () => auditId },
+            };
         },
     };
-
-    const service = new AuditService(connection, model);
-
-    const request = {
+        const request = {
         actorId,
         action: 'AccountSuspended',
         targetKind: 'User',
         targetId,
-        occurredAt: new Date('2026-11-18T00:00:00.000Z'),
+        occurredAt: new Date('2026-11-20T10:00:00.000Z'),
         correlationId: 'test-correlation-001',
-       reason: 'Test suspension',
+        reason: 'Test suspension',
     };
 
-    const result = await runDatabaseTransaction(
-        connection,
-        (scope) => service.append(request, scope),
-    );
+    const service = new AuditService(connection, model);
 
-    assert.equal(createdDocuments[0].context.reason, 'Test suspension');
+    const result = await runDatabaseTransaction(
+    connection,
+    (scope) => service.append(request, scope),
+);
+    assert.equal(insertedDocument.context.reason, 'Test suspension');
     assert.equal(result, auditId);
     assert.equal(usedSession, session);
-    assert.equal(createdDocuments.length, 1);
-    assert.equal(createdDocuments[0].actorId.toString(), actorId);
-    assert.equal(createdDocuments[0].targetId.toString(), targetId);
-    assert.equal(createdDocuments[0].action, 'AccountSuspended');
-    assert.equal(createdDocuments[0].correlationId, 'test-correlation-001');
+    assert.equal(insertedDocument.actorId.toString(), actorId);
+    assert.equal(insertedDocument.targetId.toString(), targetId);
+    assert.equal(insertedDocument.action, 'AccountSuspended');
+    assert.equal(insertedDocument.correlationId, 'test-correlation-001');
 });
-
 test('filters audit history by action, target, actor and date range', async () => {
     const { service, calls } = createService();
 

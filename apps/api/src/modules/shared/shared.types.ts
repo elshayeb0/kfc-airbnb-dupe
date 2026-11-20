@@ -178,4 +178,5 @@ export interface AuditRecord {
     occurredAt: Date;
     correlationId: string;
     context: AuditContext;
+    createdAt: Date;
 }
