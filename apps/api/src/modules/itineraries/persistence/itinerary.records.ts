@@ -57,7 +57,7 @@ export interface DayCreationRecordRecord {
 export interface ChildCreationRecordRecord {
   _id: Types.ObjectId;
   ownerId: Types.ObjectId;
-  kind: 'Activity' | 'Budget' | 'Transport' | 'Clone';
+  kind: 'Activity' | 'Budget' | 'Transport' | 'Clone' | 'BookingLink';
   idempotencyKey: string;
   fingerprint: string;
   itineraryId: Types.ObjectId;
@@ -138,4 +138,12 @@ export interface ActivityRecord extends ItineraryChildRecord {
   imageAssetIds: Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** ITN-27: a stored link from an itinerary day to an owner-held Flight or Hotel booking (reference only). */
+export interface BookingLinkRecord extends ItineraryChildRecord {
+  ownerId: Types.ObjectId;
+  bookingKind: 'Flight' | 'Hotel';
+  bookingId: Types.ObjectId;
+  createdAt: Date;
 }

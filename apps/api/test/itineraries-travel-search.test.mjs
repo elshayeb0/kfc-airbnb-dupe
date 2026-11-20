@@ -12,6 +12,7 @@ import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { ItinerariesModule } from '../dist/modules/itineraries/itineraries.module.js';
 import { UnconfiguredFxRatesProvider } from '../dist/modules/itineraries/fx-rates.provider.js';
 import { ITINERARY_FLIGHT_SEARCH, ITINERARY_HOTEL_SEARCH } from '../dist/modules/itineraries/travel-search.ports.js';
+import { ITINERARY_BOOKING_FACTS } from '../dist/modules/itineraries/booking-links.ports.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
@@ -61,7 +62,7 @@ before(async () => {
   const database = await startTestDatabase();
   const config = readConfig(testEnvironment(database));
   const accounts = AccountsModule.register(config);
-  const standIns = { imports: [], providers: [{ provide: ITINERARY_HOTEL_SEARCH, useValue: travel.hotels }, { provide: ITINERARY_FLIGHT_SEARCH, useValue: travel.flights }] };
+  const standIns = { imports: [], providers: [{ provide: ITINERARY_HOTEL_SEARCH, useValue: travel.hotels }, { provide: ITINERARY_FLIGHT_SEARCH, useValue: travel.flights }, { provide: ITINERARY_BOOKING_FACTS, useValue: { readBooking: async () => null } }] };
   const itineraries = ItinerariesModule.compose(accounts, { provider: new UnconfiguredFxRatesProvider(), clock: { now: () => new Date() }, retryPolicy: { maxAttempts: 1, delayMilliseconds: 1, maxDelayMilliseconds: 1 } }, standIns);
   class TestRootModule {}
   Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, itineraries] })(TestRootModule);
