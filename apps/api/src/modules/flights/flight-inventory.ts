@@ -1,6 +1,6 @@
 import { ClientSession, Model, Types } from 'mongoose';
 import type { FlightCabinClass } from './contracts';
-import type { FlightBookingRecord, StoredClaim } from './flight-booking.records';
+import { FlightBookingRecord, releaseHeldClaims, StoredClaim, StoredMembership } from './flight-booking.records';
 import { FlightRecord, OverdueHeldSeats, overdueHoldKey } from './flight-views';
 
 
@@ -48,4 +48,18 @@ export async function moveSeats(flights: Model<FlightRecord>, move: SeatMove, se
   ).lean<Pick<FlightRecord, 'revision'>>().exec();
   if (!updated) throw new SeatCounterIntegrityError(`Seat counters of flight ${move.flightId.toHexString()} ${move.cabinClass} do not cover the requested move`);
   return updated.revision;
+}
+
+/** FLT-06/22, ACC-12/15/16: release the entire pending flight itinerary inside the caller's transaction. */
+export async function releaseFlightHoldClaims(
+  flights: Model<FlightRecord>, booking: FlightBookingRecord, at: Date, session: ClientSession,
+): Promise<{ readonly claims: StoredClaim[]; readonly memberships: StoredMembership[] }> {
+  const revisions: Map<string, number> = new Map<string, number>();
+  for (const claim of booking.inventoryClaims) {
+    if (claim.disposition !== 'Held') continue;
+    revisions.set(claim.flightId.toHexString(), await moveSeats(flights, {
+      flightId: claim.flightId, cabinClass: claim.cabinClass, heldDelta: -claim.seatCount, bookedDelta: 0,
+    }, session));
+  }
+  return releaseHeldClaims(booking, revisions, at);
 }

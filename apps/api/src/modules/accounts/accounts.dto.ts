@@ -72,7 +72,7 @@ export class ConfirmedActionDto {
 }
 
 /** ACC-15/16: explicit confirmation and reason for an administrative status action. */
-export class ReasonActionDto extends ConfirmedActionDto {
+export class AccountStatusActionDto extends ConfirmedActionDto {
   @ApiProperty({ minLength: 1 }) @IsString() @MinLength(1) reason!: string;
 }
 

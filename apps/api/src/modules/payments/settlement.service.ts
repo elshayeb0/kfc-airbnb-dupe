@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { ClientSession, Connection, Error as MongooseError, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
+import { AccountsService } from '../accounts/accounts.service';
 import type { NotificationWriter } from '../shared/shared.contracts';
 import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResult, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
@@ -26,6 +27,7 @@ import {
 } from './stripe-gateway';
 
 type Stored<Record> = Record & { readonly _id: Types.ObjectId; readonly updatedAt: Date };
+type RefundStatusRecord = Pick<Stored<RefundRecord>, '_id' | 'bookingKind' | 'bookingId' | 'amountUsdMinor' | 'status' | 'updatedAt'>;
 type Lease<Record> = { readonly token: string; readonly record: Stored<Record> };
 export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped' | 'Ignored';
 export type RecoveryCounts = { readonly receipts: number; readonly refunds: number; readonly holdExpiries: number; readonly expiredIntents: number };
@@ -103,6 +105,13 @@ function toRefundRead(refund: Stored<RefundRecord>): RefundRead {
     currency: 'USD', status: refund.status, reason: refund.reason, invalidationCause: refund.invalidationCause, providerStatusVerifiedAt: refund.providerStatusVerifiedAt,
   };
 }
+function toRefundStatusRead(refund: RefundStatusRecord): RefundStatusRead {
+  return {
+    id: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(),
+    amountUsdMinor: refund.amountUsdMinor, currency: 'USD', status: refund.status, updatedAt: refund.updatedAt,
+  };
+}
+
 function sameInstruction(refund: Stored<RefundRecord>, instruction: TrustedRefundInstruction): boolean {
   return refund.amountUsdMinor === instruction.amountUsdMinor && refund.reason === instruction.reason && refund.invalidationCause === instruction.invalidationCause
     && refund.policyBasis.refundPercentage === instruction.policyBasis.refundPercentage && refund.paymentIntentAttemptId.toHexString() === instruction.paymentIntentAttemptId;
@@ -137,6 +146,7 @@ export class PaymentSettlementService implements RefundOperations {
     @Inject(PAYMENT_NOTIFICATION_WRITER) private readonly notifications: NotificationWriter,
     @Inject(PAYMENT_CLOCK) private readonly clock: PaymentClock,
     @Inject(PAYMENT_PROVIDER_RETRY_POLICY) private readonly retryPolicy: RetryPolicy,
+    private readonly accounts: AccountsService,
   ) {}
 
   /**
@@ -285,6 +295,26 @@ export class PaymentSettlementService implements RefundOperations {
     return refund === null ? null : toRefundRead(refund);
   }
 
+  /** ACC-17/PAY-03: current refund states for the administrator's selected booking page. */
+  async listAdminBookingRefunds(
+    actorId: string, bookings: readonly Readonly<SucceededBookingPaymentRequest>[], scope: TransactionScope,
+  ): Promise<readonly RefundStatusRead[]> {
+    await this.accounts.requireAdministrator(actorId, scope);
+    const session: ClientSession = transactionSession(this.connection, scope);
+    if (bookings.length === 0) return [];
+    if (bookings.length > 10) throw new ApiException(400, 'HTTP_400', 'Expected at most ten bookings for refund lookup');
+    const matchedBookings: { bookingKind: RefundRecord['bookingKind']; bookingId: Types.ObjectId }[] = bookings.map((booking) => {
+      const bookingId: Types.ObjectId | null = parseObjectId(booking.bookingId);
+      if (bookingId === null || (booking.bookingKind !== 'Flight' && booking.bookingKind !== 'Hotel')) {
+        throw new ApiException(400, 'HTTP_400', 'Refund lookup requires valid booking kind and ID');
+      }
+      return { bookingKind: booking.bookingKind, bookingId };
+    });
+    const refunds: RefundStatusRecord[] = await this.refunds.find({ $or: matchedBookings })
+      .select('_id bookingKind bookingId amountUsdMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
+    return refunds.map(toRefundStatusRead);
+  }
+
   /** PAY-03: GET /refunds/:id for its recipient only. */
   async readRefundForOwner(request: RefundOwnerReadRequest): Promise<RefundStatusRead | null> {
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
@@ -292,7 +322,7 @@ export class PaymentSettlementService implements RefundOperations {
     if (actorId === null || refundId === null) return null;
     const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ _id: refundId, recipientId: actorId }).lean<Stored<RefundRecord>>().exec();
     if (refund === null) return null;
-    return { id: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(), amountUsdMinor: refund.amountUsdMinor, currency: 'USD', status: refund.status, updatedAt: refund.updatedAt };
+    return toRefundStatusRead(refund);
   }
 
   /** Issue or reconcile one refund with Stripe under a fenced action lease; bounded retries keep Pending visible. */

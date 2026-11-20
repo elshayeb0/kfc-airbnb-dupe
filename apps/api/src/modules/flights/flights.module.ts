@@ -6,6 +6,7 @@ import { AirlineMediaProvider } from './airline-media.provider';
 import { AirlinesController } from './airlines.controller';
 import { AirportsController } from './airports.controller';
 import { AirlinesService } from './airlines.service';
+import { FlightAccountLifecycleService } from './flight-account-lifecycle.service';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
 import { FlightBookingPresenter } from './flight-booking.presenter';
 import { FlightBookingsController } from './flight-bookings.controller';
@@ -55,11 +56,11 @@ export class FlightsModule {
       controllers: [AirlinesController, AirportsController, FlightsController, FlightBookingsController],
       providers: [
         AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService,
-        FlightRequestKeys, FlightPaymentOperations, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
+        FlightRequestKeys, FlightPaymentOperations, FlightAccountLifecycleService, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
         { provide: FLIGHT_PAYMENT_BOOKING_SOURCE, useExisting: FlightPaymentOperations },
       ],
-      // PAY-01/02/03 call FLIGHT_PAYMENT_BOOKING_SOURCE; ACC-16 calls FlightLifecycleService (FlightBookingReadOperations); ITN-26 calls FlightSearchService.searchFlights.
-      exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightLifecycleService, FlightSearchService, AirlineMediaProvider],
+      // PAY-01/02/03 use the payment source; ACC-12/15/16/17 use the account lifecycle port; ITN-26 uses the flight search.
+      exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightLifecycleService, FlightAccountLifecycleService, FlightSearchService, AirlineMediaProvider],
     };
   }
 }

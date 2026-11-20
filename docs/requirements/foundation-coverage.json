@@ -328,7 +328,7 @@
       "operationIds": [
         "GET /api/users/me"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -342,10 +342,20 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Foreign owner reads/mutations reject; own provider moderators see only own bookings; admin sees all bookings but cannot browse ordinary private itineraries.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -371,15 +381,26 @@
       "operationIds": [
         "DELETE /api/users/me"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Confirmed upcoming OR ongoing trip blocks self-deactivation until final completion; allowed deactivation revokes login, hides public owned content, preserves Deleted user comments/reviews and invalidates pending claims."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/community-comments.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Confirmed upcoming OR ongoing trip blocks self-deactivation until final completion; allowed deactivation revokes login, hides public owned content, preserves Deleted user comments/reviews and invalidates pending claims.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -476,15 +497,25 @@
         "PATCH /api/admin/providers/:type/:id/deactivate",
         "PATCH /api/admin/providers/:type/:id/reactivate"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Moderator suspension leaves provider independently active; provider deactivation hides search and prevents pending confirmation while confirmed bookings remain valid; both notify/audit."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/accounts.test.mjs",
+            "apps/api/test/moderator-lifecycle.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Moderator suspension leaves provider independently active; provider deactivation hides search and prevents pending confirmation while confirmed bookings remain valid; both notify/audit.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -511,15 +542,23 @@
         "PATCH /api/admin/accounts/:id/suspend",
         "PATCH /api/admin/accounts/:id/reactivate"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Suspended traveler cannot authenticate; existing bookings stay valid and visible content stays visible unless explicitly moderated."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Suspended traveler cannot authenticate; existing bookings stay valid and visible content stays visible unless explicitly moderated.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -545,15 +584,24 @@
       "operationIds": [
         "GET /api/admin/bookings"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin read-only combined booking list filters type/status and inclusive effective travel-start dates; no foreign persistence writes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/admin-booking-query.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin read-only combined booking list filters type/status and inclusive effective travel-start dates; no foreign persistence writes.",
         "taskIds": [
           "ACC-LIFECYCLE"

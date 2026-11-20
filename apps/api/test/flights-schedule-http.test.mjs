@@ -7,7 +7,7 @@ import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { runDatabaseTransaction } from '../dist/database/transaction.js';
-import { FLIGHT_PAYMENT_BOOKING_SOURCE } from '../dist/modules/flights/settlement-contracts.js';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_PAYMENT_BOOKING_SOURCE, UnavailableFlightNotificationWriter } from '../dist/modules/flights/settlement-contracts.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, adminCookie, moderator, traveler;
@@ -113,7 +113,9 @@ test('FLT-05/12 a booked round trip keeps its return after the outbound arrival'
   assert.equal((await patch(back, { departureLocal: { date: '2030-02-02', time: '09:00' }, arrivalLocal: { date: '2030-02-02', time: '16:00' } })).status, 200);
 });
 
-test('FLT-05/GEN-01 without the notification port a time change for Confirmed travelers rolls back instead of skipping the notice', async () => {
+test('FLT-05/GEN-01 without the notification port a time change for Confirmed travelers rolls back instead of skipping the notice', async t => {
+  const unavailable = new UnavailableFlightNotificationWriter();
+  t.mock.method(app.get(FLIGHT_NOTIFICATION_WRITER), 'append', unavailable.append);
   const id = await scheduled('AT400', 'CAI', 'LHR', '2030-03-01', '10:00', '14:30', 10);
   const bookingId = await held([id], [adult], 'confirmed-1');
   await setStatus(bookingId, 'Confirmed');
@@ -123,7 +125,9 @@ test('FLT-05/GEN-01 without the notification port a time change for Confirmed tr
   assert.equal(stored.departureAt.toISOString(), '2030-03-01T08:00:00.000Z'); assert.equal(stored.revision, before.revision);
 });
 
-test('PAY-01/GEN-01 without the notification port a paid hold is not confirmed: the whole confirmation rolls back', async () => {
+test('PAY-01/GEN-01 without the notification port a paid hold is not confirmed: the whole confirmation rolls back', async t => {
+  const unavailable = new UnavailableFlightNotificationWriter();
+  t.mock.method(app.get(FLIGHT_NOTIFICATION_WRITER), 'append', unavailable.append);
   const id = await scheduled('AT410', 'CAI', 'LHR', '2030-03-03', '10:00', '14:30', 10);
   const bookingId = await held([id], [adult], 'fail-closed-1');
   const source = app.get(FLIGHT_PAYMENT_BOOKING_SOURCE, { strict: false });

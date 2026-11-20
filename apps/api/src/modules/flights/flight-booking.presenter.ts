@@ -34,6 +34,8 @@ export interface RefundView {
   readonly id: string; readonly bookingKind: 'Flight'; readonly bookingId: string; readonly amountUsdMinor: number; readonly currency: 'USD';
   readonly status: 'Pending' | 'Refunded' | 'Failed'; readonly updatedAt: string;
 }
+export type FlightBookingSummaryRecord = Pick<FlightBookingRecord,
+  '_id' | 'ownerId' | 'reference' | 'status' | 'totalUsdMinor' | 'holdExpiresAt' | 'invalidation' | 'cancellation'>;
 export interface FlightBookingView {
   readonly summary: BookingSummaryView; readonly segments: readonly SegmentQuoteView[]; readonly passengers: readonly PassengerView[];
   readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number | null; readonly occurredAt: string } | null;
@@ -90,14 +92,7 @@ export class FlightBookingPresenter {
     const firstFlight: FlightView = (segments[0] as SegmentQuoteView).flight;
     const lastFlight: FlightView = (segments[segments.length - 1] as SegmentQuoteView).flight;
     return {
-      summary: {
-        id: booking._id.toHexString(), kind: 'Flight', reference: booking.reference ?? null,
-        owner: { id: owner.publicProfileVisible ? owner.accountId : null, name: owner.displayName },
-        providerName: firstFlight.airline.name, travelStartDate: firstFlight.departureLocal.date, travelEndDate: lastFlight.arrivalLocal.date,
-        totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
-        holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
-        invalidationReason: booking.invalidation?.reason ?? null, refund: refundVisibility === 'Visible' ? await this.refundOf(booking) : null,
-      },
+      summary: await this.summary(booking, owner, firstFlight.airline.name, firstFlight.departureLocal.date, lastFlight.arrivalLocal.date, refundVisibility),
       segments,
       passengers: booking.passengers.map((passenger: StoredPassenger): PassengerView => passengerView(passenger, first)),
       policyAcceptedAt: booking.policyAcceptedAt?.toISOString() ?? null,
@@ -105,11 +100,26 @@ export class FlightBookingPresenter {
     };
   }
 
+  /** FLT-25/ACC-17: use one summary projection for booking details and the admin list. */
+  async summary(
+    booking: FlightBookingSummaryRecord, owner: PublicAuthorSummary, providerName: string,
+    travelStartDate: string, travelEndDate: string, refundVisibility: 'Visible' | 'Hidden',
+  ): Promise<BookingSummaryView> {
+    return {
+      id: booking._id.toHexString(), kind: 'Flight', reference: booking.reference ?? null,
+      owner: { id: owner.publicProfileVisible ? owner.accountId : null, name: owner.displayName },
+      providerName, travelStartDate, travelEndDate,
+      totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
+      holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
+      invalidationReason: booking.invalidation?.reason ?? null, refund: refundVisibility === 'Visible' ? await this.refundOf(booking) : null,
+    };
+  }
+
   /**
    * PAY-03/FLT-25: the refund of a cancellation that granted one. Flights already authorized the viewer, so Payments is asked
    * as the refund recipient (the owner). Bookings cancelled without a refund have none to show.
    */
-  private async refundOf(booking: FlightBookingRecord): Promise<RefundView | null> {
+  private async refundOf(booking: FlightBookingSummaryRecord): Promise<RefundView | null> {
     if (booking.cancellation === undefined || booking.cancellation.refundUsdMinor === 0) return null;
     const refund: RefundRead | null = await this.refunds.readRefund({ actorId: booking.ownerId.toHexString(), bookingKind: 'Flight', bookingId: booking._id.toHexString() });
     if (refund === null) return null;

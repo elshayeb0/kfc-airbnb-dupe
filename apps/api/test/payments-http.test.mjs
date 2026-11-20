@@ -90,7 +90,7 @@ async function noClientSecretStored(connection) {
   }
 }
 
-test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and fail-closed booking integration', async () => {
+test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and missing-booking handling', async () => {
   const database = await startTestDatabase();
   // No STRIPE_SECRET_KEY: the unconfigured gateway is registered, so no network call is possible.
   const app = await createApplication(readConfig(testEnvironment(database)));
@@ -125,10 +125,10 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and f
       await call('POST', `/api/bookings/Flight/${bookingId}/accept-policies`, { cookie: traveller.cookie, key: 'k-4', body: { accepted: true, policyFingerprint: 'fp' }, origin }),
       await call('POST', '/api/payments', { cookie: traveller.cookie, key: 'k-5', body: { bookingKind: 'Flight', bookingId }, origin }),
     ]) {
-      assert.equal(response.status, 503);
-      assert.equal((await response.json()).code, 'BOOKING_INTEGRATION_UNAVAILABLE');
+      assert.equal(response.status, 404);
+      assert.equal((await response.json()).code, 'NOT_FOUND');
     }
-    assert.equal(await connection.collection('payments').countDocuments(), 0, 'fail-closed integration creates no payment');
+    assert.equal(await connection.collection('payments').countDocuments(), 0, 'a missing booking creates no payment');
     assert.equal((await call('GET', '/api/payments/not-an-id', { cookie: traveller.cookie, origin })).status, 400);
     assert.equal((await call('GET', `/api/payments/${randomId()}`, { cookie: traveller.cookie, origin })).status, 404);
     assert.equal((await call('POST', `/api/payments/${randomId()}/retry`, { cookie: traveller.cookie, key: 'k-6', body: {}, origin })).status, 404);
@@ -142,7 +142,7 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and f
     }
     for (const path of ['/api/bookings/{type}/{id}/policies', '/api/payments/{id}']) assert.ok(!(openapi.paths[path].get.parameters ?? []).some(parameter => parameter.name === 'Idempotency-Key'), `GET ${path} needs no Idempotency-Key`);
     const fromSwaggerUi = await call('POST', '/api/payments', { cookie: traveller.cookie, key: 'k-swagger', body: { bookingKind: 'Flight', bookingId }, origin: 'http://localhost:4000' });
-    assert.equal((await fromSwaggerUi.json()).code, 'BOOKING_INTEGRATION_UNAVAILABLE', 'Swagger UI requests from the API origin pass the trusted-Origin check');
+    assert.equal((await fromSwaggerUi.json()).code, 'NOT_FOUND', 'Swagger UI requests from the API origin pass the trusted-Origin check');
     assert.ok(openapi.components.schemas.PaymentSessionDto.properties.clientSecret);
     // The owning API catalog, the DTOs and Swagger must agree on every PAY-INTENT shape (field names and required fields).
     const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/api/foundation-contracts.json', import.meta.url)), 'utf8'));

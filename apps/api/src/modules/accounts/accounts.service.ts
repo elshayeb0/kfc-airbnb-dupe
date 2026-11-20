@@ -8,24 +8,34 @@ import { Connection, Model, QueryFilter, Types, mongo } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { AccountEligibility, AccountReadOperations, PublicAuthorProfile, PublicAuthorSummary, publicAuthorSummary } from './contracts';
 import { ApiException } from '../../platform/http';
-import { Actor } from './actor';
+import { AccountStatus, Actor } from './actor';
 import { AccountListItemDto, AccountListQueryDto, AccountPageDto, AccountProfileDto, ChangePasswordDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { AccountRequestRecord } from './persistence/account-request.schema';
 import { AccountAuditWriter } from '../shared/account-audit.writer';
 import { AirlineAssignmentService } from '../flights/airline-assignment.service';
 import { HotelAssignmentService } from '../hotels/hotel-assignment.service';
 import { AuditReader } from '../shared/audit.reader';
+import { AuditService } from '../shared/audit.service';
+import { NotificationService } from '../shared/notification.service';
 import { AuditPageDto, AuditQueryDto } from '../shared/audit.dto';
 import { ReferenceService } from '../reference/reference.service';
 import { IssuedCredentials } from './cookies';
 import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
 import { SessionRecord } from './persistence/session.schema';
+import { ModeratorStatusAction, reactivateModerator, suspendModerator } from './moderator-lifecycle';
 type AccountEligibilityRecord = Pick<UserRecord, '_id' | 'role' | 'status' | 'eligibilityEpoch' | 'mustChangePassword'>;
 type PublicAuthorRecord = Pick<UserRecord, '_id' | 'name' | 'status'>;
 function eligibilityOf(user: AccountEligibilityRecord): AccountEligibility {
   return { accountId: user._id.toHexString(), role: user.role, status: user.status, eligibilityEpoch: user.eligibilityEpoch, mustChangePassword: user.mustChangePassword };
 }
+export interface TravellerStatusChange {
+  readonly profile: UserProfileDto;
+  readonly eligibilityEpoch: number;
+  readonly revision: number;
+  readonly changed: boolean;
+}
+
 interface AccessClaims { sub: string; sid: string }
 export interface SessionResult { actor: Actor; credentials: IssuedCredentials }
 const IDLE_MS: number = 30 * 60 * 1000;
@@ -48,7 +58,82 @@ function refreshIdentity(token: string): Types.ObjectId {
 }
 @Injectable()
 export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader) {}
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader, private readonly statusAudit: AuditService, private readonly notifications: NotificationService) {}
+
+  /** ACC-15: revoke the moderator's sessions and record the change without modifying the provider. */
+  async suspendModerator(input: ModeratorStatusAction): Promise<UserProfileDto> {
+    const moderator: UserRecord = await suspendModerator({
+      connection: this.connection,
+      users: this.users,
+      sessions: this.sessions,
+      audit: this.statusAudit,
+      notifications: this.notifications,
+    }, input);
+    return profileOf(moderator);
+  }
+
+  /** ACC-15: restore the moderator's access through a new login. */
+  async reactivateModerator(input: ModeratorStatusAction): Promise<UserProfileDto> {
+    const moderator: UserRecord = await reactivateModerator({
+      connection: this.connection,
+      users: this.users,
+      sessions: this.sessions,
+      audit: this.statusAudit,
+      notifications: this.notifications,
+    }, input);
+    return profileOf(moderator);
+  }
+
+  /** ACC-11/17: application-level admin operations recheck the current persisted role and access. */
+  async requireAdministrator(actorId: string, scope: TransactionScope): Promise<void> {
+    if (!Types.ObjectId.isValid(actorId)) throw new BadRequestException('Invalid administrator identity');
+    const admin = await this.users.exists({ _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false })
+      .session(transactionSession(this.connection, scope)).exec();
+    if (!admin) throw new ApiException(403, 'ROLE_FORBIDDEN', 'An active administrator is required');
+  }
+
+  /** ACC-15/16: serialize administrative changes with any eligibility change to the actor. */
+  async guardAdministrator(actorId: string, scope: TransactionScope): Promise<void> {
+    if (!Types.ObjectId.isValid(actorId)) throw new BadRequestException('Invalid administrator identity');
+    const result = await this.users.updateOne(
+      { _id: actorId, role: 'Administrator', status: 'Active', mustChangePassword: false },
+      { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), timestamps: false },
+    ).exec();
+    if (result.matchedCount !== 1) throw new ApiException(403, 'ROLE_FORBIDDEN', 'An active administrator is required');
+  }
+
+  /** ACC-12/16: commit the eligibility fence before any cross-domain checks in the same transaction. */
+  async changeTravellerStatus(accountId: string, status: AccountStatus, now: Date, scope: TransactionScope): Promise<TravellerStatusChange> {
+    if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Invalid traveller identity');
+    const session = transactionSession(this.connection, scope);
+    const current: UserRecord | null = await this.users.findOne({ _id: accountId, role: 'RegisteredUser' })
+      .session(session).lean<UserRecord>().exec();
+    if (!current) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'Traveller account not found');
+    if (current.status === 'Deactivated' || (status === 'Deactivated' && (current.status !== 'Active' || current.mustChangePassword))) {
+      throw new ApiException(409, 'STATE_CONFLICT', 'Account status cannot be changed from its current state');
+    }
+    if (current.status === status) return { profile: profileOf(current), eligibilityEpoch: current.eligibilityEpoch, revision: current.revision, changed: false };
+    const updated: UserRecord | null = await this.users.findOneAndUpdate(
+      { _id: current._id, revision: current.revision, status: current.status, role: 'RegisteredUser' },
+      { $set: { status, eligibilityChangedAt: now }, $inc: { revision: 1, eligibilityEpoch: 1 } },
+      { session, returnDocument: 'after', runValidators: true },
+    ).lean<UserRecord>().exec();
+    if (!updated) throw new ApiException(409, 'STATE_CONFLICT', 'Account changed during the status transition');
+    if (status !== 'Active') {
+      await this.sessions.updateMany({ userId: updated._id, revokedAt: null },
+        { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
+    }
+    return { profile: profileOf(updated), eligibilityEpoch: updated.eligibilityEpoch, revision: updated.revision, changed: true };
+  }
+
+  /** ACC-15: affected moderator recipients remain in the accounts boundary. */
+  async listProviderModerators(kind: 'Hotel' | 'Airline', providerId: string, scope: TransactionScope): Promise<readonly string[]> {
+    const moderators: Pick<UserRecord, '_id'>[] = await this.users.find({
+      role: kind === 'Hotel' ? 'HotelModerator' : 'AirlineModerator', status: { $ne: 'Deactivated' },
+      'moderatorAssignment.kind': kind, 'moderatorAssignment.providerId': providerId,
+    }).session(transactionSession(this.connection, scope)).select('_id').lean<Pick<UserRecord, '_id'>[]>().exec();
+    return moderators.map((moderator: Pick<UserRecord, '_id'>): string => moderator._id.toHexString());
+  }
 
   /** GEN-07: recheck the administrator before reading sanitized audit records. */
   async listAudit(actorId: string, query: AuditQueryDto): Promise<AuditPageDto> {
@@ -286,9 +371,9 @@ export class AccountsService implements AccountReadOperations {
   }
 
   /** ACC-12/15/16: private credential fields never leave the owning account boundary. */
-  async readBookingEligibility(accountId: string): Promise<AccountEligibility> {
+  async readBookingEligibility(accountId: string, scope?: TransactionScope): Promise<AccountEligibility> {
     if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Account identity must be a valid application ID');
-    const user: AccountEligibilityRecord | null = await this.users.findById(accountId).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
+    const user: AccountEligibilityRecord | null = await this.users.findById(accountId).session(scope ? transactionSession(this.connection, scope) : null).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
     if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'Booking account does not exist');
     return eligibilityOf(user);
   }

@@ -1247,3 +1247,22 @@ Prompt summary: Fix Hotel policy acceptance replay after hold invalidation or ex
 Output and review: Moved the original acceptance timestamp replay behind the existing pending, invalidation and deadline checks. Eligible replays return the original timestamp.
 Verification: The single focused Hotel integration test reproduced the invalidated-hold replay failure before the fix and passed after, including replay rejection after expiry and preservation of the stored timestamp. API build, lint and whitespace checks passed. No full suite or live Stripe run.
 ================================================
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ACC-15, GEN-01, GEN-07 (issue #12)
+Prompt summary: Start account lifecycle with moderator suspension and reactivation.
+Output and review: Wired the approved admin routes to the Accounts transaction and the Shared audit and notification writers. Reused the safe account profile response and gave the request its own Swagger schema name.
+Verification: An isolated HTTP test reproduced the missing route and verified suspension, session revocation, fresh login after reactivation, provider preservation and one audit and notification per transition. The transaction test verified rollback on notification failure and concurrent retries. The HTTP test also checks the request and response schemas in OpenAPI.
+The full API suite passed 550 of 550 tests on isolated MongoDB. API lint, typecheck, repository checks, module boundaries and whitespace checks passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ACC-11, ACC-12, ACC-15, ACC-16, ACC-17 (issue #12)
+Prompt summary: Finish and directly integrate all remaining account lifecycle backend acceptance.
+Output and review: Added traveler status, self-deactivation, independent provider status, and scoped admin booking reads. Composed owning Flight, Hotel and Payment operations so pending inventory release, confirmed booking preservation, verified compensation, audit and notifications use the existing transaction boundaries. Updated the owning contracts and acceptance evidence.
+Verification: All 556 API tests passed on disposable MongoDB. Lifecycle HTTP acceptance uses the application modules and production collection validators. The payment race uses a local Stripe gateway substitute and verifies one full refund and one outcome notice. API build, API lint and typecheck, repository plan and hygiene, import boundaries and whitespace checks passed.

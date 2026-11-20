@@ -144,6 +144,12 @@ export interface RefundOperations {
     requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead>;
     readRefund(request: AuthorizedFinancialRead): Promise<RefundRead | null>;
 }
+export interface AdminBookingRefundReader {
+    listAdminBookingRefunds(actorId: string, bookings: readonly Readonly<SucceededBookingPaymentRequest>[], scope: TransactionScope): Promise<readonly RefundStatusRead[]>;
+}
+
+export const ADMIN_BOOKING_REFUND_READER: unique symbol = Symbol('ADMIN_BOOKING_REFUND_READER');
+
 /** PAY-01/02/04: payment creation, retry, owner reads and policy acceptance (PAY-INTENT). */
 export interface PaymentOperations {
     readBookingPolicies(request: BookingPoliciesRequest): Promise<BookingPoliciesRead | null>;

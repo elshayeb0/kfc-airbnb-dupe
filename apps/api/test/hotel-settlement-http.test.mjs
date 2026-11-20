@@ -8,6 +8,7 @@ import { runDatabaseTransaction } from '../dist/database/transaction.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
 import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS, HOTEL_SETTLEMENT_OPERATIONS } from '../dist/modules/hotels/settlement-contracts.js';
+import { UnavailableNotificationWriter } from '../dist/modules/hotels/unavailable-integration-ports.js';
 import { HotelReservationsService } from '../dist/modules/hotels/hotel-reservations.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
@@ -126,7 +127,9 @@ before(async () => {
 });
 after(async () => { if (app) await app.close(); if (database) await database.server.stop(); });
 
-test('fail-closed default: confirmation changes nothing until notifications are integrated', async () => {
+test('confirmation rolls back if its required notification cannot be written', async t => {
+  const unavailable = new UnavailableNotificationWriter();
+  t.mock.method(writer, 'append', unavailable.append);
   const hotel = await hotelWithRoom(10000);
   const owner = await traveller('Fail Closed');
   const id = await hold(owner.cookie, hotel, 40, 1);

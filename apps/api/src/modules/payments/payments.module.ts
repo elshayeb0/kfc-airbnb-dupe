@@ -1,9 +1,9 @@
-import { DynamicModule, Module } from '@nestjs/common';
+import { DynamicModule, Module, type ModuleMetadata, type Provider } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
 import { PAYMENT_BOOKING_SOURCE } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
-import { REFUND_OPERATIONS } from './payment.contracts';
+import { ADMIN_BOOKING_REFUND_READER, REFUND_OPERATIONS } from './payment.contracts';
 import { PaymentsController } from './payments.controller';
 import { PAYMENT_CLOCK, PaymentClock, PaymentsService } from './payments.service';
 import { paymentDefinitions } from './persistence/payments.schemas';
@@ -29,25 +29,29 @@ function stripeGateway(config: AppConfig): StripePaymentGateway {
     : new StripeRestGateway({ secretKey: config.stripeSecretKey, baseUrl: STRIPE_API_BASE_URL, timeoutMilliseconds: 10_000 });
 }
 
+export interface PaymentBookingIntegration {
+  readonly imports: NonNullable<ModuleMetadata['imports']>;
+  readonly bookingSource: Provider;
+}
+
 @Module({})
 export class PaymentsModule {
   /**
-   * PAY-01/02/03/04 wiring (pending Ziad's approval). `accounts` must be the same AccountsModule instance
-   * AppModule imports: Nest identifies dynamic modules by reference, so a second register() call would
-   * create a duplicate accounts module. The booking source stays fail-closed until Flights/Hotels publish their
-   * approved operations; Shared's NotificationService is the notification writer. Only RefundOperations is exported.
+   * PAY-01/02/03/04: reuse the app's AccountsModule instance and let the app supply the owning booking adapter.
+   * Standalone compositions without the booking owners retain the fail-closed provider.
    */
-  static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
+  static register(config: AppConfig, accounts: DynamicModule, integration?: PaymentBookingIntegration): DynamicModule {
     return {
       module: PaymentsModule,
-      imports: [MongooseModule.forFeature(paymentDefinitions), SharedModule, accounts],
+      imports: [MongooseModule.forFeature(paymentDefinitions), SharedModule, accounts, ...(integration?.imports ?? [])],
       controllers: [PaymentsController, PaymentWebhookController, RefundsController],
       providers: [
         PaymentsService,
         PaymentSettlementService,
         PaymentRecoveryWorker,
         { provide: REFUND_OPERATIONS, useExisting: PaymentSettlementService },
-        { provide: PAYMENT_BOOKING_SOURCE, useClass: UnavailablePaymentBookingSource },
+        { provide: ADMIN_BOOKING_REFUND_READER, useExisting: PaymentSettlementService },
+        integration?.bookingSource ?? { provide: PAYMENT_BOOKING_SOURCE, useClass: UnavailablePaymentBookingSource },
         { provide: PAYMENT_NOTIFICATION_WRITER, useExisting: NotificationService },
         { provide: STRIPE_PAYMENT_GATEWAY, useValue: stripeGateway(config) },
         { provide: PAYMENT_WEBHOOK_SECRET, useValue: config.stripeWebhookSecret },
@@ -56,7 +60,7 @@ export class PaymentsModule {
         // Recovery needs Stripe to verify anything; without a test key the worker stays off.
         { provide: PAYMENT_RECOVERY_INTERVAL, useValue: config.stripeSecretKey === null ? 0 : recoveryIntervalMilliseconds },
       ],
-      exports: [REFUND_OPERATIONS],
+      exports: [REFUND_OPERATIONS, ADMIN_BOOKING_REFUND_READER],
     };
   }
 }

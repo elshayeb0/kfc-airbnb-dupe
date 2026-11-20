@@ -12,9 +12,9 @@ import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service'
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import type { FlightClock } from './flight-clock';
-import { FlightBookingRecord, releaseHeldClaims, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
+import { FlightBookingRecord, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { assertPassengerMix, assertSelectionShape, assertRoundTripShape, fingerprintOf, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
-import { moveSeats, readOverdueHeldSeats } from './flight-inventory';
+import { readOverdueHeldSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { airportOrBadRequest, availableSeats, CabinRecord, FlightRecord, OverdueHeldSeats, toFlightView } from './flight-views';
 import { TierView, toTierViews } from './flights.rules';
 
@@ -149,11 +149,7 @@ export class FlightHoldsService {
     if (!booking) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
     if (booking.status !== 'PendingPayment') return 'AlreadyFinal';
     if (booking.holdExpiresAt.getTime() > now.getTime()) return 'NotYetDue';
-    const revisions: Map<string, number> = new Map<string, number>();
-    for (const claim of booking.inventoryClaims.filter((candidate: StoredClaim): boolean => candidate.disposition === 'Held')) {
-      revisions.set(claim.flightId.toHexString(), await moveSeats(this.flights, { flightId: claim.flightId, cabinClass: claim.cabinClass, heldDelta: -claim.seatCount, bookedDelta: 0 }, session));
-    }
-    const released = releaseHeldClaims(booking, revisions, now);
+    const released = await releaseFlightHoldClaims(this.flights, booking, now, session);
     const result = await this.bookings.updateOne(
       { _id: booking._id, revision: booking.revision },
       { $set: { status: 'Expired', expiredAt: now, inventoryClaims: released.claims, flightMemberships: released.memberships, inventoryReleasedAt: booking.inventoryReleasedAt ?? now }, $inc: { revision: 1 } },

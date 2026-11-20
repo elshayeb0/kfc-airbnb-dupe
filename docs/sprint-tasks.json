@@ -415,7 +415,7 @@
         "ACC-16",
         "ACC-17"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "ACC-CORE",
         "FLT-HOLD",
@@ -449,7 +449,7 @@
           "Confirmed upcoming/ongoing blocks self-deactivation; pending invalidation races with confirmation are guarded.",
           "Moderator/provider statuses separate, confirmed bookings preserved; user suspension retains content; inclusive travel-start admin filters and private-itinerary restrictions."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },

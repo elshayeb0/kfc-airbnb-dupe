@@ -155,7 +155,7 @@ export class HotelBookingsService {
    * repeatedly and from several processes at once. Returns how many reservations this call expired.
    */
   async expireDueHolds(now: Date, limit: number): Promise<number> {
-    const due: { _id: Types.ObjectId }[] = await this.bookings.find({ status: 'PendingPayment', holdExpiresAt: { $lte: now }, inventoryReleasedAt: null })
+    const due: { _id: Types.ObjectId }[] = await this.bookings.find({ status: 'PendingPayment', holdExpiresAt: { $lte: now } })
       .sort({ holdExpiresAt: 1, _id: 1 }).limit(limit).select('_id').lean<{ _id: Types.ObjectId }[]>().exec();
     let expired: number = 0;
     for (const booking of due) {
@@ -227,8 +227,8 @@ export class HotelBookingsService {
   async expireOverdueHold(bookingId: Types.ObjectId, now: Date, session: ClientSession): Promise<boolean> {
     const result = await this.bookings.updateOne(
       { _id: bookingId, status: 'PendingPayment', holdExpiresAt: { $lte: now } },
-      { $set: { status: 'Expired', expiredAt: now, inventoryReleasedAt: now }, $inc: { revision: 1 } },
-      { session },
+      [{ $set: { status: 'Expired', expiredAt: now, inventoryReleasedAt: { $ifNull: ['$inventoryReleasedAt', now] }, revision: { $add: ['$revision', 1] } } }],
+      { session, updatePipeline: true },
     ).exec();
     await this.claims.deleteMany({ bookingId, state: 'Held', holdExpiresAt: { $lte: now } }, { session }).exec();
     return result.modifiedCount === 1;

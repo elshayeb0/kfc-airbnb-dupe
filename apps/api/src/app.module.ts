@@ -3,16 +3,22 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseError } from 'mongoose';
 
 import { APP_CONFIG, AppConfig } from './platform/config';
+import { AccountLifecycleModule } from './modules/accounts/account-lifecycle.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, UnavailableFlightRefundOperations } from './modules/flights/settlement-contracts';
 import { FlightsModule } from './modules/flights/flights.module';
+import { HOTEL_NOTIFICATION_WRITER } from './modules/hotels/settlement-contracts';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { CommunityModule } from './modules/community/community.module';
 import { SharedModule } from './modules/shared/shared.module';
 import { HealthController } from './health/health.controller';
+import { BookingOwnerAdapter } from './modules/payments/booking-owner.adapter';
+import { PAYMENT_BOOKING_SOURCE } from './modules/payments/payment-booking-source';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MediaModule } from './modules/shared/media.module';
+import { NotificationService } from './modules/shared/notification.service';
 import { NotificationModule } from './modules/shared/notification.module';
 
 @Module({})
@@ -29,8 +35,18 @@ export class AppModule {
 
     // Reuse one Accounts instance for all modules that need its guards.
     const accounts: DynamicModule = AccountsModule.register(config);
-    const flights: DynamicModule = FlightsModule.register(accounts);
-    const hotels: DynamicModule = HotelsModule.register(config, accounts);
+    const flights: DynamicModule = FlightsModule.compose(accounts, {
+      imports: [],
+      notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
+      refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: UnavailableFlightRefundOperations },
+    });
+    const hotels: DynamicModule = HotelsModule.register(config, accounts, {
+      provide: HOTEL_NOTIFICATION_WRITER, useExisting: NotificationService,
+    });
+    const payments: DynamicModule = PaymentsModule.register(config, accounts, {
+      imports: [flights, hotels],
+      bookingSource: { provide: PAYMENT_BOOKING_SOURCE, useClass: BookingOwnerAdapter },
+    });
     const itineraries: DynamicModule = ItinerariesModule.register(
       config,
       accounts,
@@ -60,6 +76,7 @@ export class AppModule {
             ),
         }),
         accounts,
+        AccountLifecycleModule.register(accounts, flights, hotels, payments),
         ReferenceModule,
         flights,
         hotels,
@@ -68,7 +85,7 @@ export class AppModule {
         SharedModule,
         NotificationModule.register(accounts),
         MediaModule.register(accounts, itineraries, hotels, community, flights),
-        PaymentsModule.register(config, accounts),
+        payments,
       ],
       providers: [{ provide: APP_CONFIG, useValue: config }],
       controllers: [HealthController],

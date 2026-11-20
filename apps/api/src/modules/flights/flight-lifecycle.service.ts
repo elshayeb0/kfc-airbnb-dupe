@@ -9,10 +9,10 @@ import type { SucceededBookingPayment } from '../payments/payment.contracts';
 import type { FlightBookingFacts, FlightBookingReadOperations } from './contracts';
 import { CancellationConfirmDto } from './flight-booking.dto';
 import { FlightBookingPresenter, FlightBookingView } from './flight-booking.presenter';
-import { FlightBookingRecord, releaseHeldClaims, StoredCancellation, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
+import { FlightBookingRecord, StoredCancellation, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { cancellationRefund, fingerprintOf, RefundQuote } from './flight-booking.rules';
 import { FlightHoldsService } from './flight-holds.service';
-import { moveSeats } from './flight-inventory';
+import { moveSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { FlightSearchService } from './flight-search.service';
 import type { FlightRecord, FlightView } from './flight-views';
 import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FlightNotificationWriter, FlightRefundOperations } from './settlement-contracts';
@@ -141,11 +141,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     if (cancelled.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being cancelled; reload and retry');
     const pending: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id, status: 'PendingPayment', invalidation: null, holdExpiresAt: { $gt: now } }).session(session).lean<FlightBookingRecord[]>().exec();
     for (const booking of pending) {
-      const revisions: Map<string, number> = new Map<string, number>();
-      for (const claim of booking.inventoryClaims.filter((candidate: StoredClaim): boolean => candidate.disposition === 'Held')) {
-        revisions.set(claim.flightId.toHexString(), await moveSeats(this.flights, { flightId: claim.flightId, cabinClass: claim.cabinClass, heldDelta: -claim.seatCount, bookedDelta: 0 }, session));
-      }
-      const released = releaseHeldClaims(booking, revisions, now);
+      const released = await releaseFlightHoldClaims(this.flights, booking, now, session);
       const result = await this.bookings.updateOne({ _id: booking._id, revision: booking.revision }, {
         $set: { invalidation: { sourceKind: 'Flight', sourceId: flight._id, sourceEligibilityEpoch: epoch, effectiveAt: now, reason: 'FlightCancelled' }, inventoryReleasedAt: now, inventoryClaims: released.claims, flightMemberships: released.memberships },
         $inc: { revision: 1 },

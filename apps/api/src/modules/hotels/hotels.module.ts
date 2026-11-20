@@ -1,9 +1,10 @@
 import { SharedModule } from '../shared/shared.module';
-import { DynamicModule, Module } from '@nestjs/common';
+import { DynamicModule, Module, Provider } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
 import { ReferenceModule } from '../reference/reference.module';
 import { HOTEL_SEARCH_OPERATIONS } from './contracts';
+import { HotelAccountLifecycleService } from './hotel-account-lifecycle.service';
 import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { HotelBookingsController, ReviewsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
@@ -26,20 +27,20 @@ const MAINTENANCE_INTERVAL_MILLISECONDS: number = 60_000;
 
 @Module({})
 export class HotelsModule {
-  static register(config: AppConfig, accounts: DynamicModule): DynamicModule {
+  static register(config: AppConfig, accounts: DynamicModule, notifications?: Provider): DynamicModule {
     return {
       module: HotelsModule,
       imports: [SharedModule, MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController, HotelBookingsController, ReviewsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService, HotelMaintenanceWorker, HotelMediaProvider,
+      providers: [HotelAccountLifecycleService, HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService, HotelMaintenanceWorker, HotelMediaProvider,
         { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService },
         { provide: HOTEL_MAINTENANCE_INTERVAL, useValue: config.environment === 'test' ? 0 : MAINTENANCE_INTERVAL_MILLISECONDS },
         { provide: HOTEL_SETTLEMENT_OPERATIONS, useExisting: HotelSettlementService },
         // Fail-closed until the integration layer provides Shared's NotificationWriter and the Payments refund operation.
-        { provide: HOTEL_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
+        notifications ?? { provide: HOTEL_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
         { provide: HOTEL_REFUND_REQUESTS, useClass: UnavailableRefundRequests },
       ],
-      exports: [HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider],
+      exports: [HotelAccountLifecycleService, HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider],
     };
   }
 }

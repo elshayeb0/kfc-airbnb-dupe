@@ -7805,10 +7805,17 @@
       "requirementIds": [
         "ACC-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8039,10 +8046,17 @@
         "ACC-15",
         "ACC-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8116,10 +8130,17 @@
         "ACC-15",
         "ACC-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8192,10 +8213,17 @@
       "requirementIds": [
         "ACC-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8268,10 +8296,17 @@
       "requirementIds": [
         "ACC-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8339,10 +8374,17 @@
       "requirementIds": [
         "ACC-17"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }

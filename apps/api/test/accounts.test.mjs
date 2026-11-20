@@ -403,3 +403,73 @@ test('ACC-12/16 account read contracts return safe attribution and serialize cap
   await connection.collection('users').updateOne({ _id: original._id }, { $set: { status: 'Active', eligibilityEpoch: 2, eligibilityChangedAt: new Date() } });
   await assert.rejects(runDatabaseTransaction(connection, scope => service.guardBookingEligibility(actor.id, 0, scope)), /accepted epoch/);
 });
+
+
+test('ACC-15 admin suspend and reactivate routes revoke moderator sessions and record each effect once', async () => {
+  const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+  const { Types } = await import('mongoose');
+  const accounts = app.get(AccountsService);
+  const adminEmail = 'status-admin@example.com';
+  const adminPassword = 'AdminPassword123';
+  const admin = await accounts.seedAdministrator(adminEmail, adminPassword);
+  const adminCookie = cookies(await post('login', { email: adminEmail, password: adminPassword }, ''));
+  const airline = await connection.model('Airline').create({
+    eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name: 'Status airline', code: 'STA',
+    status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0,
+  });
+  const email = 'status-moderator@example.com';
+  const temporaryPassword = 'temporary123';
+  const password = 'replacement123';
+  const moderator = await accounts.createModerator(admin.id, {
+    name: 'Status moderator', email, role: 'AirlineModerator',
+    providerId: airline.id, temporaryPassword,
+  }, 'status-create', 'status-create');
+  await accounts.changePassword(moderator.id, { currentPassword: temporaryPassword, newPassword: password });
+  const oldCookie = cookies(await post('login', { email, password }, ''));
+  const me = cookie => fetch(`${base}/api/auth/me`, { headers: { Cookie: cookie } });
+  const changeStatus = (action, cookie) => fetch(`${base}/api/admin/accounts/${moderator.id}/${action}`, {
+    method: 'PATCH',
+    headers: { ...headers, Cookie: cookie },
+    body: JSON.stringify({ confirmed: true, reason: 'Policy review' }),
+  });
+  assert.equal((await me(oldCookie)).status, 200);
+  assert.equal((await changeStatus('suspend', oldCookie)).status, 403);
+
+  const suspended = await changeStatus('suspend', adminCookie);
+  assert.equal(suspended.status, 200);
+  assert.deepEqual(await suspended.json(), { ...moderator, registeredAt: moderator.registeredAt.toISOString(), status: 'Suspended' });
+  assert.equal((await changeStatus('suspend', adminCookie)).status, 200);
+  assert.equal((await me(oldCookie)).ok, false);
+  assert.equal((await post('login', { email, password }, '')).status, 403);
+  assert.equal((await connection.collection('airlines').findOne({ _id: airline._id })).status, 'Active');
+
+  const reactivated = await changeStatus('reactivate', adminCookie);
+  assert.equal(reactivated.status, 200);
+  assert.equal((await reactivated.json()).status, 'Active');
+  assert.equal((await changeStatus('reactivate', adminCookie)).status, 200);
+  assert.equal((await me(oldCookie)).status, 401);
+  const fresh = await post('login', { email, password }, '');
+  assert.equal(fresh.status, 200);
+  const session = cookies(fresh);
+  assert.equal((await me(session)).status, 200);
+
+  const audit = await connection.collection('auditRecords').find({
+    targetId: new Types.ObjectId(moderator.id),
+    action: { $in: ['AccountSuspended', 'AccountReactivated'] },
+  }).toArray();
+  assert.deepEqual(audit.map(entry => entry.action).sort(), ['AccountReactivated', 'AccountSuspended']);
+  assert.ok(audit.every(entry => entry.actorId.toString() === admin.id && entry.context.reason === 'Policy review'));
+  const notifications = await fetch(`${base}/api/notifications`, { headers: { Cookie: session } });
+  assert.equal(notifications.status, 200);
+  assert.deepEqual((await notifications.json()).items.map(item => item.message).sort(), [
+    'Your account status is now Active. Reason: Policy review',
+    'Your account status is now Suspended. Reason: Policy review',
+  ]);
+
+  const openApi = await (await fetch(`${base}/api/openapi.json`)).json();
+  for (const action of ['suspend', 'reactivate']) {
+    const route = openApi.paths[`/api/admin/accounts/{id}/${action}`].patch;
+    assert.equal(route.requestBody.content['application/json'].schema.$ref, '#/components/schemas/AccountStatusActionDto');
+    assert.equal(route.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/UserProfileDto');
+  }
+});

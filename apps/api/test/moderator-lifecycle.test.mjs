@@ -18,7 +18,8 @@ after(async () => { if (app) await app.close(); if (database) await database.ser
 test('ACC-15 moderator transitions commit account, session, audit and notification together', async () => {
   const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
   const { suspendModerator, reactivateModerator } = await import('../dist/modules/accounts/moderator-lifecycle.js');
-  const { transactionSession } = await import('../dist/database/transaction.js');
+  const { AuditService } = await import('../dist/modules/shared/audit.service.js');
+  const { NotificationService } = await import('../dist/modules/shared/notification.service.js');
   const accounts = app.get(AccountsService);
   const admin = await accounts.seedAdministrator('lifecycle-admin@example.com', 'AdminPassword123');
   const traveller = await accounts.register({ name: 'Traveller', email: 'lifecycle-traveller@example.com', password: 'travel12345', consent: true });
@@ -27,18 +28,16 @@ test('ACC-15 moderator transitions commit account, session, audit and notificati
   const moderator = await accounts.createModerator(admin.id, { name: 'Moderator', email: 'lifecycle-mod@example.com', role: 'AirlineModerator', providerId: airline._id.toString(), temporaryPassword: 'temporary123' }, 'lifecycle-create', 'lifecycle-create');
   const users = connection.model('User'); const sessions = connection.model('AuthSession');
   const issued = await accounts.login('lifecycle-mod@example.com', 'temporary123');
-  const writer = {
-    async appendAudit(entry, scope) { const record = new (connection.model('AuditRecord'))({ ...entry, targetKind: 'User', targetId: new Types.ObjectId(entry.targetId), actorId: new Types.ObjectId(entry.actorId) }); await record.validate(); await connection.collection('auditRecords').insertOne(record.toObject(), { session: transactionSession(connection, scope) }); },
-    async appendNotification(entry, scope) { const record = new (connection.model('Notification'))({ recipientId: new Types.ObjectId(entry.recipientId), sourceEventId: entry.sourceEventId, kind: entry.message.kind, subjectKind: entry.subjectKind, subjectId: new Types.ObjectId(entry.subjectId), messageData: entry.message }); await record.validate(); await connection.collection('notifications').insertOne(record.toObject(), { session: transactionSession(connection, scope) }); },
-  };
   const input = { actorId: admin.id, targetId: moderator.id, confirmed: true, reason: 'Policy review', correlationId: 'lifecycle-test' };
-  const dependencies = { connection, users, sessions, effects: writer };
+  const dependencies = {
+    connection, users, sessions, audit: app.get(AuditService), notifications: app.get(NotificationService),
+  };
   await assert.rejects(suspendModerator(dependencies, { ...input, confirmed: false }), /confirmation/i);
   await assert.rejects(suspendModerator(dependencies, { ...input, reason: ' ' }), /reason/i);
   await assert.rejects(suspendModerator(dependencies, { ...input, actorId: traveller.id }), /administrator/i);
   await assert.rejects(suspendModerator(dependencies, { ...input, targetId: traveller.id }), /moderator/i);
-  const failing = { ...writer, async appendNotification() { throw new Error('notification unavailable'); } };
-  await assert.rejects(suspendModerator({ ...dependencies, effects: failing }, input), /notification unavailable/);
+  const failing = { async append() { throw new Error('notification unavailable'); } };
+  await assert.rejects(suspendModerator({ ...dependencies, notifications: failing }, input), /notification unavailable/);
   assert.equal((await users.findById(moderator.id).lean()).status, 'Active');
   assert.equal(await connection.collection('auditRecords').countDocuments({ correlationId: 'lifecycle-test' }), 0);
   assert.equal((await accounts.authenticate(issued.credentials.access)).id, moderator.id);
