@@ -251,19 +251,72 @@ test('GEN-10: moderation evidence shows hidden content, its author and its repor
   }
 });
 
+test('GEN-10: newly resolving reports on already-hidden content is audited; a pure retry is not', async () => {
+  const postId = await createPost('Hidden twice');
+  await ok(hide('Post', postId, { confirmed: true, reason: 'First hide' }));
+  const before = (await audits({ targetId: objectId(postId) })).length;
+  const late = await report(author, 'Post', postId, 'Late report');
+  const body = await ok(resolve(late, { resolution: 'Hidden', reason: 'Still offensive' }));
+  assert.equal(body.resolution, 'Hidden');
+  let records = await audits({ targetId: objectId(postId) });
+  assert.equal(records.length, before + 1);
+  assert.equal(records.at(-1).action, 'ContentHidden');
+  assert.equal(records.at(-1).context.reason, 'Still offensive');
+  await ok(resolve(late, { resolution: 'Hidden', reason: 'Still offensive' }));
+  assert.equal((await audits({ targetId: objectId(postId) })).length, before + 1);
+  const later = await report(author, 'Post', postId, 'Another late report');
+  await ok(hide('Post', postId, { confirmed: true, reason: 'Hide again' }));
+  assert.equal((await storedReport(later)).resolution, 'Hidden');
+  records = await audits({ targetId: objectId(postId) });
+  assert.equal(records.length, before + 2);
+  assert.equal(records.at(-1).context.reason, 'Hide again');
+  await ok(hide('Post', postId, { confirmed: true, reason: 'Nothing new' }));
+  assert.equal((await audits({ targetId: objectId(postId) })).length, before + 2);
+});
+
+test('GEN-10: the queue filters by target, and reports on content its author deleted can still be dismissed', async () => {
+  const postId = await createPost('Filtered');
+  const elsewhere = await createPost('Elsewhere');
+  const one = await report(reporterA, 'Post', postId, 'One');
+  const two = await report(reporterB, 'Post', postId, 'Two');
+  await report(reporterA, 'Post', elsewhere, 'Other post');
+  const filtered = `/api/admin/reports?targetKind=Post&targetId=${postId}`;
+  const page = await ok(call('GET', filtered, admin.cookie));
+  assert.deepEqual(page.items.map(item => item.id), [one, two]);
+  assert.equal(page.total, 2);
+  const deleted = await call('DELETE', `/api/posts/${postId}`, author.cookie, { confirmed: true });
+  assert.equal(deleted.status, 204);
+  assert.equal((await ok(call('GET', filtered, admin.cookie))).total, 2);
+  await assertCode(evidence('Post', postId), 404, 'NOT_FOUND');
+  const dismissed = await ok(resolve(one, { resolution: 'Dismissed', reason: 'Content already gone' }));
+  assert.equal(dismissed.resolution, 'Dismissed');
+  assert.deepEqual((await ok(call('GET', `${filtered}&status=Resolved`, admin.cookie))).items.map(item => item.id), [one]);
+  assert.deepEqual((await ok(call('GET', filtered, admin.cookie))).items.map(item => item.id), [two]);
+  for (const query of [`targetKind=Post`, `targetId=${postId}`, `targetKind=User&targetId=${postId}`, 'targetKind=Post&targetId=not-an-id']) {
+    assert.equal((await call('GET', `/api/admin/reports?${query}`, admin.cookie)).status, 400, query);
+  }
+  assert.equal((await call('GET', filtered, reporterA.cookie)).status, 403);
+});
+
 test('GEN-10: when the audit record cannot be written, nothing changes', async () => {
   const postId = await createPost('Atomic');
   const reportId = await report(reporterA, 'Post', postId, 'Atomic check');
+  const hiddenId = await createPost('Atomic hidden');
+  await ok(hide('Post', hiddenId, { confirmed: true, reason: 'Hidden before' }));
+  const lateId = await report(author, 'Post', hiddenId, 'Late atomic report');
   await connection.db.command({ collMod: 'auditRecords', validator: { $expr: false }, validationLevel: 'strict', validationAction: 'error' });
   try {
     const response = await resolve(reportId, { resolution: 'Hidden', reason: 'Should roll back' });
     assert.ok(response.status >= 500, `status ${response.status}`);
     const direct = await hide('Post', postId, { confirmed: true, reason: 'Should roll back' });
     assert.ok(direct.status >= 500, `status ${direct.status}`);
+    const late = await resolve(lateId, { resolution: 'Hidden', reason: 'Should roll back too' });
+    assert.ok(late.status >= 500, `status ${late.status}`);
   } finally {
     await connection.db.command({ collMod: 'auditRecords', validator: {}, validationLevel: 'off' });
   }
   assert.equal((await storedReport(reportId)).status, 'Open');
   assert.equal((await storedPost(postId)).moderationState, 'Visible');
   assert.equal((await audits({ targetId: { $in: [objectId(reportId), objectId(postId)] } })).length, 0);
+  assert.equal((await storedReport(lateId)).status, 'Open');
 });
