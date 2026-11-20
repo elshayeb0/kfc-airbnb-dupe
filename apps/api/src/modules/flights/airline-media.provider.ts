@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 
 import { transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
 import type { TransactionScope } from '../../database/transaction';
 import { assertAirlineScope, type Actor } from '../accounts/actor';
 import type {
@@ -71,7 +72,7 @@ export class AirlineMediaProvider implements MediaTargetOperations {
     );
 
     if (result.modifiedCount !== 1) {
-      throw new ConflictException('Airline already has a logo');
+      throw new ApiException(409, 'IMAGE_LIMIT_REACHED', 'An airline can have only one logo');
     }
   }
 

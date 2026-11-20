@@ -42,7 +42,12 @@ import type {
   MediaFileRecord,
 } from './shared.types';
 
-
+/** GEN-13: catalog upload errors: 413 IMAGE_TOO_LARGE, 415 IMAGE_TYPE_UNSUPPORTED; an empty file is a 400. */
+function contractUploadError(error: MediaValidationError): ApiException {
+  if (error.code === 'MEDIA_TOO_LARGE') return new ApiException(413, 'IMAGE_TOO_LARGE', error.message);
+  if (error.code === 'MEDIA_EMPTY') return new ApiException(400, 'IMAGE_EMPTY', error.message);
+  return new ApiException(415, 'IMAGE_TYPE_UNSUPPORTED', error.message);
+}
 
 @Injectable()
 export class MediaService implements MediaOperations {
@@ -78,7 +83,7 @@ export class MediaService implements MediaOperations {
       );
     } catch (error) {
       if (error instanceof MediaValidationError) {
-        throw new ApiException(400, error.code, error.message);
+        throw contractUploadError(error);
       }
 
       throw error;
@@ -147,8 +152,9 @@ export class MediaService implements MediaOperations {
     );
 
     return {
-      assetId: asset._id.toString(),
-url: `/api/media/${asset._id.toString()}?targetKind=${request.target.kind}&targetId=${request.target.id}`,      mimeType: verified.mimeType,
+      id: asset._id.toHexString(),
+      url: `/api/media/${request.target.kind}/${targetId.toHexString()}/${asset._id.toHexString()}`,
+      mimeType: verified.mimeType,
       byteSize: verified.byteSize,
     };
   }

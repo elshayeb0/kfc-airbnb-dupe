@@ -128,13 +128,13 @@ test('uploaded image bytes survive MongoDB storage and authorized HTTP retrieval
 assert.equal(upload.status, 201, `Upload failed: ${upload.status}`);
     const attachment = await upload.json();
 
-    assert.ok(attachment.assetId, 'Upload response did not contain assetId');
+    assert.ok(attachment.id, 'Upload response did not contain id');
     assert.equal(attachment.mimeType, 'image/png');
     assert.equal(attachment.byteSize, originalBytes.length);
 
     // Find the media asset and its associated file in MongoDB.
     const asset = await connection.collection('mediaAssets').findOne({
-        _id: new Types.ObjectId(attachment.assetId),
+        _id: new Types.ObjectId(attachment.id),
     });
 
     assert.ok(asset, 'Media asset was not stored in MongoDB');
@@ -160,7 +160,7 @@ assert.equal(upload.status, 201, `Upload failed: ${upload.status}`);
 
     // Download the same image through the actual authorized HTTP endpoint.
     const download = await fetch(
-        `${base}/api/media/${attachment.assetId}?targetKind=Post&targetId=${postId}`,
+        `${base}/api/media/Post/${postId}/${attachment.id}`,
         {
             headers: {
                 Cookie: session,

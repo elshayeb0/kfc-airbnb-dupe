@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { getConnectionToken } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
+import sharp from 'sharp';
+import { createApplication } from '../dist/bootstrap.js';
+import { readConfig } from '../dist/platform/config.js';
+import { hashPassword } from '../dist/modules/accounts/passwords.js';
+import { startTestDatabase, testEnvironment } from './helpers.mjs';
+
+const origin = 'http://localhost:3000';
+const password = 'travel12345';
+let database;
+let app;
+let base;
+let connection;
+let png;
+
+function cookies(response) {
+  return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+}
+
+async function login(email) {
+  const response = await fetch(`${base}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ email, password }),
+  });
+  assert.equal(response.status, 200, `login ${email}`);
+  return cookies(response);
+}
+
+/** An active moderator assigned to one provider, signed in. */
+async function moderator(role, kind, providerId) {
+  const email = `${kind.toLowerCase()}-moderator-${new Types.ObjectId()}@example.com`;
+  const now = new Date();
+  await connection.collection('users').insertOne({
+    name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role, status: 'Active',
+    moderatorAssignment: { kind, providerId }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0,
+    eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now,
+  });
+  return login(email);
+}
+
+function upload(path, cookie, bytes, type) {
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type }), type === 'image/png' ? 'photo.png' : 'photo.jpg');
+  return fetch(`${base}${path}`, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: form });
+}
+
+function remove(path, cookie, body) {
+  return fetch(`${base}${path}`, {
+    method: 'DELETE', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+}
+
+before(async () => {
+  database = await startTestDatabase();
+  app = await createApplication(readConfig(testEnvironment(database)));
+  await app.listen(0, '127.0.0.1');
+  base = await app.getUrl();
+  connection = app.get(getConnectionToken());
+  for (const model of Object.values(connection.models)) await model.createIndexes();
+  png = await sharp({ create: { width: 2, height: 2, channels: 3, background: { r: 0, g: 128, b: 255 } } }).png().toBuffer();
+});
+
+after(async () => {
+  if (app) await app.close();
+  if (database) await database.server.stop();
+});
+
+test('GEN-13 hotel images: contract upload, public read by target path, confirmed removal with 204', async () => {
+  const hotelId = new Types.ObjectId();
+  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Media Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
+  const cookie = await moderator('HotelModerator', 'Hotel', hotelId);
+
+  const created = await upload(`/api/hotels/${hotelId}/images`, cookie, png, 'image/png');
+  assert.equal(created.status, 201, await created.clone().text());
+  const media = await created.json();
+  assert.deepEqual(Object.keys(media).sort(), ['byteSize', 'id', 'mimeType', 'url']);
+  assert.match(media.id, /^[a-f0-9]{24}$/);
+  assert.equal(media.url, `/api/media/Hotel/${hotelId}/${media.id}`);
+  assert.deepEqual([media.mimeType, media.byteSize], ['image/png', png.length]);
+
+  const guestRead = await fetch(`${base}${media.url}`);
+  assert.equal(guestRead.status, 200);
+  assert.equal(guestRead.headers.get('content-type'), 'image/png');
+  assert.ok(png.equals(Buffer.from(await guestRead.arrayBuffer())));
+  assert.equal((await fetch(`${base}/api/media/Hotel/${new Types.ObjectId()}/${media.id}`)).status, 404);
+
+  assert.equal((await remove(`/api/hotels/${hotelId}/images/${media.id}`, cookie, {})).status, 400);
+  assert.equal((await remove(`/api/hotels/${hotelId}/images/${media.id}`, cookie, { confirmed: false })).status, 400);
+  const removed = await remove(`/api/hotels/${hotelId}/images/${media.id}`, cookie, { confirmed: true });
+  assert.equal(removed.status, 204);
+  assert.equal((await removed.text()), '');
+  assert.equal((await fetch(`${base}${media.url}`)).status, 404);
+});
+
+test('GEN-13 airline logo: one logo only (409 IMAGE_LIMIT_REACHED), contract read path', async () => {
+  const airlineId = new Types.ObjectId();
+  await connection.collection('airlines').insertOne({ _id: airlineId, name: 'Media Air', code: 'MA', status: 'Active', revision: 0 });
+  const cookie = await moderator('AirlineModerator', 'Airline', airlineId);
+  const first = await upload(`/api/airlines/${airlineId}/images`, cookie, png, 'image/png');
+  assert.equal(first.status, 201, await first.clone().text());
+  const logo = await first.json();
+  assert.equal(logo.url, `/api/media/Airline/${airlineId}/${logo.id}`);
+  assert.equal((await fetch(`${base}${logo.url}`)).status, 200);
+
+  const second = await upload(`/api/airlines/${airlineId}/images`, cookie, png, 'image/png');
+  assert.equal(second.status, 409);
+  assert.equal((await second.json()).code, 'IMAGE_LIMIT_REACHED');
+});
+
+test('GEN-13 upload errors use the contract codes and non-contract generic routes are gone', async () => {
+  const hotelId = new Types.ObjectId();
+  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Codes Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
+  const cookie = await moderator('HotelModerator', 'Hotel', hotelId);
+
+  const wrongType = await upload(`/api/hotels/${hotelId}/images`, cookie, Buffer.from('GIF89a not an accepted image'), 'image/gif');
+  assert.equal(wrongType.status, 415);
+  assert.equal((await wrongType.json()).code, 'IMAGE_TYPE_UNSUPPORTED');
+  const mismatch = await upload(`/api/hotels/${hotelId}/images`, cookie, png, 'image/jpeg');
+  assert.equal(mismatch.status, 415);
+  assert.equal((await mismatch.json()).code, 'IMAGE_TYPE_UNSUPPORTED');
+
+  const noFile = await fetch(`${base}/api/hotels/${hotelId}/images`, { method: 'POST', headers: { Cookie: cookie, Origin: origin }, body: new FormData() });
+  assert.equal(noFile.status, 400);
+
+  assert.equal((await upload(`/api/media?targetKind=Hotel&targetId=${hotelId}`, cookie, png, 'image/png')).status, 404);
+  assert.equal((await remove(`/api/media/${new Types.ObjectId()}?targetKind=Hotel&targetId=${hotelId}`, cookie, { confirmed: true })).status, 404);
+  assert.equal((await fetch(`${base}/api/media/Bogus/${hotelId}/${new Types.ObjectId()}`)).status, 400);
+});

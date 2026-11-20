@@ -51,7 +51,8 @@ export interface UploadMediaRequest {
     actor: Actor;
     target: MediaTarget;
     bytes: Buffer;
-    declaredMimeType: 'image/jpeg' | 'image/png';
+    /** The client-declared type; the bytes must prove it is JPEG or PNG. */
+    declaredMimeType: string;
 }
 
 
@@ -62,8 +63,9 @@ export interface AuthorizedMediaRead {
     assetId: string;
 }
 
+/** Catalog `Media`: the attached image and its authorized read path. */
 export interface MediaAttachmentRead {
-    assetId: string;
+    id: string;
     url: string;
     mimeType: 'image/jpeg' | 'image/png';
     byteSize: number;

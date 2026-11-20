@@ -4,6 +4,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 
 import { transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
 import type { TransactionScope } from '../../database/transaction';
 import { assertHotelScope, type Actor } from '../accounts/actor';
 import type {
@@ -76,7 +77,7 @@ export class HotelMediaProvider implements MediaTargetOperations {
     );
 
     if (result.modifiedCount !== 1) {
-      throw new Error('Hotel photo limit reached or hotel changed');
+      throw new ApiException(409, 'IMAGE_LIMIT_REACHED', 'A hotel cannot have more than five images');
     }
   }
 

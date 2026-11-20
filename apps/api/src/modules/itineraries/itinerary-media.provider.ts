@@ -125,7 +125,7 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
         throw new ApiException(404, 'ACTIVITY_NOT_FOUND', 'Activity was not found');
       }
 
-      throw new ApiException(409, 'MEDIA_LIMIT_REACHED', 'An activity cannot have more than five images');
+      throw new ApiException(409, 'IMAGE_LIMIT_REACHED', 'An activity cannot have more than five images');
     }
   }
 

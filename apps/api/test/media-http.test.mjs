@@ -106,7 +106,7 @@ const originalBytes = await sharp({
     );
 
     const upload = await fetch(
-        `${base}/api/media?targetKind=Post&targetId=${postId}`,
+        `${base}/api/posts/${postId}/images`,
         {
             method: 'POST',
             headers: {
@@ -121,12 +121,13 @@ const originalBytes = await sharp({
     assert.equal(upload.status, 201, uploadText);
 
     const attachment = JSON.parse(uploadText);
-    assert.ok(attachment.assetId);
+    assert.ok(attachment.id);
+    assert.equal(attachment.url, `/api/media/Post/${postId}/${attachment.id}`);
     assert.equal(attachment.mimeType, 'image/png');
     assert.equal(attachment.byteSize, originalBytes.length);
 
     const download = await fetch(
-        `${base}/api/media/${attachment.assetId}?targetKind=Post&targetId=${postId}`,
+        `${base}${attachment.url}`,
         {
             headers: {
                 Cookie: session,
@@ -143,7 +144,7 @@ const originalBytes = await sharp({
     assert.deepEqual(downloadedBytes, originalBytes);
 
     const publicImageUrl =
-        `${base}/api/media/${attachment.assetId}?targetKind=Post&targetId=${postId}`;
+        `${base}${attachment.url}`;
 
     // A published, visible post is readable by guests while its author is active.
     await connection.collection('posts').updateOne(

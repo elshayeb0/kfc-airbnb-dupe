@@ -131,7 +131,7 @@ async assertCanRemove(actor: Actor, target: MediaTarget): Promise<void> {
 
       throw new ApiException(
         409,
-        'MEDIA_LIMIT_REACHED',
+        'IMAGE_LIMIT_REACHED',
         'A post cannot have more than five images',
       );
     }
