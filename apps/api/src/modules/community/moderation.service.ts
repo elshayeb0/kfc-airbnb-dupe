@@ -83,11 +83,20 @@ export class ModerationService {
     private readonly postsService: PostsService,
   ) {}
 
-  /** GEN-09/10: the report queue, Open by default, oldest first, ten per page. */
+  /**
+   * GEN-09/10: the report queue, Open by default, oldest first, ten per page. An optional target (both targetKind and
+   * targetId) narrows it to one item's reports, including reports on content that no longer exists.
+   */
   async listReports(actor: Actor, query: ReportQueryDto): Promise<ReportPageView> {
     assertAdministrator(actor);
     const page: number = query.page ?? 1;
-    const filter = { status: query.status ?? 'Open' };
+    if ((query.targetKind === undefined) !== (query.targetId === undefined)) {
+      throwIfProblems([{ field: query.targetKind === undefined ? 'targetKind' : 'targetId', code: 'required', message: 'Give both targetKind and targetId, or neither' }]);
+    }
+    const filter = {
+      status: query.status ?? 'Open',
+      ...(query.targetKind === undefined || query.targetId === undefined ? {} : { targetKind: query.targetKind, targetId: new Types.ObjectId(query.targetId) }),
+    };
     const [records, total] = await Promise.all([
       this.reports.find(filter).sort({ createdAt: 1, _id: 1 }).skip((page - 1) * postPageSize).limit(postPageSize).lean<ReportRecord[]>().exec(),
       this.reports.countDocuments(filter).exec(),
@@ -191,8 +200,10 @@ export class ModerationService {
       ? await this.posts.updateOne({ _id: id, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' }, $inc: { revision: 1 } }).session(session).exec()
       : await this.comments.updateOne({ _id: id, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' } }).session(session).exec();
     if (updated.modifiedCount !== 1) {
-      // Already hidden: the content state is the requested one, so only still-open reports are closed, without a new audit record.
-      await this.closeReports({ targetKind: kind, targetId: id, status: 'Open' }, 'Hidden', context, scope);
+      // Already hidden: resolving newly opened reports is still a moderation change, so it is audited in this transaction;
+      // a pure retry resolves nothing and writes nothing.
+      const resolved: number = await this.closeReports({ targetKind: kind, targetId: id, status: 'Open' }, 'Hidden', context, scope);
+      if (resolved > 0) await this.record('ContentHidden', kind, id, context, scope);
       return false;
     }
     await this.record('ContentHidden', kind, id, context, scope);
@@ -211,10 +222,12 @@ export class ModerationService {
     return true;
   }
 
-  private async closeReports(filter: Record<string, unknown>, resolution: Resolution, context: ModerationContext, scope: TransactionScope): Promise<void> {
-    await this.reports.updateMany(filter, {
+  /** Returns how many reports were newly resolved. */
+  private async closeReports(filter: Record<string, unknown>, resolution: Resolution, context: ModerationContext, scope: TransactionScope): Promise<number> {
+    const result = await this.reports.updateMany(filter, {
       $set: { status: 'Resolved', resolution, resolvedBy: new Types.ObjectId(context.actor.id), resolvedAt: context.now },
     }, { runValidators: true }).session(transactionSession(this.connection, scope)).exec();
+    return result.modifiedCount;
   }
 
   private async record(action: ModerationAuditEntry['action'], targetKind: ModerationAuditEntry['targetKind'], targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {

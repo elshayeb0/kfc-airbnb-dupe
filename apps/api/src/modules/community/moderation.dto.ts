@@ -17,10 +17,12 @@ function isSupplied(_object: object, value: unknown): boolean {
 
 const reasonMessage: string = `Keep the reason to ${MAX_MODERATION_REASON_LENGTH} characters`;
 
-/** GEN-09/10: query of GET /api/admin/reports; Open is the default status. */
+/** GEN-09/10: query of GET /api/admin/reports; Open is the default status, and a target filter needs both fields. */
 export class ReportQueryDto {
   @ApiPropertyOptional({ enum: reportStatuses, default: 'Open' }) @ValidateIf(isSupplied) @IsIn(reportStatuses) status?: ReportStatus;
   @ApiPropertyOptional({ type: Number, minimum: 1, maximum: maximumFeedPage }) @ValidateIf(isSupplied) @Type(() => Number) @IsInt() @Min(1) @Max(maximumFeedPage) page?: number;
+  @ApiPropertyOptional({ enum: moderationTargetKinds, description: 'With targetId: only the reports on that item' }) @ValidateIf(isSupplied) @IsIn(moderationTargetKinds) targetKind?: ModerationTargetKind;
+  @ApiPropertyOptional({ pattern: '^[a-fA-F0-9]{24}$', description: 'With targetKind: only the reports on that item, even if it was deleted' }) @ValidateIf(isSupplied) @Matches(/^[a-fA-F0-9]{24}$/) targetId?: string;
 }
 
 export class ReportIdParamDto {

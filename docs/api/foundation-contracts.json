@@ -4734,10 +4734,24 @@
             "Open",
             "Resolved"
           ]
+        },
+        "targetKind": {
+          "$ref": "#/$defs/ContentKind"
+        },
+        "targetId": {
+          "$ref": "#/$defs/Id"
         }
       },
       "required": [],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "targetKind": [
+          "targetId"
+        ],
+        "targetId": [
+          "targetKind"
+        ]
+      }
     },
     "ReportResolve": {
       "type": "object",
@@ -8303,7 +8317,7 @@
         "Administrator"
       ],
       "rules": [
-        "Open by default, stable oldest-first report queue; no broad private-itinerary access."
+        "Open by default, stable oldest-first report queue; no broad private-itinerary access. Optional targetKind+targetId (both or neither) narrows to one item's reports, including reports on deleted content."
       ],
       "errors": [
         {
