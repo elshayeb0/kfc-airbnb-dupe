@@ -1,4 +1,3 @@
-
 import type { TransactionScope } from '../../database/transaction';
 import type { Actor } from '../accounts/actor';
 import type {
@@ -54,8 +53,6 @@ export interface UploadMediaRequest {
     /** The client-declared type; the bytes must prove it is JPEG or PNG. */
     declaredMimeType: string;
 }
-
-
 
 export interface AuthorizedMediaRead {
     actor: Actor | null;

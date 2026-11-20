@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 
 import type { MediaTarget } from './shared.contracts';
@@ -28,11 +27,11 @@ export class MediaAuthorizationRouter implements MediaAuthorization {
       case 'Activity':
         return this.itineraries;
 
-        case 'Hotel':
-  return this.hotels;
+      case 'Hotel':
+        return this.hotels;
 
-  case 'Airline':
-  return this.airlines;
+      case 'Airline':
+        return this.airlines;
 
       default:
         throw new ApiException(
@@ -43,19 +42,17 @@ export class MediaAuthorizationRouter implements MediaAuthorization {
     }
   }
 
+  assertCanAttach(actor: Actor, target: MediaTarget): Promise<void> {
+    return this.resolve(target).assertCanAttach(actor, target);
+  }
 
-assertCanAttach(actor: Actor, target: MediaTarget): Promise<void> {
-  return this.resolve(target).assertCanAttach(actor, target);
-}
+  assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
+    return this.resolve(target).assertCanRead(actor, target);
+  }
 
-assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
-  return this.resolve(target).assertCanRead(actor, target);
-}
-
-assertCanRemove(actor: Actor, target: MediaTarget): Promise<void> {
-  return this.resolve(target).assertCanRemove(actor, target);
-}
-
+  assertCanRemove(actor: Actor, target: MediaTarget): Promise<void> {
+    return this.resolve(target).assertCanRemove(actor, target);
+  }
 
   attachAsset(
     target: MediaTarget,

@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MediaService } from '../dist/modules/shared/media.service.js';
@@ -188,8 +187,6 @@ test('missing posts return 404', async () => {
   );
 });
 
-
-
 test('readAuthorizedMedia returns the exact stored image bytes', async () => {
     const originalBytes = Buffer.from([
         0x89, 0x50, 0x4e, 0x47,
@@ -239,7 +236,6 @@ test('readAuthorizedMedia returns the exact stored image bytes', async () => {
     assert.ok(originalBytes.equals(result.bytes));
     assert.equal(result.mimeType, 'image/png');
 });
-
 
 test('public itinerary media remains readable for suspended owners but is hidden for deactivated owners', async () => {
   const itineraryId = '507f1f77bcf86cd799439016';

@@ -1,4 +1,4 @@
-﻿import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 
 export const maximumMediaBytes = 5_000_000;
@@ -56,7 +56,6 @@ export async function inspectMediaBytes(
   bytes: Buffer,
   declaredMimeType: string,
 ): Promise<VerifiedMediaFile> {
-
 
   if (!Buffer.isBuffer(bytes)) {
     throw new MediaValidationError('MEDIA_INVALID_BYTES', 'Uploaded file must contain binary data');

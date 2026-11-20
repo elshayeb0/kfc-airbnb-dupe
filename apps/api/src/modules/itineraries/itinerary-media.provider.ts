@@ -1,4 +1,3 @@
-
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -38,7 +37,6 @@ export class ItineraryMediaProvider implements MediaAuthorization {
 
      private readonly accounts: AccountsService,
   ) {}
-
 
 async assertCanAttach(actor: Actor, target: MediaTarget): Promise<void> {
   const itinerary = await this.findTargetItinerary(target);

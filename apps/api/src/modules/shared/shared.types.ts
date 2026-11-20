@@ -121,7 +121,6 @@ export interface IntegrationTaskRecord {
     correlationId: string;
 }
 
-
 export const auditActions = [
     'AccountCreated',
     'AccountUpdated',
@@ -160,7 +159,6 @@ export const auditTargetKinds = [
 ] as const;
 
 export type AuditTargetKind = typeof auditTargetKinds[number];
-
 
 export interface AuditContext {
     reason: string;

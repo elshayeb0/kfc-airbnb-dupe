@@ -1,4 +1,3 @@
-
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -49,7 +48,6 @@ function createService(overrides = {}) {
         calls,
     };
 }
-
 
 test('appends an audit record using the supplied transaction scope', async () => {
     const { runDatabaseTransaction } = await import(

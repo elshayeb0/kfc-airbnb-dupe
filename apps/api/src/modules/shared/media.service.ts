@@ -1,4 +1,3 @@
-
 import {
   Inject,
   Injectable,
@@ -77,7 +76,7 @@ export class MediaService implements MediaOperations {
     let verified;
 
     try {
-      verified =await inspectMediaBytes(
+      verified = await inspectMediaBytes(
         request.bytes,
         request.declaredMimeType,
       );
@@ -160,11 +159,11 @@ export class MediaService implements MediaOperations {
   }
 
   async readAuthorizedMedia(
-  request: AuthorizedMediaRead,
-): Promise<{
-  bytes: Buffer;
-  mimeType: 'image/jpeg' | 'image/png';
-}> {
+    request: AuthorizedMediaRead,
+  ): Promise<{
+    bytes: Buffer;
+    mimeType: 'image/jpeg' | 'image/png';
+  }> {
     const asset = await this.mediaAssetModel.findOne({
       _id: this.toObjectId(request.assetId),
       uploadTargetKind: request.target.kind,
@@ -195,15 +194,16 @@ export class MediaService implements MediaOperations {
       );
     }
 
-return {
-  bytes: Buffer.from(file.bytes),
-  mimeType: file.mimeType,
-};  }
+    return {
+      bytes: Buffer.from(file.bytes),
+      mimeType: file.mimeType,
+    };
+  }
 
   async removeAttachment(
     request: AuthorizedMediaRead,
   ): Promise<void> {
-   if (!request.actor) {
+    if (!request.actor) {
       throw new ApiException(
         401,
         'AUTHENTICATION_REQUIRED',
