@@ -1,3 +1,4 @@
+import { MediaDto } from '../shared/media.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsArray, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateBy, ValidateNested } from 'class-validator';
@@ -68,7 +69,7 @@ export class AirlineResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() code!: string;
-  @ApiProperty({ type: String, nullable: true }) logo!: null;
+  @ApiProperty({ type: MediaDto, nullable: true }) logo!: MediaDto | null;
   @ApiProperty({ enum: ['Active', 'Deactivated'] }) status!: 'Active' | 'Deactivated';
   @ApiProperty({ type: BaggagePolicyViewDto, nullable: true }) baggagePolicy!: BaggagePolicyViewDto | null;
   @ApiProperty({ type: CancellationPolicyViewDto, nullable: true }) cancellationPolicy!: CancellationPolicyViewDto | null;

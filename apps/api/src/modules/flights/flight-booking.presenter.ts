@@ -5,7 +5,7 @@ import { AccountsService } from '../accounts/accounts.service';
 import type { PublicAuthorSummary } from '../accounts/contracts';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
-import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
+import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import type { FlightBookingStatus, FlightCabinClass } from './contracts';
 import type { PassengerCategory } from './flight-booking.rules';
 import { FlightBookingRecord, StoredPassenger, StoredPassengerCharge, StoredSegment } from './flight-booking.records';
@@ -63,6 +63,7 @@ export function maskDocumentNumbers(view: FlightBookingView): FlightBookingView 
 @Injectable()
 export class FlightBookingPresenter {
   constructor(
+    private readonly airlineViews: AirlinesService,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
     private readonly reference: ReferenceService,
@@ -123,7 +124,7 @@ export class FlightBookingPresenter {
     const flight: FlightRecord | null = await this.flights.findById(segment.flightId).lean<FlightRecord>().exec();
     const airline: AirlineRecord | null = await this.airlines.findById(segment.airlineId).lean<AirlineRecord>().exec();
     if (!flight || !airline) throw new Error(`Booked flight ${segment.flightId.toHexString()} or its airline is missing`);
-    const airlineView: AirlineView = toAirlineView(airline);
+    const airlineView: AirlineView = await this.airlineViews.view(airline);
     const departure: AirportFacts = await this.reference.airportFacts(flight.departureAirportCode, null);
     const arrival: AirportFacts = await this.reference.airportFacts(flight.arrivalAirportCode, null);
     const cabins: CabinRecord[] = flight.cabins.filter((cabin: CabinRecord): boolean => cabin.cabinClass === segment.cabinClass);

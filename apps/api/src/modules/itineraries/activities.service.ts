@@ -1,3 +1,5 @@
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
+import type { MediaAttachmentRead } from '../shared/shared.contracts';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -22,18 +24,22 @@ export interface ActivityView {
   readonly time: string | null;
   readonly cost: { readonly amount: string; readonly currency: string } | null;
   readonly attractionId: string | null;
-  readonly images: readonly never[];
+  readonly images: readonly MediaAttachmentRead[];
 }
 
 /** ITN-10: maps a stored activity to its response; absent optional fields answer null as the contract requires. */
-export function toActivityView(record: ActivityRecord): ActivityView {
-  if (record.imageAssetIds.length > 0) throw new Error('Activity image responses are delivered with the shared media capability (SHR-MEDIA)');
+function toActivityView(record: ActivityRecord, images: readonly MediaAttachmentRead[]): ActivityView {
   return {
     id: record._id.toHexString(), itineraryId: record.itineraryId.toHexString(), dayId: record.dayId.toHexString(),
     name: record.name, description: record.description, time: record.time ?? null,
     cost: record.cost === undefined ? null : { amount: decimalToPlainString(record.cost.amount.toString()), currency: record.cost.currency },
-    attractionId: record.attractionId ?? null, images: [],
+    attractionId: record.attractionId ?? null, images,
   };
+}
+
+export async function activityViews(media: MediaAttachmentReader, records: readonly ActivityRecord[], scope: TransactionScope | null): Promise<ActivityView[]> {
+  const images = await media.read('Activity', records.map(record => ({ id: record._id, assetIds: record.imageAssetIds })), scope);
+  return records.map(record => toActivityView(record, images.get(record._id.toHexString()) ?? []));
 }
 
 /** The validated, normalized fields of a new activity. */
@@ -55,6 +61,7 @@ export class ActivitiesService {
     @InjectModel('ItineraryChildCreationRecord') private readonly creationRecords: Model<ChildCreationRecordRecord>,
     @InjectConnection() private readonly connection: Connection,
     private readonly reference: ReferenceService,
+    private readonly media: MediaAttachmentReader,
   ) {}
 
   /**
@@ -100,7 +107,7 @@ export class ActivitiesService {
       if (decision.kind === 'Gone') throw new ApiException(410, 'GONE', 'The activity created with this Idempotency-Key was deleted');
       if (decision.kind === 'ReturnExisting') {
         if (existing === null) throw new ApiException(410, 'GONE', 'The activity created with this Idempotency-Key was deleted');
-        return toActivityView(existing);
+        return toActivityView(existing, await this.media.readOne('Activity', { id: existing._id, assetIds: existing.imageAssetIds }, scope));
       }
       // 'Create': a record that is still stored here has expired, so it is replaced.
       const parent: ItineraryRecord = await guardOwnedParent(this.itineraries, ownerId, ids.itineraryId, ids.dayId, session);
@@ -114,7 +121,7 @@ export class ActivitiesService {
         imageAssetIds: [],
       }).save({ session });
       await new this.creationRecords({ ownerId, kind: 'Activity', idempotencyKey: key, fingerprint, itineraryId: ids.itineraryId, childId: created._id, expiresAt: creationRecordExpiry(now) }).save({ session });
-      return toActivityView(created.toObject<ActivityRecord>());
+      return toActivityView(created.toObject<ActivityRecord>(), []);
     });
   }
 
@@ -127,7 +134,7 @@ export class ActivitiesService {
       this.activities.find(ids).sort({ _id: 1 }).skip((page - 1) * childPageSize).limit(childPageSize).lean<ActivityRecord[]>().exec(),
       this.activities.countDocuments(ids).exec(),
     ]);
-    return { items: records.map(toActivityView), page, pageSize: childPageSize, total };
+    return { items: await activityViews(this.media, records, null), page, pageSize: childPageSize, total };
   }
 
   /**
@@ -166,7 +173,7 @@ export class ActivitiesService {
         { session, returnDocument: 'after', runValidators: true },
       ).lean<ActivityRecord>().exec();
       if (updated === null) throw notFound();
-      return toActivityView(updated);
+      return toActivityView(updated, await this.media.readOne('Activity', { id: updated._id, assetIds: updated.imageAssetIds }, scope));
     });
   }
 

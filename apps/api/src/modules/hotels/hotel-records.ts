@@ -1,3 +1,4 @@
+import type { MediaAttachmentRead } from '../shared/shared.contracts';
 import { Types } from 'mongoose';
 import { BadRequestException } from '@nestjs/common';
 import { ApiException } from '../../platform/http';
@@ -104,8 +105,8 @@ export function isHotelBookable(record: HotelRecord): boolean {
   return record.status === 'Active' && hotelReadiness(record).ready;
 }
 
-/** HTL-01/02/09/10/12: map a stored hotel to the agreed API shape; photos arrive with shared media (GEN-08). */
-export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapestNightlyPriceUsdMinor: number | null): HotelView {
+/** HTL-01/02/09/10/12: map a stored hotel to the agreed API shape with its current photos (GEN-08). */
+export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapestNightlyPriceUsdMinor: number | null, photos: readonly MediaAttachmentRead[]): HotelView {
   const policy: StoredPolicy | null = record.cancellationPolicy;
   const policies: HotelPoliciesView | null = policy !== null && record.checkInTime !== null && record.checkOutTime !== null
     ? {
@@ -115,7 +116,7 @@ export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapest
     : null;
   return {
     id: record._id.toString(), name: record.name, address: record.address, cityId: record.cityId, countryCode: record.countryCode,
-    description: record.description, starClass: record.starClass, amenities: [...record.amenities], photos: [],
+    description: record.description, starClass: record.starClass, amenities: [...record.amenities], photos: [...photos],
     status: record.status, policies, averageRating: rating.averageRating, ratingCount: rating.ratingCount,
     cheapestQualifyingNightlyPriceUsdMinor: cheapestNightlyPriceUsdMinor, bookable: isHotelBookable(record),
   };

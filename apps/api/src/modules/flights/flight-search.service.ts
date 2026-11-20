@@ -5,7 +5,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
-import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
+import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import { FlightCabinClass, qualifiesAdultSeatPrice } from './contracts';
 import type { FlightBookingRecord } from './flight-booking.records';
 import { readOverdueHeldSeats } from './flight-inventory';
@@ -49,6 +49,7 @@ function matchingCabins(flight: FlightRecord, airline: AirlineView, criteria: Fl
 @Injectable()
 export class FlightSearchService {
   constructor(
+    private readonly airlineViews: AirlinesService,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
     @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
@@ -87,7 +88,7 @@ export class FlightSearchService {
     if (!flight) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
     const airlineRecord: AirlineRecord | null = await this.airlines.findById(flight.airlineId).lean<AirlineRecord>().exec();
     if (!airlineRecord) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
-    const airline: AirlineView = toAirlineView(airlineRecord);
+    const airline: AirlineView = await this.airlineViews.view(airlineRecord);
     if (!isAssignedAirlineModerator(actor, airline.id) && !isPubliclyBookable(flight, airline, now)) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
     const departure: AirportFacts = await this.reference.airportFacts(flight.departureAirportCode, null);
     const arrival: AirportFacts = await this.reference.airportFacts(flight.arrivalAirportCode, null);
@@ -103,7 +104,7 @@ export class FlightSearchService {
     }).lean<FlightRecord[]>().exec();
     const airlineIds: Types.ObjectId[] = [...new Set(candidates.map((flight: FlightRecord): string => flight.airlineId.toHexString()))].map((id: string): Types.ObjectId => new Types.ObjectId(id));
     const airlineRecords: AirlineRecord[] = airlineIds.length === 0 ? [] : await this.airlines.find({ _id: { $in: airlineIds } }).lean<AirlineRecord[]>().exec();
-    const airlines: ReadonlyMap<string, AirlineView> = new Map(airlineRecords.map((record: AirlineRecord): [string, AirlineView] => [record._id.toHexString(), toAirlineView(record)]));
+    const airlines: ReadonlyMap<string, AirlineView> = new Map((await this.airlineViews.views(airlineRecords)).map((view: AirlineView): [string, AirlineView] => [view.id, view]));
     const overdue: OverdueHeldSeats = await readOverdueHeldSeats(this.bookings, candidates.map((flight: FlightRecord): Types.ObjectId => flight._id), now);
     const matches: LegMatch[] = candidates.flatMap((flight: FlightRecord): LegMatch[] => {
       const airline: AirlineView | undefined = airlines.get(flight.airlineId.toHexString());
