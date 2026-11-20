@@ -264,14 +264,17 @@ test('GEN-10: newly resolving reports on already-hidden content is audited; a pu
   assert.equal(records.at(-1).context.reason, 'Still offensive');
   await ok(resolve(late, { resolution: 'Hidden', reason: 'Still offensive' }));
   assert.equal((await audits({ targetId: objectId(postId) })).length, before + 1);
-  const later = await report(author, 'Post', postId, 'Another late report');
-  await ok(hide('Post', postId, { confirmed: true, reason: 'Hide again' }));
+  // One report per reporter and item, and only the author can still see a hidden post, so the direct path uses a second post.
+  const secondId = await createPost('Hidden twice, directly');
+  await ok(hide('Post', secondId, { confirmed: true, reason: 'First hide' }));
+  const later = await report(author, 'Post', secondId, 'Late report on the second post');
+  await ok(hide('Post', secondId, { confirmed: true, reason: 'Hide again' }));
   assert.equal((await storedReport(later)).resolution, 'Hidden');
-  records = await audits({ targetId: objectId(postId) });
-  assert.equal(records.length, before + 2);
+  records = await audits({ targetId: objectId(secondId) });
+  assert.equal(records.length, 2);
   assert.equal(records.at(-1).context.reason, 'Hide again');
-  await ok(hide('Post', postId, { confirmed: true, reason: 'Nothing new' }));
-  assert.equal((await audits({ targetId: objectId(postId) })).length, before + 2);
+  await ok(hide('Post', secondId, { confirmed: true, reason: 'Nothing new' }));
+  assert.equal((await audits({ targetId: objectId(secondId) })).length, 2);
 });
 
 test('GEN-10: the queue filters by target, and reports on content its author deleted can still be dismissed', async () => {
