@@ -60,20 +60,29 @@ export class FlightBookingReadsService {
     await this.holds.expireOverdueHolds({ ownerId }, now);
     await this.lifecycle.completeFinishedBookings({ ownerId }, now);
     const filter: Record<string, unknown> = group === null ? { ownerId } : { ownerId, status: { $in: groupStatuses[group] } };
-    return this.page(filter, page, now, (view: FlightBookingView): FlightBookingView => view);
+    return this.page(filter, page, now, (booking: FlightBookingRecord, pageNow: Date): Promise<FlightBookingView> => this.presenter.view(booking, pageNow));
   }
+
 
   /** FLT-25: full details for the owner, an administrator or the moderator of an airline on the booking; others get 404. */
   async readOne(actor: Actor, bookingId: string, now: Date): Promise<FlightBookingView> {
     const booking: FlightBookingRecord = await this.reconciled(bookingId, now);
-    const view: FlightBookingView = await this.presenter.view(booking, now);
-    if (booking.ownerId.toHexString() === actor.id) return view;
+
+    // Authorize before presentation, which may perform a Payments refund lookup.
+    if (booking.ownerId.toHexString() === actor.id) return this.presenter.view(booking, now);
+
     const administrator: boolean = actor.role === 'Administrator' && actor.status === 'Active' && !actor.mustChangePassword;
     const airlineModerator: boolean = booking.segments.some((segment: StoredSegment): boolean => actor.role === 'AirlineModerator' && actor.status === 'Active'
       && actor.moderatorAssignment?.kind === 'Airline' && actor.moderatorAssignment.providerId === segment.airlineId.toHexString());
+
     if (!administrator && !airlineModerator) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
-    return maskDocumentNumbers(view);
+
+    if (administrator) return maskDocumentNumbers(await this.presenter.view(booking, now));
+
+    // Airline moderators receive redacted refunds without a Payments lookup.
+    return this.presenter.viewForAirlineModerator(booking, now);
   }
+
 
   /** FLT-23: the owner's PDF e-ticket, available once the booking is Confirmed (or Completed). */
   async eTicket(actor: Actor, bookingId: string, now: Date): Promise<Buffer> {
@@ -87,7 +96,7 @@ export class FlightBookingReadsService {
   async providerBookings(actor: Actor, flightId: string, status: ProviderBookingStatus | null, page: number, now: Date): Promise<BookingPageView> {
     const flight: FlightRecord = await this.ownedFlight(actor, flightId);
     const statuses: readonly FlightBookingStatus[] = status === null ? [...providerStatuses.Confirmed, ...providerStatuses.Cancelled] : providerStatuses[status];
-    return this.page({ 'segments.flightId': flight._id, status: { $in: statuses } }, page, now, maskDocumentNumbers);
+    return this.page({ 'segments.flightId': flight._id, status: { $in: statuses } }, page, now, (booking: FlightBookingRecord, pageNow: Date): Promise<FlightBookingView> => this.presenter.viewForAirlineModerator(booking, pageNow));
   }
 
   /** FLT-29: passenger list CSV for one flight; every cell is quoted and formula characters are neutralised. No document numbers. */
@@ -106,11 +115,11 @@ export class FlightBookingReadsService {
     return `${rows.map((row: string[]): string => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
   }
 
-  private async page(filter: Record<string, unknown>, page: number, now: Date, present: (view: FlightBookingView) => FlightBookingView): Promise<BookingPageView> {
+  private async page(filter: Record<string, unknown>, page: number, now: Date, present: (booking: FlightBookingRecord, at: Date) => Promise<FlightBookingView>): Promise<BookingPageView> {
     const total: number = await this.bookings.countDocuments(filter).exec();
     const records: FlightBookingRecord[] = await this.bookings.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * flightPageSize).limit(flightPageSize).lean<FlightBookingRecord[]>().exec();
     const items: FlightBookingView[] = [];
-    for (const record of records) items.push(present(await this.presenter.view(record, now)));
+    for (const record of records) items.push(await present(record, now));
     return { items, page, pageSize: flightPageSize, total };
   }
 

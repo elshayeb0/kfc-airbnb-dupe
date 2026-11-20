@@ -1519,7 +1519,11 @@
           ]
         },
         "refundUsdMinor": {
-          "$ref": "#/$defs/Money"
+          "description": "Refund amount is hidden from airline moderators.",
+          "anyOf": [
+            { "$ref": "#/$defs/Money" },
+            { "type": "null" }
+          ]
         },
         "occurredAt": {
           "$ref": "#/$defs/Instant"
@@ -9220,6 +9224,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "NOTIFICATION_INTEGRATION_UNAVAILABLE",
+          "when": "The Shared notification writer is not composed yet; the whole change rolls back."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -9296,6 +9305,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "The Payments refund operations are not composed yet; the whole cancellation rolls back."
+        },
+        {
+          "status": 503,
+          "code": "NOTIFICATION_INTEGRATION_UNAVAILABLE",
+          "when": "The Shared notification writer is not composed yet; the whole change rolls back."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_NOT_FOUND",
+          "when": "A positive refund is due but the booking has no succeeded payment."
+        },
+        {
+          "status": 409,
+          "code": "PAYER_MISMATCH",
+          "when": "The succeeded payment was not made by the booking owner."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10119,6 +10148,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "Showing the refund of a refunded cancellation needs the Payments refund read, which is not composed yet."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10195,6 +10229,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "The Payments refund operations are not composed yet; the whole cancellation rolls back."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_NOT_FOUND",
+          "when": "A positive refund is due but the booking has no succeeded payment."
+        },
+        {
+          "status": 409,
+          "code": "PAYER_MISMATCH",
+          "when": "The succeeded payment was not made by the booking owner."
+        },
+        {
+          "status": 409,
+          "code": "UNSUPPORTED_REFUND_PERCENTAGE",
+          "when": "The accepted tier has more than two decimal places and cannot match the PAY-03 refund calculation."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -16620,6 +16674,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 409,
+          "code": "UNSUPPORTED_REFUND_PERCENTAGE",
+          "when": "The accepted tier has more than two decimal places and cannot match the PAY-03 refund calculation."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

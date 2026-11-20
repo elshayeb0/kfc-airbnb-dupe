@@ -920,6 +920,24 @@ Output and review: Schedule edits now validate and write in one transaction that
 Verification: npm test passes 298 of 301 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Not verified: the flightRequestKeys index on shared Atlas (needs Ziad's reviewed preflight/migration).
 ================================================
 
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-22, FLT-23, FLT-25, FLT-26, PAY-01, PAY-02, PAY-03, GEN-01, GEN-11 (#4, #6, #10; PR #48 review and Ahmed Saadallah's transaction review)
+Prompt summary: Asked to complete the remaining Flights settlement work in a second PR after the PR #48 review.
+Output and review: Replaced confirmFromVerifiedPayment with FlightPaymentOperations, the approved Payments PaymentBookingSource for Flight bookings (exported as FLIGHT_PAYMENT_BOOKING_SOURCE): facts with a held-terms fingerprint, held policies, owner-only acceptance strictly before the deadline and never overwritten, confirmPaidBooking returning NotPendingPayment / HoldInvalidated with its real cause / HoldExpired / PolicyNotAccepted / ClaimsUnavailable in the agreed order with nothing written, a 400 for a non-finite success time, the confirmation notice in the same transaction, and expireUnpaidHold outcomes. Added FLIGHT_NOTIFICATION_WRITER and FLIGHT_REFUND_OPERATIONS ports with fail-closed defaults and FlightsModule.compose(accounts, ports) for the integration layer. Owner and flight cancellations now request refunds (tier or 100%) with the frozen policy basis in one transaction, keep a flown outbound as Consumed and notify travelers of provider cancellations; schedule changes notify Confirmed travelers. Booking views show the refund of a refunded cancellation. Dropped the amount check that belongs to Payments; moveSeats throws a named integrity error.
+Verification: npm test passes 306 of 309 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Settlement and cancellation scenarios use recording port stand-ins; the real Payments/Shared composition and the composed-port compensation test are not verified.
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-12, FLT-22, FLT-19, FLT-21, FLT-23, FLT-25, FLT-26, FLT-29 (#6, #10)
+Prompt summary: Asked to finish the remaining independent backend items: the round-trip rollback test and typed Swagger responses.
+Output and review: Added a race where two round trips compete for a one-seat return leg, asserting one 201, one 409 INSUFFICIENT_SEATS, a single outbound held seat and one booking. Added typed Swagger response DTOs for the booking routes (preview, booking, summary, segment quote, passenger charge, page, cancellation quote, refund, cancellation, owner) and a test comparing their fields and required lists, plus the existing flight/search shapes, with the API contract and checking each route's response schema. Renamed the flights ConfirmedActionDto to FlightConfirmedActionDto to avoid a Swagger schema-name clash with Itineraries. Showing compensation refunds on Expired bookings was deferred: before integration the fail-closed readRefund would turn every Expired booking read into a 503.
+Verification: npm test passes 308 of 311 (the 3 reference tests still fail on Windows because reference.test.mjs builds its path with URL.pathname); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The rollback test asserts the race outcome; it does not force the interleaving in which the loser already claimed its outbound seat.
+================================================
+
 Date: 20 November 2026
 Student: Ahmed Dakroury
 Tool: Claude
@@ -932,10 +950,64 @@ Verification: new direct, HTTP and installed-validator tests (33.33 accepted; 33
 Date: 20 November 2026
 Student: Ahmed Dakroury
 Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-26, PAY-01, PAY-03 (#4, #10; PR #65 review)
+Prompt summary: Asked to apply Ziad's and Saadallah's PR #65 review on the settlement branch after the PR #48 fixes.
+Output and review: Merged the updated #48 branch, so owner cancellations use the exact Payments basis-point refund. The recording refund stand-in now runs Payments' pure checkRefundInstruction against the paid amount, so any amount Payments would reject fails the tests. Added an HTTP cancellation with a 64.6% tier on a 250-cent booking (162 cents requested), a comment explaining why the out-of-session Accounts read in liveInvalidation is safe, and the REFUND_INTEGRATION_UNAVAILABLE, NOTIFICATION_INTEGRATION_UNAVAILABLE, PAYMENT_NOT_FOUND, PAYER_MISMATCH and UNSUPPORTED_REFUND_PERCENTAGE errors on the affected Flights contract routes. I reviewed the diff and the tests.
+Verification: see the PR #65 reply for the full-suite and repository-check results on this head. The real composed Payments/Shared flow and Stripe stay unverified until the integration layer exists.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
 Related requirement: FLT-03, FLT-22, GEN-11 (#4, #6; PR #48 review)
 Prompt summary: Asked to fix Ziad's two PR #48 findings (a stale clock in hold transaction attempts, and flight creation-key replay after departure) before the deadline, in coordination with Saadallah.
 Output and review: Added a FlightClock (systemFlightClock in the controllers). FlightHoldsService.hold reads fresh time for each transaction attempt; that time sets the hold clock and rechecks departure (409 FLIGHT_NOT_BOOKABLE), and replays still return the existing hold unchanged. createFlight checks the future-departure rule inside the creating attempt, after the key lookup, so the same key and body replay the created flight after departure while a reused key with other input stays 409. I reviewed the diff and the tests.
 Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, PAY-03 (#65)
+Prompt summary: Reviewed flight booking details authorization and corrected a financial lookup occurring before access control.
+Output and review: Updated FlightBookingReadsService.readOne to authorize the booking owner, administrator or assigned airline moderator before invoking FlightBookingPresenter, which may call Payments readRefund. Preserved the existing owner response and staff document masking. Added a real HTTP regression covering foreign travelers, unrelated airline moderators, authorized owners and assigned moderators. Verified that unauthorized requests produce 404 without invoking the refund adapter.
+Verification: API build, typecheck, lint and boundary checks passed. All 37 focused Flights integration tests passed using isolated MongoDB. GitHub Repository checks passed on the original PR #65 head before this correction. The corrected head has not yet been pushed or verified by GitHub CI. Real Payments/Shared integration and Stripe remain outside this focused fix.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, FLT-29, PAY-03 (#65)
+Prompt summary: Implemented the owner's Decision A restricting refund information to booking owners and administrators.
+Output and review: Airline moderators retain operational booking access but receive null refund details. Both individual and provider booking-list views skip Payments refund lookups. Cancellation quote amounts and underlying refund operations remain unchanged. Extended HTTP regression coverage for owner, administrator, assigned moderator, unrelated moderator and foreign traveler.
+Verification: Focused authorization regression, API build, typecheck and lint passed. All 37 affected Flights integration tests passed using isolated MongoDB; API build, typecheck, lint, repository checks and whitespace validation passed. The corrected commit has not yet been pushed or checked by GitHub CI.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: ACC-07a, ACC-08, FLT-22, FLT-23, PAY-01 (PR #65)
+Prompt summary: Clarified temporary password-reset eligibility for active flight holds.
+Output and review: Preserved the existing Accounts and Flights business logic. Documented that a forced password reset revokes sessions and temporarily blocks booking operations and confirmation, without automatically invalidating existing holds or changing their original deadlines. Added an isolated HTTP and transaction regression verifying session revocation, blocked booking access, unchanged pending inventory, preservation of existing Confirmed bookings, and successful confirmation after password replacement.
+Verification: API build, typecheck, lint, repository checks and all 38 affected Flights integration tests passed. No shared Atlas mutations. Real Stripe payment compensation remains outside this regression. The new commit has not yet undergone GitHub CI.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: PAY-01, PAY-03, FLT-22, FLT-23, GEN-11 (PR #65)
+Prompt summary: Approved the late Stripe webhook and compensation policy for flight holds.
+Output and review: Preserved the existing payment and booking business logic. Documented that verified provider success must occur strictly before the original hold deadline. Delayed processing can confirm only while the booking remains PendingPayment and retains its original valid claims. Released or expired claims cannot be revived; Payments must compensate a successful charge with an idempotent full refund. Added an isolated Flights regression covering delayed confirmation with retained inventory and rejection after expiry released inventory.
+Verification: API build, typecheck, lint, repository checks, whitespace validation and all 86 affected Flights and Payments tests passed. Payment tests use simulated integrations and provider adapters; real Flights-Payments-Shared composition remains unverified. No shared Atlas mutations.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-25, FLT-29, PAY-03 (PR #65)
+Prompt summary: Align the cancellation response contract with the approved moderator refund redaction and streamline the PR description.
+Output and review: Updated BookingCancellation.refundUsdMinor to accept null while retaining the required field, matching the existing Flights presenter. Shortened the PR description and restored the plain Related issues label required by the issue-reference checker.
+Verification: node tools/check-project-plan.mjs passed under Node 26.10.0; git diff --check passed. The project toolchain check reported Node/npm mismatch in this worktree; no npm checks were run in this session. The application behavior and live cross-domain integration were not retested.
 ================================================
 
 Date: 20 November 2026
@@ -945,4 +1017,13 @@ Related requirement: PAY-01, PAY-03, GEN-01 (#9)
 Prompt summary: Asked to fix the missing UnconfirmableBookingPayment reason in Shared refund notifications in a separate PR, proving the bug with a failing test first, without touching PR #46 or Payments wiring.
 Output and review: Added UnconfirmableBookingPayment to the Shared refund-message reason enum, which the notifications collection validator is generated from. Payments behavior, payments.module.ts and the fail-closed writer are unchanged. I reviewed the diff and the tests.
 Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-23, PAY-01, PAY-03 (PR #65)
+Prompt summary: Restore the flight-departure guard identified during final review.
+Output and review: Confirmation uses the earlier of the original hold deadline and the current departures of all legs, compared against verified provider success time. Existing live invalidation checks keep precedence. The late-payment outcome uses the existing Payments compensation path.
+Verification: The isolated regression reproduced confirmation at departure before the fix. After the fix it verifies rejection at and after departure without booking, seat or notification changes, and confirmation just before departure. All 56 focused Flights and Payments tests passed, along with API build, lint, project-plan and whitespace checks. Live Stripe and cross-domain composition were outside this verification.
 ================================================
