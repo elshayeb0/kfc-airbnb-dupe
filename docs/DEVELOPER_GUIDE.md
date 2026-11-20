@@ -190,7 +190,7 @@ On 18 November 2026, read-only readiness verification passed for the integrated 
 
 A prior clean source export passed installation, environment generation and configuration validation in database-disabled mode. A **teammate-machine fresh-clone onboarding check remains outstanding**; verify it after publishing current `develop`. Individual credential checks were performed from Ziad's computer. Do not treat those as six separate workstation tests.
 
-Stripe/FX business outcomes, full booking/payment/content/admin workflows and complete milestone-two screens remain assigned sprint work. Use the [sprint handoff](#sprint-handoff) and [coverage matrix](requirements/foundation-coverage.json) for exact feature acceptance. C-03 operational metadata remains a user-approved interpretation awaiting course confirmation.
+Stripe/FX business outcomes and full backend booking/payment/content/admin workflows remain assigned sprint work. Use the [sprint handoff](#sprint-handoff) and [coverage matrix](requirements/foundation-coverage.json) for exact feature acceptance. C-03 operational metadata remains a user-approved interpretation awaiting course confirmation.
 
 ## GitHub and contribution rules
 
@@ -325,7 +325,7 @@ The issue should supply the values; teammates should not need to reconstruct the
 ### Build and verify
 
 - Work in a small reviewable slice. Define a meaningful failing integration/smoke scenario first where it is needed, then implement and verify it.
-- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. Frontend pages join their feature in milestone two.
+- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. The current project work is backend-only; frontend implementation is out of scope.
 - Keep business calculations in pure functions and explain their inputs and assumptions.
 - Use current primary framework/provider documentation for the installed versions when researching behavior.
 - Review the result against the requirement, MVC boundaries, ownership, security, and existing code. Run the checks rather than relying on an assistant's completion claim.
@@ -349,7 +349,7 @@ The user explicitly excludes all lab-derived project requirements. Spec Kit and 
 
 ## Verification and delivery
 
-Trace each required backend behavior through requirement -> issue -> contract/API operation -> verification scenario -> PR -> evidence. Keep frontend-only obligations visible for milestone two rather than marking all 104 workbook rows complete after backend delivery.
+Trace each required backend behavior through requirement -> issue -> contract/API operation -> verification scenario -> PR -> evidence. Do not claim frontend-only workbook obligations are complete when delivering the backend-only project scope.
 
 Verify permission/ownership rejection, validation, search/pagination, capacity and room overlap races, round-trip/multi-room rollback, expiry, duplicate webhooks/refunds, provider cancellation, price/policy preservation, review eligibility, private/hidden/draft visibility, budget recalculation, and clone independence.
 
@@ -371,7 +371,7 @@ The [coverage matrix](requirements/foundation-coverage.json) has one record for 
 
 | Owner | Start from approved contracts | Follow with |
 | --- | --- | --- |
-| Ziad | ACC-CORE profile/password/moderator admin | ACC-LIFECYCLE integration, REL-01 acceptance, WEB-01 coordination |
+| Ziad | ACC-CORE profile/password/moderator admin | ACC-LIFECYCLE integration and REL-01 acceptance |
 | Ahmed Dakroury | FLT-CATALOG provider/catalog/search | FLT-HOLD then FLT-SERVICE |
 | Youssef Koury | HTL-CATALOG rooms/calendar/search | HTL-HOLD then HTL-SERVICE |
 | Ahmed Saadallah | PAY-INTENT provider adapter/acceptance/recovery | PAY-SETTLE after flight/hotel holds |
@@ -383,7 +383,7 @@ All roles use the same shared development database with personal credentials. Sh
 
 ### Delivery and evidence
 
-Backend/Swagger target 20 November 2026; frontend/integration target 11 December 2026. Exact submission times are unconfirmed. Each domain owner delivers corresponding milestone-two screens; Ziad coordinates visual/navigation/session acceptance. Starter auth/reference flows are regression checks, not new feature assignments. REL-01 requires all mandatory vertical slices and meaningful concurrency, expiry, rollback, visibility, authorization and Stripe test outcomes. WEB-01 requires role workflows, loading/empty/errors, confirmations and consistent desktop/tablet/mobile presentation.
+Backend/Swagger target 20 November 2026; exact submission times are unconfirmed. The current delivery scope is backend-only. Starter auth/reference flows are regression checks, not new feature assignments. REL-01 requires backend vertical slices and meaningful concurrency, expiry, rollback, visibility, authorization and Stripe test outcomes. WEB-01 is not planned; it is retained only for source-requirement traceability.
 
 Run `node tools/check-project-plan.mjs` (includes foundation contract checking), then relevant app checks from the task. Structural/source checks prove coverage and references only. Do not replace feature scenarios with model existence or generic unit coverage. Real Stripe/FX/Atlas/browser evidence is recorded separately with exact environment and scope. No test cleanup touches shared development data.
 

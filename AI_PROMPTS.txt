@@ -775,3 +775,12 @@ Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
 Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
 Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
 Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Project task scope and backend acceptance
+Prompt summary: Remove frontend implementation and acceptance obligations from project issues and focus work exclusively on backend delivery.
+Output and review: Aligned the authored sprint tasks and developer guidance with backend-only work; retained the out-of-scope WEB-01 entry solely for source traceability and preserved the authoritative course requirement snapshots. Frontend-only issue #23 was marked not planned; other issues retain their backend acceptance criteria.
+Verification: Project planning validation is recorded with the change.
