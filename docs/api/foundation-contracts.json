@@ -8662,13 +8662,20 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8735,13 +8742,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -8811,13 +8824,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8886,13 +8905,18 @@
       "requirementIds": [
         "FLT-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airports.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -8962,13 +8986,20 @@
       "requirementIds": [
         "FLT-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9036,13 +9067,19 @@
         "FLT-12",
         "FLT-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9110,13 +9147,19 @@
         "FLT-17",
         "FLT-30"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9338,13 +9381,20 @@
       "requirementIds": [
         "FLT-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9415,13 +9465,20 @@
         "FLT-04",
         "FLT-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9492,13 +9549,20 @@
         "FLT-04",
         "FLT-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9568,13 +9632,20 @@
       "requirementIds": [
         "FLT-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9639,13 +9710,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9710,13 +9787,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9806,13 +9889,19 @@
       "requirementIds": [
         "FLT-22"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9883,13 +9972,19 @@
         "FLT-19",
         "FLT-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9954,13 +10049,19 @@
       "requirementIds": [
         "FLT-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10251,13 +10352,19 @@
       "requirementIds": [
         "FLT-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -16522,13 +16629,19 @@
       "requirementIds": [
         "FLT-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-lifecycle.service.ts"
+      ]
     },
     {
       "method": "GET",

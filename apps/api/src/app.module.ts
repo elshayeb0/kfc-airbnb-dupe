@@ -2,6 +2,7 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseError } from 'mongoose';
+
 import { APP_CONFIG, AppConfig } from './platform/config';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
@@ -27,11 +28,17 @@ export class AppModule {
     }
 
     // Reuse one Accounts instance for all modules that need its guards.
-    // Reuse one Accounts instance for all modules that need its guards.
     const accounts: DynamicModule = AccountsModule.register(config);
-    const itineraries: DynamicModule = ItinerariesModule.register(config, accounts);
+    const flights: DynamicModule = FlightsModule.register(accounts);
+    const itineraries: DynamicModule = ItinerariesModule.register(
+      config,
+      accounts,
+    );
     const hotels: DynamicModule = HotelsModule.register(accounts);
-    const community: DynamicModule = CommunityModule.register(accounts, itineraries);
+    const community: DynamicModule = CommunityModule.register(
+      accounts,
+      itineraries,
+    );
 
     return {
       module: AppModule,
@@ -52,12 +59,12 @@ export class AppModule {
         }),
         accounts,
         ReferenceModule,
-        FlightsModule,
+        flights,
         hotels,
         itineraries,
         community,
         SharedModule,
-        MediaModule.register(itineraries, hotels, community),
+        MediaModule.register(itineraries, hotels, community, flights),
         PaymentsModule.register(config, accounts),
       ],
       providers: [{ provide: APP_CONFIG, useValue: config }],

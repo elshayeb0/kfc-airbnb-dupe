@@ -2,8 +2,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { FlightsModule } from '../flights/flights.module';
-
 import { sharedDefinitions } from './persistence/shared.schemas';
 import { MEDIA_AUTHORIZATION } from './media.authorization';
 import { MediaAuthorizationRouter } from './media-authorization.router';
@@ -16,6 +14,7 @@ export class MediaModule {
     itineraries: DynamicModule,
     hotels: DynamicModule,
     community: DynamicModule,
+    flights: DynamicModule,
   ): DynamicModule {
     return {
       module: MediaModule,
@@ -24,7 +23,7 @@ export class MediaModule {
         community,
         itineraries,
         hotels,
-        FlightsModule,
+        flights,
       ],
       controllers: [MediaController],
       providers: [
