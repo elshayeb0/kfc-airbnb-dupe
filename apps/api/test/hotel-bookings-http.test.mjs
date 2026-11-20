@@ -332,6 +332,31 @@ test('HTL-18 every hold transaction attempt uses fresh time: a retried attempt s
   assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.T2) })).length, 0, 'no claims');
 });
 
+test('HTL-16 the preview fingerprint covers the displayed room number, type and beds: a change before the hold is a stale preview', async () => {
+  const hotel = await hotelWithRooms([room('F1', 2, 12_000)], true);
+  const cookie = await traveller();
+  const chosen = selection(hotel, '2030-03-15', '2030-03-16', [guests(hotel.rooms.F1, 1, [])]);
+  const roomDoc = () => connection.collection('rooms').findOne({ _id: new Types.ObjectId(hotel.rooms.F1) });
+  const priceVersion = (await roomDoc()).priceVersion;
+  for (const [index, patch] of [{ type: 'Suite' }, { roomNumber: 'F1-B' }, { bedCount: 2 }].entries()) {
+    const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+    assert.equal(preview.status, 200, JSON.stringify(preview.body));
+    assert.equal((await call('PATCH', `/hotels/${hotel.id}/rooms/${hotel.rooms.F1}`, { cookie: hotel.moderator, body: patch })).status, 200, JSON.stringify(patch));
+    assert.equal((await roomDoc()).priceVersion, priceVersion, 'no price change, so only the displayed details differ');
+    const key = `room-details-${index}`;
+    const held = await call('POST', '/hotel-bookings', { cookie, key, body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
+    assert.equal(held.status, 409, `${JSON.stringify(patch)}: ${JSON.stringify(held.body)}`);
+    assert.equal(held.body.code, 'PREVIEW_CHANGED');
+    assert.equal(await connection.collection('hotelBookings').countDocuments({ clientRequestKey: key }), 0, 'no booking');
+    assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.F1) })).length, 0, 'no claims');
+  }
+  // A fresh preview of the changed room holds normally and snapshots what the traveller saw.
+  const fresh = await previewAndHold(cookie, chosen, 'room-details-fresh');
+  assert.equal(fresh.status, 201, JSON.stringify(fresh.body));
+  const booked = await connection.collection('hotelBookings').findOne({ clientRequestKey: 'room-details-fresh' });
+  assert.deepEqual([booked.rooms[0].roomNumber, booked.rooms[0].type, booked.rooms[0].bedCount], ['F1-B', 'Suite', 2]);
+});
+
 test('HTL-16/18 booking routes are documented in Swagger with requirement IDs and the Idempotency-Key header', async () => {
   const document = await (await fetch(`${base}/api/openapi.json`)).json();
   assert.ok(document.paths['/api/hotel-bookings/preview'].post.summary.includes('HTL-16'));

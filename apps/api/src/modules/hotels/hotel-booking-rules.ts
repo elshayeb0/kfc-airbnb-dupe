@@ -115,15 +115,17 @@ function sha256(text: string): string {
 }
 
 /**
- * HTL-16/PAY-02: fingerprint of everything the traveller agreed to in the preview: the selection, each
- * room's price/version/capacity and the policy version and terms. The hold recomputes it from current
- * facts; any difference means the preview is stale.
+ * HTL-16/PAY-02: fingerprint of everything the traveller agreed to in the preview: the selection, each room's
+ * displayed details (number, type, beds), price/version/capacity, and the policy version and terms. The hold
+ * recomputes it from current facts; any difference means the preview is stale. It is never stored: a hold stores
+ * only its request fingerprint, so changing what is fingerprinted cannot affect existing reservations or replays.
  */
 export function previewFingerprint(selection: HotelSelection, quote: QuoteFacts, policies: PolicyFacts): string {
   return sha256(canonicalJson({
     hotelId: selection.hotelId, checkInDate: selection.checkInDate, checkOutDate: selection.checkOutDate,
     rooms: quote.rooms.map((room: RoomQuoteFacts) => ({
-      roomId: room.room.roomId, adultCount: room.adultCount, childrenAges: room.childrenAges, maxOccupancy: room.room.maxOccupancy,
+      roomId: room.room.roomId, roomNumber: room.room.roomNumber, type: room.room.type, bedCount: room.room.bedCount,
+      adultCount: room.adultCount, childrenAges: room.childrenAges, maxOccupancy: room.room.maxOccupancy,
       nightlyPriceUsdMinor: room.room.nightlyPriceUsdMinor, priceVersion: room.room.priceVersion,
     })),
     totalUsdMinor: quote.totalUsdMinor, policies,
