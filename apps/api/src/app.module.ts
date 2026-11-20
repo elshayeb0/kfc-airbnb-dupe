@@ -27,9 +27,11 @@ export class AppModule {
     }
 
     // Reuse one Accounts instance for all modules that need its guards.
+    // Reuse one Accounts instance for all modules that need its guards.
     const accounts: DynamicModule = AccountsModule.register(config);
     const itineraries: DynamicModule = ItinerariesModule.register(config, accounts);
     const hotels: DynamicModule = HotelsModule.register(accounts);
+    const community: DynamicModule = CommunityModule.register(accounts, itineraries);
 
     return {
       module: AppModule,
@@ -53,9 +55,9 @@ export class AppModule {
         FlightsModule,
         hotels,
         itineraries,
-        CommunityModule,
+        community,
         SharedModule,
-        MediaModule.register(itineraries, hotels),
+        MediaModule.register(itineraries, hotels, community),
         PaymentsModule.register(config, accounts),
       ],
       providers: [{ provide: APP_CONFIG, useValue: config }],

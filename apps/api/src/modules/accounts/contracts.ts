@@ -13,7 +13,13 @@ export interface PublicAuthorSummary {
   readonly displayName: string;
   readonly publicProfileVisible: boolean;
 }
+export interface PublicAuthorProfile {
+  readonly accountId: string;
+  readonly displayName: string;
+  readonly joinedAt: Date;
+}
 export interface AccountReadOperations {
+  readPublicAuthorProfile(accountId: string): Promise<PublicAuthorProfile>;
   guardBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility>;
   readBookingEligibility(accountId: string): Promise<AccountEligibility>;
   guardPublicAuthor(accountId: string, scope: TransactionScope): Promise<PublicAuthorSummary | null>;

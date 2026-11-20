@@ -2,7 +2,6 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
-import { CommunityModule } from '../community/community.module';
 import { FlightsModule } from '../flights/flights.module';
 
 import { sharedDefinitions } from './persistence/shared.schemas';
@@ -16,12 +15,13 @@ export class MediaModule {
   static register(
     itineraries: DynamicModule,
     hotels: DynamicModule,
+    community: DynamicModule,
   ): DynamicModule {
     return {
       module: MediaModule,
       imports: [
         MongooseModule.forFeature(sharedDefinitions),
-        CommunityModule,
+        community,
         itineraries,
         hotels,
         FlightsModule,

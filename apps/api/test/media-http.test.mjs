@@ -141,4 +141,63 @@ const originalBytes = await sharp({
 
     assert.equal(download.headers.get('content-type')?.split(';')[0], 'image/png');
     assert.deepEqual(downloadedBytes, originalBytes);
+
+    const publicImageUrl =
+        `${base}/api/media/${attachment.assetId}?targetKind=Post&targetId=${postId}`;
+
+    // A published, visible post is readable by guests while its author is active.
+    await connection.collection('posts').updateOne(
+        { _id: postId },
+        {
+            $set: {
+                publicationStatus: 'Published',
+                moderationState: 'Visible',
+            },
+        },
+    );
+
+    let guestDownload = await fetch(publicImageUrl);
+    assert.equal(guestDownload.status, 200);
+
+    // Suspension alone must not hide otherwise-public content.
+    await connection.collection('users').updateOne(
+        { _id: new Types.ObjectId(actor.id) },
+        { $set: { status: 'Suspended' } },
+    );
+
+    guestDownload = await fetch(publicImageUrl);
+    assert.equal(guestDownload.status, 200);
+
+    // Deactivation must hide the public image from guests.
+    await connection.collection('users').updateOne(
+        { _id: new Types.ObjectId(actor.id) },
+        { $set: { status: 'Deactivated' } },
+    );
+
+    guestDownload = await fetch(publicImageUrl);
+    assert.equal(guestDownload.status, 404);
+
+    // Restore an active author, then verify draft/hidden content stays private.
+    await connection.collection('users').updateOne(
+        { _id: new Types.ObjectId(actor.id) },
+        { $set: { status: 'Active' } },
+    );
+
+    await connection.collection('posts').updateOne(
+        { _id: postId },
+        {
+            $set: {
+                publicationStatus: 'Draft',
+                moderationState: 'Hidden',
+            },
+        },
+    );
+
+    guestDownload = await fetch(publicImageUrl);
+    assert.equal(guestDownload.status, 404);
+
+    const ownerDownload = await fetch(publicImageUrl, {
+        headers: { Cookie: session },
+    });
+    assert.equal(ownerDownload.status, 200);
 });

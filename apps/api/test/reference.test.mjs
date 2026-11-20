@@ -4,6 +4,7 @@ import { readFile, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { Module, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -14,9 +15,13 @@ import { ReferenceService } from '../dist/modules/reference/reference.service.js
 import { referenceDefinitions } from '../dist/modules/reference/reference.schemas.js';
 import { seedReferenceData } from '../dist/setup/reference-seed.js';
 import { startTestDatabase } from './helpers.mjs';
-import { fileURLToPath } from 'node:url';
+
 
 const sourcePath = fileURLToPath(new URL('../../../docs/requirements/reference-data.json', import.meta.url));
+
+
+
+
 test('reference seed preserves source records, reruns safely and exposes stable pages', async () => {
   const database = await startTestDatabase();
   const connection = await mongoose.createConnection(database.uri, {

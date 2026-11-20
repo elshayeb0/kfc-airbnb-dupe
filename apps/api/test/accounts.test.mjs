@@ -54,6 +54,66 @@ test('GEN-07 account audit participates in the caller transaction', async () => 
   assert.equal(stored.action, 'TemporaryPasswordIssued'); assert.equal(stored.targetId.toString(), targetId);
   assert.equal(JSON.stringify(stored).includes('passwordHash'), false);
 });
+
+test('GEN-07 shared AuditService commits and rolls back with the caller transaction', async () => {
+  const { AuditService } = await import('../dist/modules/shared/audit.service.js');
+  const { runDatabaseTransaction } = await import('../dist/database/transaction.js');
+  const { Types } = await import('mongoose');
+
+  const audit = app.get(AuditService);
+  const actorId = new Types.ObjectId().toString();
+  const targetId = new Types.ObjectId().toString();
+
+  const rollbackCorrelationId = 'audit-service-rollback-test';
+
+  await assert.rejects(
+    runDatabaseTransaction(connection, async scope => {
+      await audit.append({
+        actorId,
+        action: 'AccountSuspended',
+        targetKind: 'User',
+        targetId,
+        occurredAt: new Date(),
+        correlationId: rollbackCorrelationId,
+        reason: 'Rollback verification',
+      }, scope);
+
+      throw new Error('abort audit transaction');
+    }),
+    /abort audit transaction/,
+  );
+
+  assert.equal(
+    await connection.collection('auditRecords').countDocuments({
+      correlationId: rollbackCorrelationId,
+    }),
+    0,
+  );
+
+  const commitCorrelationId = 'audit-service-commit-test';
+
+  const committedId = await runDatabaseTransaction(connection, scope =>
+    audit.append({
+      actorId,
+      action: 'AccountSuspended',
+      targetKind: 'User',
+      targetId,
+      occurredAt: new Date(),
+      correlationId: commitCorrelationId,
+      reason: 'Commit verification',
+    }, scope),
+  );
+
+  const stored = await connection.collection('auditRecords').findOne({
+    correlationId: commitCorrelationId,
+  });
+
+  assert.ok(stored);
+  assert.equal(stored._id.toString(), committedId);
+  assert.equal(stored.action, 'AccountSuspended');
+  assert.equal(stored.context.reason, 'Commit verification');
+});
+
 test('ACC-07a administrator reset revokes sessions, audits once and replays the same key', async () => {
   const { setupCollections } = await import('../dist/setup/model-registry.js');
   await setupCollections(connection);
