@@ -15,6 +15,7 @@ import { FlightLifecycleService } from './flight-lifecycle.service';
 import { FlightPaymentOperations } from './flight-payment-operations.service';
 import { FlightRequestKeys } from './flight-request-keys';
 import { FlightSearchService } from './flight-search.service';
+import { FlightSeatsService } from './flight-seats.service';
 import { FlightsController } from './flights.controller';
 import { FlightsService } from './flights.service';
 import { OptionalActorGuard } from './optional-actor.guard';
@@ -56,7 +57,7 @@ export class FlightsModule {
       controllers: [AirlinesController, AirportsController, FlightsController, FlightBookingsController],
       providers: [
         AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService,
-        FlightRequestKeys, FlightPaymentOperations, FlightAccountLifecycleService, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
+        FlightRequestKeys, FlightSeatsService, FlightPaymentOperations, FlightAccountLifecycleService, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
         { provide: FLIGHT_PAYMENT_BOOKING_SOURCE, useExisting: FlightPaymentOperations },
       ],
       // PAY-01/02/03 use the payment source; ACC-12/15/16/17 use the account lifecycle port; ITN-26 uses the flight search.

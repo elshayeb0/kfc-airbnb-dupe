@@ -14,6 +14,7 @@ import { cancellationRefund, fingerprintOf, RefundQuote } from './flight-booking
 import { FlightHoldsService } from './flight-holds.service';
 import { moveSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { FlightSearchService } from './flight-search.service';
+import { FlightSeatsService } from './flight-seats.service';
 import type { FlightRecord, FlightView } from './flight-views';
 import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FlightNotificationWriter, FlightRefundOperations } from './settlement-contracts';
 
@@ -42,6 +43,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     private readonly holds: FlightHoldsService,
     private readonly presenter: FlightBookingPresenter,
     private readonly search: FlightSearchService,
+    private readonly seats: FlightSeatsService,
     @Inject(FLIGHT_REFUND_OPERATIONS) private readonly refunds: FlightRefundOperations,
     @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
   ) {}
@@ -144,6 +146,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     const epoch: number = flight.eligibilityEpoch + 1;
     const cancelled = await this.flights.updateOne({ _id: flight._id, revision: flight.revision, status: 'Scheduled' }, { $set: { status: 'Cancelled', eligibilityEpoch: epoch, eligibilityChangedAt: now }, $inc: { revision: 1 } }, { session }).exec();
     if (cancelled.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being cancelled; reload and retry');
+    await this.seats.releaseForFlight(flight._id, session);
     const pending: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id, status: 'PendingPayment', invalidation: null, holdExpiresAt: { $gt: now } }).session(session).lean<FlightBookingRecord[]>().exec();
     for (const booking of pending) {
       const released = await releaseFlightHoldClaims(this.flights, booking, now, session);
@@ -178,6 +181,8 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
       if (leg.departureAt.getTime() <= now.getTime()) { flown.add(claim.flightId.toHexString()); continue; }
       revisions.set(claim.flightId.toHexString(), await moveSeats(this.flights, { flightId: claim.flightId, cabinClass: claim.cabinClass, heldDelta: 0, bookedDelta: -claim.seatCount }, session));
     }
+    // FLT-28: chosen seats of legs still to fly are released with their inventory.
+    await this.seats.releaseForBooking(booking._id, booking.segments.map((segment: StoredSegment): Types.ObjectId => segment.flightId).filter((flightId: Types.ObjectId): boolean => !flown.has(flightId.toHexString())), session);
     const claims: StoredClaim[] = booking.inventoryClaims.map((claim: StoredClaim): StoredClaim => {
       if (claim.disposition !== 'Booked') return claim;
       return flown.has(claim.flightId.toHexString()) ? { ...claim, disposition: 'Consumed', consumedAt: now } : { ...claim, disposition: 'Released', releasedAt: now };

@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsDefined, IsISO8601, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDefined, IsISO8601, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 import type { FlightCabinClass } from './contracts';
 import { AirlineResponseDto, CancellationPolicyViewDto } from './flights.dto';
 import { cabinClasses } from './flight-catalog.rules';
@@ -21,6 +21,13 @@ export class FlightCreateDto {
   @ApiProperty({ type: () => LocalFlightTimeDto }) @IsDefined() @ValidateNested() @Type(() => LocalFlightTimeDto) arrivalLocal!: LocalFlightTimeDto;
 }
 
+/** FLT-28: a cabin seat grid, rows firstRow..lastRow × seat letters (seat numbers like `12C`). */
+export class SeatLayoutDto {
+  @ApiProperty({ minimum: 1, maximum: 999 }) @IsInt() @Min(1) @Max(999) firstRow!: number;
+  @ApiProperty({ minimum: 1, maximum: 999 }) @IsInt() @Min(1) @Max(999) lastRow!: number;
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 10, example: ['A', 'B', 'C', 'D', 'E', 'F'] }) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @IsString({ each: true }) @Matches(/^[A-Z]$/, { each: true }) letters!: string[];
+}
+
 /** FLT-04: one cabin category for a flight. */
 export class CabinInputDto {
   @ApiProperty({ enum: cabinClasses }) @IsIn(cabinClasses) cabinClass!: FlightCabinClass;
@@ -28,6 +35,7 @@ export class CabinInputDto {
   @ApiProperty({ minimum: 1, description: 'Fare in USD cents' }) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareUsdMinor!: number;
   @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) freeBagCount!: number;
   @ApiProperty({ description: 'Maximum weight per bag in kg' }) @IsNumber() @IsPositive() maxBagWeightKg!: number;
+  @ApiPropertyOptional({ type: () => SeatLayoutDto, description: 'FLT-28: optional seat grid; without it the cabin offers no seat choice' }) @IsOptional() @ValidateNested() @Type(() => SeatLayoutDto) seatLayout?: SeatLayoutDto;
 }
 
 /** FLT-04/05: partial cabin edit; at least one field is required (checked by the owning operation). */
@@ -36,6 +44,7 @@ export class CabinPatchDto {
   @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareUsdMinor?: number;
   @ApiPropertyOptional({ minimum: 0 }) @IsOptional() @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) freeBagCount?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @IsPositive() maxBagWeightKg?: number;
+  @ApiPropertyOptional({ type: () => SeatLayoutDto, description: 'FLT-28: sets or replaces the seat grid; it must keep every assigned seat' }) @IsOptional() @ValidateNested() @Type(() => SeatLayoutDto) seatLayout?: SeatLayoutDto;
 }
 
 /** Swagger documentation of an airport in a flight response. */
@@ -62,6 +71,7 @@ export class CabinViewDto {
   @ApiProperty() fareUsdMinor!: number;
   @ApiProperty() freeBagCount!: number;
   @ApiProperty() maxBagWeightKg!: number;
+  @ApiProperty({ type: () => SeatLayoutDto, nullable: true, description: 'FLT-28: null when the cabin offers no seat choice' }) seatLayout!: SeatLayoutDto | null;
 }
 
 /** Swagger documentation of the flight response contract. */

@@ -3,6 +3,7 @@ import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
 import { isSupportedRefundPercentage } from '../flights.rules';
+import { maximumSeatLetters, maximumSeatRow } from '../flight-seat.rules';
 export const maximumCabinClasses: number = 4;
 const integer = {
     type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
@@ -23,12 +24,20 @@ const cancellationSchema = new Schema({ version: integer, tiers: {
 const baggageSchema = new Schema({
     version: integer, extraBagUnitPriceUsdMinor: positiveInteger, maxExtraBagCount: integer
 }, { _id: false, strict: 'throw' });
+/** FLT-28: optional seat grid of a cabin; seat numbers are row + letter (for example `12C`). */
+const seatLayoutSchema = new Schema({
+    firstRow: { ...positiveInteger, max: maximumSeatRow }, lastRow: { ...positiveInteger, max: maximumSeatRow },
+    letters: {
+        type: [{ type: String, match: /^[A-Z]$/ }], required: true, default: undefined,
+        validate: (letters: string[]): boolean => letters.length >= 1 && letters.length <= maximumSeatLetters && new Set(letters).size === letters.length
+    }
+}, { _id: false, strict: 'throw' });
 const cabinSchema = new Schema({
     cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] },
     capacity: positiveInteger, heldSeats: integer, bookedSeats: integer, fareUsdMinor: positiveInteger,
     freeBagCount: integer, maxBagWeightKg: {
         type: Number, required: true, min: Number.MIN_VALUE, validate: Number.isFinite
-    }, priceVersion: integer
+    }, priceVersion: integer, seatLayout: { type: seatLayoutSchema, default: undefined }
 }, { _id: false, strict: 'throw' });
 type Cabin = InferSchemaType<typeof cabinSchema>;
 const airlineSchema = new Schema({
@@ -175,11 +184,11 @@ bookingSchema.index({
 bookingSchema.index({
     status: 1, holdExpiresAt: 1, _id: 1
 });
-/** FLT-01/03/04: the catalog POST operations that carry an Idempotency-Key. */
-export const flightRequestOperations = ['CreateAirline', 'CreateFlight', 'AddCabin'] as const;
+/** FLT-01/03/04/28: the catalog operations that carry an Idempotency-Key. */
+export const flightRequestOperations = ['CreateAirline', 'CreateFlight', 'AddCabin', 'ChooseSeat'] as const;
 /**
  * FLT-01/03/04: one record per actor, operation and Idempotency-Key. It stores only the canonical-input fingerprint and
- * the created resource id (the flight for AddCabin), never the request body. Records are kept, not TTL-deleted.
+ * the result id (the flight for AddCabin, the booking for ChooseSeat), never the request body. Records are kept, not TTL-deleted.
  */
 const requestKeySchema = new Schema({
     actorId: { ...objectId, immutable: true }, operation: { ...text, enum: flightRequestOperations, immutable: true },
@@ -191,8 +200,23 @@ const requestKeySchema = new Schema({
 });
 // The concurrency backstop: two requests with the same actor, operation and key can never both commit.
 requestKeySchema.index({ actorId: 1, operation: 1, requestKey: 1 }, { unique: true });
-/** FLT-01/03/04/05/08/09/22: private catalog, booking and request-key schemas; indexes are applied by the reviewed setup commands. */
-export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }];
+/**
+ * FLT-28: one chosen seat of one traveler on one booked flight. The unique (flight, cabin, seat) index makes concurrent
+ * picks of the same seat commit at most once; the unique (booking, flight, traveler) index keeps one seat per traveler per
+ * segment. Released seats are deleted (booking or flight cancellation); this is not booking history.
+ */
+const seatAssignmentSchema = new Schema({
+    flightId: { ...objectId, immutable: true }, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'], immutable: true },
+    seatCode: { type: String, required: true, match: /^[1-9]\d{0,2}[A-Z]$/, immutable: true },
+    bookingId: { ...objectId, immutable: true }, passengerId: { ...objectId, immutable: true }, ownerId: { ...objectId, immutable: true }
+}, {
+    collection: 'flightSeatAssignments', timestamps: { createdAt: true, updatedAt: false }, strict: 'throw'
+});
+seatAssignmentSchema.index({ flightId: 1, cabinClass: 1, seatCode: 1 }, { unique: true });
+seatAssignmentSchema.index({ bookingId: 1, flightId: 1, passengerId: 1 }, { unique: true });
+
+/** FLT-01/03/04/05/08/09/22/28: private catalog, booking, request-key and seat schemas; indexes are applied by the reviewed setup commands. */
+export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }, { name: 'FlightSeatAssignment', schema: seatAssignmentSchema }];
 
 /** FLT-03/04/05: database backstops for raw writes; transactions and live eligibility remain operations. */
 export const flightCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
