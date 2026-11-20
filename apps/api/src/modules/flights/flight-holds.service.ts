@@ -35,6 +35,7 @@ export interface FlightPreviewView {
   readonly cancellationPolicy: { readonly version: number; readonly tiers: readonly TierView[] }; readonly fingerprint: string;
   readonly computedAt: string; readonly reservesInventory: false;
 }
+export type HoldExpiryOutcome = 'Expired' | 'AlreadyFinal' | 'NotYetDue';
 /** Which PendingPayment bookings an expiry pass looks at. */
 export type HoldScope = { readonly flightIds: readonly Types.ObjectId[] } | { readonly ownerId: Types.ObjectId } | { readonly bookingId: Types.ObjectId };
 
@@ -132,14 +133,21 @@ export class FlightHoldsService {
   async expireOverdueHolds(scope: HoldScope, now: Date): Promise<void> {
     const overdue: Pick<FlightBookingRecord, '_id'>[] = await this.bookings.find(overdueFilter(scope, now), { _id: 1 }).lean<Pick<FlightBookingRecord, '_id'>[]>().exec();
     for (const booking of overdue) {
-      await runDatabaseTransaction(this.connection, (transaction: TransactionScope): Promise<void> => this.expireOne(booking._id, now, transaction));
+      await runDatabaseTransaction(this.connection, (transaction: TransactionScope): Promise<HoldExpiryOutcome> => this.expireInScope(booking._id, now, transaction));
     }
   }
 
-  private async expireOne(bookingId: Types.ObjectId, now: Date, scope: TransactionScope): Promise<void> {
+  /**
+   * FLT-22/GEN-11/PAY-01: expire one hold inside the caller's transaction, using this domain's clock (`now`).
+   * Only a PendingPayment hold at or past its original deadline expires; its still-held claims are released exactly once,
+   * and an earlier invalidation keeps its release evidence. Payments' expiry recovery and the owner's own reads both use this.
+   */
+  async expireInScope(bookingId: Types.ObjectId, now: Date, scope: TransactionScope): Promise<HoldExpiryOutcome> {
     const session: ClientSession = transactionSession(this.connection, scope);
-    const booking: FlightBookingRecord | null = await this.bookings.findOne({ _id: bookingId, status: 'PendingPayment', holdExpiresAt: { $lte: now } }).session(session).lean<FlightBookingRecord>().exec();
-    if (!booking) return;
+    const booking: FlightBookingRecord | null = await this.bookings.findById(bookingId).session(session).lean<FlightBookingRecord>().exec();
+    if (!booking) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
+    if (booking.status !== 'PendingPayment') return 'AlreadyFinal';
+    if (booking.holdExpiresAt.getTime() > now.getTime()) return 'NotYetDue';
     const revisions: Map<string, number> = new Map<string, number>();
     for (const claim of booking.inventoryClaims.filter((candidate: StoredClaim): boolean => candidate.disposition === 'Held')) {
       revisions.set(claim.flightId.toHexString(), await moveSeats(this.flights, { flightId: claim.flightId, cabinClass: claim.cabinClass, heldDelta: -claim.seatCount, bookedDelta: 0 }, session));
@@ -151,6 +159,7 @@ export class FlightHoldsService {
       { session },
     ).exec();
     if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The booking changed while it was expiring; retry');
+    return 'Expired';
   }
 
   /** ACC-12/15/16: only an active registered traveler without a pending password change can book. */
@@ -274,7 +283,8 @@ export class FlightHoldsService {
 
   /**
    * FLT-22: claim seats only if the cabin still has exactly the counters, price and schedule that were checked.
-   * A concurrent claim changes the counters, so the loser gets a write conflict, is retried by the transaction and then sees the real availability.
+   * A concurrent claim changes the counters: usually the loser gets a write conflict, is retried by the transaction and then sees the real
+   * availability. If its snapshot already shows the new counters, the explicit filter below no longer matches and it returns 409 instead.
    */
   private async claimSeats(segment: SegmentQuote, attemptAt: Date, session: ClientSession): Promise<number> {
     const current: FlightRecord | null = await this.flights.findById(segment.flight._id).session(session).lean<FlightRecord>().exec();

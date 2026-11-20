@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
@@ -206,6 +208,48 @@ test('FLT-19/22 impossible dates and missing nested input are 400 field errors a
   assert.equal(await codeOf(holds.hold(actor, { expectedPreviewFingerprint: 'x' }, 'direct-missing', { now: () => new Date() })), 'SELECTION_REQUIRED');
   assert.equal(await codeOf(holds.preview(actor, { segments: [], passengers: [adult()] }, new Date())), 'INVALID_SEGMENTS');
   assert.equal(await connection.collection('flightBookings').countDocuments({ clientRequestKey: { $in: ['bad-birth', 'missing-selection', 'direct-missing'] } }), 0);
+});
+
+test('FLT-12/22 when a round trip loses the race for the return leg, its outbound claim in the same transaction rolls back', async () => {
+  const out = await scheduled('AT700', 'CAI', 'LHR', '2030-02-10', '10:00', '14:30', 5, 20000);
+  const back = await scheduled('AT701', 'LHR', 'CAI', '2030-02-15', '09:00', '16:00', 1, 21000);
+  const selection = { segments: [{ flightId: out, cabinClass: 'Economy' }, { flightId: back, cabinClass: 'Economy' }], passengers: [adult()] };
+  // Both previews see one return seat, so both holds pass the quote; inside the transactions only one return claim can commit.
+  const first = await previewed(traveler, selection);
+  const second = await previewed(otherTraveler, selection);
+  const results = await Promise.all([hold(traveler, selection, first.fingerprint, 'rollback-a'), hold(otherTraveler, selection, second.fingerprint, 'rollback-b')]);
+  assert.deepEqual(results.map(response => response.status).sort(), [201, 409]);
+  const loser = results.find(response => response.status === 409);
+  assert.equal(await errorCode(loser), 'INSUFFICIENT_SEATS');
+  assert.equal((await flightDoc(out)).cabins[0].heldSeats, 1, 'only the winner holds an outbound seat');
+  assert.equal((await flightDoc(back)).cabins[0].heldSeats, 1);
+  assert.equal(await connection.collection('flightBookings').countDocuments({ clientRequestKey: { $in: ['rollback-a', 'rollback-b'] } }), 1);
+});
+
+test('FLT-11..29 Swagger documents the Flights response shapes exactly as the API contract defines them', async () => {
+  const openapi = await (await fetch(`${base}/api/openapi.json`)).json();
+  const catalog = JSON.parse(readFileSync(fileURLToPath(new URL('../../../docs/api/foundation-contracts.json', import.meta.url)), 'utf8'));
+  const pairs = [
+    ['FlightPreview', 'FlightPreviewDto'], ['FlightBooking', 'FlightBookingDto'], ['BookingSummary', 'FlightBookingSummaryDto'], ['FlightSegmentQuote', 'FlightSegmentQuoteDto'],
+    ['PassengerCharge', 'FlightPassengerChargeDto'], ['FlightBookingPage', 'FlightBookingPageDto'], ['CancellationQuote', 'FlightCancellationQuoteDto'], ['Refund', 'FlightRefundViewDto'],
+    ['BookingCancellation', 'FlightBookingCancellationDto'], ['Author', 'FlightBookingOwnerDto'], ['Flight', 'FlightResponseDto'], ['Cabin', 'CabinViewDto'],
+    ['FlightSearchResult', 'FlightSearchResultDto'], ['FlightPage', 'FlightPageDto'], ['Passenger', 'PassengerDto'], ['FlightSelection', 'FlightSelectionDto'], ['FlightHold', 'FlightHoldDto'],
+  ];
+  for (const [catalogShape, swaggerShape] of pairs) {
+    const contract = catalog.$defs[catalogShape];
+    const generated = openapi.components.schemas[swaggerShape];
+    assert.ok(generated, `${swaggerShape} is in the Swagger document`);
+    assert.deepEqual(Object.keys(generated.properties).sort(), Object.keys(contract.properties).sort(), `${swaggerShape} fields match catalog ${catalogShape}`);
+    assert.deepEqual([...(generated.required ?? [])].sort(), [...contract.required].sort(), `${swaggerShape} required fields match catalog ${catalogShape}`);
+  }
+  const schemaOf = (path, method, status) => openapi.paths[path][method].responses[status].content['application/json'].schema.$ref;
+  assert.equal(schemaOf('/api/flight-bookings', 'post', '200'), '#/components/schemas/FlightPreviewDto');
+  assert.equal(schemaOf('/api/flight-bookings/hold', 'post', '201'), '#/components/schemas/FlightBookingDto');
+  assert.equal(schemaOf('/api/flight-bookings', 'get', '200'), '#/components/schemas/FlightBookingPageDto');
+  assert.equal(schemaOf('/api/flight-bookings/{id}', 'get', '200'), '#/components/schemas/FlightBookingDto');
+  assert.equal(schemaOf('/api/flight-bookings/{id}/cancellation-quote', 'get', '200'), '#/components/schemas/FlightCancellationQuoteDto');
+  assert.equal(schemaOf('/api/flight-bookings/{id}/cancel', 'post', '200'), '#/components/schemas/FlightBookingDto');
+  assert.equal(schemaOf('/api/flights/{id}/bookings', 'get', '200'), '#/components/schemas/FlightBookingPageDto');
 });
 
 /** A server clock that returns the given instants in order, then keeps returning the last one. */
