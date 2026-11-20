@@ -149,3 +149,25 @@ test('GEN-01 notification paging rejects an invalid page and non-contract query 
     assert.equal(response.status, 400, `${query}: ${await response.clone().text()}`);
   }
 });
+
+test('GEN-01 notifications are recipient-only: no session is 401, another recipient sees nothing and gets 404', async () => {
+  const owner = await signIn('notification-owner@example.com');
+  const other = await signIn('notification-other@example.com');
+  const id = await append(owner.id, 'confirmed:owner', 'FlightBooking', { kind: 'BookingConfirmation', bookingReference: 'FLT-OWN001' });
+
+  assert.equal((await get('/api/notifications')).status, 401);
+  assert.equal((await get('/api/notifications/unread-count')).status, 401);
+  assert.equal((await fetch(`${base}/api/notifications/${id}/read`, { method: 'PATCH', headers: { Origin: origin } })).status, 401);
+
+  const othersPage = await (await get('/api/notifications', other.cookie)).json();
+  assert.deepEqual({ items: othersPage.items, total: othersPage.total }, { items: [], total: 0 });
+  assert.deepEqual(await (await get('/api/notifications/unread-count', other.cookie)).json(), { unreadCount: 0 });
+  const foreign = await markRead(id, other.cookie);
+  assert.equal(foreign.status, 404);
+  assert.equal((await foreign.json()).code, 'NOTIFICATION_NOT_FOUND');
+
+  const ownersPage = await (await get('/api/notifications', owner.cookie)).json();
+  assert.equal(ownersPage.total, 1);
+  assert.equal(ownersPage.items[0].readAt, null, 'a foreign PATCH must not mark the notification read');
+  assert.deepEqual(await (await get('/api/notifications/unread-count', owner.cookie)).json(), { unreadCount: 1 });
+});
