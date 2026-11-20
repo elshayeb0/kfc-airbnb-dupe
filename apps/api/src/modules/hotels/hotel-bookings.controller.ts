@@ -7,6 +7,7 @@ import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { HotelBookingView, HotelHoldDto, HotelPreviewView, HotelSelectionDto } from './hotel-bookings.dto';
+import { systemHotelClock } from './hotel-clock';
 import { HotelBookingsService } from './hotel-bookings.service';
 
 const UNAUTHORIZED: string = 'AUTH_REQUIRED, ACCESS_EXPIRED or INVALID_SESSION';
@@ -57,6 +58,6 @@ export class HotelBookingsController {
   @ApiConflictResponse({ description: 'PREVIEW_CHANGED, INVENTORY_UNAVAILABLE, BOOKING_ACCOUNT_INELIGIBLE, HOTEL_NOT_BOOKABLE or IDEMPOTENCY_KEY_REUSED' })
   @ApiServiceUnavailableResponse({ description: 'ATOMIC_WORK_UNAVAILABLE: the whole reservation cannot fit in one transaction; nothing was held' })
   hold(@Body() hold: HotelHoldDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelBookingView> {
-    return this.bookings.holdSelection(actor, { selection: hold.selection, expectedPreviewFingerprint: hold.expectedPreviewFingerprint }, requireIdempotencyKey(key), new Date());
+    return this.bookings.holdSelection(actor, { selection: hold.selection, expectedPreviewFingerprint: hold.expectedPreviewFingerprint }, requireIdempotencyKey(key), systemHotelClock);
   }
 }

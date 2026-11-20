@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
@@ -270,6 +270,66 @@ test('HTL-16 preview and hold totals stay exact: a total beyond the safe-integer
   const held = await call('POST', '/hotel-bookings', { cookie, key: 'exact-max-total', body: { selection: exact, expectedPreviewFingerprint: quoted.body.fingerprint } });
   assert.equal(held.status, 201, JSON.stringify(held.body));
   assert.equal((await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(held.body.summary.id) })).totalUsdMinor, maxSafe);
+});
+
+/** A labelled transient error makes the driver rerun the whole transaction callback, as after a real write conflict. */
+function transientConflict() {
+  const error = new mongoose.mongo.MongoError('Simulated write conflict before the hold commits');
+  error.addErrorLabel('TransientTransactionError');
+  return error;
+}
+/** Test clock: returns (or throws) the scripted steps in order, then keeps returning the last instant. */
+function steppingClock(steps) {
+  let last = null;
+  return {
+    now: () => {
+      const step = steps.length > 0 ? steps.shift() : last;
+      if (step instanceof Error) throw step;
+      last = step;
+      return new Date(step.getTime());
+    },
+  };
+}
+
+test('HTL-18 every hold transaction attempt uses fresh time: a retried attempt sets its own deadline and day, and a replay never extends it', async () => {
+  const hotel = await hotelWithRooms([room('T1', 2, 10_000), room('T2', 2, 10_000)], true);
+  const email = `clock-${new Types.ObjectId()}@example.com`;
+  assert.equal((await call('POST', '/auth/register', { body: { name: 'Clock Traveller', email, password: PASSWORD, consent: true } })).status, 201);
+  const cookie = await login(email);
+  const user = await connection.collection('users').findOne({ emailNormalized: email });
+  const actor = { id: user._id.toHexString(), name: 'Clock Traveller', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const service = app.get(HotelBookingsService);
+  const previewed = async chosen => {
+    const response = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return { selection: chosen, expectedPreviewFingerprint: response.body.fingerprint };
+  };
+
+  // (a) The first attempt hits a write conflict; the retry two minutes later sets the deadline from its own time.
+  const delayed = await previewed(selection(hotel, '2030-03-10', '2030-03-12', [guests(hotel.rooms.T1, 1, [])]));
+  const attemptAt = new Date(Date.now() + 120_000);
+  const created = await service.holdSelection(actor, delayed, 'clock-delayed', steppingClock([transientConflict(), attemptAt]));
+  const stored = await connection.collection('hotelBookings').findOne({ clientRequestKey: 'clock-delayed' });
+  assert.equal(stored.holdCreatedAtEpochSeconds, Math.floor(attemptAt.getTime() / 1000), 'created at the committing attempt');
+  assert.equal(stored.holdExpiresAtEpochSeconds, Math.floor(attemptAt.getTime() / 1000) + 600, 'a full ten minutes from the committing attempt');
+  const claims = await claimsOf({ bookingId: stored._id });
+  assert.equal(claims.length, 2);
+  assert.ok(claims.every(claim => claim.holdExpiresAt.getTime() === stored.holdExpiresAt.getTime()), 'the claims share the attempt deadline');
+
+  // (c) A later replay of the same key returns the same reservation and never extends its deadline or claims more.
+  const replayed = await service.holdSelection(actor, delayed, 'clock-delayed', steppingClock([new Date(attemptAt.getTime() + 400_000)]));
+  assert.equal(replayed.summary.id, created.summary.id);
+  const afterReplay = await connection.collection('hotelBookings').findOne({ _id: stored._id });
+  assert.equal(afterReplay.holdExpiresAt.getTime(), stored.holdExpiresAt.getTime(), 'a replay never extends the deadline');
+  assert.equal((await claimsOf({ bookingId: stored._id })).length, 2);
+
+  // (b) The retry runs just after local midnight in Cairo: check-in is validated against the attempt's new day.
+  const lateNight = await previewed(selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.T2, 1, [])]));
+  const justAfterMidnight = new Date('2030-03-20T22:00:10Z'); // 2030-03-21 00:00:10 in Africa/Cairo (UTC+2)
+  await assert.rejects(service.holdSelection(actor, lateNight, 'clock-midnight', steppingClock([transientConflict(), justAfterMidnight])),
+    error => error.getStatus?.() === 400 && error.getResponse().code === 'HOTEL_STAY_IN_PAST');
+  assert.equal(await connection.collection('hotelBookings').countDocuments({ clientRequestKey: 'clock-midnight' }), 0, 'no booking');
+  assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.T2) })).length, 0, 'no claims');
 });
 
 test('HTL-16/18 booking routes are documented in Swagger with requirement IDs and the Idempotency-Key header', async () => {

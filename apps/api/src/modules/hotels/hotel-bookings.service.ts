@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
+import type { HotelClock } from './hotel-clock';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import { Actor } from '../accounts/actor';
@@ -155,9 +156,11 @@ export class HotelBookingsService {
    * eligibility, reprices and compares the preview fingerprint, releases expired holds on the requested
    * nights, checks availability and inserts one claim per room-night (the unique room/night index is the
    * final arbiter). The Idempotency-Key is stored on the booking: the same key and input return the same
-   * reservation; the same key with other input is 409.
+   * reservation; the same key with other input is 409. `clock` is read at the start of every transaction attempt, so a
+   * delayed or retried attempt checks the stay date, releases expired claims, checks availability and sets the ten-minute
+   * deadline with its own fresh server time; a replay returns the stored reservation and never extends its deadline.
    */
-  async holdSelection(actor: Actor, request: HoldRequest, requestKey: string, now: Date): Promise<HotelBookingView> {
+  async holdSelection(actor: Actor, request: HoldRequest, requestKey: string, clock: HotelClock): Promise<HotelBookingView> {
     assertTraveller(actor);
     const requestFingerprint: string = holdRequestFingerprint(request.selection, request.expectedPreviewFingerprint);
     const replay: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
@@ -168,7 +171,7 @@ export class HotelBookingsService {
     }
     try {
       const bookingId: Types.ObjectId = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<Types.ObjectId> =>
-        this.holdInTransaction(scope, actor, request, { requestKey, requestFingerprint, ownerEpoch: account.eligibilityEpoch }, now));
+        this.holdInTransaction(scope, actor, request, { requestKey, requestFingerprint, ownerEpoch: account.eligibilityEpoch }, clock.now()));
       return this.view(await this.loadBooking(bookingId), actor);
     } catch (error: unknown) {
       if (isDuplicateKeyError(error) && this.duplicateOn(error, 'clientRequestKey')) {
@@ -196,6 +199,7 @@ export class HotelBookingsService {
     return expired;
   }
 
+  /** One hold transaction attempt; `now` is this attempt's fresh server time (read when the attempt starts). */
   private async holdInTransaction(
     scope: TransactionScope, actor: Actor, request: HoldRequest,
     identity: { readonly requestKey: string; readonly requestFingerprint: string; readonly ownerEpoch: number }, now: Date,
