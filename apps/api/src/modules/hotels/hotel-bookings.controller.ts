@@ -10,6 +10,7 @@ import {
   BookingListQueryDto, CancellationQuoteView, HotelBookingPage, HotelBookingView, HotelHoldDto, HotelPreviewView, HotelSelectionDto, ReviewDeleteDto,
   ReviewInputDto, ReviewPatchDto, ReviewView,
 } from './hotel-bookings.dto';
+import { systemHotelClock } from './hotel-clock';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelReservationsService } from './hotel-reservations.service';
 import { HotelReviewsService } from './hotel-reviews.service';
@@ -59,7 +60,7 @@ export class HotelBookingsController {
   @RequireRoles(['RegisteredUser'])
   @ApiOperation({ summary: 'HTL-16: preview a multi-room selection (prices, guests, policies, fingerprint); reserves nothing' })
   @ApiOkResponse({ type: HotelPreviewView })
-  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID, HOTEL_STAY_IN_PAST, HOTEL_ADULT_REQUIRED, HOTEL_ROOM_OVER_CAPACITY or HOTEL_ROOM_SELECTED_TWICE' })
+  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID, HOTEL_STAY_IN_PAST, HOTEL_ADULT_REQUIRED, HOTEL_ROOM_OVER_CAPACITY, HOTEL_ROOM_SELECTED_TWICE, HOTEL_STAY_TOTAL_TOO_LARGE (one room\'s stay total beyond the exact safe-integer cent range, as in the free-room search; select a shorter stay) or HOTEL_TOTAL_TOO_LARGE (the multi-room total beyond it; select fewer rooms or a shorter stay)' })
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND or HOTEL_ROOM_NOT_FOUND' })
   @ApiConflictResponse({ description: 'HOTEL_NOT_BOOKABLE or INVENTORY_UNAVAILABLE' })
   preview(@Body() selection: HotelSelectionDto, @ActorParam() actor: Actor): Promise<HotelPreviewView> {
@@ -78,7 +79,7 @@ export class HotelBookingsController {
   @ApiConflictResponse({ description: 'PREVIEW_CHANGED, INVENTORY_UNAVAILABLE, BOOKING_ACCOUNT_INELIGIBLE, HOTEL_NOT_BOOKABLE or IDEMPOTENCY_KEY_REUSED' })
   @ApiServiceUnavailableResponse({ description: 'ATOMIC_WORK_UNAVAILABLE: the whole reservation cannot fit in one transaction; nothing was held' })
   hold(@Body() hold: HotelHoldDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelBookingView> {
-    return this.bookings.holdSelection(actor, { selection: hold.selection, expectedPreviewFingerprint: hold.expectedPreviewFingerprint }, requireIdempotencyKey(key), new Date());
+    return this.bookings.holdSelection(actor, { selection: hold.selection, expectedPreviewFingerprint: hold.expectedPreviewFingerprint }, requireIdempotencyKey(key), systemHotelClock);
   }
 
   /** HTL-20/22: full reservation details for the owner, an administrator or the assigned hotel moderator. */

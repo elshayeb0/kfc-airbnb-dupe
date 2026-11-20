@@ -28,7 +28,8 @@ export interface ReportView {
   readonly resolvedAt: string | null;
 }
 
-function toReportView(record: ReportRecord): ReportView {
+/** GEN-09/10: the contract Report; shared by reporting and moderation. */
+export function toReportView(record: ReportRecord): ReportView {
   return {
     id: record._id.toHexString(), reporterId: record.reporterId.toHexString(), targetKind: record.targetKind,
     targetId: record.targetId.toHexString(), reason: record.reason, status: record.status, resolution: record.resolution,

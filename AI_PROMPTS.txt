@@ -855,3 +855,329 @@ Related task: Project task scope and backend acceptance
 Prompt summary: Remove frontend implementation and acceptance obligations from project issues and focus work exclusively on backend delivery.
 Output and review: Aligned the authored sprint tasks and developer guidance with backend-only work; retained the out-of-scope WEB-01 entry solely for source traceability and preserved the authoritative course requirement snapshots. Frontend-only issue #23 was marked not planned; other issues retain their backend acceptance criteria.
 Verification: Project planning validation is recorded with the change.
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #21 BLG-MODERATE, branch feature/GEN-10-moderation (GEN-09, GEN-10)
+Prompt summary: Plan GEN-10 and wait for approval, then implement the admin report queue, report resolution, direct hide and delete, and moderation evidence test first, adding the missing Shared audit writer for review.
+Output and review: Added AuditWriter and AuditService in Shared, append-only and inside the caller's transaction, mirroring NotificationWriter, for Yaseen's and Ziad's review. Added ModerationService: an Open-first oldest-first queue; Dismissed closes one report with ReportDismissed; Hidden and Deleted act on the post or comment through Community's own operations, write ContentHidden or ContentDeleted and close every open report on that item; repeats of the same resolution change nothing and a different one is 409; direct hide and delete need confirmation and a 1 to 250 character reason matching the audit limit; evidence shows hidden content, author and report IDs. Post deletion is shared with the author delete. Review and Itinerary targets answer 409.
+Verification: The nine moderation scenarios, including a rollback when the audit collection rejects writes, failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 301 of 301, and check:boundaries, typecheck, lint, build, check:config, test:browser, check-project-plan and the repository hygiene check passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 20 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #21 BLG-MODERATE, PR #59 review fixes (GEN-10)
+Prompt summary: Address Ziad's #59 review: merge the reviewed GEN-09 branch with develop's Shared audit (#46), use one transaction-scoped AuditWriter, audit newly resolved reports on already-hidden content, and add a narrow report target filter, test first.
+Output and review: Replaced this branch's AuditService with develop's Shared AccountAuditWriter extended behind one AuditWriter contract (AccountAuditEntry or ModerationAuditEntry); Accounts' writer behaviour, the AuditReader and the single audit-logs route are unchanged and no Shared to Community import exists. Hiding already-hidden content now writes ContentHidden when it newly resolves reports, while a pure retry writes nothing. GET /api/admin/reports accepts targetKind and targetId together (400 for only one), listing an item's reports even after the content was deleted, and the API catalog records the filter.
+Verification: Three new scenarios (audit on already-hidden content, its rollback when the audit write is rejected, and the target filter with dismissal of a report on author-deleted content) failed before the fixes and passed afterwards; the 13 Accounts tests still pass on the shared writer. The full check results are recorded in the PR reply; Shared Atlas was not accessed.
+================================================
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 hold totals (HTL-16)
+Prompt summary: While merging the stack I flagged that the hold quote multiplies nightly price by nights and sums the rooms without the safe-integer check that PR #35 added for free-room totals; the user asked to fix it on #40.
+Output and review: On inspection the existing check in quoteSelection is already exact: floating-point rounding is monotonic, so any room total or sum above Number.MAX_SAFE_INTEGER stays above it and HOTEL_TOTAL_TOO_LARGE is raised, while every accepted total is exact. The earlier flag overstated the problem and was corrected on the PR. What was missing was coverage and documentation: the docstring now explains why one check suffices, the message is actionable (select fewer rooms or a shorter stay), and Swagger and the catalog list HOTEL_TOTAL_TOO_LARGE for preview and hold. The #40 selection test now checks the hold key where holds store it (booking clientRequestKey) instead of hotelRequestKeys, which holds do not use.
+Verification: hotel-bookings-http.test.mjs 7/7 on a disposable MongoDB 8.0.38 replica set, including a new boundary scenario: two nights at MAX_SAFE_INTEGER (unsafe room total) and two 2^52 rooms (unsafe sum) both return 400 HOTEL_TOTAL_TOO_LARGE, and a total of exactly MAX_SAFE_INTEGER previews and is held and stored exactly. check:boundaries, typecheck, lint, build, check:repo and check-project-plan pass. Shared Atlas was not used.
+
+================================================
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #7 HTL-HOLD, PR #40 review fixes on Youssef's branch (HTL-15, HTL-16, HTL-18, PAY-02), with Youssef's agreement
+Prompt summary: Ziad asked Ahmed to review PR #40; Youssef agreed that Ahmed implements the confirmed findings. Ahmed asked the assistant to use fresh server time for every hold transaction attempt, add the displayed room details to the preview fingerprint after checking whether it is stored or used for replay, and optionally align the single-room overflow code with the free-room search in a separate commit. Each fix needed a test and a mutation check, isolated databases only, a stack merge check against #45/#63/#50, and nothing pushed until Ahmed confirms.
+Output and review: holdSelection takes a hotels-local HotelClock and reads it inside the runDatabaseTransaction callback, so each attempt's time drives the stay-date check, expired-claim release, availability and the hold deadline; replays keep the stored deadline. previewFingerprint now includes roomNumber, type and bedCount; it is never stored (holds store only the request fingerprint), so existing holds and replays are unaffected. An optional separate commit returns HOTEL_STAY_TOTAL_TOO_LARGE for one over-large room in preview and hold and updates the catalog and Swagger for Ziad's review. The stack merge check found two small conflicts plus one unflagged compile break (#45's replayed(..., now)); the resolution is documented for the stack merge.
+Verification: hotel-bookings-http 9/9 (including a forced driver retry, a midnight crossing and a stale room-details preview), hotels-http 16/16, hotels 3/3 and migration 4/4 on in-memory MongoDB 8.0.38. Each new test fails with its bug re-introduced. Typecheck, lint, check:boundaries and check-foundation-contracts pass. Shared Atlas was not used.
+
+================================================
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirement: BLG-12 (#19)
+Prompt summary: Prepare the backend author-page integration using existing domain reads and an Accounts-owned public join-date operation; preserve independent pagination and current author visibility.
+Output and review: Added the author route, safe Accounts profile read and shared dynamic-module wiring. Extended the route's query contract for independent post and itinerary pages and added HTTP integration scenarios. Shared post media remains separate. Ziad should review the shared wiring and contract before integration.
+Verification: Node 24.22.2 / npm 11.21.2. API build, typecheck, lint, boundary checks and project-plan checks passed; the focused author and itinerary suites passed 18/18, and npm test passed 387/387. Tests used disposable local MongoDB; shared Atlas and the separate Shared media integration were not exercised. The repository hygiene check passed in the isolated worktree.
+================================================
+================================================
+================================================
+================================================
+================================================
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-08, FLT-09 (issue #4, FLT-CATALOG)
+Prompt summary: Asked for an explanation of the project, my flights ownership and the workflow, then guidance to set up the repo on Windows and build the first FLT-CATALOG slice test-first.
+Output and review: Used the explanation to understand the module layout and rules. Created DTOs, pure tier/baggage validation rules and an AirlinesService that sets versioned baggage and cancellation policies with a scope check and a conditional (revision) write. Wrote an integration scenario first and watched it fail, then fixed a missing price check it exposed. Reviewed the code against docs/BACKEND.md and the API contract.
+Verification: node --test test\flights-catalog.test.mjs passes 4 of 4 against the in-memory database; npm run typecheck, lint and check:boundaries pass. Not verified: HTTP controller/Swagger routes (not built yet), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-08, FLT-09 (issue #4, FLT-CATALOG)
+Prompt summary: Asked how to expose the airline and policy operations over HTTP with the existing account guards, and how to wire the flights module without editing shared account code.
+Output and review: Added airline create/get/edit service operations, an AirlinesController with Swagger decorators, a dynamic FlightsModule importing AccountsModule, a unique index on airline code, and an HTTP integration test. Fixed a truncated app.module.ts and a type error found by the build. Reviewed behavior against the API contract and docs/BACKEND.md.
+Verification: node --test test\flights-airlines-http.test.mjs test\flights-catalog.test.mjs passes 7 of 7; typecheck, lint and check:boundaries pass. Not verified: Idempotency-Key replay (not implemented), the unique code index on the shared Atlas database (applied only when db:setup is run), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-04, FLT-30, GEN-06 (issue #4, FLT-CATALOG)
+Prompt summary: Asked how to create flights from airport-local times and manage cabins, including daylight-saving edge cases and ownership checks.
+Output and review: Added a pure local-time to UTC converter (gap and repeated-time handling), a flights service/controller for flight creation and cabin add/edit with scope, duplicate, capacity and editability rules, DTOs and Swagger decorators. Tests were written for the converter and the HTTP flows. Reviewed rules against docs/BACKEND.md and the API contract.
+Verification: node --test for flights-time, flights-flights-http, flights-airlines-http and flights-catalog passes 18 of 18; typecheck, lint and check:boundaries pass. Not verified: seed airports on Atlas (tests insert airports directly), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-11, FLT-12, FLT-15, FLT-17 (issue #4, FLT-CATALOG)
+Prompt summary: Asked to continue FLT-CATALOG with public flight search and flight details in the same test-first pattern.
+Output and review: Wrote the HTTP integration scenario first and watched it fail (404). Added GET /flights/search (departure-local date, enough seats per passenger, Scheduled flights of active fully configured airlines, round trip as independent outbound/return pages, cabin filter, inclusive adult-fare range with min > max error, PriceAsc/PriceDesc/DurationAsc/DepartureAsc stable sort, pages of 10) and GET /flights/:id (public only when bookable, any state for the assigned airline moderator via an optional session guard). Availability ignores seats of PendingPayment holds whose deadline has passed, without changing stored counters. Moved flight view mapping into a shared module file. Reviewed against docs/BACKEND.md and the GET /api/flights/search and GET /api/flights/:id contracts.
+Verification: node --test for the five flights test files passes 25 of 25; npm run typecheck, lint, check:boundaries and check:repo pass; npm test passes 50 of 53 (the 3 reference tests still fail on this machine because the repo path contains a space). Not verified: search performance on the shared Atlas data, one shared page number for outbound and return (contract has a single page field), the web search page.
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-12, FLT-19, FLT-21, FLT-22, GEN-11 (FLT-HOLD)
+Prompt summary: Asked to continue with the passenger preview and atomic one-way/round-trip seat holds.
+Output and review: Wrote the integration scenario first. Added pure booking rules (passenger type from date of birth on each leg local departure date, at least one adult and no more infants than adults, infant 10% fare half-up, extra-bag count/weight limits, round-trip shape, canonical fingerprint), POST /flight-bookings (non-reserving summary) and POST /flight-bookings/hold (Idempotency-Key, stale-fingerprint 409, one transaction guarding traveler eligibility epoch, airline epoch/policy versions and exact cabin counters on every leg, fixed 600-second deadline). Added the hold expiry operation that marks overdue holds Expired and releases their seats; it runs before new claims and on replay. Reviewed against docs/BACKEND.md and the FlightSelection/FlightPreview/FlightHold/FlightBooking contracts.
+Verification: all flights test files pass 33 of 33 (8 new hold scenarios including a two-traveler last-seat race and a round trip that cannot hold one leg alone); typecheck, lint and check:boundaries pass. Not verified: a periodic expiry sweep (no scheduler exists; expiry runs during claims and reads), policy acceptance timestamp (PAY-02 belongs to payment), PaymentIntent cancellation on expiry (PAY-01).
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-04, FLT-05, FLT-12, FLT-30, GEN-01 (FLT-CATALOG)
+Prompt summary: Asked to continue with flight schedule edits.
+Output and review: Wrote the integration scenario first. Added PATCH /flights/:id for times and airports of an own Scheduled flight: airports lock once any booking exists; time changes are checked against every existing booking including Expired/Cancelled history (passenger type on the new local departure date, round-trip order); duplicate number/date and past departure rejected. A time change affecting Confirmed bookings returns 503 SCHEDULE_NOTIFICATION_UNAVAILABLE because the required GEN-01 notification writer does not exist yet. Cabin capacity edits now release overdue holds first so capacity is compared with booked plus live held seats.
+Verification: all flights test files pass 39 of 39 (6 new schedule scenarios); typecheck, lint and check:boundaries pass. Not verified: notifying Confirmed travelers (needs SHR-NOTIFY).
+================================================
+
+Date: 18 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-06, FLT-23, FLT-25, FLT-26, FLT-29, FLT-30, GEN-11 (FLT-SERVICE)
+Prompt summary: Asked to finish the remaining flights work that does not depend on teammates and report what is left.
+Output and review: Added FlightLifecycleService: confirmFromVerifiedPayment for the payment domain (success strictly before the deadline, claims still held, traveler/airline/flight epochs still eligible; held seats become booked, unique FLT- reference, idempotent), readPaymentBookingFacts and hasIncompleteConfirmedBooking (FlightBookingReadOperations), completion after the final current arrival, cancellation quote from the accepted tiers (completed 24-hour periods), owner cancellation with quote fingerprint and Idempotency-Key, and provider flight cancellation that hides the flight and invalidates pending holds on both legs. Added owner list grouped Upcoming/Past/Cancelled/PendingPayment/Expired, scoped details (documents masked for staff), a dependency-free PDF e-ticket, provider booking list and formula-safe passenger CSV. Refund-bearing cancellations, provider cancellation with Confirmed bookings and the confirmation notice return explicit 503s or are documented integration points because PAY-03 refunds and GEN-01 notifications do not exist yet.
+Verification: 8 new service scenarios pass; npm test passes 72 of 75 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries and check:repo pass. Not verified: real Stripe confirmation (tests call the flights operation directly in a transaction), refunds, notifications, a periodic expiry/departure job.
+================================================
+
+Date: 18 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-02, FLT-11, FLT-12, ITN-26 (FLT-CATALOG #4)
+Prompt summary: Asked to finish the remaining independent FLT-CATALOG items, answer Renad's ITN-26 request for a reusable flight search, document the current Flights implementation and open the PR to develop.
+Output and review: Search criteria now take lists of departure and arrival airports (validated non-empty, unique, non-overlapping); the public route passes one of each and FlightSearchService.searchFlights (exported) searches one origin to several destination airports with one stable page and a reverse return leg. Added GET /airports (FLT-02) over the reference service. GET /airlines/:id now lets the assigned moderator read an own inactive airline. Updated docs/BACKEND.md Flights current implementation, REPOSITORY_STRUCTURE and marked 15 fully implemented Flights operations as implemented with source and test references; create routes needing Idempotency-Key replay and routes waiting for refunds/notifications stay planned.
+Verification: npm test passes 189 of 192 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Not verified: Renad's itinerary route calling searchFlights (needs Ziad's wiring of her port).
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-12, FLT-19, FLT-22 (#4, #6; PR #48 review)
+Prompt summary: Asked to address Ziad's PR #48 review findings.
+Output and review: Schedule edits now validate and write in one transaction that also bumps the revision of every booked round trip's other leg only if its times are unchanged, so concurrent edits to opposite legs conflict and the retry re-validates; a three-round concurrent HTTP regression asserts one 200, one 409 and a valid final pair. Impossible calendar dates and missing nested input now give 400 field errors at the DTO (strict ISO dates, IsDefined) and at the owning operations (assertLocalDate in passenger typing, assertSelectionShape in preview/hold), with direct service-call regressions. Added the flights-owned flightRequestKeys collection (unique actor/operation/key, fingerprint and result id only) and Idempotency-Key replay for POST /airlines, /flights and /flights/:id/cabins with replay, concurrent same-key, reused-key 409 and operation-scope regressions; migration test count updated to 42. Docs describe refund/notification/payment-source items as remaining integration work.
+Verification: npm test passes 298 of 301 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Not verified: the flightRequestKeys index on shared Atlas (needs Ziad's reviewed preflight/migration).
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-22, FLT-23, FLT-25, FLT-26, PAY-01, PAY-02, PAY-03, GEN-01, GEN-11 (#4, #6, #10; PR #48 review and Ahmed Saadallah's transaction review)
+Prompt summary: Asked to complete the remaining Flights settlement work in a second PR after the PR #48 review.
+Output and review: Replaced confirmFromVerifiedPayment with FlightPaymentOperations, the approved Payments PaymentBookingSource for Flight bookings (exported as FLIGHT_PAYMENT_BOOKING_SOURCE): facts with a held-terms fingerprint, held policies, owner-only acceptance strictly before the deadline and never overwritten, confirmPaidBooking returning NotPendingPayment / HoldInvalidated with its real cause / HoldExpired / PolicyNotAccepted / ClaimsUnavailable in the agreed order with nothing written, a 400 for a non-finite success time, the confirmation notice in the same transaction, and expireUnpaidHold outcomes. Added FLIGHT_NOTIFICATION_WRITER and FLIGHT_REFUND_OPERATIONS ports with fail-closed defaults and FlightsModule.compose(accounts, ports) for the integration layer. Owner and flight cancellations now request refunds (tier or 100%) with the frozen policy basis in one transaction, keep a flown outbound as Consumed and notify travelers of provider cancellations; schedule changes notify Confirmed travelers. Booking views show the refund of a refunded cancellation. Dropped the amount check that belongs to Payments; moveSeats throws a named integrity error.
+Verification: npm test passes 306 of 309 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Settlement and cancellation scenarios use recording port stand-ins; the real Payments/Shared composition and the composed-port compensation test are not verified.
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-12, FLT-22, FLT-19, FLT-21, FLT-23, FLT-25, FLT-26, FLT-29 (#6, #10)
+Prompt summary: Asked to finish the remaining independent backend items: the round-trip rollback test and typed Swagger responses.
+Output and review: Added a race where two round trips compete for a one-seat return leg, asserting one 201, one 409 INSUFFICIENT_SEATS, a single outbound held seat and one booking. Added typed Swagger response DTOs for the booking routes (preview, booking, summary, segment quote, passenger charge, page, cancellation quote, refund, cancellation, owner) and a test comparing their fields and required lists, plus the existing flight/search shapes, with the API contract and checking each route's response schema. Renamed the flights ConfirmedActionDto to FlightConfirmedActionDto to avoid a Swagger schema-name clash with Itineraries. Showing compensation refunds on Expired bookings was deferred: before integration the fail-closed readRefund would turn every Expired booking read into a 503.
+Verification: npm test passes 308 of 311 (the 3 reference tests still fail on Windows because reference.test.mjs builds its path with URL.pathname); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The rollback test asserts the race outcome; it does not force the interleaving in which the loser already claimed its outbound seat.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-09, FLT-26, PAY-03 (#4, #10; PR #48 and #65 reviews)
+Prompt summary: Asked to merge current develop into PR #48 and apply Ziad's approved two-decimal cancellation-percentage rule and the refund-precision finding from Ziad and Saadallah.
+Output and review: Merged develop keeping Flights, Hotels, Itineraries and Payments on one accounts instance. Refund percentages are 0 to 100 with at most two decimal places, never rounded, in the DTO, toStoredTiers, the Mongoose schema and the Airline collection validator. cancellationRefund now uses Payments' pure policyRefundUsdMinor basis-point calculation instead of floating-point arithmetic, so 250 cents at 64.6% gives 162 cents, as Payments expects. I reviewed the diff and the tests.
+Verification: new direct, HTTP and installed-validator tests (33.33 accepted; 33.333 and 33.330000000001 rejected without changes) and an exhaustive comparison with policyRefundUsdMinor. npm test passes 330 of 333 (the 3 reference tests still fail on this machine because of the Windows path bug fixed in PR #46); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The Airline validator change needs owner preflight; nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-26, PAY-01, PAY-03 (#4, #10; PR #65 review)
+Prompt summary: Asked to apply Ziad's and Saadallah's PR #65 review on the settlement branch after the PR #48 fixes.
+Output and review: Merged the updated #48 branch, so owner cancellations use the exact Payments basis-point refund. The recording refund stand-in now runs Payments' pure checkRefundInstruction against the paid amount, so any amount Payments would reject fails the tests. Added an HTTP cancellation with a 64.6% tier on a 250-cent booking (162 cents requested), a comment explaining why the out-of-session Accounts read in liveInvalidation is safe, and the REFUND_INTEGRATION_UNAVAILABLE, NOTIFICATION_INTEGRATION_UNAVAILABLE, PAYMENT_NOT_FOUND, PAYER_MISMATCH and UNSUPPORTED_REFUND_PERCENTAGE errors on the affected Flights contract routes. I reviewed the diff and the tests.
+Verification: see the PR #65 reply for the full-suite and repository-check results on this head. The real composed Payments/Shared flow and Stripe stay unverified until the integration layer exists.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-22, GEN-11 (#4, #6; PR #48 review)
+Prompt summary: Asked to fix Ziad's two PR #48 findings (a stale clock in hold transaction attempts, and flight creation-key replay after departure) before the deadline, in coordination with Saadallah.
+Output and review: Added a FlightClock (systemFlightClock in the controllers). FlightHoldsService.hold reads fresh time for each transaction attempt; that time sets the hold clock and rechecks departure (409 FLIGHT_NOT_BOOKABLE), and replays still return the existing hold unchanged. createFlight checks the future-departure rule inside the creating attempt, after the key lookup, so the same key and body replay the created flight after departure while a reused key with other input stays 409. I reviewed the diff and the tests.
+Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, PAY-03 (#65)
+Prompt summary: Reviewed flight booking details authorization and corrected a financial lookup occurring before access control.
+Output and review: Updated FlightBookingReadsService.readOne to authorize the booking owner, administrator or assigned airline moderator before invoking FlightBookingPresenter, which may call Payments readRefund. Preserved the existing owner response and staff document masking. Added a real HTTP regression covering foreign travelers, unrelated airline moderators, authorized owners and assigned moderators. Verified that unauthorized requests produce 404 without invoking the refund adapter.
+Verification: API build, typecheck, lint and boundary checks passed. All 37 focused Flights integration tests passed using isolated MongoDB. GitHub Repository checks passed on the original PR #65 head before this correction. The corrected head has not yet been pushed or verified by GitHub CI. Real Payments/Shared integration and Stripe remain outside this focused fix.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, FLT-29, PAY-03 (#65)
+Prompt summary: Implemented the owner's Decision A restricting refund information to booking owners and administrators.
+Output and review: Airline moderators retain operational booking access but receive null refund details. Both individual and provider booking-list views skip Payments refund lookups. Cancellation quote amounts and underlying refund operations remain unchanged. Extended HTTP regression coverage for owner, administrator, assigned moderator, unrelated moderator and foreign traveler.
+Verification: Focused authorization regression, API build, typecheck and lint passed. All 37 affected Flights integration tests passed using isolated MongoDB; API build, typecheck, lint, repository checks and whitespace validation passed. The corrected commit has not yet been pushed or checked by GitHub CI.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: ACC-07a, ACC-08, FLT-22, FLT-23, PAY-01 (PR #65)
+Prompt summary: Clarified temporary password-reset eligibility for active flight holds.
+Output and review: Preserved the existing Accounts and Flights business logic. Documented that a forced password reset revokes sessions and temporarily blocks booking operations and confirmation, without automatically invalidating existing holds or changing their original deadlines. Added an isolated HTTP and transaction regression verifying session revocation, blocked booking access, unchanged pending inventory, preservation of existing Confirmed bookings, and successful confirmation after password replacement.
+Verification: API build, typecheck, lint, repository checks and all 38 affected Flights integration tests passed. No shared Atlas mutations. Real Stripe payment compensation remains outside this regression. The new commit has not yet undergone GitHub CI.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: PAY-01, PAY-03, FLT-22, FLT-23, GEN-11 (PR #65)
+Prompt summary: Approved the late Stripe webhook and compensation policy for flight holds.
+Output and review: Preserved the existing payment and booking business logic. Documented that verified provider success must occur strictly before the original hold deadline. Delayed processing can confirm only while the booking remains PendingPayment and retains its original valid claims. Released or expired claims cannot be revived; Payments must compensate a successful charge with an idempotent full refund. Added an isolated Flights regression covering delayed confirmation with retained inventory and rejection after expiry released inventory.
+Verification: API build, typecheck, lint, repository checks, whitespace validation and all 86 affected Flights and Payments tests passed. Payment tests use simulated integrations and provider adapters; real Flights-Payments-Shared composition remains unverified. No shared Atlas mutations.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-25, FLT-29, PAY-03 (PR #65)
+Prompt summary: Align the cancellation response contract with the approved moderator refund redaction and streamline the PR description.
+Output and review: Updated BookingCancellation.refundUsdMinor to accept null while retaining the required field, matching the existing Flights presenter. Shortened the PR description and restored the plain Related issues label required by the issue-reference checker.
+Verification: node tools/check-project-plan.mjs passed under Node 26.10.0; git diff --check passed. The project toolchain check reported Node/npm mismatch in this worktree; no npm checks were run in this session. The application behavior and live cross-domain integration were not retested.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude
+Related requirement: PAY-01, PAY-03, GEN-01 (#9)
+Prompt summary: Asked to fix the missing UnconfirmableBookingPayment reason in Shared refund notifications in a separate PR, proving the bug with a failing test first, without touching PR #46 or Payments wiring.
+Output and review: Added UnconfirmableBookingPayment to the Shared refund-message reason enum, which the notifications collection validator is generated from. Payments behavior, payments.module.ts and the fail-closed writer are unchanged. I reviewed the diff and the tests.
+Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
+================================================
+
+================================================
+Date: 18 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18), part 2: itinerary-context hotel and flight search (ITN-25, ITN-26)
+Prompt summary: Hotels search (PR #35) and Flights search (Ahmed Dakroury's FLT-01 branch) exist but are unmerged and not exported. Renad asked whether building the itinerary side behind small interfaces was acceptable; after the assistant explained the Payments fail-closed precedent and the risks (the interfaces need the owners' agreement, and Flights must decide how several airports in one city are searched), she asked it to draft messages to both owners and build it.
+Output and review: The assistant drafted messages to Youssef and Ahmed Dakroury proposing ItineraryHotelSearch.searchStays and ItineraryFlightSearch.searchFlights and asking Ahmed how multiple destination airports should be searched. It then built GET /api/itineraries/:id/hotels (city-group stay: check-in on the group's first day, check-out the day after its last day, rooms defaulting to 1) and GET /api/itineraries/:id/flights (every airport of the first-day city, outbound date defaulting to the start date and the round-trip return to the last day's date), both owner-only, handing the derived inputs to the proposed interfaces and returning the owners' results unchanged. The application wires fail-closed implementations that answer 503 HOTEL_SEARCH_UNAVAILABLE / FLIGHT_SEARCH_UNAVAILABLE until the owners export their searches; no hotel or flight logic is duplicated.
+Verification: On 18 November 2026 on Windows with isolated test databases only: the API test suite passed 195 of 198 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); itineraries-travel-search.test.mjs passed 5 of 5 using recording stand-ins and the real application (503); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; mutation checks failed the matching test when the check-out date, the group-start rule or the return-date default was broken. Not verified: real hotel or flight results, which need the owners to export their searches and agree the interface shapes.
+Follow-up (20 November 2026, after Hotels #35 and Flights #48 merged): at Renad's request, and following Ziad's #44 review, the assistant merged current develop and replaced both 503 placeholders with the owners' exported searches: HOTEL_SEARCH_OPERATIONS.searchStays called with the server clock, and FlightSearchService.searchFlights, reached through the application's single HotelsModule and FlightsModule registrations passed into ItinerariesModule.register (app.module wiring, for Ziad's review); no model imports or circular modules. The ports now use the owners' own request/result types, the travel routes document HotelPage and FlightSearchResultDto with their errors, and the contract drops the 503 errors. Verification: on 20 November 2026 on Windows with isolated test databases only, real-application tests created hotels, airlines and flights through the owners' own HTTP routes: a Cairo city group returns exactly the hotel free on both nights (the one-night-short and other-city hotels are excluded) and equals the direct Hotels search; a round trip returns outbound flights to both Cairo airports on the start date and the return on the last day's date, and an explicit outbound date replaces the default; guest 401, administrator 403, another user 404, owner 200. itineraries-travel-search.test.mjs and itineraries-fx.test.mjs passed 17 of 17. Mutation checks (check-out on the last day, only the first city airport, a wrong clock for Hotels, return defaulting to the start date) each made a real-search test fail.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude
+Related requirement: GEN-01, GEN-07, GEN-13, PAY-03 (#13, #14, #15; PR #46 review fixes, agreed with Yaseen and Ziad)
+Prompt summary: Asked to apply my PR #46 review fixes on Yaseen's branch: catalog contract alignment for notifications, media and audit, multipart upload limits, removing the global Accounts module, provider id validation, scope reverts, real-database tests, the Payments docstrings and formatting, with one commit per item and failing tests first.
+Output and review: Notifications return the catalog NotificationPage and Notification, with plain-text messages rendered per kind. The duplicate audit route and AuditService.list are removed; AuditReader stays the single read path. Media uses the catalog routes, Media shape, confirmed 204 removals and the catalog upload error codes. Multer limits are applied before buffering. NotificationModule and MediaModule receive the Accounts module explicitly, so it is no longer global. Hotel and airline providers validate ids. The out-of-scope tool and test changes are reverted. NotificationWriter.append is unchanged. I reviewed every diff and test.
+Verification: new failing-first HTTP and real-database tests for each behaviour change, each confirmed by a mutation check. The test files run one at a time, plus typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan; exact results are in the PR #46 report. Nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: GEN-07, GEN-08, ITN-10, ITN-12, BLG-10 (#13, #15; PR #46 review)
+Prompt summary: Fix the media response regressions and contract mismatches found in PR #46, reconcile the merge conflict in an isolated checkout, and push to the existing PR.
+Output and review: Shared resolves metadata for authorized owner records. Activity, post, hotel and airline responses now include current media; the multipart handling accepts exactly 5,000,000 bytes and rejects larger files before the route handler. The API catalog records the audit filters, specific media/notification errors and consistent image size. The final commit is based on the team's reconciliation of #67, preserving both AI entries.
+Verification: API build, typecheck and lint, repository and boundary checks, and 127 focused API tests passed on disposable MongoDB replica sets. The tests include activity upload, owner/public reads, edit, create replay and removal, route detail responses and the inclusive size boundary. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-23, PAY-01, PAY-03 (PR #65)
+Prompt summary: Restore the flight-departure guard identified during final review.
+Output and review: Confirmation uses the earlier of the original hold deadline and the current departures of all legs, compared against verified provider success time. Existing live invalidation checks keep precedence. The late-payment outcome uses the existing Payments compensation path.
+Verification: The isolated regression reproduced confirmation at departure before the fix. After the fix it verifies rejection at and after departure without booking, seat or notification changes, and confirmation just before departure. All 56 focused Flights and Payments tests passed, along with API build, lint, project-plan and whitespace checks. Live Stripe and cross-domain composition were outside this verification.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ITN-25, ITN-26 (PR #44)
+Prompt summary: Reconcile PR #44 with develop and review itinerary-context travel search.
+Output and review: Preserved both sides of the AI log conflict. Reviewed ownership checks, derived dates and routes, and reuse of the application's existing Hotels and Flights registrations. Found that Flights rejects the whole search if the origin is included among the first-day city's airports, even if a route to another airport in that city exists.
+Verification: API build, lint, boundary and project-plan checks passed. All 17 focused itinerary travel-search and FX tests passed on isolated MongoDB. An additional isolated review probe reproduced HTTP 400 SAME_AIRPORTS for a seeded CAI-to-SPX route. The probe was removed and the finding remains open.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirement: ITN-26 (PR #44)
+Prompt summary: Fix and push the same-city flight search finding.
+Output and review: Excluded the selected origin from the first-day city's destination candidates before calling Flights. Preserved the 400 SAME_AIRPORTS response when the origin is the only airport, and updated the API contract and Swagger description.
+Verification: The isolated API regression failed before the fix and passed after, returning a seeded CAI-to-SPX flight and rejecting a single-airport city when its airport is the origin. All 17 focused travel-search and FX tests passed, along with API build, lint, module boundaries, project-plan validation and whitespace checks.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: FLT-23, PAY-01, PAY-03, GEN-08 (PR #46 after PR #65)
+Prompt summary: Reconcile PR #46 with develop after PR #65 merged and verify both scopes together.
+Output and review: FlightsModule keeps its settlement composition ports and exports the airline media provider with Shared's attachment reader available. Preserved both branches' AI records and inspected the auto-merged Flights services and API contract.
+Verification: 129 focused Flights, Payments, media, itinerary and notification tests passed with disposable MongoDB. API build, lint, import boundaries, repository checks and diff checks passed. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: GEN-07, GEN-08, GEN-09, GEN-10 (#21; PR #59)
+Prompt summary: Reconcile PR #59 against develop after #46, verify the affected behavior, retarget and push.
+Output and review: Community now uses the existing Shared AuditService in the caller's transaction. Shared contracts and the Accounts adapter stay on develop's implementation. Preserved author-page and media wiring, and included accessible post images in moderation evidence using the existing post read policy.
+Verification: 40 focused moderation, report, deletion, audit and media tests passed, including real MongoDB rollback and hidden-image authorization. API build, focused lint, project-plan and import-boundary checks passed. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ITN-25, ITN-26, GEN-01, GEN-08 (PR #44)
+Prompt summary: Reconcile PR #44 with develop after Shared PR #46 merged.
+Output and review: Preserved the Shared media and notification wiring and reused the registered Hotels and Flights modules in Itineraries. Kept the AI log entries from both branches.
+Verification: API build, lint, import boundaries and project-plan checks passed. All 41 focused travel search, FX, public itinerary, media route and notification HTTP tests passed using disposable MongoDB. No shared database changes.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: HTL-05, HTL-06, HTL-16, HTL-18, GEN-08 (PR #40)
+Prompt summary: Reconcile Hotel holds with develop and verify the catalog and hold acceptance boundary.
+Output and review: Preserved the existing Hotels search and media exports, registered the booking controller and service, and reused the Shared attachment reader for booking responses. An overdue hold replay now expires the same booking with the existing transaction-scoped expiry operation. The bulk expiry operation still needs runtime scheduling.
+Verification: The expired replay regression failed on the unmodified booking logic and passed after the fix. An isolated HTTP race between a calendar block and a real hold verified that only one can succeed and the calendar and claims reflect the winner. The catalog suite also verified that confirmed dates cannot be removed using seeded confirmed claims. All 39 focused Hotel, itinerary travel-search, and media tests passed, along with API build, lint, module boundaries, plan and whitespace checks. No shared Atlas changes.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24, GEN-08 (PR #45)
+Prompt summary: Resolve the PR #45 merge conflicts with develop and review the combined code without rerunning tests.
+Output and review: Kept the shared application registrations, Hotel search and media exports, hold retry clock, and transactional expiry on overdue replays. Integrated the reservation presenter with the existing batched attachment reader and preserved PR #45's bounded maintenance worker and reservation and review routes. Updated the FX test setup to pass the Hotel module's configuration.
+Verification: API typecheck, lint, boundary checks, project-plan validation and whitespace checks passed. No tests ran at Ziad's request.
+================================================

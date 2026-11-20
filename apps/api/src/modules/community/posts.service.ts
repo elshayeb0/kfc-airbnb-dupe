@@ -1,3 +1,4 @@
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, PipelineStage, QueryFilter, Types } from 'mongoose';
@@ -103,6 +104,7 @@ function keywordCondition(keyword: string, matchingAuthorIds: readonly string[])
 @Injectable()
 export class PostsService {
   constructor(
+    private readonly media: MediaAttachmentReader,
     @InjectModel('Post') private readonly posts: Model<PostRecord>,
     @InjectModel('Comment') private readonly comments: Model<CommentRecord>,
     @InjectModel('Like') private readonly likes: Model<LikeRecord>,
@@ -325,12 +327,21 @@ export class PostsService {
     const id: Types.ObjectId = new Types.ObjectId(postId);
     const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
-      const session = transactionSession(this.connection, scope);
-      const deleted = await this.posts.deleteOne({ _id: id, authorId }).session(session).exec();
-      if (deleted.deletedCount !== 1) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
-      await this.likes.deleteMany({ postId: id }).session(session).exec();
-      await this.comments.deleteMany({ postId: id }).session(session).exec();
+      if (!(await this.deleteWithInteractions({ _id: id, authorId }, scope))) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
     });
+  }
+
+  /**
+   * BLG-04, GEN-10: delete one post matching the filter with its likes and comments inside the caller's transaction.
+   * Shared by author deletion and administrative moderation; reports and creation records are kept. False when nothing matched.
+   */
+  async deleteWithInteractions(filter: { readonly _id: Types.ObjectId; readonly authorId?: Types.ObjectId }, scope: TransactionScope): Promise<boolean> {
+    const session = transactionSession(this.connection, scope);
+    const deleted = await this.posts.deleteOne(filter).session(session).exec();
+    if (deleted.deletedCount !== 1) return false;
+    await this.likes.deleteMany({ postId: filter._id }).session(session).exec();
+    await this.comments.deleteMany({ postId: filter._id }).session(session).exec();
+    return true;
   }
 
   /** BLG-01: the post just created by this request; a concurrent delete makes the key's post gone. */
@@ -349,15 +360,16 @@ export class PostsService {
     return this.postView(post.record, post.author, viewer === null ? null : viewer.id);
   }
 
-  /** BLG-01/02/04: the full post with visible counts and the first comment page; post images arrive with SHR-MEDIA. */
+  /** BLG-01/02/04: the full post with visible counts and the first comment page and current images. */
   private async postView(record: PostRecord, author: AuthorView, viewerId: string | null): Promise<PostView> {
     const postId: Types.ObjectId = record._id;
-    const [likeCount, commentCount, liked, comments] = await Promise.all([
+    const [likeCount, commentCount, liked, comments, images] = await Promise.all([
       this.likes.countDocuments({ postId }).exec(),
       this.comments.countDocuments({ postId, moderationState: 'Visible' }).exec(),
       viewerId === null ? Promise.resolve(null) : this.likes.exists({ postId, userId: new Types.ObjectId(viewerId) }).exec(),
       this.commentsService.visiblePage(postId, 1),
+      this.media.readOne('Post', { id: postId, assetIds: record.imageAssetIds }, null),
     ]);
-    return { summary: toPostSummaryView(record, author, likeCount, commentCount), body: record.body, images: [], comments, likedByMe: liked !== null };
+    return { summary: toPostSummaryView(record, author, likeCount, commentCount), body: record.body, images, comments, likedByMe: liked !== null };
   }
 }
