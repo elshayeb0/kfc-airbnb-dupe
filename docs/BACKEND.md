@@ -379,7 +379,7 @@ Registration/login/me/refresh/logout, own profile read/update, administrator acc
 
 #### Sprint slice
 
-ACC-CORE, ACC-LIFECYCLE; REL-01 regression/acceptance and WEB-01 role UI. Existing focused foundation evidence is in [accounts.test.mjs](../apps/api/test/accounts.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+ACC-CORE, ACC-LIFECYCLE; REL-01 backend regression and acceptance. Existing focused foundation evidence is in [accounts.test.mjs](../apps/api/test/accounts.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
 
 ### Flights
 
