@@ -938,6 +938,15 @@ Output and review: Added a FlightClock (systemFlightClock in the controllers). F
 Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
 ================================================
 
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude
+Related requirement: PAY-01, PAY-03, GEN-01 (#9)
+Prompt summary: Asked to fix the missing UnconfirmableBookingPayment reason in Shared refund notifications in a separate PR, proving the bug with a failing test first, without touching PR #46 or Payments wiring.
+Output and review: Added UnconfirmableBookingPayment to the Shared refund-message reason enum, which the notifications collection validator is generated from. Payments behavior, payments.module.ts and the fail-closed writer are unchanged. I reviewed the diff and the tests.
+Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
+================================================
+
 ================================================
 Date: 18 November 2026
 Student: Renad Osama
