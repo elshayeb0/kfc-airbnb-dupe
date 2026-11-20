@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { crc32 } from 'node:zlib';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import sharp from 'sharp';
@@ -69,7 +70,7 @@ after(async () => {
 
 test('GEN-13 hotel images: contract upload, public read by target path, confirmed removal with 204', async () => {
   const hotelId = new Types.ObjectId();
-  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Media Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
+  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Media Hotel', address: '1 Media Street', description: 'Hotel with photos', cityId: 'cairo', countryCode: 'EG', timeZone: 'Africa/Cairo', starClass: 3, amenities: [], status: 'Active', photoAssetIds: [], checkInTime: null, checkOutTime: null, cancellationPolicy: null, revision: 0 });
   const cookie = await moderator('HotelModerator', 'Hotel', hotelId);
 
   const created = await upload(`/api/hotels/${hotelId}/images`, cookie, png, 'image/png');
@@ -79,6 +80,10 @@ test('GEN-13 hotel images: contract upload, public read by target path, confirme
   assert.match(media.id, /^[a-f0-9]{24}$/);
   assert.equal(media.url, `/api/media/Hotel/${hotelId}/${media.id}`);
   assert.deepEqual([media.mimeType, media.byteSize], ['image/png', png.length]);
+
+  const details = await fetch(`${base}/api/hotels/${hotelId}`);
+  assert.equal(details.status, 200, await details.clone().text());
+  assert.deepEqual((await details.json()).photos, [media]);
 
   const guestRead = await fetch(`${base}${media.url}`);
   assert.equal(guestRead.status, 200);
@@ -96,13 +101,17 @@ test('GEN-13 hotel images: contract upload, public read by target path, confirme
 
 test('GEN-13 airline logo: one logo only (409 IMAGE_LIMIT_REACHED), contract read path', async () => {
   const airlineId = new Types.ObjectId();
-  await connection.collection('airlines').insertOne({ _id: airlineId, name: 'Media Air', code: 'MA', status: 'Active', revision: 0 });
+  await connection.collection('airlines').insertOne({ _id: airlineId, name: 'Media Air', code: 'MA', status: 'Active', extraBaggagePolicy: null, cancellationPolicy: null, revision: 0 });
   const cookie = await moderator('AirlineModerator', 'Airline', airlineId);
   const first = await upload(`/api/airlines/${airlineId}/images`, cookie, png, 'image/png');
   assert.equal(first.status, 201, await first.clone().text());
   const logo = await first.json();
   assert.equal(logo.url, `/api/media/Airline/${airlineId}/${logo.id}`);
   assert.equal((await fetch(`${base}${logo.url}`)).status, 200);
+
+  const details = await fetch(`${base}/api/airlines/${airlineId}`);
+  assert.equal(details.status, 200, await details.clone().text());
+  assert.deepEqual((await details.json()).logo, logo);
 
   const second = await upload(`/api/airlines/${airlineId}/images`, cookie, png, 'image/png');
   assert.equal(second.status, 409);
@@ -153,6 +162,16 @@ test('GEN-13 multipart limits reject an oversized file, a second file or extra f
   assert.equal(withField.status, 400);
   assert.equal((await withField.json()).code, 'IMAGE_UPLOAD_INVALID');
   assert.equal((await connection.collection('hotels').findOne({ _id: hotelId })).photoAssetIds.length, 0);
+
+  // Insert a valid ancillary PNG chunk before the final IEND to reach the inclusive limit.
+  const chunk = Buffer.alloc(5_000_000 - png.length);
+  chunk.writeUInt32BE(chunk.length - 12);
+  chunk.write('paDd', 4);
+  chunk.writeUInt32BE(crc32(chunk.subarray(4, -4)), chunk.length - 4);
+  const atLimit = Buffer.concat([png.subarray(0, -12), chunk, png.subarray(-12)]);
+  const exact = await upload(`/api/hotels/${hotelId}/images`, cookie, atLimit, 'image/png');
+  assert.equal(exact.status, 201, await exact.clone().text());
+  assert.equal((await exact.json()).byteSize, 5_000_000);
 });
 
 test('GEN-13 public media reads use OptionalAuthGuard and Accounts is not a global module', async () => {

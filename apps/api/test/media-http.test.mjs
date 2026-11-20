@@ -82,6 +82,8 @@ test('MEDIA: uploaded PNG is returned byte-for-byte through authorized HTTP GET'
         moderationState: 'Hidden',
         publishedAt: null,
         tags: ['travel'],
+        createdAt: new Date(),
+        updatedAt: new Date(),
         imageAssetIds: [],
         revision: 0,
     });
@@ -124,6 +126,10 @@ const originalBytes = await sharp({
     assert.equal(attachment.url, `/api/media/Post/${postId}/${attachment.id}`);
     assert.equal(attachment.mimeType, 'image/png');
     assert.equal(attachment.byteSize, originalBytes.length);
+
+    const post = await fetch(`${base}/api/posts/${postId}`, { headers: { Cookie: session } });
+    assert.equal(post.status, 200, await post.clone().text());
+    assert.deepEqual((await post.json()).images, [attachment]);
 
     const download = await fetch(
         `${base}${attachment.url}`,

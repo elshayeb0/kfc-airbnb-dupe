@@ -1,3 +1,4 @@
+import { SharedModule } from '../shared/shared.module';
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -22,7 +23,7 @@ export class CommunityModule {
   static register(accounts: DynamicModule, itineraries: DynamicModule): DynamicModule {
     return {
       module: CommunityModule,
-      imports: [MongooseModule.forFeature(communityDefinitions), accounts, itineraries],
+      imports: [SharedModule, MongooseModule.forFeature(communityDefinitions), accounts, itineraries],
       controllers: [
         AuthorsController,
         PostsController,

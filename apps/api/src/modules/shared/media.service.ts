@@ -16,6 +16,7 @@ import {
   runDatabaseTransaction,
   transactionSession,
 } from '../../database/transaction';
+import { mediaAttachmentView } from './media-attachment.reader';
 import type { TransactionScope } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 
@@ -150,12 +151,7 @@ export class MediaService implements MediaOperations {
       },
     );
 
-    return {
-      id: asset._id.toHexString(),
-      url: `/api/media/${request.target.kind}/${targetId.toHexString()}/${asset._id.toHexString()}`,
-      mimeType: verified.mimeType,
-      byteSize: verified.byteSize,
-    };
+    return mediaAttachmentView(request.target.kind, targetId.toHexString(), asset._id.toHexString(), verified);
   }
 
   async readAuthorizedMedia(

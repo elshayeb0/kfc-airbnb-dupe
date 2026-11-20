@@ -727,7 +727,7 @@
         "byteSize": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 5242880
+          "maximum": 5000000
         }
       },
       "required": [
@@ -4889,7 +4889,43 @@
           "$ref": "#/$defs/Id"
         },
         "action": {
-          "$ref": "#/$defs/Text"
+          "type": "string",
+          "enum": [
+            "AccountCreated",
+            "AccountUpdated",
+            "TemporaryPasswordIssued",
+            "AccountSuspended",
+            "AccountReactivated",
+            "AccountDeactivated",
+            "ProviderCreated",
+            "ProviderStatusChanged",
+            "ProviderPoliciesChanged",
+            "ContentHidden",
+            "ContentDeleted",
+            "ReportDismissed",
+            "FlightCancelled",
+            "FlightScheduleChanged",
+            "RoomBlocked",
+            "RoomDeleted"
+          ]
+        },
+        "targetKind": {
+          "type": "string",
+          "enum": [
+            "User",
+            "Airline",
+            "Hotel",
+            "Flight",
+            "FlightBooking",
+            "HotelBooking",
+            "Room",
+            "Post",
+            "Comment",
+            "Review",
+            "Itinerary",
+            "Activity",
+            "Report"
+          ]
         },
         "from": {
           "$ref": "#/$defs/Instant"
@@ -5012,7 +5048,7 @@
           "type": "string",
           "format": "binary",
           "contentMediaType": "image/jpeg or image/png",
-          "maxLength": 5242880
+          "maxLength": 5000000
         }
       },
       "required": [
@@ -13958,6 +13994,26 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -14035,6 +14091,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -16027,6 +16093,26 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -16104,6 +16190,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -16924,6 +17020,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "NOTIFICATION_NOT_FOUND",
+          "when": "The notification does not exist for the current recipient."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17753,6 +17859,31 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "The target hotel does not exist."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -17830,6 +17961,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "The target hotel does not exist."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17922,6 +18068,31 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
+        },
+        {
+          "status": 404,
+          "code": "AIRLINE_NOT_FOUND",
+          "when": "The target airline does not exist."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -17999,6 +18170,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
+        },
+        {
+          "status": 404,
+          "code": "AIRLINE_NOT_FOUND",
+          "when": "The target airline does not exist."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -18075,6 +18261,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

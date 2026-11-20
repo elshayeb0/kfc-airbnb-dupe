@@ -955,3 +955,12 @@ Prompt summary: Asked to apply my PR #46 review fixes on Yaseen's branch: catalo
 Output and review: Notifications return the catalog NotificationPage and Notification, with plain-text messages rendered per kind. The duplicate audit route and AuditService.list are removed; AuditReader stays the single read path. Media uses the catalog routes, Media shape, confirmed 204 removals and the catalog upload error codes. Multer limits are applied before buffering. NotificationModule and MediaModule receive the Accounts module explicitly, so it is no longer global. Hotel and airline providers validate ids. The out-of-scope tool and test changes are reverted. NotificationWriter.append is unchanged. I reviewed every diff and test.
 Verification: new failing-first HTTP and real-database tests for each behaviour change, each confirmed by a mutation check. The test files run one at a time, plus typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan; exact results are in the PR #46 report. Nothing was run against shared Atlas.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: GEN-07, GEN-08, ITN-10, ITN-12, BLG-10 (#13, #15; PR #46 review)
+Prompt summary: Fix the media response regressions and contract mismatches found in PR #46, reconcile the merge conflict in an isolated checkout, and push to the existing PR.
+Output and review: Shared resolves metadata for authorized owner records. Activity, post, hotel and airline responses now include current media; the multipart handling accepts exactly 5,000,000 bytes and rejects larger files before the route handler. The API catalog records the audit filters, specific media/notification errors and consistent image size. The final commit is based on the team's reconciliation of #67, preserving both AI entries.
+Verification: API build, typecheck and lint, repository and boundary checks, and 127 focused API tests passed on disposable MongoDB replica sets. The tests include activity upload, owner/public reads, edit, create replay and removal, route detail responses and the inclusive size boundary. Shared Atlas was not used.
+================================================

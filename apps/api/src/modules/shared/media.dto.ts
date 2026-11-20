@@ -17,7 +17,7 @@ export class ImageUploadDto {
 /** Swagger documentation of catalog `Media`. */
 export class MediaDto {
     @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) id!: string;
-    @ApiProperty({ description: 'Authorized read path /api/media/:targetKind/:targetId/:imageId' }) url!: string;
+    @ApiProperty({ format: 'uri-reference', description: 'Authorized read path /api/media/:targetKind/:targetId/:imageId' }) url!: string;
     @ApiProperty({ enum: ['image/jpeg', 'image/png'] }) mimeType!: 'image/jpeg' | 'image/png';
     @ApiProperty({ minimum: 1, maximum: 5000000 }) byteSize!: number;
 }

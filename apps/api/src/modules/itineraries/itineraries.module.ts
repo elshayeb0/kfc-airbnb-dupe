@@ -1,3 +1,4 @@
+import { SharedModule } from '../shared/shared.module';
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
@@ -60,6 +61,7 @@ export class ItinerariesModule {
     return {
       module: ItinerariesModule,
       imports: [
+        SharedModule,
         MongooseModule.forFeature(itineraryDefinitions),
         accounts,
         ReferenceModule,

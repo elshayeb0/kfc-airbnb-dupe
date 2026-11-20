@@ -6,7 +6,7 @@ import { ApiException } from '../../platform/http';
 import { Actor, assertAirlineScope } from '../accounts/actor';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
-import { AirlineRecord, toAirlineView } from './airlines.service';
+import { AirlineRecord, AirlinesService } from './airlines.service';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto } from './flight-catalog.dto';
 import { assertCabinValues, isCabinClass, normalizeFlightNumber } from './flight-catalog.rules';
 import type { FlightBookingRecord, StoredSegment } from './flight-booking.records';
@@ -26,6 +26,7 @@ function assertEditable(flight: FlightRecord): void {
 @Injectable()
 export class FlightsService {
   constructor(
+    private readonly airlineViews: AirlinesService,
     @InjectConnection() private readonly connection: Connection,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
@@ -200,7 +201,7 @@ export class FlightsService {
     const departure: AirportFacts = await this.reference.airportFacts(flight.departureAirportCode, null);
     const arrival: AirportFacts = await this.reference.airportFacts(flight.arrivalAirportCode, null);
     const overdue: OverdueHeldSeats = await readOverdueHeldSeats(this.bookings, [flight._id], new Date());
-    return toFlightView(flight, flight.cabins, toAirlineView(airline), departure, arrival, overdue, new Date());
+    return toFlightView(flight, flight.cabins, await this.airlineViews.view(airline), departure, arrival, overdue, new Date());
   }
 
   /** Conditional write on the revision read: a concurrent edit gives a conflict instead of a silent overwrite. */

@@ -1,3 +1,4 @@
+import { SharedModule } from '../shared/shared.module';
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -26,6 +27,7 @@ export class FlightsModule {
     return {
       module: FlightsModule,
       imports: [
+        SharedModule,
         MongooseModule.forFeature(flightDefinitions),
         accounts,
         ReferenceModule,
