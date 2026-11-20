@@ -168,3 +168,24 @@ test('FLT-05/12 simultaneous edits to the two legs of a booked round trip cannot
     assert.ok(storedBack.departureAt > storedOut.arrivalAt, `day ${day}: the return still leaves after the outbound lands`);
   }
 });
+
+test('FLT-05/GEN-01 a compatible schedule change reaches the confirmed traveller', async () => {
+  const id = await scheduled('AT420', 'CAI', 'LHR', '2030-03-05', '10:00', '14:30', 10);
+  const bookingId = await held([id], [adult], 'schedule-notice-1');
+  const source = app.get(FLIGHT_PAYMENT_BOOKING_SOURCE);
+  const booking = await connection.collection('flightBookings').findOne({ _id: new Types.ObjectId(bookingId) });
+  await runDatabaseTransaction(connection, async scope => {
+    const facts = await source.readPaymentBookingFacts('Flight', bookingId, scope);
+    await source.recordPolicyAcceptance({ bookingKind: 'Flight', bookingId, actorId: booking.ownerId.toHexString(), policyFingerprint: facts.policyFingerprint }, scope);
+    const result = await source.confirmPaidBooking({ bookingKind: 'Flight', bookingId, paymentId: 'schedule-notice-payment', providerSucceededAt: new Date() }, scope);
+    assert.equal(result.outcome, 'Confirmed');
+  });
+
+  const changed = await patch(id, { departureLocal: { date: '2030-03-05', time: '11:00' } });
+  assert.equal(changed.status, 200, await changed.clone().text());
+  const inbox = await call('GET', '/notifications', traveler);
+  assert.equal(inbox.status, 200);
+  const notices = (await inbox.json()).items.filter(item => item.kind === 'FlightScheduleChanged' && item.subjectId === id);
+  assert.equal(notices.length, 1);
+  assert.match(notices[0].message, /AT420.*2030-03-05T09:00:00.000Z/);
+});
