@@ -117,3 +117,15 @@ test('BLG-12: a deactivated or unknown author is 404', async () => {
   await assertNotFound(posts.listPublicByAuthor(deactivated.id, 1));
   await assertNotFound(posts.listPublicByAuthor(new Types.ObjectId().toHexString(), 1));
 });
+
+test('BLG-12: author page combines independent public pages and conceals deactivated authors', async () => {
+  const response = await fetch(`${base}/api/authors/${author.id}?postsPage=2&itinerariesPage=1`);
+  assert.equal(response.status, 200);
+  const page = await response.json();
+  assert.deepEqual(page.author, { id: author.id, name: 'Author' });
+  assert.ok(Number.isFinite(Date.parse(page.joinedAt)));
+  assert.deepEqual([page.posts.page, page.itineraries.page], [2, 1]);
+  assert.equal((await fetch(`${base}/api/authors/${deactivated.id}`)).status, 404);
+  assert.equal((await fetch(`${base}/api/authors/${new Types.ObjectId().toHexString()}`)).status, 404);
+  assert.equal((await fetch(`${base}/api/authors/${author.id}?postsPage=0`)).status, 400);
+});

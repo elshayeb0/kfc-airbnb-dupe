@@ -12,15 +12,16 @@ import { ReportsService } from './reports.service';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
 import { TagsController } from './tags.controller';
+import { AuthorsController } from './authors.controller';
 
 @Module({})
 export class CommunityModule {
   /** BLG-01: reuses the application's single configured Accounts registration, so authentication stays owned by Accounts. */
-  static register(accounts: DynamicModule): DynamicModule {
+  static register(accounts: DynamicModule, itineraries: DynamicModule): DynamicModule {
     return {
       module: CommunityModule,
-      imports: [MongooseModule.forFeature(communityDefinitions), accounts],
-      controllers: [PostsController, TagsController, LikesController, CommentsController, OwnCommentsController, ReportsController],
+      imports: [MongooseModule.forFeature(communityDefinitions), accounts, itineraries],
+      controllers: [AuthorsController, PostsController, TagsController, LikesController, CommentsController, OwnCommentsController, ReportsController],
       providers: [PostsService, PostAccess, LikesService, CommentsService, ReportsService],
       exports: [],
     };
