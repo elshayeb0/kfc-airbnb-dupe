@@ -54,3 +54,29 @@ export interface CommentCreationRecordRecord {
   expiresAt: Date;
   createdAt: Date;
 }
+
+/** GEN-09: stored shape of a content report; resolution evidence is all null while it is Open. */
+export interface ReportRecord {
+  _id: Types.ObjectId;
+  reporterId: Types.ObjectId;
+  targetKind: 'Post' | 'Comment' | 'Review' | 'Itinerary';
+  targetId: Types.ObjectId;
+  reason: string;
+  status: 'Open' | 'Resolved';
+  resolution: 'Dismissed' | 'Hidden' | 'Deleted' | null;
+  resolvedBy: Types.ObjectId | null;
+  resolvedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** GEN-09: one idempotency record per reporter and Idempotency-Key; it keeps no response body. */
+export interface ReportCreationRecordRecord {
+  _id: Types.ObjectId;
+  reporterId: Types.ObjectId;
+  idempotencyKey: string;
+  fingerprint: string;
+  reportId: Types.ObjectId;
+  expiresAt: Date;
+  createdAt: Date;
+}

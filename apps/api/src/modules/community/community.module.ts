@@ -7,6 +7,8 @@ import { LikesService } from './likes.service';
 import { OwnCommentsController } from './own-comments.controller';
 import { communityDefinitions } from './persistence/community.schemas';
 import { PostAccess } from './post-access';
+import { ReportsController } from './reports.controller';
+import { ReportsService } from './reports.service';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
 import { TagsController } from './tags.controller';
@@ -18,8 +20,8 @@ export class CommunityModule {
     return {
       module: CommunityModule,
       imports: [MongooseModule.forFeature(communityDefinitions), accounts],
-      controllers: [PostsController, TagsController, LikesController, CommentsController, OwnCommentsController],
-      providers: [PostsService, PostAccess, LikesService, CommentsService],
+      controllers: [PostsController, TagsController, LikesController, CommentsController, OwnCommentsController, ReportsController],
+      providers: [PostsService, PostAccess, LikesService, CommentsService, ReportsService],
       exports: [],
     };
   }
