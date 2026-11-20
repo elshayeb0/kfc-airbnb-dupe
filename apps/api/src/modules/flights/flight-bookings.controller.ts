@@ -7,6 +7,7 @@ import { BookingListQueryDto, CancellationConfirmDto, FlightHoldDto, FlightSelec
 import { FlightBookingReadsService } from './flight-booking-reads.service';
 import { FlightBookingDto, FlightBookingPageDto, FlightCancellationQuoteDto, FlightPreviewDto } from './flight-booking-views.dto';
 import type { BookingPageView, FlightBookingView } from './flight-booking.presenter';
+import { systemFlightClock } from './flight-clock';
 import { FlightHoldsService, FlightPreviewView } from './flight-holds.service';
 import { CancellationQuoteView, FlightLifecycleService } from './flight-lifecycle.service';
 
@@ -26,7 +27,7 @@ export class FlightBookingsController {
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Same key and body returns the same booking; never extends the hold' })
   @ApiCreatedResponse({ type: FlightBookingDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale preview, not enough seats or reused key' })
   hold(@ActorParam() actor: Actor, @Body() input: FlightHoldDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
-    return this.holds.hold(actor, input, requestKey ?? '', new Date());
+    return this.holds.hold(actor, input, requestKey ?? '', systemFlightClock);
   }
 
   @Get()

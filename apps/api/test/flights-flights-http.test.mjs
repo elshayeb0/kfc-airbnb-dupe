@@ -6,6 +6,7 @@ import { Types } from 'mongoose';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { FlightsService } from '../dist/modules/flights/flights.service.js';
 import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 let database, app, base, connection, adminCookie, airline, moderator, otherAirline, otherModerator;
@@ -167,4 +168,22 @@ test('FLT-03/04 creation keys replay the same flight or cabin; a reused key with
   // Keys are scoped to the operation: the flight key can be reused for a cabin without clashing.
   assert.equal((await addCabin('flight-key-1', cabinBody({ cabinClass: 'Business' }))).status, 201);
   assert.equal(await connection.collection('flightRequestKeys').countDocuments({ requestKey: { $in: ['flight-key-1', 'cabin-key-1'] } }), 3);
+});
+
+test('FLT-03 a creation key replays the created flight after its departure; new or changed requests still follow the rules', async () => {
+  const response = await fetch(`${base}/api/flights`, { method: 'POST', headers: { ...headers, Cookie: moderator, 'Idempotency-Key': 'replay-after-departure' }, body: JSON.stringify(flightBody({ flightNumber: 'MS1500' })) });
+  assert.equal(response.status, 201);
+  const created = await response.json();
+  const departureAt = (await connection.collection('flights').findOne({ _id: new Types.ObjectId(created.id) })).departureAt;
+  const afterDeparture = { now: () => new Date(departureAt.getTime() + 3_600_000) };
+  const account = await connection.collection('users').findOne({ emailNormalized: 'mod-af@example.com' });
+  const actor = { id: account._id.toHexString(), name: account.name, role: 'AirlineModerator', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: { kind: 'Airline', providerId: airline.id }, mustChangePassword: false };
+  const flights = app.get(FlightsService, { strict: false });
+  const replayed = await flights.createFlight(actor, flightBody({ flightNumber: 'MS1500' }), 'replay-after-departure', afterDeparture);
+  assert.equal(replayed.id, created.id, 'the same body and key replay the original flight');
+  await assert.rejects(flights.createFlight(actor, flightBody({ flightNumber: 'MS1501' }), 'replay-after-departure', afterDeparture), error => error.response?.code === 'IDEMPOTENCY_KEY_REUSED');
+  await assert.rejects(flights.createFlight(actor, flightBody({ flightNumber: 'MS1502' }), 'new-after-departure', afterDeparture), error => error.response?.code === 'DEPARTURE_IN_PAST');
+  const stranger = { ...actor, id: new Types.ObjectId().toHexString(), moderatorAssignment: { kind: 'Airline', providerId: otherAirline.id } };
+  await assert.rejects(flights.createFlight(stranger, flightBody({ flightNumber: 'MS1500' }), 'replay-after-departure', afterDeparture), error => error.response?.code === 'DEPARTURE_IN_PAST', 'keys are scoped to the actor, so another moderator never replays this one');
+  assert.equal(await connection.collection('flights').countDocuments({ flightNumber: { $in: ['MS1500', 'MS1501', 'MS1502'] } }), 1);
 });

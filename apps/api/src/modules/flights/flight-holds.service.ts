@@ -11,6 +11,7 @@ import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
+import type { FlightClock } from './flight-clock';
 import { FlightBookingRecord, releaseHeldClaims, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { assertPassengerMix, assertSelectionShape, assertRoundTripShape, fingerprintOf, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
 import { moveSeats, readOverdueHeldSeats } from './flight-inventory';
@@ -95,10 +96,13 @@ export class FlightHoldsService {
 
   /**
    * FLT-22/GEN-11: reprice, check the preview fingerprint, then in one transaction guard the traveler, airlines and flights
-   * and claim the seats of every leg. Either all legs are held or none. The deadline is fixed at creation + 600 s;
-   * repeating the same request with the same Idempotency-Key returns the same booking and never extends it.
+   * and claim the seats of every leg. Either all legs are held or none. Each transaction attempt reads fresh server time,
+   * rechecks departure with it and fixes the deadline at that attempt + 600 s, so a delayed or retried attempt can neither
+   * hold a departed flight nor shorten the payment window. Repeating the same request with the same Idempotency-Key
+   * returns the same booking and never extends it.
    */
-  async hold(actor: Actor, input: FlightHoldDto, requestKey: string, now: Date): Promise<FlightBookingView> {
+  async hold(actor: Actor, input: FlightHoldDto, requestKey: string, clock: FlightClock): Promise<FlightBookingView> {
+    const now: Date = clock.now();
     const key: string = requestKey.trim();
     if (key.length === 0 || key.length > 128) throw new ApiException(400, 'IDEMPOTENCY_KEY_REQUIRED', 'An Idempotency-Key header of 1-128 characters is required');
     assertSelectionShape(input.selection);
@@ -112,11 +116,11 @@ export class FlightHoldsService {
     const quote: SelectionQuote = await this.quote(input.selection, now);
     if (quote.fingerprint !== input.expectedPreviewFingerprint) throw new ApiException(409, 'STALE_PREVIEW', 'Prices, schedule or policies changed since the preview; review the new summary and try again');
     try {
-      const bookingId: Types.ObjectId = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<Types.ObjectId> => this.claimAndCreate(ownerId, eligibility.eligibilityEpoch, input.selection, quote, key, requestFingerprint, now, scope));
-      return this.presenter.view(await this.loadBooking(bookingId), now);
+      const bookingId: Types.ObjectId = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<Types.ObjectId> => this.claimAndCreate(ownerId, eligibility.eligibilityEpoch, input.selection, quote, key, requestFingerprint, clock.now(), scope));
+      return this.presenter.view(await this.loadBooking(bookingId), clock.now());
     } catch (error: unknown) {
       if (!isDuplicateRequestKey(error)) throw error;
-      const concurrent: FlightBookingView | null = await this.replay(ownerId, key, requestFingerprint, now);
+      const concurrent: FlightBookingView | null = await this.replay(ownerId, key, requestFingerprint, clock.now());
       if (concurrent === null) throw error;
       return concurrent;
     }
@@ -223,18 +227,21 @@ export class FlightHoldsService {
     return { flight, airline, airlineView, cabin, departure, arrival, overdue, charges, seatCount, totalUsdMinor, baggage };
   }
 
-  /** One transaction: account guard, airline guards, conditional seat claims on every leg, then the booking itself. */
-  private async claimAndCreate(ownerId: Types.ObjectId, accountEpoch: number, selection: FlightSelectionDto, quote: SelectionQuote, key: string, requestFingerprint: string, now: Date, scope: TransactionScope): Promise<Types.ObjectId> {
+  /**
+   * One transaction attempt: account guard, airline guards, conditional seat claims on every leg, then the booking itself.
+   * `attemptAt` is read when this attempt starts; it sets the hold clock and the departure recheck.
+   */
+  private async claimAndCreate(ownerId: Types.ObjectId, accountEpoch: number, selection: FlightSelectionDto, quote: SelectionQuote, key: string, requestFingerprint: string, attemptAt: Date, scope: TransactionScope): Promise<Types.ObjectId> {
     const session: ClientSession = transactionSession(this.connection, scope);
     await this.accounts.guardBookingEligibility(ownerId.toHexString(), accountEpoch, scope);
-    const createdAtEpochSeconds: number = Math.floor(now.getTime() / 1000);
+    const createdAtEpochSeconds: number = Math.floor(attemptAt.getTime() / 1000);
     const passengerIds: Types.ObjectId[] = selection.passengers.map((): Types.ObjectId => new Types.ObjectId());
     const claims: StoredClaim[] = [];
     const memberships: StoredMembership[] = [];
     const segments: StoredSegment[] = [];
     for (const segment of quote.segments) {
       await this.guardAirline(segment, session);
-      const revision: number = await this.claimSeats(segment, now, session);
+      const revision: number = await this.claimSeats(segment, attemptAt, session);
       claims.push({ flightId: segment.flight._id, cabinClass: segment.cabin.cabinClass, seatCount: segment.seatCount, disposition: 'Held', releasedAt: null, consumedAt: null });
       memberships.push({ flightId: segment.flight._id, heldFromRevision: revision, heldUntilRevision: null, confirmedFromRevision: null, confirmedUntilRevision: null });
       segments.push({
@@ -279,10 +286,11 @@ export class FlightHoldsService {
    * A concurrent claim changes the counters: usually the loser gets a write conflict, is retried by the transaction and then sees the real
    * availability. If its snapshot already shows the new counters, the explicit filter below no longer matches and it returns 409 instead.
    */
-  private async claimSeats(segment: SegmentQuote, now: Date, session: ClientSession): Promise<number> {
+  private async claimSeats(segment: SegmentQuote, attemptAt: Date, session: ClientSession): Promise<number> {
     const current: FlightRecord | null = await this.flights.findById(segment.flight._id).session(session).lean<FlightRecord>().exec();
     const cabin: CabinRecord | undefined = current?.cabins.find((candidate: CabinRecord): boolean => candidate.cabinClass === segment.cabin.cabinClass);
-    if (!current || cabin === undefined || current.status !== 'Scheduled' || current.departureAt.getTime() <= now.getTime() || current.eligibilityEpoch !== segment.flight.eligibilityEpoch
+    if (current !== null && current.departureAt.getTime() <= attemptAt.getTime()) throw new ApiException(409, 'FLIGHT_NOT_BOOKABLE', 'This flight has departed and can no longer be booked');
+    if (!current || cabin === undefined || current.status !== 'Scheduled' || current.eligibilityEpoch !== segment.flight.eligibilityEpoch
       || current.departureAt.getTime() !== segment.flight.departureAt.getTime() || current.arrivalAt.getTime() !== segment.flight.arrivalAt.getTime() || cabin.priceVersion !== segment.cabin.priceVersion) {
       throw new ApiException(409, 'STALE_PREVIEW', 'The flight changed while the seats were being held; review the new summary');
     }

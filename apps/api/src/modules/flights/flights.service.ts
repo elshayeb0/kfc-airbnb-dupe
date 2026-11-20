@@ -10,6 +10,7 @@ import { AirlineRecord, toAirlineView } from './airlines.service';
 import { CabinInputDto, CabinPatchDto, FlightCreateDto, FlightPatchDto } from './flight-catalog.dto';
 import { assertCabinValues, isCabinClass, normalizeFlightNumber } from './flight-catalog.rules';
 import type { FlightBookingRecord, StoredSegment } from './flight-booking.records';
+import type { FlightClock } from './flight-clock';
 import { FlightHoldsService } from './flight-holds.service';
 import { FlightRequestKeys, flightRequestFingerprint } from './flight-request-keys';
 import { readOverdueHeldSeats } from './flight-inventory';
@@ -36,8 +37,12 @@ export class FlightsService {
     @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
   ) {}
 
-  /** FLT-03: the assigned airline moderator schedules a flight; local airport times are stored as UTC. */
-  async createFlight(actor: Actor, input: FlightCreateDto, requestKey: string): Promise<FlightView> {
+  /**
+   * FLT-03: the assigned airline moderator schedules a flight; local airport times are stored as UTC. The future-departure
+   * rule is checked by the creating attempt, so a repeated request with the same key replays the created flight even after
+   * its departure, through current authorization.
+   */
+  async createFlight(actor: Actor, input: FlightCreateDto, requestKey: string, clock: FlightClock): Promise<FlightView> {
     const airline: AirlineRecord = await this.loadModeratedAirline(actor);
     if (airline.status !== 'Active') throw new ApiException(409, 'PROVIDER_DEACTIVATED', 'A deactivated airline cannot schedule new flights');
     const flightNumber: string = normalizeFlightNumber(input.flightNumber);
@@ -49,12 +54,12 @@ export class FlightsService {
     const departureAt: Date = resolveLocalFlightTime({ date: input.departureLocal.date, time: input.departureLocal.time, utcOffset: input.departureLocal.utcOffset ?? null }, departure.timeZone).instant;
     const arrivalAt: Date = resolveLocalFlightTime({ date: input.arrivalLocal.date, time: input.arrivalLocal.time, utcOffset: input.arrivalLocal.utcOffset ?? null }, arrival.timeZone).instant;
     if (arrivalAt.getTime() <= departureAt.getTime()) throw new ApiException(400, 'ARRIVAL_NOT_AFTER_DEPARTURE', 'Arrival must be after departure, compared in UTC');
-    if (departureAt.getTime() <= Date.now()) throw new ApiException(400, 'DEPARTURE_IN_PAST', 'Departure must be in the future');
     const departureLocalDate: string = input.departureLocal.date;
     const canonical = { flightNumber, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt: departureAt.toISOString(), arrivalAt: arrivalAt.toISOString() };
     return this.requestKeys.run(
       { actorId: actor.id, operation: 'CreateFlight', requestKey, requestFingerprint: flightRequestFingerprint('CreateFlight', canonical) },
       async (session: ClientSession): Promise<Types.ObjectId> => {
+        if (departureAt.getTime() <= clock.now().getTime()) throw new ApiException(400, 'DEPARTURE_IN_PAST', 'Departure must be in the future');
         if (await this.flights.exists({ airlineId: airline._id, flightNumber, departureLocalDate }).session(session)) throw new ApiException(409, 'DUPLICATE_FLIGHT', `Flight ${flightNumber} already exists for ${departureLocalDate}`);
         const record: FlightRecord = {
           _id: new Types.ObjectId(), airlineId: airline._id, flightNumber, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode,

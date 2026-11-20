@@ -13,6 +13,7 @@ import { FlightSearchQueryDto, FlightSearchResultDto } from './flight-search.dto
 import { FlightSearchResultView, FlightSearchService } from './flight-search.service';
 import type { FlightView } from './flight-views';
 import { requireIdempotencyKey } from './flight-request-keys';
+import { systemFlightClock } from './flight-clock';
 import { FlightsService } from './flights.service';
 import { OptionalActorGuard, OptionalActorParam } from './optional-actor.guard';
 
@@ -41,7 +42,7 @@ export class FlightsController {
   @Post() @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-03: assigned airline moderator schedules a flight using airport-local times' })
   @ApiCreatedResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiConflictResponse({ description: 'Duplicate flight or deactivated airline' })
-  create(@ActorParam() actor: Actor, @Body() input: FlightCreateDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> { return this.flights.createFlight(actor, input, requireIdempotencyKey(requestKey)); }
+  create(@ActorParam() actor: Actor, @Body() input: FlightCreateDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> { return this.flights.createFlight(actor, input, requireIdempotencyKey(requestKey), systemFlightClock); }
 
   @Patch(':id') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-05: edit times or airports of an own Scheduled flight; airports lock once any booking exists' })

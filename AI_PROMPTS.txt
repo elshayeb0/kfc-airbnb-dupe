@@ -945,3 +945,12 @@ Prompt summary: Asked to apply Ziad's and Saadallah's PR #65 review on the settl
 Output and review: Merged the updated #48 branch, so owner cancellations use the exact Payments basis-point refund. The recording refund stand-in now runs Payments' pure checkRefundInstruction against the paid amount, so any amount Payments would reject fails the tests. Added an HTTP cancellation with a 64.6% tier on a 250-cent booking (162 cents requested), a comment explaining why the out-of-session Accounts read in liveInvalidation is safe, and the REFUND_INTEGRATION_UNAVAILABLE, NOTIFICATION_INTEGRATION_UNAVAILABLE, PAYMENT_NOT_FOUND, PAYER_MISMATCH and UNSUPPORTED_REFUND_PERCENTAGE errors on the affected Flights contract routes. I reviewed the diff and the tests.
 Verification: see the PR #65 reply for the full-suite and repository-check results on this head. The real composed Payments/Shared flow and Stripe stay unverified until the integration layer exists.
 ================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-22, GEN-11 (#4, #6; PR #48 review)
+Prompt summary: Asked to fix Ziad's two PR #48 findings (a stale clock in hold transaction attempts, and flight creation-key replay after departure) before the deadline, in coordination with Saadallah.
+Output and review: Added a FlightClock (systemFlightClock in the controllers). FlightHoldsService.hold reads fresh time for each transaction attempt; that time sets the hold clock and rechecks departure (409 FLIGHT_NOT_BOOKABLE), and replays still return the existing hold unchanged. createFlight checks the future-departure rule inside the creating attempt, after the key lookup, so the same key and body replay the created flight after departure while a reused key with other input stays 409. I reviewed the diff and the tests.
+Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
+================================================
