@@ -701,3 +701,9 @@ Related task: HTL-10 and PAY-03, issue #5, PR #35
 Prompt summary: Apply the approved two-decimal refund percentage rule on the existing hotel feature branch, preserve teammate changes, and integrate current develop.
 Output and review: Hotel policies enforce the agreed basis-point precision in transport validation, the owning operation, Mongoose and the explicit database validator; the existing Payments calculation remains unchanged. The develop merge retains both contributors' assistance records. Existing invalid shared records require owner preflight and are not silently rounded.
 Verification: See PR checks for focused HTTP, direct-operation, isolated MongoDB validation and Payments compatibility; no shared migration was run.
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 review comment on head 0cef93b (HTL-16)
+Prompt summary: Ziad found that POST /api/hotel-bookings with an Idempotency-Key and no selection returned 500 INTERNAL_ERROR; add @IsDefined() to HotelHoldDto.selection and verify missing and null selection give the standard 400 with a selection field error, keeping the valid hold scenario.
+Output and review: Added @IsDefined() next to @ValidateNested() on HotelHoldDto.selection (ValidateNested alone skips an absent or null value, so the service received no selection). No booking rule changed.
+Verification: hotel-bookings-http.test.mjs 6/6 on a disposable MongoDB 8.0.38 replica set, including a new scenario: missing and null selection each return 400 HTTP_400 with a selection field error, no booking and no key record are written, and a valid hold still returns 201. With the decorator temporarily removed, the new scenario failed with the reported 500 INTERNAL_ERROR. check:boundaries, typecheck, lint, check:repo and check-project-plan pass. Shared Atlas was not used.

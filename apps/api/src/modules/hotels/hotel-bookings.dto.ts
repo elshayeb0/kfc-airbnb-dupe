@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsInt, IsNotEmpty, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDefined, IsInt, IsNotEmpty, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { HotelPoliciesView, HotelView, IsLocalDate, RoomView } from './hotels.dto';
 
 const OBJECT_ID: RegExp = /^[a-fA-F0-9]{24}$/;
@@ -24,7 +24,7 @@ export class HotelSelectionDto {
 
 /** HTL-18: hold the previewed selection; the fingerprint proves the traveller saw the current facts. */
 export class HotelHoldDto {
-  @ApiProperty({ type: HotelSelectionDto }) @ValidateNested() @Type(() => HotelSelectionDto) selection!: HotelSelectionDto;
+  @ApiProperty({ type: HotelSelectionDto }) @IsDefined() @ValidateNested() @Type(() => HotelSelectionDto) selection!: HotelSelectionDto;
   @ApiProperty({ description: 'The fingerprint returned by the preview' }) @IsString() @IsNotEmpty() expectedPreviewFingerprint!: string;
 }
 

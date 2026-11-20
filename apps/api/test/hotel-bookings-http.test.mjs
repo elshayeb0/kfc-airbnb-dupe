@@ -224,6 +224,26 @@ test('HTL-18 expiry releases only the expired booking\'s own claims, once, and f
   assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.D1), stayDate: '2030-03-10' }))[0].bookingId.toString(), taker.body.summary.id);
 });
 
+test('HTL-16 a hold without a selection is the standard 400 on selection, not a 500, and holds nothing', async () => {
+  const hotel = await hotelWithRooms([room('M1', 2, 10000)], true);
+  const cookie = await traveller();
+  const bookingsBefore = await connection.collection('hotelBookings').countDocuments();
+  for (const [label, body] of [['missing', { expectedPreviewFingerprint: 'missing-selection' }], ['null', { selection: null, expectedPreviewFingerprint: 'missing-selection' }]]) {
+    const response = await call('POST', '/hotel-bookings', { cookie, key: `no-selection-${label}`, body });
+    assert.equal(response.status, 400, `${label}: ${JSON.stringify(response.body)}`);
+    assert.equal(response.body.code, 'HTTP_400', label);
+    assert.ok(response.body.fieldErrors.some(error => error.field === 'selection'), `${label}: selection field error`);
+  }
+  assert.equal(await connection.collection('hotelBookings').countDocuments(), bookingsBefore, 'nothing was held');
+  assert.equal(await connection.collection('hotelRequestKeys').countDocuments({ requestKey: { $in: ['no-selection-missing', 'no-selection-null'] } }), 0, 'no key record');
+
+  // The valid hold still works.
+  const chosen = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.M1, 1, [])]);
+  const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+  const held = await call('POST', '/hotel-bookings', { cookie, key: 'selection-valid', body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+});
+
 test('HTL-16/18 booking routes are documented in Swagger with requirement IDs and the Idempotency-Key header', async () => {
   const document = await (await fetch(`${base}/api/openapi.json`)).json();
   assert.ok(document.paths['/api/hotel-bookings/preview'].post.summary.includes('HTL-16'));
