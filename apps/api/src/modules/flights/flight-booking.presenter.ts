@@ -36,7 +36,7 @@ export interface RefundView {
 }
 export interface FlightBookingView {
   readonly summary: BookingSummaryView; readonly segments: readonly SegmentQuoteView[]; readonly passengers: readonly PassengerView[];
-  readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number; readonly occurredAt: string } | null;
+  readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number | null; readonly occurredAt: string } | null;
 }
 export interface BookingPageView { readonly items: readonly FlightBookingView[]; readonly page: number; readonly pageSize: number; readonly total: number }
 
@@ -71,6 +71,15 @@ export class FlightBookingPresenter {
   ) {}
 
   async view(booking: FlightBookingRecord, now: Date): Promise<FlightBookingView> {
+    return this.render(booking, now, 'Visible');
+  }
+
+  /** FLT-25/29: airline moderators cannot retrieve refund details. */
+  async viewForAirlineModerator(booking: FlightBookingRecord, now: Date): Promise<FlightBookingView> {
+    return maskDocumentNumbers(await this.render(booking, now, 'Hidden'));
+  }
+
+  private async render(booking: FlightBookingRecord, now: Date, refundVisibility: 'Visible' | 'Hidden'): Promise<FlightBookingView> {
     const [first] = booking.segments;
     if (first === undefined) throw new Error(`Flight booking ${booking._id.toHexString()} has no segments`);
     const segments: SegmentQuoteView[] = [];
@@ -86,12 +95,12 @@ export class FlightBookingPresenter {
         providerName: firstFlight.airline.name, travelStartDate: firstFlight.departureLocal.date, travelEndDate: lastFlight.arrivalLocal.date,
         totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
         holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
-        invalidationReason: booking.invalidation?.reason ?? null, refund: await this.refundOf(booking),
+        invalidationReason: booking.invalidation?.reason ?? null, refund: refundVisibility === 'Visible' ? await this.refundOf(booking) : null,
       },
       segments,
       passengers: booking.passengers.map((passenger: StoredPassenger): PassengerView => passengerView(passenger, first)),
       policyAcceptedAt: booking.policyAcceptedAt?.toISOString() ?? null,
-      cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundUsdMinor: booking.cancellation.refundUsdMinor, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
+      cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundUsdMinor: refundVisibility === 'Visible' ? booking.cancellation.refundUsdMinor : null, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
     };
   }
 

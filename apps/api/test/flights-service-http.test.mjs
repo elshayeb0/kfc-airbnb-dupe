@@ -261,6 +261,26 @@ test('FLT-25 unauthorized refunded booking reads return 404 without invoking Pay
 
     const staffView = await staffResponse.json();
     assert.equal(staffView.passengers[0].documentNumber, '****4567');
+    assert.equal(staffView.summary.refund, null);
+    assert.equal(staffView.cancellation.refundUsdMinor, null);
+    assert.equal(refundLookups, 1, 'Moderator detail must not read Payments');
+
+    const providerResponse = await call('GET', `/flights/${flight}/bookings?status=Cancelled`, moderator);
+    assert.equal(providerResponse.status, 200);
+    const providerPage = await providerResponse.json();
+    const providerBooking = providerPage.items.find(item => item.summary.id === bookingId);
+    assert.ok(providerBooking);
+    assert.equal(providerBooking.summary.refund, null);
+    assert.equal(providerBooking.cancellation.refundUsdMinor, null);
+    assert.equal(refundLookups, 1, 'Moderator list must not read Payments');
+
+    const adminResponse = await call('GET', `/flight-bookings/${bookingId}`, adminCookie);
+    assert.equal(adminResponse.status, 200);
+    const adminView = await adminResponse.json();
+    assert.equal(adminView.summary.refund.status, 'Pending');
+    assert.equal(adminView.cancellation.refundUsdMinor, quote.refundUsdMinor);
+    assert.equal(adminView.passengers[0].documentNumber, '****4567');
+    assert.equal(refundLookups, 2, 'Administrator retains financial access');
   } finally {
     ports.refunds.readRefund = originalReadRefund;
   }

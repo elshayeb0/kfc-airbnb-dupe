@@ -973,3 +973,12 @@ Prompt summary: Reviewed flight booking details authorization and corrected a fi
 Output and review: Updated FlightBookingReadsService.readOne to authorize the booking owner, administrator or assigned airline moderator before invoking FlightBookingPresenter, which may call Payments readRefund. Preserved the existing owner response and staff document masking. Added a real HTTP regression covering foreign travelers, unrelated airline moderators, authorized owners and assigned moderators. Verified that unauthorized requests produce 404 without invoking the refund adapter.
 Verification: API build, typecheck, lint and boundary checks passed. All 37 focused Flights integration tests passed using isolated MongoDB. GitHub Repository checks passed on the original PR #65 head before this correction. The corrected head has not yet been pushed or verified by GitHub CI. Real Payments/Shared integration and Stripe remain outside this focused fix.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, FLT-29, PAY-03 (#65)
+Prompt summary: Implemented the owner's Decision A restricting refund information to booking owners and administrators.
+Output and review: Airline moderators retain operational booking access but receive null refund details. Both individual and provider booking-list views skip Payments refund lookups. Cancellation quote amounts and underlying refund operations remain unchanged. Extended HTTP regression coverage for owner, administrator, assigned moderator, unrelated moderator and foreign traveler.
+Verification: Focused authorization regression, API build, typecheck and lint passed. All 37 affected Flights integration tests passed using isolated MongoDB; API build, typecheck, lint, repository checks and whitespace validation passed. The corrected commit has not yet been pushed or checked by GitHub CI.
+================================================

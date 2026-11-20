@@ -60,7 +60,7 @@ export class FlightBookingReadsService {
     await this.holds.expireOverdueHolds({ ownerId }, now);
     await this.lifecycle.completeFinishedBookings({ ownerId }, now);
     const filter: Record<string, unknown> = group === null ? { ownerId } : { ownerId, status: { $in: groupStatuses[group] } };
-    return this.page(filter, page, now, (view: FlightBookingView): FlightBookingView => view);
+    return this.page(filter, page, now, (booking: FlightBookingRecord, pageNow: Date): Promise<FlightBookingView> => this.presenter.view(booking, pageNow));
   }
 
 
@@ -77,8 +77,10 @@ export class FlightBookingReadsService {
 
     if (!administrator && !airlineModerator) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
 
-    // Authorized staff receive masked passenger documents.
-    return maskDocumentNumbers(await this.presenter.view(booking, now));
+    if (administrator) return maskDocumentNumbers(await this.presenter.view(booking, now));
+
+    // Airline moderators receive redacted refunds without a Payments lookup.
+    return this.presenter.viewForAirlineModerator(booking, now);
   }
 
 
@@ -94,7 +96,7 @@ export class FlightBookingReadsService {
   async providerBookings(actor: Actor, flightId: string, status: ProviderBookingStatus | null, page: number, now: Date): Promise<BookingPageView> {
     const flight: FlightRecord = await this.ownedFlight(actor, flightId);
     const statuses: readonly FlightBookingStatus[] = status === null ? [...providerStatuses.Confirmed, ...providerStatuses.Cancelled] : providerStatuses[status];
-    return this.page({ 'segments.flightId': flight._id, status: { $in: statuses } }, page, now, maskDocumentNumbers);
+    return this.page({ 'segments.flightId': flight._id, status: { $in: statuses } }, page, now, (booking: FlightBookingRecord, pageNow: Date): Promise<FlightBookingView> => this.presenter.viewForAirlineModerator(booking, pageNow));
   }
 
   /** FLT-29: passenger list CSV for one flight; every cell is quoted and formula characters are neutralised. No document numbers. */
@@ -113,11 +115,11 @@ export class FlightBookingReadsService {
     return `${rows.map((row: string[]): string => row.map(csvCell).join(',')).join('\r\n')}\r\n`;
   }
 
-  private async page(filter: Record<string, unknown>, page: number, now: Date, present: (view: FlightBookingView) => FlightBookingView): Promise<BookingPageView> {
+  private async page(filter: Record<string, unknown>, page: number, now: Date, present: (booking: FlightBookingRecord, at: Date) => Promise<FlightBookingView>): Promise<BookingPageView> {
     const total: number = await this.bookings.countDocuments(filter).exec();
     const records: FlightBookingRecord[] = await this.bookings.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * flightPageSize).limit(flightPageSize).lean<FlightBookingRecord[]>().exec();
     const items: FlightBookingView[] = [];
-    for (const record of records) items.push(present(await this.presenter.view(record, now)));
+    for (const record of records) items.push(await present(record, now));
     return { items, page, pageSize: flightPageSize, total };
   }
 

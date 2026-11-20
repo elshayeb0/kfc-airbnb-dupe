@@ -77,13 +77,13 @@ export class FlightBookingSummaryDto {
   @ApiProperty({ enum: bookingStatuses }) status!: FlightBookingStatus;
   @ApiProperty({ type: String, nullable: true, description: 'Fixed hold deadline while PendingPayment' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
-  @ApiProperty({ type: FlightRefundViewDto, nullable: true }) refund!: FlightRefundViewDto | null;
+  @ApiProperty({ type: FlightRefundViewDto, nullable: true, description: 'Null when unavailable or hidden from airline moderators' }) refund!: FlightRefundViewDto | null;
 }
 
 /** Swagger documentation of a booking cancellation (catalog `BookingCancellation`). */
 export class FlightBookingCancellationDto {
   @ApiProperty({ enum: ['User', 'Provider'] }) cause!: 'User' | 'Provider';
-  @ApiProperty({ description: 'USD cents' }) refundUsdMinor!: number;
+  @ApiProperty({ type: Number, nullable: true, description: 'USD cents; null for airline moderators' }) refundUsdMinor!: number | null;
   @ApiProperty({ description: 'UTC instant' }) occurredAt!: string;
 }
 
