@@ -173,6 +173,60 @@ test('PAY-01/ACC-15/FLT-01 a traveler or airline no longer eligible at the captu
   assert.equal((await bookingDoc(providerHold)).status, 'PendingPayment');
 });
 
+
+test('PAY-01/ACC-07a password reset temporarily blocks existing hold confirmation', async () => {
+  const email = 'hold-reset@example.com';
+  const person = await traveler(email);
+  const flight = await scheduled('2030-06-07', 5);
+  const alreadyConfirmed = await held(person, flight);
+  await accept(alreadyConfirmed, person.id);
+  assert.equal((await confirm(alreadyConfirmed, new Date())).outcome, 'Confirmed');
+  const bookingId = await held(person, flight);
+  await accept(bookingId, person.id);
+
+  const before = await snapshot(bookingId, flight);
+  const noticesBefore = ports.notices.length;
+  const userId = new Types.ObjectId(person.id);
+  const originalEpoch = (await connection.collection('users').findOne({ _id: userId })).eligibilityEpoch;
+
+  const reset = await call('POST', `/admin/users/${person.id}/reset-password`,
+    adminCookie, { temporaryPassword: 'Temporary1234' },
+    { 'Idempotency-Key': randomUUID() });
+  assert.equal(reset.status, 200);
+
+  const restricted = await connection.collection('users').findOne({ _id: userId });
+  assert.equal(restricted.mustChangePassword, true);
+  assert.equal(restricted.eligibilityEpoch, originalEpoch);
+
+  assert.equal((await call('GET', '/auth/me', person.cookie)).status, 401);
+  const temporaryCookie = await login(email, 'Temporary1234');
+  const blocked = await call('POST', '/flight-bookings', temporaryCookie, {
+    segments: [{ flightId: flight, cabinClass: 'Economy' }],
+    passengers: [adult],
+  });
+  assert.equal(blocked.status, 403);
+
+  assert.deepEqual(
+    await confirm(bookingId, new Date()),
+    notConfirmable('HoldInvalidated', 'TravellerIneligible')
+  );
+  await assertUntouched(bookingId, flight, before, noticesBefore);
+  assert.equal((await bookingDoc(alreadyConfirmed)).status, 'Confirmed');
+
+  const changed = await call('PATCH', '/auth/change-password',
+    temporaryCookie,
+    { currentPassword: 'Temporary1234', newPassword: 'Restored1234' });
+  assert.equal(changed.status, 204);
+
+  const restored = await connection.collection('users').findOne({ _id: userId });
+  assert.equal(restored.mustChangePassword, false);
+  assert.equal(restored.eligibilityEpoch, originalEpoch);
+
+  assert.equal((await confirm(bookingId, new Date())).outcome, 'Confirmed');
+  assert.equal((await bookingDoc(bookingId)).status, 'Confirmed');
+  assert.equal((await cabinOf(flight)).bookedSeats, 2);
+});
+
 test('PAY-01/GEN-11 expireUnpaidHold uses the owner clock: NotYetDue, then Expired once releasing seats, then AlreadyFinal', async () => {
   const person = await traveler('expiry@example.com');
   const flight = await scheduled('2030-06-05', 9);

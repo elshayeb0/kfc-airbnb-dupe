@@ -982,3 +982,12 @@ Prompt summary: Implemented the owner's Decision A restricting refund informatio
 Output and review: Airline moderators retain operational booking access but receive null refund details. Both individual and provider booking-list views skip Payments refund lookups. Cancellation quote amounts and underlying refund operations remain unchanged. Extended HTTP regression coverage for owner, administrator, assigned moderator, unrelated moderator and foreign traveler.
 Verification: Focused authorization regression, API build, typecheck and lint passed. All 37 affected Flights integration tests passed using isolated MongoDB; API build, typecheck, lint, repository checks and whitespace validation passed. The corrected commit has not yet been pushed or checked by GitHub CI.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: ACC-07a, ACC-08, FLT-22, FLT-23, PAY-01 (PR #65)
+Prompt summary: Clarified temporary password-reset eligibility for active flight holds.
+Output and review: Preserved the existing Accounts and Flights business logic. Documented that a forced password reset revokes sessions and temporarily blocks booking operations and confirmation, without automatically invalidating existing holds or changing their original deadlines. Added an isolated HTTP and transaction regression verifying session revocation, blocked booking access, unchanged pending inventory, preservation of existing Confirmed bookings, and successful confirmation after password replacement.
+Verification: API build, typecheck, lint, repository checks and all 38 affected Flights integration tests passed. No shared Atlas mutations. Real Stripe payment compensation remains outside this regression. The new commit has not yet undergone GitHub CI.
+================================================
