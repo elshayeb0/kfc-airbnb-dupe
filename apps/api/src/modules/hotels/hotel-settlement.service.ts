@@ -88,11 +88,11 @@ export class HotelSettlementService implements HotelSettlementOperations {
     if (booking === null || booking.ownerId.toString() !== command.actorId) return { accepted: false, reason: 'BookingNotFound' };
     const fingerprint: string = bookingPolicyFingerprint(booking);
     if (command.policyFingerprint !== fingerprint) return { accepted: false, reason: 'FingerprintMismatch' };
-    if (booking.policyAcceptedAt) return { accepted: true, policyFingerprint: fingerprint, acceptedAt: booking.policyAcceptedAt.toISOString() };
     const now: Date = new Date();
     if (booking.status !== 'PendingPayment' || booking.invalidation !== null || now.getTime() >= booking.holdExpiresAt.getTime()) {
       return { accepted: false, reason: 'BookingNotAcceptable' };
     }
+    if (booking.policyAcceptedAt) return { accepted: true, policyFingerprint: fingerprint, acceptedAt: booking.policyAcceptedAt.toISOString() };
     const updated: HotelBookingRecord | null = await this.bookings.findOneAndUpdate(
       { _id: booking._id, status: 'PendingPayment', invalidation: null, policyAcceptedAt: null },
       { $set: { policyAcceptedAt: now }, $inc: { revision: 1 } }, { returnDocument: 'after', session },

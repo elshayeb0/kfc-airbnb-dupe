@@ -1214,3 +1214,12 @@ Prompt summary: Reconcile PR #63 with develop, review the settlement code, and r
 Output and review: Kept maintenance, media and settlement module wiring, reconciled the renamed expiry operation, reused Payments' refund rounding helper, and separated the Hotel and Flight cancellation request schemas in Swagger. Flagged Hotel policy acceptance checking an existing timestamp before checking that the hold is still eligible for acceptance.
 Verification: API build, lint, module boundaries, project-plan and whitespace checks passed. All 27 focused Hotel hold, reservation and settlement tests passed on isolated MongoDB. Rebuilt after renaming the Swagger DTO and reran its single integration test successfully. No full suite or live Stripe run.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirement: PAY-02 (PR #63)
+Prompt summary: Fix Hotel policy acceptance replay after hold invalidation or expiry.
+Output and review: Moved the original acceptance timestamp replay behind the existing pending, invalidation and deadline checks. Eligible replays return the original timestamp.
+Verification: The single focused Hotel integration test reproduced the invalidated-hold replay failure before the fix and passed after, including replay rejection after expiry and preservation of the stored timestamp. API build, lint and whitespace checks passed. No full suite or live Stripe run.
+================================================

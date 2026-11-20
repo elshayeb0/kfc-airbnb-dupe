@@ -154,6 +154,14 @@ test('PAY-01/02 payment facts, held policies and one-time policy acceptance on t
   assert.equal((await accept(owner.id, facts.policyFingerprint)).acceptedAt, accepted.acceptedAt, 'never overwritten');
   assert.equal((await inTransaction(scope => settlement.readPaymentFacts(id, scope))).policyAcceptedAt, accepted.acceptedAt);
 
+  const storedId = new Types.ObjectId(id);
+  await connection.collection('hotelBookings').updateOne({ _id: storedId }, { $set: { invalidation: { reason: 'ProviderDeactivated' } } });
+  assert.deepEqual(await accept(owner.id, facts.policyFingerprint), { accepted: false, reason: 'BookingNotAcceptable' });
+  await connection.collection('hotelBookings').updateOne({ _id: storedId }, { $set: { invalidation: null } });
+  await pastDeadline(id);
+  assert.deepEqual(await accept(owner.id, facts.policyFingerprint), { accepted: false, reason: 'BookingNotAcceptable' });
+  assert.equal((await booking(id)).policyAcceptedAt.toISOString(), accepted.acceptedAt);
+
   const late = await hold(owner.cookie, hotel, 50, 1);
   await pastDeadline(late);
   const lateFacts = await inTransaction(scope => settlement.readPaymentFacts(late, scope));
