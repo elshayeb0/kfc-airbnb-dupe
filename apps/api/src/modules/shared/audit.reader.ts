@@ -18,6 +18,7 @@ export class AuditReader {
     const filter: QueryFilter<AuditRecord> = {};
     if (query.actorId !== undefined) filter.actorId = new Types.ObjectId(query.actorId);
     if (query.action !== undefined) filter.action = query.action;
+    if (query.targetKind !== undefined) filter.targetKind = query.targetKind;
     if (query.from !== undefined || query.to !== undefined) filter.occurredAt = { ...(query.from !== undefined ? { $gte: new Date(query.from) } : {}), ...(query.to !== undefined ? { $lte: new Date(query.to) } : {}) };
     const page: number = query.page ?? 1;
     const total: number = await this.records.countDocuments(filter).exec();

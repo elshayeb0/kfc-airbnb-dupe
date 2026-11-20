@@ -9,8 +9,9 @@ import type { NotificationWriter } from '../shared/shared.contracts';
 export const PAYMENT_NOTIFICATION_WRITER: unique symbol = Symbol('PAYMENT_NOTIFICATION_WRITER');
 
 /**
- * FAIL-CLOSED placeholder until Shared (SHR-NOTIFY) implements NotificationWriter. Recording a final
- * refund outcome then aborts and stays retryable, so a required notification is never silently lost.
+ * FAIL-CLOSED writer for an unavailable notification store (the application wires Shared's NotificationService).
+ * Recording a final refund outcome with it aborts and stays retryable, so a required notification is never
+ * silently lost; the settlement tests use it to prove that path.
  */
 @Injectable()
 export class UnavailableNotificationWriter implements NotificationWriter {

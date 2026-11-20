@@ -131,6 +131,46 @@ test('HTL-16/18 preview reserves nothing; the hold claims every room-night for e
   const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-03-10&endDate=2030-03-11`, { cookie: hotel.moderator });
   assert.deepEqual(calendar.body.items.map(cell => [cell.status, cell.reservationReference]), [['Held', null], ['Held', null]]);
   assert.equal((await call('DELETE', `/hotels/${hotel.id}/rooms/${hotel.rooms.A1}`, { cookie: hotel.moderator, body: { confirmed: true } })).body.code, 'HOTEL_ROOM_HAS_RESERVATIONS');
+
+  const past = new Date(1000 * Math.floor(Date.now() / 1000) - 60_000);
+  await connection.collection('hotelBookings').updateOne({ _id: stored._id }, { $set: {
+    holdExpiresAt: past, holdExpiresAtEpochSeconds: past.getTime() / 1000, holdCreatedAtEpochSeconds: past.getTime() / 1000 - 600,
+  } });
+  await connection.collection('roomNightInventory').updateMany({ bookingId: stored._id }, { $set: { holdExpiresAt: past } });
+  const expiredReplay = await call('POST', '/hotel-bookings', { cookie, key: 'hold-key-1', body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
+  assert.equal(expiredReplay.status, 201);
+  assert.deepEqual([expiredReplay.body.summary.id, expiredReplay.body.summary.status, expiredReplay.body.summary.holdExpiresAt], [held.body.summary.id, 'Expired', null]);
+  assert.equal((await claimsOf({ bookingId: stored._id })).length, 0);
+});
+
+test('HTL-05/06/18 a calendar block and real hold cannot both commit on the same nights', async () => {
+  const hotel = await hotelWithRooms([room('R1', 2, 10000)], true);
+  const cookie = await traveller();
+  const roomId = hotel.rooms.R1;
+  const chosen = selection(hotel, '2030-03-10', '2030-03-12', [guests(roomId, 2, [])]);
+  const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
+  assert.equal(preview.status, 200);
+  const [hold, block] = await Promise.all([
+    call('POST', '/hotel-bookings', { cookie, body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } }),
+    call('PATCH', `/hotels/${hotel.id}/rooms/${roomId}/availability`, {
+      cookie: hotel.moderator,
+      body: { bookableRanges: MARCH, blockedRanges: [{ startDate: chosen.checkInDate, endDate: chosen.checkOutDate }] },
+    }),
+  ]);
+  const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=${chosen.checkInDate}&endDate=${chosen.checkOutDate}`, { cookie: hotel.moderator });
+  assert.equal(calendar.status, 200);
+  const claims = await claimsOf({ roomId: new Types.ObjectId(roomId) });
+  if (hold.status === 201) {
+    assert.deepEqual([block.status, block.body.code], [409, 'HOTEL_BLOCK_OVERLAPS_RESERVATION']);
+    assert.deepEqual(calendar.body.items.map(cell => cell.status), ['Held', 'Held']);
+    assert.equal(claims.length, 2);
+    assert.ok(claims.every(claim => claim.state === 'Held' && claim.bookingId.toHexString() === hold.body.summary.id));
+  } else {
+    assert.deepEqual([block.status, hold.status, hold.body.code], [200, 409, 'INVENTORY_UNAVAILABLE']);
+    assert.deepEqual(calendar.body.items.map(cell => cell.status), ['Blocked', 'Blocked']);
+    assert.equal(claims.length, 0);
+    assert.equal(await connection.collection('hotelBookings').countDocuments({ hotelId: new Types.ObjectId(hotel.id) }), 0);
+  }
 });
 
 test('HTL-16/18 invalid parties, roles, stale previews and taken nights are rejected with nothing held', async () => {

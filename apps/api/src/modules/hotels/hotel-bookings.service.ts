@@ -1,3 +1,4 @@
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -14,7 +15,7 @@ import {
 } from './hotel-booking-rules';
 import type { HotelBookingView, HotelPreviewView, RoomQuoteView } from './hotel-bookings.dto';
 import { HotelInventoryReader } from './hotel-inventory.reader';
-import { assertStayDates, ClaimRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, NO_RATING, parseObjectId, RoomRecord, StoredTier, toHotelView } from './hotel-records';
+import { assertStayDates, ClaimRecord, HotelRecord, isDuplicateKeyError, isHotelBookable, NO_RATING, parseObjectId, RoomRecord, StoredTier, toHotelPoliciesView, toHotelView } from './hotel-records';
 import type { HotelPoliciesView, HotelView } from './hotels.dto';
 
 /** HTL-18: the request to hold a previewed selection. */
@@ -74,7 +75,7 @@ function assertTraveller(actor: Actor): void {
 
 /** HTL-09/10: the hotel's current policy terms, which a bookable hotel always has. */
 function policyFacts(hotel: HotelRecord): PolicyFacts {
-  const policies: HotelPoliciesView | null = toHotelView(hotel, NO_RATING, null).policies;
+  const policies: HotelPoliciesView | null = toHotelPoliciesView(hotel);
   if (policies === null) throw new ApiException(409, 'HOTEL_NOT_BOOKABLE', 'The hotel has not configured its check-in/out times and cancellation policy');
   return { version: policies.version, timeZone: policies.timeZone, checkInTime: policies.checkInTime, checkOutTime: policies.checkOutTime, tiers: policies.tiers };
 }
@@ -125,6 +126,7 @@ export class HotelBookingsService {
     @InjectModel('HotelBooking') private readonly bookings: Model<HotelBookingRecord>,
     private readonly inventory: HotelInventoryReader,
     private readonly accounts: AccountsService,
+    private readonly media: MediaAttachmentReader,
   ) {}
 
   /**
@@ -164,7 +166,7 @@ export class HotelBookingsService {
     assertTraveller(actor);
     const requestFingerprint: string = holdRequestFingerprint(request.selection, request.expectedPreviewFingerprint);
     const replay: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
-    if (replay !== null) return this.replayed(replay, requestFingerprint, actor);
+    if (replay !== null) return this.replayed(replay, requestFingerprint, actor, clock.now());
     const account: AccountEligibility = await this.accounts.readBookingEligibility(actor.id);
     if (!isAcceptedTravellerEligible(account, account.eligibilityEpoch)) {
       throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'This account cannot book right now');
@@ -176,7 +178,7 @@ export class HotelBookingsService {
     } catch (error: unknown) {
       if (isDuplicateKeyError(error) && this.duplicateOn(error, 'clientRequestKey')) {
         const winner: HotelBookingRecord | null = await this.findByRequestKey(actor.id, requestKey);
-        if (winner !== null) return this.replayed(winner, requestFingerprint, actor);
+        if (winner !== null) return this.replayed(winner, requestFingerprint, actor, clock.now());
       }
       throw this.holdFailure(error);
     }
@@ -318,11 +320,16 @@ export class HotelBookingsService {
   }
 
   /** HTL-18 idempotency: same key and input replay the stored reservation; other input is a conflict. */
-  private async replayed(booking: HotelBookingRecord, requestFingerprint: string, actor: Actor): Promise<HotelBookingView> {
+  /** HTL-18: replay the same reservation and reconcile its fixed deadline before returning it. */
+  private async replayed(booking: HotelBookingRecord, requestFingerprint: string, actor: Actor, now: Date): Promise<HotelBookingView> {
     if (booking.requestFingerprint !== requestFingerprint) {
       throw new ApiException(409, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was already used for a different hold request');
     }
-    return this.view(booking, actor);
+    if (booking.status !== 'PendingPayment' || booking.holdExpiresAt.getTime() > now.getTime()) return this.view(booking, actor);
+
+    await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<boolean> =>
+      this.expireBooking(booking._id, now, transactionSession(this.connection, scope)));
+    return this.view(await this.loadBooking(booking._id), actor);
   }
 
   private async loadBooking(bookingId: Types.ObjectId): Promise<HotelBookingRecord> {
@@ -350,8 +357,11 @@ export class HotelBookingsService {
   private async view(booking: HotelBookingRecord, actor: Actor): Promise<HotelBookingView> {
     const hotelRecord: HotelRecord | null = await this.hotels.findById(booking.hotelId).lean<HotelRecord>().exec();
     if (hotelRecord === null) throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
-    const rating = (await this.inventory.ratings([hotelRecord._id])).get(hotelRecord._id.toString()) ?? NO_RATING;
-    const hotel: HotelView = toHotelView(hotelRecord, rating, null);
+    const [ratings, photos] = await Promise.all([
+      this.inventory.ratings([hotelRecord._id]),
+      this.media.readOne('Hotel', { id: hotelRecord._id, assetIds: hotelRecord.photoAssetIds }, null),
+    ]);
+    const hotel: HotelView = toHotelView(hotelRecord, ratings.get(hotelRecord._id.toHexString()) ?? NO_RATING, null, photos);
     const currentRooms: RoomRecord[] = await this.rooms.find({ _id: { $in: booking.rooms.map((room: RoomSnapshotRecord): Types.ObjectId => room.roomId) } }).lean<RoomRecord[]>().exec();
     const authors: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors([booking.ownerId.toString()]);
     const policy = booking.policySnapshot;

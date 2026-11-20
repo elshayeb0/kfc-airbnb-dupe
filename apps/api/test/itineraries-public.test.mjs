@@ -6,6 +6,7 @@ import { before, after, test } from 'node:test';
 import { JwtService } from '@nestjs/jwt';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
+import sharp from 'sharp';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
@@ -154,6 +155,31 @@ test('ITN-21: guests read a public itinerary, its activities and budget; a signe
   await json(await call('PATCH', `/itineraries/${trip.id}`, { visibility: 'Private' }, author), 200);
   for (const path of [`/itineraries/public/${trip.id}/days/${cairo.id}/activities`, `/itineraries/public/${trip.id}/budget-summary`]) assert.equal((await call('GET', path)).status, 404, path);
   assert.equal((await call('GET', `/itineraries/${trip.id}/budget-summary`, undefined, reader)).status, 404, 'owner routes stay owner-only');
+});
+
+test('ITN-12/GEN-08 activity images survive normal reads, edits and create replay until removed', async () => {
+  const trip = await publicTrip(author, 'Activity media trip', ['cairo']);
+  const path = `/itineraries/${trip.id}/days/${trip.days[0].id}/activities`;
+  const publicPath = `/itineraries/public/${trip.id}/days/${trip.days[0].id}/activities`;
+  const input = { name: 'Museum', description: 'Photo stop' };
+  const requestKey = key();
+  const activity = await json(await call('POST', path, input, author, requestKey), 201);
+  const png = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#203040' } }).png().toBuffer();
+  const form = new FormData();
+  form.append('file', new Blob([png], { type: 'image/png' }), 'museum.png');
+  const upload = await fetch(`${base}/api/activities/${activity.id}/images`, {
+    method: 'POST', headers: { Cookie: author.cookie, Origin: headers.Origin }, body: form,
+  });
+  const image = await json(upload, 201);
+
+  assert.deepEqual((await json(await call('GET', path, undefined, author), 200)).items[0].images, [image]);
+  assert.deepEqual((await json(await call('GET', publicPath), 200)).items[0].images, [image]);
+  assert.deepEqual((await json(await call('PATCH', `/activities/${activity.id}`, { name: 'New name' }, author), 200)).images, [image]);
+  assert.deepEqual((await json(await call('POST', path, input, author, requestKey), 201)).images, [image]);
+
+  await json(await call('DELETE', `/activities/${activity.id}/images/${image.id}`, { confirmed: true }, author), 204);
+  assert.deepEqual((await json(await call('GET', publicPath), 200)).items[0].images, []);
+  assert.equal((await fetch(`${base}${image.url}`)).status, 404);
 });
 
 test('ITN-21 acceptance: a clone is private, complete, independent and credits the root and immediate source', async () => {
