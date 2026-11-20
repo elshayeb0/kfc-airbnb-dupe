@@ -7,8 +7,6 @@
 
 GIU Airbnb brings flight and hotel reservations, trip planning, budget tracking, and travel stories into one platform. Milestone 1 delivers a modular **NestJS REST API**, a shared **MongoDB Atlas** data layer, and **OpenAPI/Swagger** documentation. A **Next.js** web application is maintained in the same repository; the full frontend experience is outside the Milestone 1 backend acceptance scope.
 
-> **Evaluation reference:** Milestone 1 was verified on [`develop` at `f1276d4`](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/f1276d467bdcc1989e010e791224a7089a9763b9). See [acceptance evidence](#verification-and-acceptance-evidence) for the exact scope and limitations.
-
 ## Contents
 
 - [Milestone 1 deliverables](#milestone-1-deliverables)
