@@ -6851,6 +6851,23 @@
         "id"
       ],
       "additionalProperties": false
+    },
+    "AuthorPageQuery": {
+      "type": "object",
+      "properties": {
+        "postsPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        },
+        "itinerariesPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -16087,7 +16104,7 @@
           "$ref": "#/$defs/GetapiauthorsidParams"
         },
         "query": {
-          "$ref": "#/$defs/PageQuery"
+          "$ref": "#/$defs/AuthorPageQuery"
         },
         "headers": {
           "$ref": "#/$defs/Empty"
@@ -16107,7 +16124,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Active author only, name/join date and separate public post/itinerary pages; deactivated author404."
+        "Public author name and join date, with independently paged public posts and itineraries; deactivated author returns 404; suspended author remains public."
       ],
       "errors": [
         {
@@ -16143,13 +16160,19 @@
       "requirementIds": [
         "BLG-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-author-posts.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/authors.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
