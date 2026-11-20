@@ -384,7 +384,7 @@ ACC-CORE, ACC-LIFECYCLE; REL-01 backend regression and acceptance. Existing focu
 
 ### Flights
 
-Requirement references: FLT-01/02/03/04/05/06/08/09/11/12/15/17/19/21/22/23/25/26/29/30; related PAY-01/02/03/04, ACC-11/15, GEN-01/06/11/12/13. FLT-27/28 deferred.
+Requirement references: FLT-01/02/03/04/05/06/08/09/11/12/15/17/19/21/22/23/25/26/29/30; related PAY-01/02/03/04, ACC-11/15, GEN-01/06/11/12/13. FLT-27/28 deferred bonuses: FLT-28 seat choice has a proposed implementation pending approval (optional cabin `seatLayout`, `PATCH /api/flight-bookings/:id/seat`, private `flightSeatAssignments` with unique seat and one-seat-per-traveler indexes, free, owner of a Confirmed booking until 1 hour before departure, released on booking or flight cancellation); FLT-27 flight change is design-only.
 
 #### Current implementation
 
