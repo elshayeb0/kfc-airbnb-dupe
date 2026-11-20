@@ -477,7 +477,7 @@ PAY-INTENT → PAY-SETTLE (hold slices are integration blockers for settlement).
 
 ### Itineraries
 
-Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/21/25/26; related ACC-09/11/12, GEN-08/12/13. ITN-27/28 deferred.
+Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/21/25/26; related ACC-09/11/12, GEN-08/12/13. ITN-27/28 are deferred bonuses with a proposed implementation under review (#27): owner links from a day to an own Confirmed/Completed Flight or Hotel booking in the private `itineraryBookingLinks` collection (unique per itinerary and booking; booking facts read through the owners' exported `FLIGHT_PAYMENT_BOOKING_SOURCE`/`HOTEL_SETTLEMENT_OPERATIONS` reads in the same transaction; counted once in the owner's budget at the exact USD total while Confirmed/Completed, never in public summaries or clones; confirmed unlink leaves the booking unchanged), and an owner-only, dependency-free multi-page text PDF read from one snapshot (`GET /api/itineraries/:id/pdf`, 503 without rates). Contract status stays deferred until approved; the new collection and the `BookingLink` creation kind need the owner migration.
 
 #### Current implementation
 

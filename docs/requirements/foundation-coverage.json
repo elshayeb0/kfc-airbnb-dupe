@@ -4911,7 +4911,9 @@
         "docs/api/foundation-contracts.json"
       ],
       "operationIds": [
-        "POST /api/itineraries/:id/bookings"
+        "POST /api/itineraries/:id/bookings",
+        "GET /api/itineraries/:id/bookings",
+        "DELETE /api/itineraries/:id/bookings/:linkId"
       ],
       "backendStatus": "deferred",
       "frontendStatus": "deferred",
