@@ -21,8 +21,9 @@ const amount = {
 const daySchema = new Schema({
     _id: objectId, cityId: text, notes: { type: String }
 }, { _id: false, strict: 'throw' });
+/** ITN-21: root creator and immediate source of a clone; sourceAuthorId keeps the immediate source credit even after that source is deleted. */
 const attributionSchema = new Schema({
-    originalItineraryId: objectId, originalAuthorId: objectId, sourceItineraryId: objectId, authorName: text
+    originalItineraryId: objectId, originalAuthorId: objectId, sourceItineraryId: objectId, sourceAuthorId: objectId, authorName: text
 }, { _id: false, strict: 'throw' });
 const itinerarySchema = new Schema({
     ownerId: objectId, title: { ...text, maxlength: 100 }, countryCodes: {
@@ -99,8 +100,8 @@ dayCreationRecordSchema.index({ ownerId: 1, idempotencyKey: 1 }, { unique: true 
 /** Housekeeping only: the service compares expiresAt itself, because database TTL cleanup can run late. */
 dayCreationRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 /** The kinds of itinerary child that are created with an Idempotency-Key. */
-export const itineraryChildKinds = ['Activity', 'Budget', 'Transport'] as const;
-/** ITN-10/14/16: one record per owner, child kind and Idempotency-Key; it survives child deletion and keeps no response body. */
+export const itineraryChildKinds = ['Activity', 'Budget', 'Transport', 'Clone'] as const;
+/** ITN-10/14/16/21: one record per owner, kind (child or clone) and Idempotency-Key; it survives child deletion and keeps no response body. */
 const childCreationRecordSchema = new Schema({
     ownerId: objectId, kind: { ...text, enum: itineraryChildKinds }, idempotencyKey: { ...text, maxlength: 128 }, fingerprint: { ...text, match: /^[0-9a-f]{64}$/ }, itineraryId: objectId, childId: objectId, expiresAt: { type: Date, required: true }
 }, {
