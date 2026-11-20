@@ -11638,6 +11638,11 @@
           "status": 503,
           "code": "ATOMIC_WORK_UNAVAILABLE",
           "when": "Preplanned transaction workload cannot complete within platform limits; no partial reservation."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TOTAL_TOO_LARGE",
+          "when": "The reservation total (sum of nightly price times nights per room) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -16418,6 +16423,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TOTAL_TOO_LARGE",
+          "when": "The reservation total (sum of nightly price times nights per room) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",

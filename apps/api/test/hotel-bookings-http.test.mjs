@@ -235,13 +235,41 @@ test('HTL-16 a hold without a selection is the standard 400 on selection, not a 
     assert.ok(response.body.fieldErrors.some(error => error.field === 'selection'), `${label}: selection field error`);
   }
   assert.equal(await connection.collection('hotelBookings').countDocuments(), bookingsBefore, 'nothing was held');
-  assert.equal(await connection.collection('hotelRequestKeys').countDocuments({ requestKey: { $in: ['no-selection-missing', 'no-selection-null'] } }), 0, 'no key record');
+  assert.equal(await connection.collection('hotelBookings').countDocuments({ clientRequestKey: { $in: ['no-selection-missing', 'no-selection-null'] } }), 0, 'no booking stores either key');
 
   // The valid hold still works.
   const chosen = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.M1, 1, [])]);
   const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
   const held = await call('POST', '/hotel-bookings', { cookie, key: 'selection-valid', body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
   assert.equal(held.status, 201, JSON.stringify(held.body));
+});
+
+test('HTL-16 preview and hold totals stay exact: a total beyond the safe-integer range is an actionable 400, never rounded', async () => {
+  const maxSafe = Number.MAX_SAFE_INTEGER;
+  const half = 2 ** 52;
+  const hotel = await hotelWithRooms([room('X1', 2, maxSafe), room('X2', 2, half), room('X3', 2, half)], true);
+  const cookie = await traveller();
+  const preview = body => call('POST', '/hotel-bookings/preview', { cookie, body });
+  const tooLarge = async (body, label) => {
+    const response = await preview(body);
+    assert.equal(response.status, 400, `${label}: ${JSON.stringify(response.body)}`);
+    assert.equal(response.body.code, 'HOTEL_TOTAL_TOO_LARGE', label);
+    assert.match(response.body.message, /fewer rooms or a shorter stay/, label);
+  };
+
+  // One room whose own stay total is unsafe: two nights at Number.MAX_SAFE_INTEGER cents.
+  await tooLarge(selection(hotel, '2030-03-20', '2030-03-22', [guests(hotel.rooms.X1, 1, [])]), 'unsafe room total');
+  // Two safe room totals (2^52 each) whose sum is 2^53, one above the limit.
+  await tooLarge(selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X2, 1, []), guests(hotel.rooms.X3, 1, [])]), 'unsafe booking total');
+
+  // Exactly Number.MAX_SAFE_INTEGER is accepted, and the hold stores it exactly.
+  const exact = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X1, 1, [])]);
+  const quoted = await preview(exact);
+  assert.equal(quoted.status, 200, JSON.stringify(quoted.body));
+  assert.equal(quoted.body.totalUsdMinor, maxSafe);
+  const held = await call('POST', '/hotel-bookings', { cookie, key: 'exact-max-total', body: { selection: exact, expectedPreviewFingerprint: quoted.body.fingerprint } });
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+  assert.equal((await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(held.body.summary.id) })).totalUsdMinor, maxSafe);
 });
 
 test('HTL-16/18 booking routes are documented in Swagger with requirement IDs and the Idempotency-Key header', async () => {

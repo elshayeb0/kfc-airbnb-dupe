@@ -83,7 +83,9 @@ export function assertGuestRules(selection: HotelSelection, rooms: ReadonlyMap<s
 
 /**
  * HTL-16: total = sum over rooms of nights x that room's current nightly price. A total beyond the safe
- * integer range cannot be stored exactly, so it is rejected instead of being rounded.
+ * integer range cannot be stored exactly, so it is rejected instead of being rounded. One check on the
+ * total is enough: floating-point rounding is monotonic, so any room total or sum above
+ * Number.MAX_SAFE_INTEGER stays above it, and every total at or below it is exact.
  */
 export function quoteSelection(selection: HotelSelection, rooms: ReadonlyMap<string, RoomPriceFacts>, nights: number): QuoteFacts {
   const quoted: RoomQuoteFacts[] = selection.rooms.map((selected: RoomGuests): RoomQuoteFacts => {
@@ -91,7 +93,10 @@ export function quoteSelection(selection: HotelSelection, rooms: ReadonlyMap<str
     return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalUsdMinor: room.nightlyPriceUsdMinor * nights };
   });
   const totalUsdMinor: number = quoted.reduce((sum: number, room: RoomQuoteFacts): number => sum + room.stayTotalUsdMinor, 0);
-  if (!Number.isSafeInteger(totalUsdMinor)) throw new ApiException(400, 'HOTEL_TOTAL_TOO_LARGE', 'The reservation total is too large to price exactly');
+  if (!Number.isSafeInteger(totalUsdMinor)) {
+    throw new ApiException(400, 'HOTEL_TOTAL_TOO_LARGE',
+      `The reservation total exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); select fewer rooms or a shorter stay`);
+  }
   return { rooms: quoted, totalUsdMinor };
 }
 

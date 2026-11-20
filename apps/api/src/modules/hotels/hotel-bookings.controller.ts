@@ -39,7 +39,7 @@ export class HotelBookingsController {
   @HttpCode(200)
   @ApiOperation({ summary: 'HTL-16: preview a multi-room selection (prices, guests, policies, fingerprint); reserves nothing' })
   @ApiOkResponse({ type: HotelPreviewView })
-  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID, HOTEL_STAY_IN_PAST, HOTEL_ADULT_REQUIRED, HOTEL_ROOM_OVER_CAPACITY or HOTEL_ROOM_SELECTED_TWICE' })
+  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID, HOTEL_STAY_IN_PAST, HOTEL_ADULT_REQUIRED, HOTEL_ROOM_OVER_CAPACITY, HOTEL_ROOM_SELECTED_TWICE or HOTEL_TOTAL_TOO_LARGE (total beyond the exact safe-integer cent range; select fewer rooms or a shorter stay)' })
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND or HOTEL_ROOM_NOT_FOUND' })
   @ApiConflictResponse({ description: 'HOTEL_NOT_BOOKABLE or INVENTORY_UNAVAILABLE' })
   preview(@Body() selection: HotelSelectionDto, @ActorParam() actor: Actor): Promise<HotelPreviewView> {
