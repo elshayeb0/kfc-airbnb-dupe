@@ -826,6 +826,16 @@ Related task: Project task scope and backend acceptance
 Prompt summary: Remove frontend implementation and acceptance obligations from project issues and focus work exclusively on backend delivery.
 Output and review: Aligned the authored sprint tasks and developer guidance with backend-only work; retained the out-of-scope WEB-01 entry solely for source traceability and preserved the authoritative course requirement snapshots. Frontend-only issue #23 was marked not planned; other issues retain their backend acceptance criteria.
 Verification: Project planning validation is recorded with the change.
+
+================================================
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirement: BLG-12 (#19)
+Prompt summary: Prepare the backend author-page integration using existing domain reads and an Accounts-owned public join-date operation; preserve independent pagination and current author visibility.
+Output and review: Added the author route, safe Accounts profile read and shared dynamic-module wiring. Extended the route's query contract for independent post and itinerary pages and added HTTP integration scenarios. Shared post media remains separate. Ziad should review the shared wiring and contract before integration.
+Verification: Node 24.22.2 / npm 11.21.2. API build, typecheck, lint, boundary checks and project-plan checks passed; the focused author and itinerary suites passed 18/18, and npm test passed 387/387. Tests used disposable local MongoDB; shared Atlas and the separate Shared media integration were not exercised. The repository hygiene check passed in the isolated worktree.
+================================================
 ================================================
 ================================================
 ================================================

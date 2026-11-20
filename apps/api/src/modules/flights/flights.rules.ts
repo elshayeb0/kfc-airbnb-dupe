@@ -4,7 +4,7 @@ export interface TierView { readonly daysBefore: number; readonly refundPercenta
 export interface StoredTier { readonly daysBeforeDeparture: number; readonly refundPercentage: number }
 
 /** Decimal text of a supported refund percentage: 0 to 100 with at most two decimal places (whole basis points). */
-export const refundPercentagePattern: RegExp = /^(?:0|[1-9][0-9]?|100)(?:.[0-9]{1,2})?$/;
+export const refundPercentagePattern: RegExp = /^(?:0|[1-9][0-9]?|100)(?:\.[0-9]{1,2})?$/;
 
 /**
  * FLT-09/PAY-03: a refund percentage is 0 to 100 with at most two decimal places, the precision Payments uses to
