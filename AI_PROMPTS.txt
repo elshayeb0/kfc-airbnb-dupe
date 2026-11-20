@@ -710,3 +710,167 @@ Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 after Ziad ap
 Prompt summary: Ahmed asked the assistant to post the combined outcome-contract proposal on PR #33 with a pointer on PR #63, to watch both PRs for replies, and then autonomously implement Ziad's approved option (b). That meant ClaimsUnavailable and PolicyNotAccepted compensated as UnconfirmableBookingPayment, HoldInvalidated still requiring a real cause, and transient owner errors retried. He also asked to fix Ziad's resumeHoldExpiries starvation finding with his exact regression, without editing Shared/Flights/Hotels files, to draft a Shared coordination message, to list the owner migration, and to keep PR #33 a draft.
 Output and review: Added the two NotConfirmable reasons and documented the owner check order on the port. Added the RefundReason UnconfirmableBookingPayment (Payments refunds.reason validator), a pure notConfirmableContractViolation rule (a cause exactly for HoldInvalidated), the captured_without_policy_acceptance warning, and stand-in support. resumeHoldExpiries now pages through due CancelIntent actions so unverified cancellations cannot starve verified ones; a stash-based mutation check showed the regression fails without the fix. The Shared notification enum change was drafted for its owner and not edited. The owner preflight/migration (collMod of the refunds validator) is listed in the PR, and nothing was run on shared Atlas.
 Verification: Focused runs on isolated MongoDB: contract commit 78/78 (settlement, rules, settlement HTTP, payment-intent); starvation commit settlement 38/38; typecheck and lint 0 each time. Full run before pushing: npm test 243/246 (only the 3 known Windows-only reference.test.mjs path failures; no startup timeouts or assertion failures); boundaries (plus POSIX copy), typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration, the composed-port test and multi-process behaviour remain untested.
+
+================================================
+Related task: Issue #5 HTL-CATALOG, PR #35 third review of head f5b4b13 (HTL-10, HTL-11, HTL-15, ITN-25)
+Prompt summary: Address Ziad's review: exact free-room stay totals under the safe-integer money rule; positive safe-integer search invariants in the owning (exported) operation; coordinate refund-percentage precision with the merged Payments rule without inventing a business rule; refresh the PR description.
+Output and review: Free-room totals now use exactStayTotalUsdMinor with BigInt; a total beyond Number.MAX_SAFE_INTEGER cents is 400 HOTEL_STAY_TOTAL_TOO_LARGE with the room and a shorter-stay hint, never rounded (Swagger, error catalog and BACKEND.md updated). searchHotels, and so the exported searchStays, rejects non-positive or unsafe guests/rooms/page, negative or unsafe price bounds and a rating outside 1-5 with standard 400 fieldErrors. Checked HTL-10/FLT-09: they only say 0-100%, while the merged Payments policyRefundUsdMinor allows at most two decimals; no precision was enforced, and a proposal (two decimals at DTO, operation and schema, same basis-point quote, cross-contract regression) went to Ahmed and Ziad for decision. The PR description was rewritten to the current behavior.
+Verification: hotels-http.test.mjs 15/15 on a disposable MongoDB 8.0.38 replica set, including the reviewer's 3,002,399,751,580,331-cent probe, the exact MAX_SAFE_INTEGER boundary and direct calls of the exported search operation with zero, negative, fractional, NaN and unsafe numbers. Project checks and the full suite are reported with the push. Shared Atlas was not used.
+
+================================================
+Date: 19 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, GEN-11), follow-up to merged PR #33: hold-expiry recovery paging
+Prompt summary: Ahmed asked the assistant to fix Ziad's #9 follow-up in a new focused branch from origin/develop: resumeHoldExpiries could never reach a later verified cancellation behind a backlog of more than 40 pages of unverified CancelIntent actions. He asked to guarantee eventual progress while keeping bounded per-pass work, backoff, lease fencing and multi-process safety, preferably by driving the scan from the resumable side and without schema changes. He also asked to add Ziad's exact 40-action regression with a mutation check, run focused and full checks, and open a draft PR with a non-closing reference to #9.
+Output and review: resumeHoldExpiries now runs one aggregation over due CancelIntent actions in _id order (existing state/nextAttemptAt index), looks up each attempt by _id, keeps only verified canceled ones and stops at the batch limit. Unverified actions can no longer fill the result and there is no per-pass cursor reset. completeHoldExpiry, backoff, exhaustion flags and lease fencing are unchanged; no schema or index change. A marker-field alternative was rejected because three code paths (cancel scan, verified webhooks, PAY-INTENT retry) record cancelled attempts. Added the regression: batch size 1, 40 older failing cancellations, then a later verified cancellation whose first owner expiry fails, expired exactly once after the backoff with one Stripe cancel. With the fix stashed, the new test fails and the existing two-action regression still passes.
+Verification: Focused runs on isolated MongoDB: payment-settlement 39 tests, 38 passed plus one MongoDB startup timeout that passed when rerun alone; settlement HTTP + rules 8/8; typecheck and lint 0. Full run before pushing: npm test 244/247 (only the 3 known Windows-only reference.test.mjs path failures; no startup timeouts or assertion failures); boundaries (plus POSIX copy), typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration and multi-process behaviour were not tested; no shared database command was run.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: HTL-10 and PAY-03, issue #5, PR #35
+Prompt summary: Apply the approved two-decimal refund percentage rule on the existing hotel feature branch, preserve teammate changes, and integrate current develop.
+Output and review: Hotel policies enforce the agreed basis-point precision in transport validation, the owning operation, Mongoose and the explicit database validator; the existing Payments calculation remains unchanged. The develop merge retains both contributors' assistance records. Existing invalid shared records require owner preflight and are not silently rounded.
+Verification: See PR checks for focused HTTP, direct-operation, isolated MongoDB validation and Payments compatibility; no shared migration was run.
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 review comment on head 0cef93b (HTL-16)
+Prompt summary: Ziad found that POST /api/hotel-bookings with an Idempotency-Key and no selection returned 500 INTERNAL_ERROR; add @IsDefined() to HotelHoldDto.selection and verify missing and null selection give the standard 400 with a selection field error, keeping the valid hold scenario.
+Output and review: Added @IsDefined() next to @ValidateNested() on HotelHoldDto.selection (ValidateNested alone skips an absent or null value, so the service received no selection). No booking rule changed.
+Verification: hotel-bookings-http.test.mjs 6/6 on a disposable MongoDB 8.0.38 replica set, including a new scenario: missing and null selection each return 400 HTTP_400 with a selection field error, no booking and no key record are written, and a valid hold still returns 201. With the decorator temporarily removed, the new scenario failed with the reported 500 INTERNAL_ERROR. check:boundaries, typecheck, lint, check:repo and check-project-plan pass. Shared Atlas was not used.
+
+================================================
+Date: 18 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18), part 1: public search, public read-only view and cloning (ITN-20, ITN-21)
+Prompt summary: Renad asked the assistant to solve #18. It found that ITN-25 needs Hotels search (unmerged PR #35) and ITN-26 needs a Flights search that does not exist yet; Renad chose to build ITN-20/21 now and leave ITN-25/26 for later, to store the clone's sourceAuthorId, to show public budgets in USD for guests and in the signed-in viewer's currency otherwise, and to keep clone idempotency records as a Clone kind in itineraryChildCreationRecords.
+Output and review: The assistant added guest-readable public search (literal case-insensitive keyword on title, country and city names or codes, inclusive duration, country and city filters, and the non-deactivated author rule, all applied before the page of ten), the public read-only view with public activity pages and budget summary (two supporting routes ITN-21 needs), an optional session read through Accounts' authenticate so a signed-in viewer's currency is used and anyone else reads as a guest, exactly-once private cloning under a source-revision guard that copies days, activities, budget entries and transport costs with new IDs and credits the root creator and immediate source, and the caller's own clone history. The foundation clone-attribution function and its test were left unchanged; sourceAuthorId is stored next to them. A first race test could not detect a missing clone guard (its revision check was always true); the assistant found this with a mutation check and rewrote it to require exactly one revision increment per committed operation.
+Verification: On 18 November 2026 on Windows with isolated test databases only: the API test suite passed 190 of 193 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); itineraries-public.test.mjs passed 7 of 7; check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; mutation checks failed the matching test when the active-author filter, the keyword escaping or the clone guard was removed. Swagger lists the six new routes. Not done: ITN-25/26 (blocked on Hotels and Flights search), activity images (SHR-MEDIA), the frontend view, and the owner setup for the changed itineraries validator; nothing was run against the shared Atlas database.
+Follow-up (19 November 2026, Ziad's review of ad19f06): through the Auto-fix review flow Renad had enabled, the assistant applied the review. The public routes' optional session now matches the Accounts OptionalAuthGuard proposed in #51 (no cookie is a guest with USD; a supplied invalid or expired cookie is 401, a suspended or temporary-password session 403, never a silent guest), to be replaced by that guard once merged. The four public routes, clone and clone history now document catalog-shaped response schemas (new response DTOs) and their error responses with the catalog Error shape. A migration test shows owner-only preflight reports a historical clone lacking sourceAuthorId and never invents it; the contract and BACKEND.md mark the image-bearing clone 409 as an explicitly partial slice. Verification: itineraries-public.test.mjs passed 8 of 8 including a new generated-OpenAPI check against the catalog; the migration test passed; mutation checks (invalid cookie downgraded to guest, a missing response schema, a DTO missing a catalog field, an optional sourceAuthorId) each made the matching test fail. Full-suite and repository check results are recorded in the PR.
+Follow-up (19 November 2026, Ziad's review of 8d61874): through the Auto-fix review flow, after merging current develop (382d36f), the assistant fixed both merge blockers. (1) Cloning now calls a new Accounts-owned, transaction-scoped guardPublicAuthor operation (a guarded account-revision write in the clone transaction, Active or Suspended accepted, null when deactivated) instead of reading the author outside the transaction, so a concurrent deactivation conflicts and the retry conceals the source as 404; Itineraries never touches account records. (2) The itinerary-local optional guard was removed in favour of the Accounts OptionalAuthGuard taken verbatim from Youssef's #35 (head 424ca26), so only an absent access cookie is a guest and #35 merges without a competing copy. Verification: itineraries-public.test.mjs passed 10 of 10, including a deterministic barrier scenario (the clone pauses at the author guard, an isolated equivalent of the deactivation write commits, the clone resumes: 404, a retry recheck, no clone or creation record), a suspended author still cloneable, the existing privacy race, and a cookie matrix on all four public routes (absent 200 with USD, empty 401 AUTH_REQUIRED, malformed 401 INVALID_SESSION, revoked 401 SESSION_EXPIRED, suspended 403 ACCOUNT_SUSPENDED, temporary password 403 PASSWORD_CHANGE_REQUIRED, valid viewer keeps preferred currency). Mutation checks (read-only author check, suspended authors excluded, empty cookie as guest, temporary password allowed) each made the matching test fail. Production deactivation integration (ACC-LIFECYCLE) is not claimed. Full-suite and repository check results are recorded in the PR.
+Follow-up (19 November 2026, Renad's request): the public-route cookie matrix now also covers a genuinely expired access credential (the same session signed with the application's own key and lifetime but issued ten minutes earlier, instead of waiting five minutes) answering 401 ACCESS_EXPIRED, and a session past its server-side idle expiry answering 401 SESSION_EXPIRED, next to the revoked case. Mutation checks: accepting expired access tokens, and removing both session-expiry filters, each made the test fail (removing only one filter did not, because authenticate checks session expiry twice).
+
+================================================
+Date: 19 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18) supporting operation for Community's public author page (BLG-12, ITN-21)
+Prompt summary: Hana asked Renad whether Itineraries could expose a read such as listPublicByAuthor(authorId, page) returning an author's Public, Visible itineraries from an active author, ten per page, in the contract's ItineraryPage shape, without Community touching itinerary collections. Renad replied yes with a drafted message and asked the assistant to build it.
+Output and review: The assistant added PublicItinerariesService.listPublicByAuthor, reusing the public search's page-of-ten query (extracted into one private helper, so ordering and presentation stay identical), and exported it from ItinerariesModule only through the narrow PUBLIC_AUTHOR_ITINERARIES token typed as PublicAuthorItineraries. A deactivated author lists nothing (the author page answers 404 from Accounts), suspension alone keeps itineraries visible, Accounts' own errors are passed through for an invalid (400) or unknown (404 AUTHOR_NOT_FOUND) author, and the page bounds of the HTTP list routes are enforced for programmatic callers. BACKEND.md records the exported operation. No schema, index or collection change.
+Verification: On 19 November 2026 on Windows with isolated test databases only: the new integration test failed before the operation existed and passed after it; itineraries-public.test.mjs passed 8 of 8; mutation checks (no moderation filter, no deactivation check, no page check, no author filter) each made the new test fail. Full-suite and repository check results are recorded in the PR. Not verified: Community's own author page calling it, which is Hana's work.
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02, BLG-09)
+Prompt summary: Implement GET /api/posts as the public post feed: write a failing integration test first, then the code, using only existing Accounts read operations and without touching shared Atlas.
+Output and review: Added a public feed operation that keeps only Published and Visible posts of authors who are not deactivated, applies literal case-insensitive keyword search over title, tags and author name and an exact normalized tag filter before paging and the total, and ranks by visible likes plus visible comments, then newest first publication, then highest ID. Added the query DTO, a pure tag-filter rule, the page view and Swagger documentation. The ID tie-breaker direction and treating a blank tag as no filter are proposals awaiting Ziad's confirmation.
+Verification: The seven feed scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; typecheck, lint, boundary checks, API build and the create-post scenarios were run with the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-03)
+Prompt summary: Implement GET /api/posts/mine for the author's own posts: write a failing integration test first, then the code, declaring the route before any future :id route.
+Output and review: Added an own-post list for active registered travellers that always filters by the session author and returns Draft, Published and Hidden summaries, newest update first, ten per page, with current like and visible comment counts. Moved the interaction count stages into one helper shared with the public feed. The order, newest update first and then ID, follows Ziad's agreed default.
+Verification: The five own-post scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-08)
+Prompt summary: Implement GET /api/tags/:tag/posts as the public clickable-tag page: write a failing integration test first, then the code, reusing the public feed rules.
+Output and review: Added a public tag page that normalizes the path tag by trimming and lowercasing, rejects blank or over-long tags, and returns the same visibility, ranking and paging as the public feed filtered by that exact tag; both routes now share one private feed operation. An unknown tag returns an empty page, which is a proposal awaiting Ziad's confirmation.
+Verification: The five tag-page scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed, own-post and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04, BLG-08)
+Prompt summary: Implement PATCH /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code, reusing the creation validation rules.
+Output and review: Added an author-only edit that conceals other users' and missing posts as 404, validates supplied title, body and tags with the creation rules, rejects an empty body and server-owned fields, and writes only changed fields. A pure rule sets publishedAt only on first publication, so unpublishing and republishing keep it; likes, comments and moderation state are never touched. The approved contract has no client revision field, so the server reads the revision and writes only if it is unchanged, answering 409 STATE_CONFLICT otherwise; an edit that changes nothing writes nothing.
+Verification: The nine edit scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 151 of 154, the three failures being the unrelated Windows reference-data path in reference.test.mjs. Pinned Node 24.22.2 and npm 11.21.2 were run through fnm because tools/check-environment.mjs cannot spawn npm.cmd on Windows. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04)
+Prompt summary: Implement DELETE /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added an author-only delete that requires { confirmed: true } in the DTO and again in the owning operation, conceals other users' and missing posts as 404, and removes the post with its likes and comments in one transaction. Reports on the post and its comments are kept as moderation evidence with their target identities, and the creation record is kept so repeating the original create answers 410. Deleting other users' comments with the post was a choice Hana approved; post images await SHR-MEDIA.
+Verification: The seven delete scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 161 of 161 using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02)
+Prompt summary: Implement GET /api/posts/:id as the post page for guests and signed-in readers: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added OptionalAuthGuard and OptionalActorParam in Accounts, sharing the session check with AuthGuard: no cookie continues as a guest, while an invalid cookie is 401; this Accounts change awaits Ziad's review. Added a pure canReadPost rule reusing isContentPubliclyVisible: the author reads every own post, an administrator reads published posts including hidden and deactivated-author ones but not drafts, and everyone else gets 404 for non-public posts. The response reuses the post view of create and edit with likedByMe for the signed-in reader and visible comments oldest first. The administrator scope was Hana's approved choice.
+Verification: The eight read scenarios failed before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 169 of 169, and check:boundaries, typecheck and lint passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-06)
+Prompt summary: Plan BLG-INTERACT in three slices and wait for approval, then implement slice A, POST and DELETE /api/posts/:id/like: write a failing integration test first, then the code.
+Output and review: Added an in-domain PostAccess lookup that admits only currently public posts (Published, Visible, author not deactivated) and answers 404 otherwise, and a LikesService that upserts one like per user and post, treats a lost concurrent insert as already liked, and returns liked with the current like count; unliking again answers liked false. The Idempotency-Key is required and validated but not stored, because the unique (post, user) index already makes repeats harmless, which Hana approved. Shared registered-traveller and key checks moved from PostsService into community-checks.ts.
+Verification: The eight like scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 258 of 258, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-05, GEN-05)
+Prompt summary: Implement slice B, POST and GET /api/posts/:id/comments: write a failing integration test first, then the code, reusing the post creation idempotency rules.
+Output and review: Added a commentCreationRecords collection mirroring postCreationRecords, with the target post in the fingerprint so a key cannot be replayed onto another post; the decision delegates to the existing post creation rule. CommentsService creates comments only on currently public posts, revalidates trimmed 1 to 500 character bodies for every caller, and pages visible comments oldest first for any reader allowed to open the post, which Hana approved. Comment paging moved out of PostsService, and PostAccess now holds the single reader check used by the post page, likes and comments. The new collection needs Ziad's review and owner-only migration.
+Verification: The ten comment scenarios and the 42-collection migration check failed before the change and passed afterwards on isolated MongoDB; npm test passed 268 of 268, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-07)
+Prompt summary: Implement slice C, GET /api/comments/:id/mine and PATCH and DELETE /api/comments/:id: write a failing integration test first, then the code.
+Output and review: Added own-comment read, edit and delete that look up the comment by ID and session author only and never read the parent post, so they keep working when the post is hidden, unpublished or by a deactivated author without disclosing it; other users, including the post author, get 404. Edits reuse the comment text rules, never change moderation state, write nothing for unchanged text and apply only if the stored text is unchanged, otherwise 409. Deletion requires confirmation in the DTO and the operation, keeps reports and the creation record, and lowers the computed counts immediately.
+Verification: The nine own-comment scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 277 of 277, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-MODERATE, branch feature/GEN-09-content-reports (GEN-09)
+Prompt summary: Plan the reporting part of BLG-MODERATE and wait for approval, then implement POST /api/reports for posts and comments: write a failing integration test first, then the code.
+Output and review: Added a reportCreationRecords collection mirroring the post and comment records, and a ReportsService that admits only registered travellers, requires the reporter to be able to open the post (or, for a comment, the visible comment and its post, without naming the post in the 404), allows one report per reporter and item with 409 for a second one, and returns the same report for a repeated key. Review and Itinerary reports answer 409 until Hotels and Itineraries expose reads, as Hana approved. The 1000-character reason limit is a proposal awaiting Ziad. The new collection needs Ziad's review and owner-only migration. Admin moderation (GEN-10) was not started because it requires SHR-AUDIT.
+Verification: The ten report scenarios and the 43-collection migration check failed before the change and passed afterwards on isolated MongoDB; npm test passed 287 of 287, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
+Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
+Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
+Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 20 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, PR #53 review fixes (BLG-05, BLG-06, ACC-16)
+Prompt summary: Address Ziad's #53 review: merge the corrected #51 and develop, and close the parent eligibility race so comments and likes cannot commit after a concurrent post delete, hide or author deactivation, test first.
+Output and review: Added PostAccess.guardPublicPost, which inside the caller's transaction increments the post revision only if it is still Published and Visible (without changing updatedAt) and calls Accounts' existing guardPublicAuthor, so a concurrent delete, hide or deactivation conflicts and the transaction retries and sees the new state; likes, unlikes and comment creation now run entirely inside that transaction and answer the same concealed 404. Documented that the like Idempotency-Key is validated while idempotence comes from the unique post+user like. Merged the updated #51 (develop) and counted 44 collections.
+Verification: Six real-service race scenarios that hold a competing delete, hide or deactivation open in an uncommitted transaction failed with 201/200 before the guard and passed afterwards. npm test passed 375 of 375 on a re-run (a first full run stalled the local test database inside the tag-page tests, which passed alone and on the re-run); check:boundaries, typecheck, lint, build, check:config, test:browser, check-project-plan and the repository hygiene check passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Project task scope and backend acceptance
+Prompt summary: Remove frontend implementation and acceptance obligations from project issues and focus work exclusively on backend delivery.
+Output and review: Aligned the authored sprint tasks and developer guidance with backend-only work; retained the out-of-scope WEB-01 entry solely for source traceability and preserved the authoritative course requirement snapshots. Frontend-only issue #23 was marked not planned; other issues retain their backend acceptance criteria.
+Verification: Project planning validation is recorded with the change.

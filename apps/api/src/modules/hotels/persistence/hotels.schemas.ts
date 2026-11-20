@@ -2,6 +2,7 @@ import { eligibilityFields } from '../../../database/eligibility';
 import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
+import { isSupportedRefundPercentage } from '../hotel-policy-rules';
 const integer = {
     type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
 } as const;
@@ -18,7 +19,7 @@ const status = { ...text, enum: ['Active', 'Deactivated'] } as const;
 const localDate = { ...text, validate: (value: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value } as const;
 const localTime = { ...text, match: /^([01]\d|2[0-3]):[0-5]\d$/ } as const;
 const tierSchema = new Schema({ daysBeforeCheckIn: integer, refundPercentage: {
-        type: Number, required: true, min: 0, max: 100
+        type: Number, required: true, min: 0, max: 100, validate: isSupportedRefundPercentage
     } }, { _id: false, strict: 'throw' });
 const policySchema = new Schema({ version: integer, tiers: {
         type: [tierSchema], required: true, default: undefined, validate: (tiers: {
@@ -187,6 +188,7 @@ export const hotelCollectionRules: Readonly<Record<string, Record<string, unknow
         { $lte: [{ $size: '$photoAssetIds' }, 5] }, { $eq: [{ $size: '$photoAssetIds' }, { $size: { $setUnion: ['$photoAssetIds', []] } }] },
         { $in: [{ $type: '$checkInTime' }, ['string', 'null']] }, { $in: [{ $type: '$checkOutTime' }, ['string', 'null']] },
         { $in: [{ $type: '$cancellationPolicy' }, ['object', 'null']] },
+        { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $allElementsTrue: { $map: { input: '$cancellationPolicy.tiers', as: 'tier', in: { $regexMatch: { input: { $toString: '$$tier.refundPercentage' }, regex: '^(0|[1-9][0-9]?|100)(\\.[0-9]{1,2})?$' } } } } }] },
         { $cond: [{ $eq: ['$cancellationPolicy', null] }, true, { $eq: [{ $size: '$cancellationPolicy.tiers' }, { $size: { $setUnion: ['$cancellationPolicy.tiers.daysBeforeCheckIn', []] } }] }] },
     ] } },
     Review: { $expr: { $in: [{ $type: '$deletedAt' }, ['date', 'null']] } },

@@ -155,7 +155,7 @@ export class HotelsController {
   @ApiParam({ name: 'id', description: 'Hotel id' })
   @ApiOperation({ summary: 'HTL-15: rooms free for the whole stay, cheapest first, with stay totals' })
   @ApiOkResponse({ type: RoomPage })
-  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID or HOTEL_STAY_IN_PAST' })
+  @ApiBadRequestResponse({ description: 'HTTP_400, HOTEL_STAY_DATES_INVALID, HOTEL_STAY_IN_PAST, or HOTEL_STAY_TOTAL_TOO_LARGE (a room total beyond the exact safe-integer cent range; search a shorter stay)' })
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
   listAvailableRooms(@Param('id') hotelId: string, @Query() query: HotelDateQueryDto): Promise<RoomPage> {
     return this.rooms.listAvailableRooms(hotelId, { startDate: query.checkInDate, endDate: query.checkOutDate }, query.page ?? 1, new Date());
