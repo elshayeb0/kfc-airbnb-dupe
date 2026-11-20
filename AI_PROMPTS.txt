@@ -1037,6 +1037,17 @@ Output and review: Added UnconfirmableBookingPayment to the Shared refund-messag
 Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
 ================================================
 
+================================================
+Date: 18 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18), part 2: itinerary-context hotel and flight search (ITN-25, ITN-26)
+Prompt summary: Hotels search (PR #35) and Flights search (Ahmed Dakroury's FLT-01 branch) exist but are unmerged and not exported. Renad asked whether building the itinerary side behind small interfaces was acceptable; after the assistant explained the Payments fail-closed precedent and the risks (the interfaces need the owners' agreement, and Flights must decide how several airports in one city are searched), she asked it to draft messages to both owners and build it.
+Output and review: The assistant drafted messages to Youssef and Ahmed Dakroury proposing ItineraryHotelSearch.searchStays and ItineraryFlightSearch.searchFlights and asking Ahmed how multiple destination airports should be searched. It then built GET /api/itineraries/:id/hotels (city-group stay: check-in on the group's first day, check-out the day after its last day, rooms defaulting to 1) and GET /api/itineraries/:id/flights (every airport of the first-day city, outbound date defaulting to the start date and the round-trip return to the last day's date), both owner-only, handing the derived inputs to the proposed interfaces and returning the owners' results unchanged. The application wires fail-closed implementations that answer 503 HOTEL_SEARCH_UNAVAILABLE / FLIGHT_SEARCH_UNAVAILABLE until the owners export their searches; no hotel or flight logic is duplicated.
+Verification: On 18 November 2026 on Windows with isolated test databases only: the API test suite passed 195 of 198 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); itineraries-travel-search.test.mjs passed 5 of 5 using recording stand-ins and the real application (503); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; mutation checks failed the matching test when the check-out date, the group-start rule or the return-date default was broken. Not verified: real hotel or flight results, which need the owners to export their searches and agree the interface shapes.
+Follow-up (20 November 2026, after Hotels #35 and Flights #48 merged): at Renad's request, and following Ziad's #44 review, the assistant merged current develop and replaced both 503 placeholders with the owners' exported searches: HOTEL_SEARCH_OPERATIONS.searchStays called with the server clock, and FlightSearchService.searchFlights, reached through the application's single HotelsModule and FlightsModule registrations passed into ItinerariesModule.register (app.module wiring, for Ziad's review); no model imports or circular modules. The ports now use the owners' own request/result types, the travel routes document HotelPage and FlightSearchResultDto with their errors, and the contract drops the 503 errors. Verification: on 20 November 2026 on Windows with isolated test databases only, real-application tests created hotels, airlines and flights through the owners' own HTTP routes: a Cairo city group returns exactly the hotel free on both nights (the one-night-short and other-city hotels are excluded) and equals the direct Hotels search; a round trip returns outbound flights to both Cairo airports on the start date and the return on the last day's date, and an explicit outbound date replaces the default; guest 401, administrator 403, another user 404, owner 200. itineraries-travel-search.test.mjs and itineraries-fx.test.mjs passed 17 of 17. Mutation checks (check-out on the last day, only the first city airport, a wrong clock for Hotels, return defaulting to the start date) each made a real-search test fail.
+================================================
+
 Date: 20 November 2026
 Student: Ahmed Saadallah
 Tool: Claude
@@ -1066,6 +1077,24 @@ Verification: The isolated regression reproduced confirmation at departure befor
 
 Date: 20 November 2026
 Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ITN-25, ITN-26 (PR #44)
+Prompt summary: Reconcile PR #44 with develop and review itinerary-context travel search.
+Output and review: Preserved both sides of the AI log conflict. Reviewed ownership checks, derived dates and routes, and reuse of the application's existing Hotels and Flights registrations. Found that Flights rejects the whole search if the origin is included among the first-day city's airports, even if a route to another airport in that city exists.
+Verification: API build, lint, boundary and project-plan checks passed. All 17 focused itinerary travel-search and FX tests passed on isolated MongoDB. An additional isolated review probe reproduced HTTP 400 SAME_AIRPORTS for a seeded CAI-to-SPX route. The probe was removed and the finding remains open.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirement: ITN-26 (PR #44)
+Prompt summary: Fix and push the same-city flight search finding.
+Output and review: Excluded the selected origin from the first-day city's destination candidates before calling Flights. Preserved the 400 SAME_AIRPORTS response when the origin is the only airport, and updated the API contract and Swagger description.
+Verification: The isolated API regression failed before the fix and passed after, returning a seeded CAI-to-SPX flight and rejecting a single-airport city when its airport is the origin. All 17 focused travel-search and FX tests passed, along with API build, lint, module boundaries, project-plan validation and whitespace checks.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
 Tool: Codex
 Related requirements: FLT-23, PAY-01, PAY-03, GEN-08 (PR #46 after PR #65)
 Prompt summary: Reconcile PR #46 with develop after PR #65 merged and verify both scopes together.
@@ -1080,4 +1109,13 @@ Related requirements: GEN-07, GEN-08, GEN-09, GEN-10 (#21; PR #59)
 Prompt summary: Reconcile PR #59 against develop after #46, verify the affected behavior, retarget and push.
 Output and review: Community now uses the existing Shared AuditService in the caller's transaction. Shared contracts and the Accounts adapter stay on develop's implementation. Preserved author-page and media wiring, and included accessible post images in moderation evidence using the existing post read policy.
 Verification: 40 focused moderation, report, deletion, audit and media tests passed, including real MongoDB rollback and hidden-image authorization. API build, focused lint, project-plan and import-boundary checks passed. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ITN-25, ITN-26, GEN-01, GEN-08 (PR #44)
+Prompt summary: Reconcile PR #44 with develop after Shared PR #46 merged.
+Output and review: Preserved the Shared media and notification wiring and reused the registered Hotels and Flights modules in Itineraries. Kept the AI log entries from both branches.
+Verification: API build, lint, import boundaries and project-plan checks passed. All 41 focused travel search, FX, public itinerary, media route and notification HTTP tests passed using disposable MongoDB. No shared database changes.
 ================================================
