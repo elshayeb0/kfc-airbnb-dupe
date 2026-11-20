@@ -1,7 +1,6 @@
 {
   "schemaVersion": 1,
   "backendDeadline": "2026-11-20",
-  "frontendDeadline": "2026-12-11",
   "policy": "Mandatory first. Foundation already supplied; complete vertical behavior. Functional workbook dependency cycles are not blockers. Contracts enable parallel implementation; integration dependencies are integration obligations, not blocking edges.",
   "tasks": [
     {
@@ -44,7 +43,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "FLT-CATALOG",
@@ -93,7 +92,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "HTL-CATALOG",
@@ -142,7 +141,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "FLT-HOLD",
@@ -184,7 +183,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "HTL-HOLD",
@@ -225,7 +224,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "PAY-INTENT",
@@ -267,7 +266,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/payments; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/payments; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "PAY-SETTLE",
@@ -311,7 +310,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/payments; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/payments; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "FLT-SERVICE",
@@ -357,7 +356,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "HTL-SERVICE",
@@ -403,7 +402,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "ACC-LIFECYCLE",
@@ -452,7 +451,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "SHR-MEDIA",
@@ -493,7 +492,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/shared; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/shared; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "SHR-NOTIFY",
@@ -534,7 +533,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/shared; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/shared; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "SHR-AUDIT",
@@ -573,7 +572,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/shared; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/shared; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "ITN-EDITOR",
@@ -620,7 +619,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "ITN-FX",
@@ -660,7 +659,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "ITN-PUBLIC",
@@ -706,7 +705,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BLG-CONTENT",
@@ -752,7 +751,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/community; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BLG-INTERACT",
@@ -792,7 +791,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/community; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BLG-MODERATE",
@@ -835,7 +834,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/community; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "REL-01",
@@ -889,19 +888,19 @@
         ]
       },
       "verificationPlan": {
-        "command": "npm run check && npm run test:browser",
+        "command": "npm run check",
         "scenarios": [
           "Rerun auth/reference starter rather than reimplementing; trace every mandatory requirement/route with actual positive/negative evidence.",
           "Real MongoDB race/rollback/deadline/idempotence and Stripe test outcomes; stable field errors, page10, safe boundaries and Swagger/demo."
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "WEB-01",
       "owner": "Ziad",
-      "title": "Coordinate role screens, form feedback, navigation and visual acceptance",
+      "title": "Out-of-scope frontend tracking",
       "requirementIds": [
         "ACC-04",
         "ACC-10",
@@ -916,13 +915,9 @@
         "GEN-16",
         "GEN-17"
       ],
-      "status": "backlog",
-      "blockingPredecessors": [
-        "REL-01"
-      ],
-      "contractPrerequisites": [
-        "Accepted API contracts and shared component/style decisions"
-      ],
+      "status": "not-planned",
+      "blockingPredecessors": [],
+      "contractPrerequisites": [],
       "integrationDependencies": [],
       "sharedFileCoordination": [
         "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
@@ -930,22 +925,18 @@
       "craft": {
         "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
         "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
-        "ask": "Coordinate role screens, form feedback, navigation and visual acceptance",
+        "ask": "No frontend implementation is planned in the current backend-only scope.",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
-        "thresholds": [
-          "Every domain owner delivers corresponding Next views against accepted API; clear role navigation/back/cancel and server-field error mapping.",
-          "Desktop/tablet/mobile flows/loading/empty/recovery/style with real browser auth cookie and guest-return behavior."
-        ]
+        "thresholds": []
       },
       "verificationPlan": {
-        "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
+        "command": "node tools/check-project-plan.mjs",
         "scenarios": [
-          "Every domain owner delivers corresponding Next views against accepted API; clear role navigation/back/cancel and server-field error mapping.",
-          "Desktop/tablet/mobile flows/loading/empty/recovery/style with real browser auth cookie and guest-return behavior."
+          "This tracking entry has no implementation or acceptance work in the current scope."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "not-applicable"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "No implementation; retained only for requirement traceability."
     },
     {
       "id": "BON-IDENTITY",
@@ -987,7 +978,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-FLIGHT",
@@ -1026,7 +1017,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/flights; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-HOTEL",
@@ -1062,7 +1053,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/hotels; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/hotels; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-ITINERARY",
@@ -1101,7 +1092,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/itineraries; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/itineraries; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-COMMUNITY",
@@ -1137,7 +1128,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/community; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/community; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-ANALYTICS",
@@ -1173,7 +1164,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-FAVOURITES",
@@ -1209,7 +1200,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-DEPLOY",
@@ -1245,7 +1236,7 @@
         ],
         "evidenceStatus": "not-run-feature-scenario"
       },
-      "allowedScope": "apps/api/src/modules/accounts; focused API tests and corresponding milestone-two view; coordinate shared files before editing."
+      "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     }
   ]
 }
