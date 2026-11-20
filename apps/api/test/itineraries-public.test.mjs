@@ -368,3 +368,19 @@ test('ITN-21/ACC-12: a clone never commits after the source author\'s deactivati
   assert.equal(await itineraries().countDocuments({ 'cloneAttribution.sourceItineraryId': objectId(source.id) }), 0, 'no clone committed');
   assert.equal(await connection.collection('itineraryChildCreationRecords').countDocuments({ ownerId: objectId(reader.id), idempotencyKey: cloneKey }), 0, 'no clone-creation record committed');
 });
+
+test('BLG-12: author page independently pages real public posts and itineraries', async () => {
+  const writer = await signIn('Page Writer', 'page-writer@example.com');
+  for (let index = 1; index <= 11; index += 1) {
+    await json(await call('POST', '/posts', { title: `Page post ${index}`, body: 'Travel story', tags: [], publicationStatus: 'Published' }, writer, key()), 201);
+  }
+  const shown = await publicTrip(writer, 'Page public itinerary', ['paris']);
+  await json(await call('POST', '/itineraries', { title: 'Page private itinerary', countryCodes: ['FR'], startDate: '2027-04-01' }, writer, key()), 201);
+  const page = await json(await call('GET', `/authors/${writer.id}?postsPage=2&itinerariesPage=1`), 200);
+  assert.deepEqual([page.posts.page, page.posts.total, page.posts.items.length], [2, 11, 1]);
+  assert.deepEqual([page.itineraries.page, page.itineraries.total, page.itineraries.items.map(item => item.id)], [1, 1, [shown.id]]);
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Suspended' } });
+  assert.equal((await call('GET', `/authors/${writer.id}`)).status, 200);
+  await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Deactivated' } });
+  assert.equal((await call('GET', `/authors/${writer.id}`)).status, 404);
+});
