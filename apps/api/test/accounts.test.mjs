@@ -306,6 +306,10 @@ test('GEN-07 audit reads reject other roles and filter sanitized records for adm
   const page = await (await read(admin, `?actorId=${adminActor.id}&action=TemporaryPasswordIssued`)).json();
   assert.equal(page.total, 1); assert.equal(page.items[0].targetId, target.id); assert.equal(page.items[0].correlationId, 'audit-read-test');
   assert.equal(page.items[0].context, undefined);
+  // The targetKind filter folded in from #46 lives on this single read path.
+  assert.equal((await (await read(admin, `?actorId=${adminActor.id}&targetKind=User`)).json()).total, 1);
+  assert.equal((await (await read(admin, `?actorId=${adminActor.id}&targetKind=Post`)).json()).total, 0);
+  assert.equal((await read(admin, '?targetKind=Bogus')).status, 400);
 });
 test('ACC-05 counts concurrent failed logins and locks at five failures', async () => {
   await post('register', { name: 'Lock test', email: 'lock@example.com', password: 'travel12345', consent: true }, '');

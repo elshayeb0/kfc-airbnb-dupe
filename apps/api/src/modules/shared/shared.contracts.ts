@@ -229,7 +229,6 @@ export interface IntegrationTaskCheckpoints {
 import type {
     AuditAction,
     AuditTargetKind,
-    AuditContext,
 } from './shared.types';
 
 /**
@@ -246,36 +245,10 @@ export interface AuditEntry {
     reason: string;
 }
 
-
-
-
-export interface AuditPageRequest {
-    beforeId: string | null;
-    limit: number;
-    action?: AuditAction;
-    targetKind?: AuditTargetKind;
-    actorId?: string;
-    from?: Date;
-    to?: Date;
-}
-
-export interface AuditRead {
-    id: string;
-    actorId: string;
-    action: AuditAction;
-    targetKind: AuditTargetKind;
-    targetId: string;
-    occurredAt: Date;
-    correlationId: string;
-    context: AuditContext;
-}
-
-/** Audit records are append-only and written in the source mutation transaction. */
+/**
+ * GEN-07: audit records are append-only and written in the source mutation transaction. Reads go through
+ * `AuditReader` and `GET /api/admin/audit-logs` only.
+ */
 export interface AuditWriter {
     append(entry: AuditEntry, scope: TransactionScope): Promise<string>;
-}
-
-/** Audit history is restricted to administrators. */
-export interface AuditOperations {
-    list(request: AuditPageRequest): Promise<readonly AuditRead[]>;
 }
