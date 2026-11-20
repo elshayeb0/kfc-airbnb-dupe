@@ -24,7 +24,7 @@ function createActor(id) {
 const author = createActor(authorId);
 const anotherUser = createActor(anotherUserId);
 
-function createProvider(post) {
+function createProvider(post, authorStatus = 'Active') {
   const model = {
     findById() {
       return {
@@ -36,9 +36,12 @@ function createProvider(post) {
     },
   };
 
-  return new CommunityMediaProvider({}, model);
-}
+  const accounts = {
+    readAccountStatus: async () => authorStatus,
+  };
 
+  return new CommunityMediaProvider({}, model, accounts);
+}
 const target = { kind: 'Post', id: postId };
 
 test('post author can attach and remove images', async () => {
@@ -52,6 +55,63 @@ test('post author can attach and remove images', async () => {
 
   await assert.doesNotReject(
     provider.assertCanRemove(author, target),
+  );
+});
+test('public post images remain readable when the author is Active or Suspended', async () => {
+  for (const status of ['Active', 'Suspended']) {
+    const provider = createProvider(
+      {
+        authorId: { toString: () => authorId },
+        publicationStatus: 'Published',
+        moderationState: 'Visible',
+      },
+      status,
+    );
+
+    await assert.doesNotReject(
+      provider.assertCanRead(null, target),
+    );
+
+    await assert.doesNotReject(
+      provider.assertCanRead(anotherUser, target),
+    );
+  }
+});
+
+test('deactivated authors public post images are hidden from guests and other users', async () => {
+  const provider = createProvider(
+    {
+      authorId: { toString: () => authorId },
+      publicationStatus: 'Published',
+      moderationState: 'Visible',
+    },
+    'Deactivated',
+  );
+
+  await assert.rejects(
+    provider.assertCanRead(null, target),
+    error => error.getStatus() === 404,
+  );
+
+  await assert.rejects(
+    provider.assertCanRead(anotherUser, target),
+    error => error.getStatus() === 404,
+  );
+});
+
+test('public post images are hidden when the author account no longer exists', async () => {
+  const provider = createProvider(
+    {
+      authorId: { toString: () => authorId },
+      publicationStatus: 'Published',
+      moderationState: 'Visible',
+    },
+    null,
+  );
+
+  await assert.rejects(
+    provider.assertCanRead(null, target),
+    error => error.getStatus() === 404,
   );
 });
 

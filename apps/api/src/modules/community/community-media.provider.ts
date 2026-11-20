@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
+import { AccountsService } from '../accounts/accounts.service';
+import { isContentPubliclyVisible } from './contracts';
 
 import {
   transactionSession,
@@ -29,6 +31,8 @@ export class CommunityMediaProvider implements CommunityMediaOperations {
 
     @InjectModel('Post')
     private readonly postModel: Model<PostMediaRecord>,
+    private readonly accounts: AccountsService,
+
   ) {}
 
 
@@ -55,15 +59,22 @@ async assertCanRead(actor: Actor | null, target: MediaTarget): Promise<void> {
   if (!post) throw new ApiException(404, 'POST_NOT_FOUND', 'Post was not found');
 
   const isAuthor = actor !== null && post.authorId.toString() === actor.id;
+  const authorStatus = await this.accounts.readAccountStatus(
+    post.authorId.toString(),
+  );
+
   const isPublic =
-    post.publicationStatus === 'Published' &&
-    post.moderationState === 'Visible';
+    authorStatus !== null &&
+    isContentPubliclyVisible({
+      publicationStatus: post.publicationStatus,
+      moderationState: post.moderationState,
+      authorStatus,
+    });
 
   if (!isAuthor && !isPublic) {
     throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
   }
 }
-
 async assertCanRemove(actor: Actor, target: MediaTarget): Promise<void> {
   this.assertPostTarget(target);
   const post = await this.postModel
