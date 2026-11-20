@@ -57,7 +57,7 @@ export class FlightBookingsController {
   @ApiOperation({ summary: 'FLT-26: cancel an own Confirmed booking before departure after confirming the quote' })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ApiOkResponse({ type: FlightBookingDto }) @ApiBadRequestResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale quote, not Confirmed or departed' })
-  @ApiServiceUnavailableResponse({ description: 'A positive refund needs the payment refund operation, which is not available yet' })
+  @ApiServiceUnavailableResponse({ description: 'The cancellation cannot be saved when its required refund cannot be recorded.' })
   cancel(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: CancellationConfirmDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
     return this.lifecycle.cancelByTraveler(actor, id, input, requestKey ?? '', new Date());
   }

@@ -1521,8 +1521,12 @@
         "refundUsdMinor": {
           "description": "Refund amount is hidden from airline moderators.",
           "anyOf": [
-            { "$ref": "#/$defs/Money" },
-            { "type": "null" }
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "occurredAt": {
@@ -8453,13 +8457,20 @@
         "GEN-09",
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -8529,13 +8540,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -8605,13 +8623,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9330,13 +9355,19 @@
       "requirementIds": [
         "FLT-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9426,13 +9457,21 @@
       "requirementIds": [
         "FLT-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-settlement-http.test.mjs",
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -10254,13 +10293,21 @@
       "requirementIds": [
         "FLT-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-service-http.test.mjs",
+        "apps/api/test/flights-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -10350,13 +10397,21 @@
       "requirementIds": [
         "FLT-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-service-http.test.mjs",
+        "apps/api/test/flights-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10662,13 +10717,21 @@
       "requirementIds": [
         "HTL-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10755,13 +10818,20 @@
         "HTL-11",
         "HTL-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10843,13 +10913,21 @@
       "requirementIds": [
         "HTL-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10944,13 +11022,21 @@
       "requirementIds": [
         "HTL-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11040,13 +11126,21 @@
       "requirementIds": [
         "HTL-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -11146,13 +11240,21 @@
       "requirementIds": [
         "HTL-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -11242,13 +11344,21 @@
       "requirementIds": [
         "HTL-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11334,13 +11444,20 @@
       "requirementIds": [
         "HTL-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11440,13 +11557,21 @@
       "requirementIds": [
         "HTL-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -11557,13 +11682,21 @@
         "HTL-05",
         "HTL-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11648,13 +11781,21 @@
       "requirementIds": [
         "HTL-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -11750,13 +11891,21 @@
         "HTL-09",
         "HTL-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11831,13 +11980,21 @@
       "requirementIds": [
         "HTL-22"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11938,13 +12095,20 @@
         "HTL-16",
         "HTL-18"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12014,13 +12178,21 @@
       "requirementIds": [
         "HTL-20"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12097,13 +12269,21 @@
       "requirementIds": [
         "HTL-20"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12173,13 +12353,21 @@
       "requirementIds": [
         "HTL-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12274,13 +12462,21 @@
       "requirementIds": [
         "HTL-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -12365,13 +12561,21 @@
       "requirementIds": [
         "HTL-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -12451,13 +12655,21 @@
       "requirementIds": [
         "HTL-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12528,13 +12740,21 @@
       "requirementIds": [
         "HTL-24"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12681,13 +12901,23 @@
       "requirementIds": [
         "PAY-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12762,13 +12992,23 @@
       "requirementIds": [
         "PAY-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12868,13 +13108,23 @@
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12974,13 +13224,23 @@
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -13050,13 +13310,23 @@
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13113,13 +13383,23 @@
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/settlement.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -13185,13 +13465,23 @@
       "requirementIds": [
         "PAY-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/settlement.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13266,13 +13556,22 @@
       "requirementIds": [
         "ITN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -13337,13 +13636,22 @@
       "requirementIds": [
         "ITN-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -13408,13 +13716,22 @@
       "requirementIds": [
         "ITN-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13485,13 +13802,24 @@
         "ITN-01",
         "ITN-20"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -13561,13 +13889,22 @@
       "requirementIds": [
         "ITN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13644,13 +13981,22 @@
       "requirementIds": [
         "ITN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13722,13 +14068,22 @@
       "requirementIds": [
         "ITN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -13798,13 +14153,22 @@
       "requirementIds": [
         "ITN-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13874,13 +14238,22 @@
       "requirementIds": [
         "ITN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13958,13 +14331,19 @@
       "requirementIds": [
         "ITN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -14035,13 +14414,19 @@
       "requirementIds": [
         "ITN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/activities.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -14112,13 +14497,19 @@
       "requirementIds": [
         "ITN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/activities.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -14224,13 +14615,22 @@
         "ITN-12",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -14310,13 +14710,20 @@
       "requirementIds": [
         "ITN-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -14393,13 +14800,20 @@
       "requirementIds": [
         "ITN-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -14470,13 +14884,20 @@
       "requirementIds": [
         "ITN-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -14546,13 +14967,20 @@
       "requirementIds": [
         "ITN-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -14629,13 +15057,20 @@
       "requirementIds": [
         "ITN-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -14706,13 +15141,20 @@
       "requirementIds": [
         "ITN-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -14782,13 +15224,20 @@
       "requirementIds": [
         "ITN-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -14863,13 +15312,22 @@
         "ITN-14",
         "ITN-18"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/itineraries-fx.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15187,13 +15645,21 @@
       "requirementIds": [
         "ITN-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-travel-search.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15261,13 +15727,21 @@
       "requirementIds": [
         "ITN-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-travel-search.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -15486,13 +15960,24 @@
       "requirementIds": [
         "BLG-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15559,13 +16044,25 @@
         "BLG-02",
         "BLG-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs",
+        "apps/api/test/community-tags-posts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15631,13 +16128,24 @@
       "requirementIds": [
         "BLG-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15702,13 +16210,24 @@
       "requirementIds": [
         "BLG-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -15779,13 +16298,25 @@
         "BLG-04",
         "BLG-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs",
+        "apps/api/test/community-tags-posts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -15855,13 +16386,24 @@
       "requirementIds": [
         "BLG-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -15931,13 +16473,22 @@
       "requirementIds": [
         "BLG-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/comments.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -16007,13 +16558,22 @@
       "requirementIds": [
         "BLG-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/own-comments.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -16083,13 +16643,22 @@
       "requirementIds": [
         "BLG-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/own-comments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -16159,13 +16728,22 @@
       "requirementIds": [
         "BLG-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/likes.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -16235,13 +16813,22 @@
       "requirementIds": [
         "BLG-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/likes.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -16347,13 +16934,23 @@
         "BLG-10",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/media-service.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -16433,13 +17030,22 @@
       "requirementIds": [
         "BLG-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/media-service.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16505,13 +17111,20 @@
       "requirementIds": [
         "BLG-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-tags-posts.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/tags.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16888,13 +17501,25 @@
         "HTL-16",
         "PAY-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17061,13 +17686,21 @@
       "requirementIds": [
         "HTL-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17135,13 +17768,23 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/notification-writer.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/notification.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17209,13 +17852,23 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/notification-writer.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/notification.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -17298,13 +17951,23 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/notification-writer.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/notification.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -17374,13 +18037,21 @@
       "requirementIds": [
         "GEN-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-reports.test.mjs",
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/reports.controller.ts",
+        "apps/api/src/modules/community/reports.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17445,13 +18116,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -17521,13 +18199,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17592,13 +18277,22 @@
       "requirementIds": [
         "BLG-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/own-comments.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17665,13 +18359,28 @@
         "BLG-05",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/comments.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17738,13 +18447,25 @@
         "ITN-10",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17811,13 +18532,26 @@
         "ITN-14",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17884,13 +18618,26 @@
         "ITN-16",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -18042,13 +18789,21 @@
       "requirementIds": [
         "ITN-18"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-fx.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/fx.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -18159,13 +18914,24 @@
         "HTL-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -18251,13 +19017,24 @@
         "HTL-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -18368,13 +19145,23 @@
         "FLT-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -18460,13 +19247,23 @@
         "FLT-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -18545,13 +19342,22 @@
       "requirementIds": [
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "GET",

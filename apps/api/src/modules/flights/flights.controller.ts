@@ -47,7 +47,7 @@ export class FlightsController {
   @Patch(':id') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
   @ApiOperation({ summary: 'FLT-05: edit times or airports of an own Scheduled flight; airports lock once any booking exists' })
   @ApiOkResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Airports locked, incompatible with an existing booking, duplicate or concurrent edit' })
-  @ApiServiceUnavailableResponse({ description: 'A time change for Confirmed bookings needs notifications, which are not available yet' })
+  @ApiServiceUnavailableResponse({ description: 'The change cannot be saved when its required notification cannot be recorded.' })
   updateSchedule(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: FlightPatchDto): Promise<FlightView> { return this.flights.updateSchedule(actor, id, input, new Date()); }
 
   @Get(':id/bookings') @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['AirlineModerator']) @ApiCookieAuth()
@@ -69,7 +69,7 @@ export class FlightsController {
   @ApiOperation({ summary: 'FLT-06: cancel an own Scheduled flight; it is hidden at once and pending holds release their seats' })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ApiOkResponse({ type: FlightResponseDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Scheduled or already departed' })
-  @ApiServiceUnavailableResponse({ description: 'Flights with Confirmed bookings need refunds and notifications, which are not available yet' })
+  @ApiServiceUnavailableResponse({ description: 'The cancellation cannot be saved when its required refund or notification cannot be recorded.' })
   cancelFlight(@ActorParam() actor: Actor, @Param('id') id: string, @Body() _input: FlightConfirmedActionDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightView> {
     return this.lifecycle.cancelFlight(actor, id, requestKey ?? '', new Date());
   }

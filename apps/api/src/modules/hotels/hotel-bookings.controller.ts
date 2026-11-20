@@ -97,7 +97,7 @@ export class HotelBookingsController {
   @Get(':id/cancellation-quote')
   @RequireRoles(['RegisteredUser'])
   @ApiParam({ name: 'id', description: 'Reservation id' })
-  @ApiOperation({ summary: 'HTL-21: cancellation refund quote from the accepted tiers on the full total (cancelling itself arrives with PAY-SETTLE)' })
+  @ApiOperation({ summary: 'HTL-21: cancellation refund quote from the accepted tiers on the full reservation total' })
   @ApiOkResponse({ type: CancellationQuoteView })
   @ApiNotFoundResponse({ description: 'HOTEL_BOOKING_NOT_FOUND' })
   @ApiConflictResponse({ description: 'CANCELLATION_NOT_ALLOWED (not Confirmed) or CANCELLATION_CLOSED (check-in date started)' })
@@ -112,14 +112,14 @@ export class HotelBookingsController {
   @ApiParam({ name: 'id', description: 'Reservation id' })
   @ApiOperation({
     summary: 'HTL-21: cancel a confirmed reservation as a whole; rooms are released and the quoted refund is requested',
-    description: 'Until the integration layer connects the Payments refund operation, a cancellation with a positive refund answers 503 REFUND_INTEGRATION_UNAVAILABLE and nothing changes.',
+    description: 'A positive refund is recorded with the cancellation and processed by Payments.',
   })
   @ApiHeader(IDEMPOTENCY_HEADER)
   @ApiOkResponse({ type: HotelBookingView })
   @ApiBadRequestResponse({ description: 'HTTP_400 (confirmed must be true; Idempotency-Key required)' })
   @ApiNotFoundResponse({ description: 'HOTEL_BOOKING_NOT_FOUND' })
   @ApiConflictResponse({ description: 'CANCELLATION_NOT_ALLOWED, CANCELLATION_CLOSED, CANCELLATION_QUOTE_CHANGED or STATE_CONFLICT' })
-  @ApiServiceUnavailableResponse({ description: 'REFUND_INTEGRATION_UNAVAILABLE: refunds are not connected yet; nothing changed' })
+  @ApiServiceUnavailableResponse({ description: 'The cancellation cannot be saved when its required refund cannot be recorded.' })
   cancel(@Param('id') bookingId: string, @Body() input: HotelCancellationConfirmDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelBookingView> {
     return this.reservations.cancelReservation(actor, bookingId, { confirmed: input.confirmed, quoteFingerprint: input.quoteFingerprint }, requireIdempotencyKey(key), new Date());
   }

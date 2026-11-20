@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, QueryFilter, Types } from 'mongoose';
+import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import { Actor } from '../accounts/actor';
 import { PublicAuthorSummary } from '../accounts/contracts';
+import { assertModerationAdministrator, ModerationTarget, TargetEvidence } from '../shared/moderation-target';
 import { authorView } from './hotel-booking.presenter';
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import type { ReviewPage, ReviewView } from './hotel-bookings.dto';
@@ -22,6 +24,7 @@ export interface ReviewChange {
 }
 
 const PAGE_SIZE = 10 as const;
+export const REVIEW_MODERATION_TARGET: unique symbol = Symbol('REVIEW_MODERATION_TARGET');
 
 /** HTL-23: only an active registered traveller writes reviews. */
 function assertTraveller(actor: Actor): void {
@@ -51,11 +54,12 @@ function toReviewView(review: ReviewRecord, authors: ReadonlyMap<string, PublicA
  * hotel rating use visible, non-deleted reviews only.
  */
 @Injectable()
-export class HotelReviewsService {
+export class HotelReviewsService implements ModerationTarget {
   constructor(
     @InjectModel('Review') private readonly reviews: Model<ReviewRecord>,
     @InjectModel('HotelBooking') private readonly bookings: Model<HotelBookingRecord>,
     @InjectModel('Hotel') private readonly hotels: Model<HotelRecord>,
+    @InjectConnection() private readonly connection: Connection,
     private readonly accounts: AccountsService,
     private readonly requestKeys: HotelRequestKeys,
   ) {}
@@ -110,7 +114,53 @@ export class HotelReviewsService {
     const review: ReviewRecord | null = await this.reviews.findOne(filter).lean<ReviewRecord>().exec();
     if (review === null) throw new ApiException(404, 'REVIEW_NOT_FOUND', 'Review not found');
     if (review.deletedAt !== null) return;
-    await this.reviews.updateOne({ ...filter, deletedAt: null }, { $set: { deletedAt: now } }).exec();
+    await this.tombstoneReview(filter, now, null);
+  }
+
+  /** GEN-09: only a current review author or a viewer of a public hotel review can report it. */
+  async requireReportable(actor: Actor, targetId: string, scope: TransactionScope): Promise<void> {
+    assertTraveller(actor);
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const review: ReviewRecord | null = await this.reviews.findOneAndUpdate(
+      { _id: targetId, deletedAt: null, $or: [{ authorId: actor.id }, { moderationState: 'Visible' }] },
+      { $inc: { __v: 1 } }, { session, timestamps: false },
+    ).lean<ReviewRecord>().exec();
+    if (review === null || (!review.authorId.equals(actor.id)
+      && !(await this.hotels.exists({ _id: review.hotelId, status: 'Active' }).session(session).exec()))) {
+      throw new ApiException(404, 'NOT_FOUND', 'Review not found');
+    }
+  }
+
+  /** GEN-10: expose only review text and its moderation state for the administrator's evidence. */
+  async readModerationEvidence(actor: Actor, targetId: string, scope: TransactionScope | null): Promise<TargetEvidence | null> {
+    assertModerationAdministrator(actor);
+    const review: ReviewRecord | null = await this.reviews.findOne({ _id: targetId, deletedAt: null })
+      .session(scope === null ? null : transactionSession(this.connection, scope)).lean<ReviewRecord>().exec();
+    return review === null ? null : {
+      authorId: review.authorId.toHexString(), plainText: review.body ?? '',
+      moderationState: review.moderationState, requiresReport: false,
+    };
+  }
+
+  /** GEN-10: hiding a review excludes it from the public hotel rating and review list. */
+  async hideForModeration(actor: Actor, targetId: string, scope: TransactionScope): Promise<boolean> {
+    assertModerationAdministrator(actor);
+    const result = await this.reviews.updateOne(
+      { _id: targetId, deletedAt: null, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' } },
+      { session: transactionSession(this.connection, scope) },
+    ).exec();
+    return result.modifiedCount === 1;
+  }
+
+  /** GEN-10/HTL-23: moderation deletion keeps the existing lifetime review tombstone. */
+  deleteForModeration(actor: Actor, targetId: string, now: Date, scope: TransactionScope): Promise<boolean> {
+    assertModerationAdministrator(actor);
+    return this.tombstoneReview({ _id: targetId }, now, transactionSession(this.connection, scope));
+  }
+
+  private async tombstoneReview(filter: QueryFilter<ReviewRecord>, now: Date, session: ClientSession | null): Promise<boolean> {
+    const result = await this.reviews.updateOne({ ...filter, deletedAt: null }, { $set: { deletedAt: now } }).session(session).exec();
+    return result.modifiedCount === 1;
   }
 
   /** HTL-24: visible, non-deleted reviews of an active hotel, newest first, ten per page. */

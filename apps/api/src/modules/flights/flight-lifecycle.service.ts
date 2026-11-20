@@ -111,6 +111,11 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
       if (refund.refundUsdMinor > 0) {
         await this.requestCancellationRefund(booking, refund.refundUsdMinor, 'UserCancellation', { policyVersion: booking.policySnapshot.version, remainingDays: refund.completeDays, refundPercentage: refund.refundPercentage, quotedAt: now }, scope);
       }
+      if (!booking.reference) throw new Error(`Confirmed flight booking ${bookingId} has no reference`);
+      await this.notifications.append({
+        recipientId: actor.id, sourceEventId: `FlightBookingCancelledByUser:${bookingId}`, subjectKind: 'FlightBooking',
+        subjectId: bookingId, message: { kind: 'BookingCancellation', bookingReference: booking.reference },
+      }, scope);
     });
     return this.presenter.view(await this.load(booking._id), now);
   }

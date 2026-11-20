@@ -190,7 +190,7 @@ On 18 November 2026, read-only readiness verification passed for the integrated 
 
 A prior clean source export passed installation, environment generation and configuration validation in database-disabled mode. A **teammate-machine fresh-clone onboarding check remains outstanding**; verify it after publishing current `develop`. Individual credential checks were performed from Ziad's computer. Do not treat those as six separate workstation tests.
 
-Stripe/FX business outcomes and full backend booking/payment/content/admin workflows remain assigned sprint work. Use the [sprint handoff](#sprint-handoff) and [coverage matrix](requirements/foundation-coverage.json) for exact feature acceptance. C-03 operational metadata remains a user-approved interpretation awaiting course confirmation.
+Milestone 1 acceptance uses the [existing coverage matrix](requirements/foundation-coverage.json), [course endpoint inventory](requirements/api-inventory.json), and the running Swagger document. The isolated integration suites exercise requirements through the composed API and MongoDB. The live checks used Stripe test mode for Flight and Hotel confirmation and cancellation refunds, FXRatesAPI for the authenticated rate refresh, and a read-only Atlas startup and reference-data smoke. Stripe provider events were retrieved and signed for delivery to the local webhook. C-03 operational metadata retains the approved interpretation.
 
 ## GitHub and contribution rules
 
@@ -365,7 +365,7 @@ The foundation supplies domain-owned persistence, shared types and approved oper
 
 Read `AGENTS.md`, the relevant [domain](BACKEND.md#final-responsibility-map), [decisions](BACKEND.md#scope-and-decisions), assigned task and its source requirement records. Inspect code, changes and manifests. Copy the full named brief from [sprint-tasks.json](sprint-tasks.json): it includes CRAFT Context/Role/Ask/Format/Thresholds, exact IDs, one owner, allowed scope, verification, blocking predecessors, contract prerequisites, integration dependencies and shared-file coordination. Replace a blocker with a merged reference when it is actually satisfied; do not infer issue closure or implementation from this file.
 
-The [coverage matrix](requirements/foundation-coverage.json) has one record for each of the 104 mandatory requirements, all 11 workbook bonuses and the separate PDF deployment bonus. Each record provides accountable owner, source pointer, contract/operation references, backend/frontend status, observable acceptance, evidence scope and task IDs. Original full descriptions remain only in source snapshots. Existing test links identify starter coverage; every complete requirement acceptance remains unverified until its task records actual results.
+The [coverage matrix](requirements/foundation-coverage.json) has one record for each of the 104 mandatory requirements, all 11 workbook bonuses and the separate PDF deployment bonus. Each record provides accountable owner, source pointer, contract/operation references, backend/frontend status, observable acceptance, evidence scope and task IDs. Original full descriptions remain only in source snapshots. Evidence entries identify the tests used for backend acceptance; frontend requirements retain their separate status.
 
 ### Parallel first slices
 

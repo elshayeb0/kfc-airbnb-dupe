@@ -62,7 +62,7 @@
         "FLT-15",
         "FLT-17"
       ],
-      "status": "ready-contract",
+      "status": "implemented",
       "blockingPredecessors": [],
       "contractPrerequisites": [
         "Flight/Cabin/FlightSearch, trusted eligibility epochs and transaction scope"
@@ -90,7 +90,7 @@
           "Create unconfigured provider then configure policies/cabins; validate local/UTC/reference/duplicate/capacity rules.",
           "Search actual reconciled availability and adult-fare filters; compatible edit notifies, edit invalidating any existing booking rejects, including cancelled/expired history."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
@@ -277,7 +277,7 @@
         "PAY-03",
         "GEN-11"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "PAY-INTENT",
         "FLT-HOLD",
@@ -308,7 +308,7 @@
           "Only verified event time strictly before original deadline plus eligible still-owned claims confirms; duplicates/reorder/crash replay cause one effect.",
           "Invalidated/released/expired payment compensates fully once; verified refund final outcome notifies; Pending remains visible and retries bounded."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/payments; focused API tests; coordinate shared files before editing."
     },
@@ -324,7 +324,7 @@
         "FLT-29",
         "FLT-30"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "FLT-HOLD"
       ],
@@ -354,7 +354,7 @@
           "Owner/provider/admin scoped reads and PDF/CSV; grouped lists separate pending/expired.",
           "Whole cancellation guards expiry/refund once; provider return-leg cancellation fully refunds whole booking after outbound flown and preserves flown history."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
@@ -370,7 +370,7 @@
         "HTL-23",
         "HTL-24"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "HTL-HOLD"
       ],
@@ -400,7 +400,7 @@
           "Hotel-local cancellation/completion boundaries and accepted room entitlement are preserved; whole reservation release/refund once.",
           "Completed owner review1..5 once per lifetime booking; edit/delete visible aggregate, reject recreation after deletion."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/hotels; focused API tests; coordinate shared files before editing."
     },
@@ -462,7 +462,7 @@
         "ITN-12",
         "BLG-10"
       ],
-      "status": "ready-contract",
+      "status": "implemented",
       "blockingPredecessors": [],
       "contractPrerequisites": [
         "Media/ImageUpload and target-owner read/attach capability"
@@ -490,7 +490,7 @@
           "Actual JPEG/PNG bytes<=5,000,000 bytes and concurrent target slot limit; no shared laptop filesystem.",
           "Authorized URL checks current target; cross-target attach rejects and independent clone remains after source detach."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/shared; focused API tests; coordinate shared files before editing."
     },
@@ -501,7 +501,7 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "ready-contract",
+      "status": "implemented",
       "blockingPredecessors": [],
       "contractPrerequisites": [
         "Notification discriminators and IntegrationTask bounded cursor/lease contracts"
@@ -531,7 +531,7 @@
           "Recipient-only list/unread/read page10; same source event dedups and distinct verified refund correction retained.",
           "Source commit durable task/notification, safe multi-process lease/recovery and no completed work before effects durable."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/shared; focused API tests; coordinate shared files before editing."
     },
@@ -542,7 +542,7 @@
       "requirementIds": [
         "GEN-07"
       ],
-      "status": "ready-contract",
+      "status": "implemented",
       "blockingPredecessors": [],
       "contractPrerequisites": [
         "Audit and admin public owning operation contracts"
@@ -570,7 +570,7 @@
           "Admin source mutation and audit are atomic/durably recoverable; safe actor/target/correlation context.",
           "Admin-only page10 filtered audit; content removal does not erase evidence."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/shared; focused API tests; coordinate shared files before editing."
     },
@@ -671,7 +671,7 @@
         "ITN-25",
         "ITN-26"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "ITN-EDITOR"
       ],
@@ -703,7 +703,7 @@
           "Private/hidden/inactive-author absent immediately; literal search/filter page10; coherent independent private clone and root/immediate provenance.",
           "Group hotel and first-day flight queries reuse owner searches with exact derived dates/airports."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/itineraries; focused API tests; coordinate shared files before editing."
     },
@@ -801,7 +801,7 @@
         "GEN-09",
         "GEN-10"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "BLG-CONTENT"
       ],
@@ -832,7 +832,7 @@
           "Once reporter+typed item with nonempty reason; admin queue resolves through target owner.",
           "Hidden content only author/admin; no broad private itinerary inspection; direct hide/delete and report resolution retain audit."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/community; focused API tests; coordinate shared files before editing."
     },
@@ -856,7 +856,7 @@
         "GEN-12",
         "GEN-13"
       ],
-      "status": "backlog",
+      "status": "implemented",
       "blockingPredecessors": [
         "ACC-LIFECYCLE",
         "FLT-SERVICE",
@@ -893,7 +893,7 @@
           "Rerun auth/reference starter rather than reimplementing; trace every mandatory requirement/route with actual positive/negative evidence.",
           "Real MongoDB race/rollback/deadline/idempotence and Stripe test outcomes; stable field errors, page10, safe boundaries and Swagger/demo."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },

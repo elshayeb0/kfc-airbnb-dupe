@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMinSize, Equals, IsArray, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { RefundDto } from '../payments/payments.dto';
 import { HotelPoliciesView, HotelView, IsLocalDate, RoomView } from './hotels.dto';
 
 const OBJECT_ID: RegExp = /^[a-fA-F0-9]{24}$/;
@@ -70,7 +71,7 @@ export class BookingSummaryView {
   @ApiProperty({ enum: bookingStatuses }) status!: BookingStatus;
   @ApiProperty({ type: String, nullable: true, description: 'ISO instant; set while payment is pending' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
-  @ApiProperty({ type: Object, nullable: true, description: 'Refunds arrive with HTL-SERVICE/PAY-SETTLE' }) refund!: null;
+  @ApiProperty({ type: RefundDto, nullable: true }) refund!: (Omit<RefundDto, 'updatedAt'> & { updatedAt: string }) | null;
 }
 
 /** HTL-21: how and when a reservation was cancelled, with the refund amount frozen at that moment. */

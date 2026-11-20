@@ -378,13 +378,13 @@ test('HTL-21 cancellation releases the nights once, hands a positive refund to P
   const zeroCancelled = await cancel(zero, zeroQuote.fingerprint, 'cancel-zero');
   assert.deepEqual([zeroCancelled.status, zeroCancelled.body.summary.status, zeroCancelled.body.cancellation.refundUsdMinor], [200, 'Cancelled', 0]);
 
-  // 10 days before check-in: 50% of 3333 cents, half-up = 1667. Fail-closed refunds block it with nothing changed.
+  // 10 days before check-in: 50% of 3333 cents, half-up = 1667. The test confirmation did not create a payment, so cancellation must roll back.
   const id = await hold(owner.cookie, hotel, 10, 1);
   await confirm(id, new Date());
   const quote = await quoteOf(id);
   assert.equal(quote.refundUsdMinor, 1667);
   const blocked = await cancel(id, quote.fingerprint, 'cancel-1');
-  assert.deepEqual([blocked.status, blocked.body.code], [503, 'REFUND_INTEGRATION_UNAVAILABLE']);
+  assert.deepEqual([blocked.status, blocked.body.code], [409, 'STATE_CONFLICT']);
   assert.deepEqual([(await booking(id)).status, await claimStates(id)], ['Confirmed', ['Booked']]);
 
   connectRefunds();

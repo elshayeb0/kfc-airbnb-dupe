@@ -2,13 +2,14 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseError } from 'mongoose';
 
+import { AppRefundAdapter } from './app-refund.adapter';
 import { APP_CONFIG, AppConfig } from './platform/config';
 import { AccountLifecycleModule } from './modules/accounts/account-lifecycle.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
-import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, UnavailableFlightRefundOperations } from './modules/flights/settlement-contracts';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS } from './modules/flights/settlement-contracts';
 import { FlightsModule } from './modules/flights/flights.module';
-import { HOTEL_NOTIFICATION_WRITER } from './modules/hotels/settlement-contracts';
+import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS } from './modules/hotels/settlement-contracts';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { CommunityModule } from './modules/community/community.module';
@@ -38,11 +39,11 @@ export class AppModule {
     const flights: DynamicModule = FlightsModule.compose(accounts, {
       imports: [],
       notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
-      refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: UnavailableFlightRefundOperations },
+      refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: AppRefundAdapter },
     });
     const hotels: DynamicModule = HotelsModule.register(config, accounts, {
       provide: HOTEL_NOTIFICATION_WRITER, useExisting: NotificationService,
-    });
+    }, { provide: HOTEL_REFUND_REQUESTS, useClass: AppRefundAdapter });
     const payments: DynamicModule = PaymentsModule.register(config, accounts, {
       imports: [flights, hotels],
       bookingSource: { provide: PAYMENT_BOOKING_SOURCE, useClass: BookingOwnerAdapter },
@@ -56,6 +57,7 @@ export class AppModule {
     const community: DynamicModule = CommunityModule.register(
       accounts,
       itineraries,
+      hotels,
     );
 
     return {

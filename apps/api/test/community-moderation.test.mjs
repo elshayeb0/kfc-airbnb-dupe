@@ -249,9 +249,9 @@ test('GEN-10: moderation evidence shows hidden content, its author, its media an
   await assertCode(evidence('Post', new Types.ObjectId().toHexString()), 404, 'NOT_FOUND');
   for (const type of ['Review', 'Itinerary']) {
     const target = new Types.ObjectId().toHexString();
-    await assertCode(evidence(type, target), 409, 'STATE_CONFLICT');
-    await assertCode(hide(type, target, { confirmed: true, reason: 'x' }), 409, 'STATE_CONFLICT');
-    await assertCode(remove(type, target, { confirmed: true, reason: 'x' }), 409, 'STATE_CONFLICT');
+    await assertCode(evidence(type, target), 404, 'NOT_FOUND');
+    await assertCode(hide(type, target, { confirmed: true, reason: 'x' }), 404, 'NOT_FOUND');
+    await assertCode(remove(type, target, { confirmed: true, reason: 'x' }), 404, 'NOT_FOUND');
   }
   for (const path of [`/api/admin/content/User/${postId}`, `/api/admin/content/Post/not-an-id`, '/api/admin/reports/not-an-id']) {
     assert.equal((await call('GET', path, admin.cookie)).status, path.includes('reports') ? 404 : 400, path);
@@ -334,4 +334,59 @@ test('GEN-10: when the audit record cannot be written, nothing changes', async (
   assert.equal((await storedPost(postId)).moderationState, 'Visible');
   assert.equal((await audits({ targetId: { $in: [objectId(reportId), objectId(postId)] } })).length, 0);
   assert.equal((await storedReport(lateId)).status, 'Open');
+});
+
+test('GEN-09/10: report and moderate itineraries through their owner domain', async () => {
+  await connection.collection('countries').insertOne({ _id: 'EG', name: 'Egypt', currencyCode: 'EGP' });
+  await connection.collection('cities').insertOne({ _id: 'CAI', name: 'Cairo', countryCode: 'EG' });
+  const post = (path, body) => fetch(`${base}${path}`, {
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': nextKey(), Cookie: author.cookie },
+    body: JSON.stringify(body),
+  });
+  const trip = await ok(post('/api/itineraries', { title: 'Reportable trip', countryCodes: ['EG'], startDate: '2030-04-01' }), 201);
+  const itineraryPath = `/api/itineraries/${trip.id}`;
+  const publicPath = `/api/itineraries/public/${trip.id}`;
+  await assertCode(evidence('Itinerary', trip.id), 404, 'NOT_FOUND');
+  const direct = { confirmed: true, reason: 'Guessed a private itinerary id' };
+  await assertCode(hide('Itinerary', trip.id, direct), 404, 'NOT_FOUND');
+  await assertCode(remove('Itinerary', trip.id, direct), 404, 'NOT_FOUND');
+  const privateTrip = await ok(call('GET', itineraryPath, author.cookie));
+  assert.deepEqual([privateTrip.visibility, privateTrip.moderationState], ['Private', 'Visible']);
+  assert.equal((await audits({ targetId: objectId(trip.id) })).length, 0);
+  await assertCode(call('GET', itineraryPath, admin.cookie), 403, 'ROLE_FORBIDDEN');
+  const tryReport = user => fetch(`${base}/api/reports`, {
+    method: 'POST', headers: { ...headers, 'Idempotency-Key': nextKey(), Cookie: user.cookie },
+    body: JSON.stringify({ targetKind: 'Itinerary', targetId: trip.id, reason: 'Check this trip' }),
+  });
+  await assertCode(tryReport(reporterA), 404, 'NOT_FOUND');
+  const day = await ok(post(`${itineraryPath}/days`, { cityId: 'CAI' }), 201);
+  await ok(post(`${itineraryPath}/days/${day.id}/activities`, { name: 'A museum', description: 'Visit the museum.' }), 201);
+  await ok(call('PATCH', itineraryPath, author.cookie, { visibility: 'Public' }));
+  const dismissed = await report(reporterA, 'Itinerary', trip.id, 'First report');
+  const hidden = await report(reporterB, 'Itinerary', trip.id, 'Second report');
+  await ok(call('PATCH', itineraryPath, author.cookie, { visibility: 'Private' }));
+  assert.deepEqual(new Set((await ok(evidence('Itinerary', trip.id))).reportIds), new Set([dismissed, hidden]));
+  await ok(call('PATCH', itineraryPath, author.cookie, { visibility: 'Public' }));
+  assert.equal((await ok(resolve(dismissed, { resolution: 'Dismissed', reason: 'Dismiss this report' }))).resolution, 'Dismissed');
+  await assertCode(tryReport(reporterA), 409, 'STATE_CONFLICT');
+  await connection.db.command({ collMod: 'auditRecords', validator: { $expr: false }, validationLevel: 'strict', validationAction: 'error' });
+  try {
+    assert.equal((await resolve(hidden, { resolution: 'Hidden', reason: 'Roll back' })).status, 500);
+    assert.equal((await storedReport(hidden)).status, 'Open');
+    assert.equal((await call('GET', publicPath)).status, 200);
+  } finally {
+    await connection.db.command({ collMod: 'auditRecords', validator: {} });
+  }
+  assert.equal((await ok(resolve(hidden, { resolution: 'Hidden', reason: 'Hide the trip' }))).resolution, 'Hidden');
+  await assertCode(call('GET', publicPath, reporterB.cookie), 404, 'NOT_FOUND');
+  await assertCode(tryReport(reporterA), 404, 'NOT_FOUND');
+  assert.equal((await ok(call('GET', itineraryPath, author.cookie))).moderationState, 'Hidden');
+  const content = await ok(evidence('Itinerary', trip.id));
+  assert.equal(content.plainText, 'Reportable trip');
+  assert.deepEqual(new Set(content.reportIds), new Set([dismissed, hidden]));
+  assert.equal(content.moderationState, 'Hidden');
+  await ok(remove('Itinerary', trip.id, { confirmed: true, reason: 'Remove the trip' }), 204);
+  assert.equal(await connection.collection('activities').countDocuments({ itineraryId: objectId(trip.id) }), 0);
+  await assertCode(call('GET', itineraryPath, author.cookie), 404, 'NOT_FOUND');
+  assert.deepEqual((await audits({ targetId: objectId(trip.id) })).map(row => row.action).sort(), ['ContentDeleted', 'ContentHidden']);
 });

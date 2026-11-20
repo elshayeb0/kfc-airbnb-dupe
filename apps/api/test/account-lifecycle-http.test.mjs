@@ -329,3 +329,143 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
   assert.equal(page.body.items[0].refund.status, 'Refunded');
   assert.equal(page.body.items[0].refund.amountUsdMinor, 20000);
 });
+
+test('HTL-21/PAY-03/GEN-01 a paid stay cancellation releases all nights and records a verified refund once', async t => {
+  const hotel = await hotelFixture();
+  const owner = await traveller();
+  const booking = await hotelHold(owner, hotel, '2030-03-22', '2030-03-24');
+  await acceptPolicies('Hotel', booking.id, owner.cookie);
+  const gateway = app.get(STRIPE_PAYMENT_GATEWAY);
+  const settlement = app.get(PaymentSettlementService);
+  let intent;
+  let providerRefund;
+  t.mock.method(gateway, 'createPaymentIntent', async command => {
+    intent = { id: 'pi_paid_stay_cancel', status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor,
+      currency: 'USD', clientSecret: 'pi_paid_stay_cancel_secret_test', lastPaymentErrorCode: null,
+      attemptIdFromMetadata: command.metadata.paymentIntentAttemptId };
+    return intent;
+  });
+  t.mock.method(gateway, 'retrievePaymentIntent', async () => ({ ...intent, status: 'succeeded' }));
+  const createRefund = t.mock.method(gateway, 'createRefund', async command => {
+    providerRefund = { id: 're_paid_stay_cancel', status: 'pending', amountUsdMinor: command.amountUsdMinor,
+      currency: 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null };
+    return providerRefund;
+  });
+  t.mock.method(gateway, 'retrieveRefund', async () => ({ ...providerRefund, status: 'succeeded' }));
+
+  const payment = await call('POST', '/payments', owner.cookie, { bookingKind: 'Hotel', bookingId: booking.id });
+  assert.equal(payment.status, 201, JSON.stringify(payment.body));
+  await settlement.acceptStripeEvent({
+    id: 'evt_paid_stay_cancel', type: 'payment_intent.succeeded', objectType: 'payment_intent', objectId: intent.id,
+    createdAt: new Date(), livemode: false,
+  }, 'paid-stay-confirmation');
+  const quote = await call('GET', `/hotel-bookings/${booking.id}/cancellation-quote`, owner.cookie);
+  assert.equal(quote.status, 200, JSON.stringify(quote.body));
+  const cancelled = await call('POST', `/hotel-bookings/${booking.id}/cancel`, owner.cookie, {
+    confirmed: true, quoteFingerprint: quote.body.fingerprint,
+  });
+  assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+  assert.equal(cancelled.body.summary.status, 'Cancelled');
+  assert.equal(cancelled.body.summary.refund.status, 'Pending');
+  assert.equal(cancelled.body.summary.refund.amountUsdMinor, booking.totalUsdMinor);
+  assert.equal(await connection.collection('roomNightInventory').countDocuments({ bookingId: objectId(booking.id) }), 0);
+
+  const refundId = cancelled.body.summary.refund.id;
+  await Promise.all([settlement.processRefund(refundId, 'stay-cancel-recovery-a'), settlement.processRefund(refundId, 'stay-cancel-recovery-b')]);
+  assert.equal(createRefund.mock.callCount(), 1);
+  const notices = count => connection.collection('notifications').countDocuments(count);
+  assert.equal(await notices({ kind: 'BookingCancellation', subjectId: objectId(booking.id), recipientId: objectId(owner.id) }), 1);
+  assert.equal(await notices({ kind: 'Refund', 'messageData.bookingId': objectId(booking.id) }), 0);
+
+  const refundEvent = { id: 'evt_paid_stay_refund', type: 'refund.updated', objectType: 'refund', objectId: providerRefund.id,
+    createdAt: new Date(), livemode: false };
+  await settlement.acceptStripeEvent(refundEvent, 'stay-refund-verified');
+  await settlement.acceptStripeEvent(refundEvent, 'stay-refund-replayed');
+  const status = await call('GET', `/refunds/${refundId}`, owner.cookie);
+  assert.deepEqual([status.status, status.body.status], [200, 'Refunded']);
+  assert.equal((await call('GET', `/hotel-bookings/${booking.id}`, owner.cookie)).body.summary.refund.status, 'Refunded');
+  assert.equal(await notices({ kind: 'Refund', 'messageData.bookingId': objectId(booking.id), recipientId: objectId(owner.id) }), 1);
+});
+
+test('FLT-06/PAY-03 returning flight cancellation refunds the whole paid trip and retains flown inventory', async t => {
+  const airline = await call('POST', '/airlines', admin, { name: 'Refund Flights', code: 'RF' });
+  assert.equal(airline.status, 201, JSON.stringify(airline.body));
+  const airlineId = airline.body.id;
+  const host = await moderator('Airline', airlineId);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
+
+  const schedule = async (flightNumber, departureAirportCode, arrivalAirportCode, date, arrivalTime) => {
+    const result = await call('POST', '/flights', host, {
+      flightNumber, departureAirportCode, arrivalAirportCode,
+      departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: arrivalTime },
+    });
+    assert.equal(result.status, 201, JSON.stringify(result.body));
+    const id = result.body.id;
+    assert.equal((await call('POST', `/flights/${id}/cabins`, host, {
+      cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+    })).status, 201);
+    return id;
+  };
+  const outbound = await schedule('RF100', 'CAI', 'LHR', '2030-03-25', '14:30');
+  const inbound = await schedule('RF101', 'LHR', 'CAI', '2030-03-29', '16:00');
+  const owner = await traveller();
+  const selection = {
+    segments: [outbound, inbound].map(flightId => ({ flightId, cabinClass: 'Economy' })),
+    passengers: [{ fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0 }],
+  };
+  const quote = await call('POST', '/flight-bookings', owner.cookie, selection);
+  assert.equal(quote.status, 200, JSON.stringify(quote.body));
+  const held = await call('POST', '/flight-bookings/hold', owner.cookie, {
+    selection, expectedPreviewFingerprint: quote.body.fingerprint,
+  });
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+  const bookingId = held.body.summary.id;
+  await acceptPolicies('Flight', bookingId, owner.cookie);
+
+  const gateway = app.get(STRIPE_PAYMENT_GATEWAY);
+  const settlement = app.get(PaymentSettlementService);
+  let intent;
+  t.mock.method(gateway, 'createPaymentIntent', async command => {
+    intent = { id: 'pi_round_trip_cancel', status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor,
+      currency: 'USD', clientSecret: 'pi_round_trip_cancel_secret_test', lastPaymentErrorCode: null,
+      attemptIdFromMetadata: command.metadata.paymentIntentAttemptId };
+    return intent;
+  });
+  t.mock.method(gateway, 'retrievePaymentIntent', async () => ({ ...intent, status: 'succeeded' }));
+  const createRefund = t.mock.method(gateway, 'createRefund', async command => ({
+    id: 're_round_trip_cancel', status: 'succeeded', amountUsdMinor: command.amountUsdMinor, currency: 'USD',
+    paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null,
+  }));
+  const payment = await call('POST', '/payments', owner.cookie, { bookingKind: 'Flight', bookingId });
+  assert.equal(payment.status, 201, JSON.stringify(payment.body));
+  await settlement.acceptStripeEvent({
+    id: 'evt_round_trip_confirmed', type: 'payment_intent.succeeded', objectType: 'payment_intent', objectId: intent.id,
+    createdAt: new Date(), livemode: false,
+  }, 'round-trip-confirmation');
+  await connection.collection('flights').updateOne({ _id: objectId(outbound) }, {
+    $set: { departureAt: new Date(Date.now() - 7_200_000), arrivalAt: new Date(Date.now() - 3_600_000) },
+  });
+  const cancel = () => call('POST', `/flights/${inbound}/cancel`, host, { confirmed: true });
+  const cancelled = await cancel();
+  assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
+  assert.equal((await cancel()).status, 200);
+
+  const booking = await connection.collection('flightBookings').findOne({ _id: objectId(bookingId) });
+  assert.equal(booking.status, 'Cancelled');
+  assert.deepEqual(booking.inventoryClaims.map(claim => claim.disposition), ['Consumed', 'Released']);
+  const readFlight = id => connection.collection('flights').findOne({ _id: objectId(id) });
+  assert.equal((await readFlight(outbound)).cabins[0].bookedSeats, 1);
+  assert.equal((await readFlight(inbound)).cabins[0].bookedSeats, 0);
+  const details = await call('GET', `/flight-bookings/${bookingId}`, owner.cookie);
+  assert.equal(details.status, 200, JSON.stringify(details.body));
+  assert.equal(details.body.summary.refund.status, 'Pending');
+  assert.equal(details.body.summary.refund.amountUsdMinor, held.body.summary.totalUsdMinor);
+  assert.equal(await connection.collection('refunds').countDocuments({ bookingId: objectId(bookingId) }), 1);
+  await settlement.runRecovery(10);
+  assert.equal(createRefund.mock.callCount(), 1);
+  assert.equal((await call('GET', `/flight-bookings/${bookingId}`, owner.cookie)).body.summary.refund.status, 'Refunded');
+  assert.equal(await connection.collection('notifications').countDocuments({
+    recipientId: objectId(owner.id), kind: 'BookingCancellation', subjectId: objectId(bookingId),
+  }), 1);
+});

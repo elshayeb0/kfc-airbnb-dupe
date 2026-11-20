@@ -1282,3 +1282,12 @@ Tool: Codex (GPT-6)
 Related requirements: GEN-08, ITN-12, ITN-21, BLG-10 (issues #13 and #18)
 Prompt summary: Complete independent activity-image cloning and verify Shared media acceptance.
 Verification: The clone uses a distinct authorized association to immutable MongoDB bytes and stays private. A retry returns the same clone and its image survives source detach. Focused tests verified cross-target URL rejection and concurrent use of the final image slot. API build, 21 itinerary and media HTTP regressions, scoped lint, import boundaries and the project-plan check passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: PAY-01/02/03/04, FLT-06/23/26, HTL-17/21, GEN-01/09/10/11 and REL-01 (issues #9, #10, #11, #14, #21 and #22)
+Prompt summary: Finish the mandatory Milestone 1 backend and verify the composed API against the course scope.
+Output and review: Connected Flight and Hotel cancellation refunds to Payments. Extended reporting and moderation to Reviews and Itineraries. Final review identified a direct moderation path that could mutate unreported private itineraries. Authorization now runs in the mutation transaction, and the regression verifies concealment and unchanged data. Verified and updated the existing requirement and route evidence indexes and README walkthrough.
+Verification: The final repository check passed with 562 API tests using disposable MongoDB. The running OpenAPI document exposed all 110 mandatory course routes and 25 supporting routes. Chromium verified secure-cookie behavior and Swagger UI login and authenticated current-user requests. Read-only Atlas startup verified validators, indexes, readiness, Swagger and seeded reference reads. The isolated API refreshed live FXRatesAPI rates. Real Stripe test-mode Flight and Hotel payments completed through locally signed replays of real provider events, followed by one verified refund and one notice per cancellation. Shared Atlas data was left untouched.

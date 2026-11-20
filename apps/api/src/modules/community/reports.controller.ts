@@ -17,8 +17,8 @@ export class ReportsController {
   @RequireRoles(['RegisteredUser'])
   @ApiCookieAuth()
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: '1 to 128 characters, kept for 30 days. A repeat with identical input returns the same report; changed input returns 409.' })
-  @ApiOperation({ summary: 'GEN-09: report a post or comment you can see, at most once per item' })
-  @ApiCreatedResponse({ description: 'The Open report. An item you cannot see is 404; reporting it again is 409; Review and Itinerary reports are 409 until available.' })
+  @ApiOperation({ summary: 'GEN-09: report a post, comment, review or itinerary you can see, at most once per item' })
+  @ApiCreatedResponse({ description: 'The Open report. An item you cannot see is 404; reporting it again with a new key is 409.' })
   create(@ActorParam() actor: Actor, @Headers('idempotency-key') idempotencyKey: string | undefined, @Body() input: ReportInputDto): Promise<ReportView> {
     return this.reports.create(actor, idempotencyKey ?? '', input);
   }

@@ -10,7 +10,7 @@ import type { FlightBookingStatus, FlightCabinClass } from './contracts';
 import type { PassengerCategory } from './flight-booking.rules';
 import { FlightBookingRecord, StoredPassenger, StoredPassengerCharge, StoredSegment } from './flight-booking.records';
 import { CabinRecord, FlightRecord, FlightView, toFlightView } from './flight-views';
-import type { RefundRead } from '../payments/payment.contracts';
+import type { RefundStatusRead } from '../payments/payment.contracts';
 import { FLIGHT_REFUND_OPERATIONS, FlightRefundOperations } from './settlement-contracts';
 
 export interface PassengerChargeView {
@@ -116,17 +116,12 @@ export class FlightBookingPresenter {
   }
 
   /**
-   * PAY-03/FLT-25: the refund of a cancellation that granted one. Flights already authorized the viewer, so Payments is asked
-   * as the refund recipient (the owner). Bookings cancelled without a refund have none to show.
+   * PAY-03/FLT-25: show cancellation and compensation refunds only after Flights authorizes the viewer.
    */
   private async refundOf(booking: FlightBookingSummaryRecord): Promise<RefundView | null> {
-    if (booking.cancellation === undefined || booking.cancellation.refundUsdMinor === 0) return null;
-    const refund: RefundRead | null = await this.refunds.readRefund({ actorId: booking.ownerId.toHexString(), bookingKind: 'Flight', bookingId: booking._id.toHexString() });
-    if (refund === null) return null;
-    return {
-      id: refund.refundId, bookingKind: 'Flight', bookingId: refund.bookingId, amountUsdMinor: refund.amountUsdMinor, currency: 'USD', status: refund.status,
-      updatedAt: (refund.providerStatusVerifiedAt ?? booking.cancellation.occurredAt).toISOString(),
-    };
+    if (!(booking.cancellation?.refundUsdMinor || booking.invalidation || booking.status === 'Expired')) return null;
+    const refund: RefundStatusRead | null = await this.refunds.readRefund({ actorId: booking.ownerId.toHexString(), bookingKind: 'Flight', bookingId: booking._id.toHexString() });
+    return refund === null ? null : { ...refund, bookingKind: 'Flight', updatedAt: refund.updatedAt.toISOString() };
   }
 
   /** Captured charges with the current flight; the flight shows only the booked cabin. Availability is not relevant to a booking. */

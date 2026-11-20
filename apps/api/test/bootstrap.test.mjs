@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
+import { startTestDatabase, testEnvironment } from './helpers.mjs';
 
 const env = { NODE_ENV: 'test', API_PORT: '0', API_ORIGIN: 'http://localhost:4000', WEB_ORIGIN: 'http://localhost:3000', DATABASE_ENABLED: 'false' };
 test('standalone bootstrap exposes honest health and Swagger, while rejecting hostile mutations', async () => {
@@ -31,4 +33,27 @@ test('invalid bootstrap settings and unsafe production origins fail explicitly',
   assert.throws(() => readConfig({ ...env, NODE_ENV: 'production', API_PORT: '4000' }), /HTTPS/);
   assert.throws(() => readConfig({ ...env, DATABASE_ENABLED: 'true' }), /MONGODB_URI/);
   assert.throws(() => readConfig({ ...env, NODE_ENV: 'development', API_PORT: '4000', DATABASE_ENABLED: 'true', MONGODB_URI: 'mongodb://localhost', DATABASE_NAME: 'giu_airbnb_test_reserved', APP_DATABASE_NAME: 'giu_airbnb_dev' }), /reserved/);
+});
+
+test('Milestone 1 Swagger exposes every mandatory course API operation', async () => {
+  const inventory = JSON.parse(readFileSync(new URL('../../../docs/requirements/api-inventory.json', import.meta.url), 'utf8'));
+  const normalize = path => path.replace(/:[^/]+|\{[^}]+\}/g, '{}');
+  const database = await startTestDatabase();
+  let app;
+  try {
+    app = await createApplication(readConfig(testEnvironment(database)));
+    await app.listen(0, '127.0.0.1');
+    const base = await app.getUrl();
+    assert.equal((await fetch(`${base}/api/docs`)).status, 200);
+    const spec = await (await fetch(`${base}/api/openapi.json`)).json();
+    const routes = new Set(Object.entries(spec.paths).flatMap(([path, operations]) =>
+      Object.keys(operations).map(method => `${method.toUpperCase()} ${normalize(path)}`)));
+    const mandatory = inventory.operations.filter(operation => !operation.optional);
+    assert.ok(mandatory.length > 0);
+    const missing = mandatory.filter(({ method, path }) => !routes.has(`${method} ${normalize(path)}`));
+    assert.deepEqual(missing.map(({ method, path }) => `${method} ${path}`), []);
+  } finally {
+    if (app) await app.close();
+    await database.server.stop();
+  }
 });

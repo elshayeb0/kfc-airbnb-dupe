@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionScope } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
+import type { RefundStatusRead } from '../payments/payment.contracts';
 import type { RequiredNotification } from '../shared/shared.contracts';
 import type { HotelCancellationRefund, HotelNotificationWriter, HotelRefundRequests } from './settlement-contracts';
 
@@ -21,6 +22,10 @@ export class UnavailableNotificationWriter implements HotelNotificationWriter {
  */
 @Injectable()
 export class UnavailableRefundRequests implements HotelRefundRequests {
+  readRefund(): Promise<RefundStatusRead | null> {
+    return Promise.reject(new ApiException(503, 'REFUND_INTEGRATION_UNAVAILABLE', 'Refund status is not connected yet'));
+  }
+
   requestCancellationRefund(_refund: HotelCancellationRefund, _scope: TransactionScope): Promise<void> {
     return Promise.reject(new ApiException(503, 'REFUND_INTEGRATION_UNAVAILABLE', 'Refunds are not connected yet; the reservation was not cancelled'));
   }

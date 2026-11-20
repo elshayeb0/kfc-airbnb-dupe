@@ -1,10 +1,11 @@
-import { policyRefundUsdMinor } from '../payments/settlement-rules';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'node:crypto';
 import { ClientSession, Model, Types } from 'mongoose';
 import type { TransactionScope } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
+import type { RefundStatusRead } from '../payments/payment.contracts';
+import { policyRefundUsdMinor } from '../payments/settlement-rules';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { localToday } from './hotel-availability';
 import { canonicalJson, localTimeToInstant } from './hotel-booking-rules';
@@ -12,7 +13,7 @@ import { HotelBookingPresenter } from './hotel-booking.presenter';
 import type { BookingGroupName, CancellationQuoteView, HotelBookingPage, HotelBookingView } from './hotel-bookings.dto';
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
 import { ClaimRecord, HotelBookingRecord, parseObjectId, StoredTier } from './hotel-records';
-import { HOTEL_REFUND_REQUESTS, HotelRefundRequests } from './settlement-contracts';
+import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS, HotelNotificationWriter, HotelRefundRequests } from './settlement-contracts';
 import { calendarDaysBetween, effectiveStatus, groupFilter, selectRefundPercentage } from './reservation-rules';
 
 const PAGE_SIZE = 10 as const;
@@ -79,6 +80,7 @@ export class HotelReservationsService {
     @InjectModel('HotelBooking') private readonly bookings: Model<HotelBookingRecord>,
     @InjectModel('RoomNightInventory') private readonly claims: Model<ClaimRecord>,
     @Inject(HOTEL_REFUND_REQUESTS) private readonly refunds: HotelRefundRequests,
+    @Inject(HOTEL_NOTIFICATION_WRITER) private readonly notifications: HotelNotificationWriter,
     private readonly presenter: HotelBookingPresenter,
     private readonly requestKeys: HotelRequestKeys,
   ) {}
@@ -86,20 +88,20 @@ export class HotelReservationsService {
   /** HTL-20: the traveller's own reservations, newest check-in first, optionally one group. */
   async listOwnReservations(actor: Actor, group: BookingGroupName | null, page: number, now: Date): Promise<HotelBookingPage> {
     assertTraveller(actor);
-    return this.page({ ownerId: new Types.ObjectId(actor.id), ...(group === null ? {} : groupFilter(group, now)) }, page, now);
+    return this.page(actor, { ownerId: new Types.ObjectId(actor.id), ...(group === null ? {} : groupFilter(group, now)) }, page, now);
   }
 
   /** HTL-22: reservations of the moderator's assigned hotel (guest, dates, status). */
   async listHotelReservations(actor: Actor, hotelId: string, group: BookingGroupName | null, page: number, now: Date): Promise<HotelBookingPage> {
     assertHotelScope(actor, hotelId);
-    return this.page({ hotelId: parseObjectId(hotelId, 'HOTEL_NOT_FOUND', 'Hotel not found'), ...(group === null ? {} : groupFilter(group, now)) }, page, now);
+    return this.page(actor, { hotelId: parseObjectId(hotelId, 'HOTEL_NOT_FOUND', 'Hotel not found'), ...(group === null ? {} : groupFilter(group, now)) }, page, now);
   }
 
   /** HTL-20/22: full details for the owner, an administrator or the assigned hotel moderator. */
   async readReservation(actor: Actor, bookingId: string, now: Date): Promise<HotelBookingView> {
     const booking: HotelBookingRecord = await this.loadVisible(actor, bookingId);
     const [view]: HotelBookingView[] = await this.presenter.present([booking], now);
-    return view as HotelBookingView;
+    return this.withRefund(actor, booking, view as HotelBookingView);
   }
 
   /**
@@ -148,12 +150,18 @@ export class HotelReservationsService {
         ).exec();
         if (cancelled.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The reservation changed while it was being cancelled; retry');
         await this.claims.deleteMany({ bookingId: booking._id, state: 'Booked' }, { session }).exec();
+        const cancelledId: string = booking._id.toHexString();
         if (terms.refundUsdMinor > 0) {
           await this.refunds.requestCancellationRefund({
-            bookingId, recipientId: booking.ownerId.toString(), amountUsdMinor: terms.refundUsdMinor, currency: 'USD',
+            bookingId: cancelledId, recipientId: booking.ownerId.toString(), amountUsdMinor: terms.refundUsdMinor, currency: 'USD',
             policyBasis: { policyVersion: terms.policyVersion, remainingDays: terms.daysBefore, refundPercentage: terms.refundPercentage, quotedAt: now },
           }, scope);
         }
+        if (!booking.reference) throw new Error(`Confirmed reservation missing reference: ${cancelledId}`);
+        await this.notifications.append({
+          recipientId: actor.id, sourceEventId: `HotelBookingCancelledByUser:${cancelledId}`, subjectKind: 'HotelBooking',
+          subjectId: cancelledId, message: { kind: 'BookingCancellation', bookingReference: booking.reference },
+        }, scope);
         return booking._id;
       },
       async (cancelledId: Types.ObjectId): Promise<HotelBookingView> => this.readReservation(actor, cancelledId.toString(), now),
@@ -180,12 +188,23 @@ export class HotelReservationsService {
     return completed;
   }
 
-  private async page(filter: Record<string, unknown>, page: number, now: Date): Promise<HotelBookingPage> {
+  private async page(actor: Actor, filter: Record<string, unknown>, page: number, now: Date): Promise<HotelBookingPage> {
     const [records, total]: [HotelBookingRecord[], number] = await Promise.all([
       this.bookings.find(filter).sort({ checkInDate: -1, _id: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean<HotelBookingRecord[]>().exec(),
       this.bookings.countDocuments(filter).exec(),
     ]);
-    return { items: await this.presenter.present(records, now), page, pageSize: PAGE_SIZE, total };
+    const views: HotelBookingView[] = await this.presenter.present(records, now);
+    const items: HotelBookingView[] = await Promise.all(records.map((record, index): Promise<HotelBookingView> => this.withRefund(actor, record, views[index] as HotelBookingView)));
+    return { items, page, pageSize: PAGE_SIZE, total };
+  }
+
+  /** PAY-03: the authorized traveller and administrator can read current refund status. */
+  private async withRefund(actor: Actor, booking: HotelBookingRecord, view: HotelBookingView): Promise<HotelBookingView> {
+    if (actor.role === 'HotelModerator' || !(booking.cancellation?.refundUsdMinor || booking.invalidation || view.summary.status === 'Expired')) return view;
+    const refund: RefundStatusRead | null = await this.refunds.readRefund({
+      actorId: booking.ownerId.toHexString(), bookingKind: 'Hotel', bookingId: booking._id.toHexString(),
+    });
+    return refund === null ? view : { ...view, summary: { ...view.summary, refund: { ...refund, updatedAt: refund.updatedAt.toISOString() } } };
   }
 
   private async loadVisible(actor: Actor, bookingId: string): Promise<HotelBookingRecord> {

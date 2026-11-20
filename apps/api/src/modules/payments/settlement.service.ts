@@ -287,12 +287,12 @@ export class PaymentSettlementService implements RefundOperations {
   }
 
   /** PAY-03: refund status for the booking details of its recipient; null for missing or foreign bookings. */
-  async readRefund(request: AuthorizedFinancialRead): Promise<RefundRead | null> {
+  async readRefund(request: AuthorizedFinancialRead): Promise<RefundStatusRead | null> {
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
     if (actorId === null || bookingId === null) return null;
     const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ bookingKind: request.bookingKind, bookingId, recipientId: actorId }).lean<Stored<RefundRecord>>().exec();
-    return refund === null ? null : toRefundRead(refund);
+    return refund === null ? null : toRefundStatusRead(refund);
   }
 
   /** ACC-17/PAY-03: current refund states for the administrator's selected booking page. */

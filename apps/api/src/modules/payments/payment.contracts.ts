@@ -142,7 +142,7 @@ export interface SucceededBookingPayment {
 export interface RefundOperations {
     findSucceededBookingPayment(request: SucceededBookingPaymentRequest, scope: TransactionScope): Promise<SucceededBookingPayment | null>;
     requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead>;
-    readRefund(request: AuthorizedFinancialRead): Promise<RefundRead | null>;
+    readRefund(request: AuthorizedFinancialRead): Promise<RefundStatusRead | null>;
 }
 export interface AdminBookingRefundReader {
     listAdminBookingRefunds(actorId: string, bookings: readonly Readonly<SucceededBookingPaymentRequest>[], scope: TransactionScope): Promise<readonly RefundStatusRead[]>;

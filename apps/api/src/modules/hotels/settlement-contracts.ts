@@ -1,3 +1,4 @@
+import type { RefundOperations } from '../payments/payment.contracts';
 import type { TransactionScope } from '../../database/transaction';
 import type { HoldInvalidationCause, RefundPolicyBasis } from '../payments/payment.types';
 import type { NotificationWriter } from '../shared/shared.contracts';
@@ -109,7 +110,7 @@ export interface HotelCancellationRefund {
  * HTL-21, PAY-03: Payments looks up the succeeded payment of an authorized cancellation and records the refund
  * in the same transaction. Hotels never stores payment or attempt identities.
  */
-export interface HotelRefundRequests {
+export interface HotelRefundRequests extends Pick<RefundOperations, 'readRefund'> {
   requestCancellationRefund(refund: HotelCancellationRefund, scope: TransactionScope): Promise<void>;
 }
 export const HOTEL_REFUND_REQUESTS: unique symbol = Symbol('HOTEL_REFUND_REQUESTS');

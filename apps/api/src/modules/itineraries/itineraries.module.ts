@@ -13,7 +13,7 @@ import { FX_RATES_API_BASE_URL, FX_RATES_PROVIDER, FxRatesApiProvider, Unconfigu
 import { FX_CLOCK, FX_PROVIDER_RETRY_POLICY, FxRatesService, type FxClock } from './fx-rates.service';
 import { FxController } from './fx.controller';
 import { ItinerariesController } from './itineraries.controller';
-import { ItinerariesService } from './itineraries.service';
+import { ItinerariesService, ITINERARY_MODERATION_TARGET } from './itineraries.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
 import { ItineraryMediaProvider } from './itinerary-media.provider';
 import { PUBLIC_AUTHOR_ITINERARIES } from './public-author-itineraries';
@@ -92,9 +92,10 @@ export class ItinerariesModule {
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },
         { provide: PUBLIC_AUTHOR_ITINERARIES, useExisting: PublicItinerariesService },
+        { provide: ITINERARY_MODERATION_TARGET, useExisting: ItinerariesService },
       ],
       // Export both the media authorization provider and the narrow public-author operation.
-      exports: [ItineraryMediaProvider, PUBLIC_AUTHOR_ITINERARIES],
+      exports: [ItineraryMediaProvider, PUBLIC_AUTHOR_ITINERARIES, ITINERARY_MODERATION_TARGET],
     };
   }
 }

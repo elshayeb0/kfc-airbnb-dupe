@@ -32,14 +32,14 @@ export class ModerationController {
   }
 
   @Get('content/:type/:id')
-  @ApiOperation({ summary: 'GEN-10: moderation evidence for a post or comment, including hidden content' })
-  @ApiOkResponse({ description: 'Author, plain text, accessible media, moderation state and report IDs. Reviews and itineraries are 409 until available.' })
+  @ApiOperation({ summary: 'GEN-10: moderation evidence for a post, comment, review or itinerary, including hidden content' })
+  @ApiOkResponse({ description: 'Author, plain text, accessible media, moderation state and report IDs.' })
   evidence(@ActorParam() actor: Actor, @Param() params: ContentParamDto): Promise<ModerationEvidenceView> {
     return this.moderation.evidence(actor, params.type, params.id);
   }
 
   @Patch('content/:type/:id/hide')
-  @ApiOperation({ summary: 'GEN-10: hide a post or comment directly, with an audit record' })
+  @ApiOperation({ summary: 'GEN-10: hide content directly, with an audit record' })
   @ApiOkResponse({ description: 'The moderation evidence after hiding; open reports on it are resolved as Hidden.' })
   hide(@ActorParam() actor: Actor, @Param() params: ContentParamDto, @Body() input: ReasonActionDto, @Req() request: CorrelatedRequest): Promise<ModerationEvidenceView> {
     return this.moderation.hideContent(actor, params.type, params.id, input, request.requestId);
@@ -47,7 +47,7 @@ export class ModerationController {
 
   @Delete('content/:type/:id')
   @HttpCode(204)
-  @ApiOperation({ summary: 'GEN-10: delete a post or comment directly, with an audit record' })
+  @ApiOperation({ summary: 'GEN-10: delete content directly, with an audit record' })
   @ApiNoContentResponse({ description: 'Deleted; reports are kept and resolved as Deleted.' })
   async remove(@ActorParam() actor: Actor, @Param() params: ContentParamDto, @Body() input: ReasonActionDto, @Req() request: CorrelatedRequest): Promise<void> {
     await this.moderation.deleteContent(actor, params.type, params.id, input, request.requestId);

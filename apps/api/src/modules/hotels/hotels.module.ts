@@ -15,7 +15,7 @@ import { UnavailableNotificationWriter, UnavailableRefundRequests } from './unav
 import { HotelInventoryReader } from './hotel-inventory.reader';
 import { HOTEL_MAINTENANCE_INTERVAL, HotelMaintenanceWorker } from './hotel-maintenance.worker';
 import { HotelReservationsService } from './hotel-reservations.service';
-import { HotelReviewsService } from './hotel-reviews.service';
+import { HotelReviewsService, REVIEW_MODERATION_TARGET } from './hotel-reviews.service';
 import { HotelsController } from './hotels.controller';
 import { HotelsService } from './hotels.service';
 import { RoomsService } from './rooms.service';
@@ -27,20 +27,21 @@ const MAINTENANCE_INTERVAL_MILLISECONDS: number = 60_000;
 
 @Module({})
 export class HotelsModule {
-  static register(config: AppConfig, accounts: DynamicModule, notifications?: Provider): DynamicModule {
+  static register(config: AppConfig, accounts: DynamicModule, notifications?: Provider, refunds?: Provider): DynamicModule {
     return {
       module: HotelsModule,
       imports: [SharedModule, MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController, HotelBookingsController, ReviewsController],
       providers: [HotelAccountLifecycleService, HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService, HotelMaintenanceWorker, HotelMediaProvider,
         { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService },
+        { provide: REVIEW_MODERATION_TARGET, useExisting: HotelReviewsService },
         { provide: HOTEL_MAINTENANCE_INTERVAL, useValue: config.environment === 'test' ? 0 : MAINTENANCE_INTERVAL_MILLISECONDS },
         { provide: HOTEL_SETTLEMENT_OPERATIONS, useExisting: HotelSettlementService },
-        // Fail-closed until the integration layer provides Shared's NotificationWriter and the Payments refund operation.
+        // Isolated module fixtures can retain fail-closed ports.
         notifications ?? { provide: HOTEL_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
-        { provide: HOTEL_REFUND_REQUESTS, useClass: UnavailableRefundRequests },
+        refunds ?? { provide: HOTEL_REFUND_REQUESTS, useClass: UnavailableRefundRequests },
       ],
-      exports: [HotelAccountLifecycleService, HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider],
+      exports: [REVIEW_MODERATION_TARGET, HotelAccountLifecycleService, HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider],
     };
   }
 }

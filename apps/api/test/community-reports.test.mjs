@@ -188,9 +188,9 @@ test('GEN-09: the author can report their own hidden post, which they can still 
   assert.equal((await report({ targetKind: 'Post', targetId: hidden, reason: 'Please review again' }, author.cookie)).status, 201);
 });
 
-test('GEN-09: review and itinerary reports are not available yet and store nothing', async () => {
+test('GEN-09: missing reviews and itineraries return 404 and store nothing', async () => {
   for (const targetKind of ['Review', 'Itinerary']) {
-    await assertCode(report({ targetKind, targetId: new Types.ObjectId().toHexString(), reason: 'Spam' }, reporter.cookie), 409, 'STATE_CONFLICT');
+    await assertCode(report({ targetKind, targetId: new Types.ObjectId().toHexString(), reason: 'Spam' }, reporter.cookie), 404, 'NOT_FOUND');
   }
   assert.equal(await reportRows({ targetKind: { $in: ['Review', 'Itinerary'] } }), 0);
 });

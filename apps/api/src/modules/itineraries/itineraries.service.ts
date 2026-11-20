@@ -6,6 +6,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import { ReferenceService } from '../reference/reference.service';
+import { assertModerationAdministrator, ModerationTarget, TargetEvidence } from '../shared/moderation-target';
 import { readAuthorDirectory, type AuthorDirectory } from './author-directory';
 import { assertTraveller, isDuplicateKey, normalizeIdempotencyKey } from './itinerary-access';
 import type { CreateDayDto, CreateItineraryDto, ItineraryVisibility, ReorderDaysDto, UpdateDayDto, UpdateItineraryDto } from './itineraries.dto';
@@ -22,8 +23,10 @@ interface ItineraryChanges {
   visibility?: ItineraryVisibility;
 }
 
+export const ITINERARY_MODERATION_TARGET: unique symbol = Symbol('ITINERARY_MODERATION_TARGET');
+
 @Injectable()
-export class ItinerariesService {
+export class ItinerariesService implements ModerationTarget {
   constructor(
     @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
     @InjectModel('ItineraryCreationRecord') private readonly creationRecords: Model<CreationRecordRecord>,
@@ -186,13 +189,57 @@ export class ItinerariesService {
     const id: Types.ObjectId = new Types.ObjectId(itineraryId);
     const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
-      const session = transactionSession(this.connection, scope);
-      const deleted = await this.itineraries.deleteOne({ _id: id, ownerId }).session(session).exec();
-      if (deleted.deletedCount !== 1) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
-      await this.activities.deleteMany({ itineraryId: id }).session(session).exec();
-      await this.budgetEntries.deleteMany({ itineraryId: id }).session(session).exec();
-      await this.transportCosts.deleteMany({ itineraryId: id }).session(session).exec();
+      if (!(await this.deleteWithChildren({ _id: id, ownerId }, scope))) throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
     });
+  }
+
+  /** GEN-09: report an own itinerary or a public itinerary that is still visible. */
+  async requireReportable(actor: Actor, targetId: string, scope: TransactionScope): Promise<void> {
+    assertTraveller(actor);
+    const trip: ItineraryRecord | null = await this.itineraries.findOneAndUpdate(
+      { _id: targetId, $or: [{ ownerId: actor.id }, { visibility: 'Public', moderationState: 'Visible' }] },
+      { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), timestamps: false },
+    ).lean<ItineraryRecord>().exec();
+    if (trip === null || (!trip.ownerId.equals(actor.id) && await this.accounts.guardPublicAuthor(trip.ownerId.toHexString(), scope) === null)) {
+      throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found');
+    }
+  }
+
+  /** GEN-10: expose a title and state for moderation without giving access to the full private itinerary. */
+  async readModerationEvidence(actor: Actor, targetId: string, scope: TransactionScope | null): Promise<TargetEvidence | null> {
+    assertModerationAdministrator(actor);
+    const trip: ItineraryRecord | null = await this.itineraries.findById(targetId)
+      .session(scope === null ? null : transactionSession(this.connection, scope)).lean<ItineraryRecord>().exec();
+    return trip === null ? null : {
+      authorId: trip.ownerId.toHexString(), plainText: trip.title, moderationState: trip.moderationState,
+      requiresReport: trip.visibility === 'Private' && trip.moderationState === 'Visible',
+    };
+  }
+
+  /** GEN-10: hiding keeps the owner's copy while removing access through public itinerary routes. */
+  async hideForModeration(actor: Actor, targetId: string, scope: TransactionScope): Promise<boolean> {
+    assertModerationAdministrator(actor);
+    const result = await this.itineraries.updateOne(
+      { _id: targetId, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' }, $inc: { revision: 1 } },
+      { session: transactionSession(this.connection, scope) },
+    ).exec();
+    return result.modifiedCount === 1;
+  }
+
+  /** GEN-10/ITN-01: moderation uses the same transactional cascade as owner deletion. */
+  deleteForModeration(actor: Actor, targetId: string, _now: Date, scope: TransactionScope): Promise<boolean> {
+    assertModerationAdministrator(actor);
+    return this.deleteWithChildren({ _id: new Types.ObjectId(targetId) }, scope);
+  }
+
+  private async deleteWithChildren(filter: { readonly _id: Types.ObjectId; readonly ownerId?: Types.ObjectId }, scope: TransactionScope): Promise<boolean> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const deleted = await this.itineraries.deleteOne(filter).session(session).exec();
+    if (deleted.deletedCount !== 1) return false;
+    await this.activities.deleteMany({ itineraryId: filter._id }).session(session).exec();
+    await this.budgetEntries.deleteMany({ itineraryId: filter._id }).session(session).exec();
+    await this.transportCosts.deleteMany({ itineraryId: filter._id }).session(session).exec();
+    return true;
   }
 
   /**

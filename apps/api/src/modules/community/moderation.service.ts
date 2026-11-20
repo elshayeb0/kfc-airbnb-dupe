@@ -5,15 +5,17 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
-import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
+import type { PublicAuthorSummary } from '../accounts/contracts';
+import { assertModerationAdministrator, ModerationTarget, TargetEvidence } from '../shared/moderation-target';
 import { AuditService } from '../shared/audit.service';
 import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import type { AuditEntry, AuditWriter, MediaAttachmentRead } from '../shared/shared.contracts';
+import { ModerationTargets } from './moderation-targets';
 import { throwIfProblems } from './community-checks';
 import type { ReasonActionDto, ReportQueryDto, ReportResolveDto } from './moderation.dto';
 import {
-  decideResolution, isCommunityTarget, MAX_MODERATION_REASON_LENGTH, postEvidenceText,
-  type CommunityTargetKind, type ModerationTargetKind, type Resolution, type ResolutionDecision,
+  decideResolution, MAX_MODERATION_REASON_LENGTH, postEvidenceText,
+  type ModerationTargetKind, type Resolution, type ResolutionDecision,
 } from './moderation-rules';
 import type { CommentRecord, PostRecord, ReportRecord } from './persistence/post.records';
 import { PostsService } from './posts.service';
@@ -23,7 +25,7 @@ import { toReportView, type ReportView } from './reports.service';
 
 /** GEN-10: the contract's ModerationEvidence. Includes images the administrator can read through Shared media. */
 export interface ModerationEvidenceView {
-  readonly targetKind: CommunityTargetKind;
+  readonly targetKind: ModerationTargetKind;
   readonly targetId: string;
   readonly author: AuthorView;
   readonly plainText: string;
@@ -40,18 +42,15 @@ export interface ReportPageView {
 }
 
 /** The facts every audited moderation change records. */
+interface EvidenceContent extends TargetEvidence {
+  readonly imageAssetIds: readonly Types.ObjectId[];
+}
+
 interface ModerationContext {
   readonly actor: Actor;
   readonly reason: string;
   readonly correlationId: string;
   readonly now: Date;
-}
-
-/** GEN-10: an administrator acting as themselves, never a temporary-password or inactive session. */
-function assertAdministrator(actor: Actor): void {
-  if (actor.role !== 'Administrator' || actor.status !== 'Active' || actor.mustChangePassword) {
-    throw new ApiException(403, 'ROLE_FORBIDDEN', 'Only an administrator can moderate content');
-  }
 }
 
 /** GEN-10: the same reason rules for every caller, not only HTTP. */
@@ -63,13 +62,8 @@ function normalizeReason(raw: string): string {
   return reason;
 }
 
-function requireCommunityTarget(kind: ModerationTargetKind): CommunityTargetKind {
-  if (!isCommunityTarget(kind)) throw new ApiException(409, 'STATE_CONFLICT', `${kind} moderation is not available yet`);
-  return kind;
-}
-
 /**
- * GEN-09/10: administrative moderation of Community content. Every change, its report resolutions and its audit record
+ * GEN-09/10: administrative moderation through the content owner. Every change, its report resolutions and its audit record
  * commit in one transaction, so an audit failure leaves the content and the reports unchanged.
  */
 @Injectable()
@@ -79,10 +73,11 @@ export class ModerationService {
     @InjectModel('Post') private readonly posts: Model<PostRecord>,
     @InjectModel('Comment') private readonly comments: Model<CommentRecord>,
     @InjectConnection() private readonly connection: Connection,
-    @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors'>,
+    private readonly accounts: AccountsService,
     @Inject(AuditService) private readonly audit: AuditWriter,
     private readonly media: MediaAttachmentReader,
     private readonly postsService: PostsService,
+    private readonly targets: ModerationTargets,
   ) {}
 
   /**
@@ -90,7 +85,7 @@ export class ModerationService {
    * targetId) narrows it to one item's reports, including reports on content that no longer exists.
    */
   async listReports(actor: Actor, query: ReportQueryDto): Promise<ReportPageView> {
-    assertAdministrator(actor);
+    assertModerationAdministrator(actor);
     const page: number = query.page ?? 1;
     if ((query.targetKind === undefined) !== (query.targetId === undefined)) {
       throwIfProblems([{ field: query.targetKind === undefined ? 'targetKind' : 'targetId', code: 'required', message: 'Give both targetKind and targetId, or neither' }]);
@@ -108,13 +103,14 @@ export class ModerationService {
 
   /**
    * GEN-10: resolve a report once. Dismissed closes only this report; Hidden and Deleted act on the reported content
-   * through Community's own operations and close every open report on it.
+   * through the owning domain and close every open report on it.
    */
   async resolveReport(actor: Actor, reportId: string, input: ReportResolveDto, correlationId: string): Promise<ReportView> {
-    assertAdministrator(actor);
+    assertModerationAdministrator(actor);
     const context: ModerationContext = { actor, reason: normalizeReason(input.reason), correlationId, now: new Date() };
     const id: Types.ObjectId = new Types.ObjectId(reportId);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
+      await this.accounts.guardAdministrator(actor.id, scope);
       const session = transactionSession(this.connection, scope);
       const report: ReportRecord | null = await this.reports.findById(id).session(session).lean<ReportRecord>().exec();
       if (report === null) throw new ApiException(404, 'NOT_FOUND', 'Report not found');
@@ -126,11 +122,11 @@ export class ModerationService {
         await this.record('ReportDismissed', 'Report', id, context, scope);
         return;
       }
-      const kind: CommunityTargetKind = requireCommunityTarget(report.targetKind);
+      const kind: ModerationTargetKind = report.targetKind;
       const applied: boolean = input.resolution === 'Hidden'
         ? await this.hideTarget(kind, report.targetId, context, scope)
         : await this.deleteTarget(kind, report.targetId, context, scope);
-      if (!applied && !(await this.targetExists(kind, report.targetId, scope))) {
+      if (!applied && !(await this.targetExists(actor, kind, report.targetId, scope))) {
         throw new ApiException(409, 'STATE_CONFLICT', 'The reported content no longer exists; dismiss the report instead');
       }
     });
@@ -139,52 +135,68 @@ export class ModerationService {
     return toReportView(resolved);
   }
 
-  /** GEN-10: hide a post or comment directly; hiding hidden content again writes no second audit record. */
+  /** GEN-10: hide content directly; hiding hidden content again writes no second audit record. */
   async hideContent(actor: Actor, kind: ModerationTargetKind, targetId: string, input: ReasonActionDto, correlationId: string): Promise<ModerationEvidenceView> {
-    assertAdministrator(actor);
+    assertModerationAdministrator(actor);
     this.assertConfirmed(input);
-    const target: CommunityTargetKind = requireCommunityTarget(kind);
     const context: ModerationContext = { actor, reason: normalizeReason(input.reason), correlationId, now: new Date() };
     const id: Types.ObjectId = new Types.ObjectId(targetId);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
-      if (!(await this.targetExists(target, id, scope))) throw new ApiException(404, 'NOT_FOUND', `${target} not found`);
-      await this.hideTarget(target, id, context, scope);
+      await this.accounts.guardAdministrator(actor.id, scope);
+      await this.requireDirectTarget(actor, kind, id, scope);
+      await this.hideTarget(kind, id, context, scope);
     });
-    return this.evidence(actor, target, targetId);
+    return this.evidence(actor, kind, targetId);
   }
 
-  /** GEN-10: delete a post (with its likes and comments) or a comment directly; reports are kept and resolved. */
+  /** GEN-10: delete content directly through its owner; reports are kept and resolved. */
   async deleteContent(actor: Actor, kind: ModerationTargetKind, targetId: string, input: ReasonActionDto, correlationId: string): Promise<void> {
-    assertAdministrator(actor);
+    assertModerationAdministrator(actor);
     this.assertConfirmed(input);
-    const target: CommunityTargetKind = requireCommunityTarget(kind);
     const context: ModerationContext = { actor, reason: normalizeReason(input.reason), correlationId, now: new Date() };
     const id: Types.ObjectId = new Types.ObjectId(targetId);
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
-      if (!(await this.deleteTarget(target, id, context, scope))) throw new ApiException(404, 'NOT_FOUND', `${target} not found`);
+      await this.accounts.guardAdministrator(actor.id, scope);
+      await this.requireDirectTarget(actor, kind, id, scope);
+      if (!(await this.deleteTarget(kind, id, context, scope))) throw new ApiException(404, 'NOT_FOUND', `${kind} not found`);
     });
   }
 
-  /** GEN-10: narrow evidence of one post or comment, including hidden content, for moderation only. */
+  /** GEN-10: narrow evidence of one content item, including hidden content, for moderation only. */
   async evidence(actor: Actor, kind: ModerationTargetKind, targetId: string): Promise<ModerationEvidenceView> {
-    assertAdministrator(actor);
-    const target: CommunityTargetKind = requireCommunityTarget(kind);
+    assertModerationAdministrator(actor);
     const id: Types.ObjectId = new Types.ObjectId(targetId);
-    const content: { readonly authorId: Types.ObjectId; readonly plainText: string; readonly moderationState: 'Visible' | 'Hidden'; readonly imageAssetIds: readonly Types.ObjectId[] } | null = target === 'Post'
-      ? await this.posts.findById(id).lean<PostRecord>().exec().then((post: PostRecord | null) => post === null ? null : { authorId: post.authorId, plainText: postEvidenceText(post.title, post.body), moderationState: post.moderationState, imageAssetIds: post.publicationStatus === 'Published' ? post.imageAssetIds : [] })
-      : await this.comments.findById(id).lean<CommentRecord>().exec().then((comment: CommentRecord | null) => comment === null ? null : { authorId: comment.authorId, plainText: comment.body, moderationState: comment.moderationState, imageAssetIds: [] });
-    if (content === null) throw new ApiException(404, 'NOT_FOUND', `${target} not found`);
-    const [author]: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors([content.authorId.toHexString()]);
+    const external: ModerationTarget | null = this.targets.externalTarget(kind);
+    const content: EvidenceContent | null = external === null
+      ? await this.readCommunityEvidence(kind, id)
+      : await external.readModerationEvidence(actor, targetId, null).then((view: TargetEvidence | null): EvidenceContent | null =>
+        view === null ? null : { ...view, imageAssetIds: [] });
+    if (content === null) throw new ApiException(404, 'NOT_FOUND', `${kind} not found`);
+    const reports: ReportRecord[] = await this.reports.find({ targetKind: kind, targetId: id }).sort({ createdAt: 1, _id: 1 }).lean<ReportRecord[]>().exec();
+    if (content.requiresReport && reports.length === 0) throw new ApiException(404, 'NOT_FOUND', `${kind} not found`);
+    const [author]: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors([content.authorId]);
     if (author === undefined) throw new Error('Moderated content has an author that Accounts could not resolve');
-    const [reports, media] = await Promise.all([
-      this.reports.find({ targetKind: target, targetId: id }).sort({ createdAt: 1, _id: 1 }).lean<ReportRecord[]>().exec(),
-      this.media.readOne('Post', { id, assetIds: content.imageAssetIds }, null),
-    ]);
+    const media: readonly MediaAttachmentRead[] = await this.media.readOne('Post', { id, assetIds: content.imageAssetIds }, null);
     return {
-      targetKind: target, targetId: id.toHexString(),
+      targetKind: kind, targetId: id.toHexString(),
       author: { id: author.publicProfileVisible ? author.accountId : null, name: author.displayName },
       plainText: content.plainText, media, moderationState: content.moderationState,
       reportIds: reports.map((report: ReportRecord): string => report._id.toHexString()),
+    };
+  }
+
+  private async readCommunityEvidence(kind: ModerationTargetKind, id: Types.ObjectId): Promise<EvidenceContent | null> {
+    if (kind === 'Post') {
+      const post: PostRecord | null = await this.posts.findById(id).lean<PostRecord>().exec();
+      return post === null ? null : {
+        authorId: post.authorId.toHexString(), plainText: postEvidenceText(post.title, post.body), moderationState: post.moderationState,
+        requiresReport: false, imageAssetIds: post.publicationStatus === 'Published' ? post.imageAssetIds : [],
+      };
+    }
+    const comment: CommentRecord | null = await this.comments.findById(id).lean<CommentRecord>().exec();
+    return comment === null ? null : {
+      authorId: comment.authorId.toHexString(), plainText: comment.body, moderationState: comment.moderationState,
+      requiresReport: false, imageAssetIds: [],
     };
   }
 
@@ -192,19 +204,35 @@ export class ModerationService {
     if (input.confirmed !== true) throwIfProblems([{ field: 'confirmed', code: 'required', message: 'Explicit confirmation is required' }]);
   }
 
-  private async targetExists(kind: CommunityTargetKind, id: Types.ObjectId, scope: TransactionScope): Promise<boolean> {
+  /** GEN-10: direct actions have the same private-content boundary as the evidence route. */
+  private async requireDirectTarget(actor: Actor, kind: ModerationTargetKind, id: Types.ObjectId, scope: TransactionScope): Promise<void> {
+    const external: ModerationTarget | null = this.targets.externalTarget(kind);
+    if (external === null) {
+      if (!(await this.targetExists(actor, kind, id, scope))) throw new ApiException(404, 'NOT_FOUND', `${kind} not found`);
+      return;
+    }
+    const content: TargetEvidence | null = await external.readModerationEvidence(actor, id.toHexString(), scope);
+    if (content === null || (content.requiresReport && !(await this.reports.exists({ targetKind: kind, targetId: id })
+      .session(transactionSession(this.connection, scope)).exec()))) {
+      throw new ApiException(404, 'NOT_FOUND', `${kind} not found`);
+    }
+  }
+
+  private async targetExists(actor: Actor, kind: ModerationTargetKind, id: Types.ObjectId, scope: TransactionScope): Promise<boolean> {
+    const external: ModerationTarget | null = this.targets.externalTarget(kind);
+    if (external !== null) return (await external.readModerationEvidence(actor, id.toHexString(), scope)) !== null;
     const session = transactionSession(this.connection, scope);
     const found = kind === 'Post' ? await this.posts.exists({ _id: id }).session(session).exec() : await this.comments.exists({ _id: id }).session(session).exec();
     return found !== null;
   }
 
   /** Hides visible content, audits it and closes its open reports; false when nothing was visible to hide. */
-  private async hideTarget(kind: CommunityTargetKind, id: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<boolean> {
-    const session = transactionSession(this.connection, scope);
-    const updated = kind === 'Post'
-      ? await this.posts.updateOne({ _id: id, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' }, $inc: { revision: 1 } }).session(session).exec()
-      : await this.comments.updateOne({ _id: id, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' } }).session(session).exec();
-    if (updated.modifiedCount !== 1) {
+  private async hideTarget(kind: ModerationTargetKind, id: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<boolean> {
+    const external: ModerationTarget | null = this.targets.externalTarget(kind);
+    const hidden: boolean = external === null
+      ? await this.hideCommunityTarget(kind, id, scope)
+      : await external.hideForModeration(context.actor, id.toHexString(), scope);
+    if (!hidden) {
       // Already hidden: resolving newly opened reports is still a moderation change, so it is audited in this transaction;
       // a pure retry resolves nothing and writes nothing.
       const resolved: number = await this.closeReports({ targetKind: kind, targetId: id, status: 'Open' }, 'Hidden', context, scope);
@@ -216,15 +244,30 @@ export class ModerationService {
     return true;
   }
 
+  private async hideCommunityTarget(kind: ModerationTargetKind, id: Types.ObjectId, scope: TransactionScope): Promise<boolean> {
+    const session = transactionSession(this.connection, scope);
+    const result = kind === 'Post'
+      ? await this.posts.updateOne({ _id: id, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' }, $inc: { revision: 1 } }).session(session).exec()
+      : await this.comments.updateOne({ _id: id, moderationState: 'Visible' }, { $set: { moderationState: 'Hidden' } }).session(session).exec();
+    return result.modifiedCount === 1;
+  }
+
   /** Deletes content through the owning deletion, audits it and closes its open reports; false when it did not exist. */
-  private async deleteTarget(kind: CommunityTargetKind, id: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<boolean> {
-    const deleted: boolean = kind === 'Post'
-      ? await this.postsService.deleteWithInteractions({ _id: id }, scope)
-      : (await this.comments.deleteOne({ _id: id }).session(transactionSession(this.connection, scope)).exec()).deletedCount === 1;
-    if (!deleted) return false;
+  private async deleteTarget(kind: ModerationTargetKind, id: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<boolean> {
+    const external: ModerationTarget | null = this.targets.externalTarget(kind);
+    if (external !== null) {
+      const deleted: boolean = await external.deleteForModeration(context.actor, id.toHexString(), context.now, scope);
+      if (!deleted) return false;
+    } else if (!(await this.deleteCommunityTarget(kind, id, scope))) return false;
     await this.record('ContentDeleted', kind, id, context, scope);
     await this.closeReports({ targetKind: kind, targetId: id, status: 'Open' }, 'Deleted', context, scope);
     return true;
+  }
+
+  private async deleteCommunityTarget(kind: ModerationTargetKind, id: Types.ObjectId, scope: TransactionScope): Promise<boolean> {
+    return kind === 'Post'
+      ? await this.postsService.deleteWithInteractions({ _id: id }, scope)
+      : (await this.comments.deleteOne({ _id: id }).session(transactionSession(this.connection, scope)).exec()).deletedCount === 1;
   }
 
   /** Returns how many reports were newly resolved. */
@@ -235,7 +278,7 @@ export class ModerationService {
     return result.modifiedCount;
   }
 
-  private async record(action: Extract<AuditEntry['action'], 'ContentHidden' | 'ContentDeleted' | 'ReportDismissed'>, targetKind: CommunityTargetKind | 'Report', targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {
+  private async record(action: Extract<AuditEntry['action'], 'ContentHidden' | 'ContentDeleted' | 'ReportDismissed'>, targetKind: ModerationTargetKind | 'Report', targetId: Types.ObjectId, context: ModerationContext, scope: TransactionScope): Promise<void> {
     await this.audit.append({
       actorId: context.actor.id, action, targetKind, targetId: targetId.toHexString(), occurredAt: context.now, correlationId: context.correlationId, reason: context.reason,
     }, scope);

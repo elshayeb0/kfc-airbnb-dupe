@@ -6,7 +6,7 @@ Built as one **NestJS API**, one **Next.js web app** and a shared **MongoDB Atla
 
 ## Project status
 
-The foundation includes private domain persistence, reference-data APIs, registration/login/session handling and a starter web interface. Complete booking, payment, itinerary and community workflows remain sprint work. See the [implementation status and verification evidence](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work).
+Milestone 1 is the NestJS backend and Swagger demonstration. The API covers accounts, Flights and Hotels, Stripe test-mode settlement, itineraries and currency conversion, community moderation, and Shared media, notifications and audit. See the [verification evidence](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work).
 
 ## Quick start
 
@@ -17,12 +17,14 @@ node tools/check-environment.mjs
 npm ci
 npm run setup:env
 npm run check:config
-npm run dev
+npm run dev:api
 ```
 
-Open the [web app](http://localhost:3000) and [API Swagger](http://localhost:4000/api/docs).
+Open [Swagger UI](http://localhost:4000/api/docs). The generated environment starts with the database disabled. Configure your personal Atlas login and private application secret in the ignored API environment file, then restart the API. Follow the [Atlas setup and reference seed instructions](docs/DEVELOPER_GUIDE.md#first-clone-and-daily-development) for the evaluation database.
 
-The generated environment starts with the database disabled. To use account/reference features, follow [Atlas configuration](docs/DEVELOPER_GUIDE.md#first-clone-and-daily-development) with your personal database login and the privately supplied shared development secret.
+### Milestone 1 Swagger walkthrough
+
+Use test data and the intended role for each flow. Sign in via `POST /api/auth/login` and confirm the session with `GET /api/auth/me`. Use the Flight and Hotel routes to search, preview, place a hold, accept policies, and inspect the booking after Stripe test-mode settlement. Cancel an eligible booking and check its refund and notifications. Demonstrate itinerary edit and public clone, currency conversion, and community reporting and moderation, then inspect the audit log as an administrator. Configure Stripe test mode and FXRatesAPI using the names in [the API environment example](apps/api/.env.example).
 
 ## Documentation
 

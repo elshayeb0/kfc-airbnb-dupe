@@ -44,7 +44,7 @@ export function createRecordingPorts() {
     },
     async readRefund(request) {
       const found = refundRequests.find(instruction => instruction.bookingId === request.bookingId);
-      return found ? { refundId: 'r'.repeat(24).replace(/r/g, 'a'), bookingKind: 'Flight', bookingId: found.bookingId, amountUsdMinor: found.amountUsdMinor, currency: 'USD', status: 'Pending', reason: found.reason, invalidationCause: null, providerStatusVerifiedAt: null } : null;
+      return found ? { id: 'a'.repeat(24), bookingKind: 'Flight', bookingId: found.bookingId, amountUsdMinor: found.amountUsdMinor, currency: 'USD', status: 'Pending', updatedAt: found.policyBasis.quotedAt } : null;
     },
   };
   /** Payments records one succeeded payment per confirmed booking; tests register it after confirming. */

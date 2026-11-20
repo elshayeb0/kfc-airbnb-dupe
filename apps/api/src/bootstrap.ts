@@ -28,7 +28,7 @@ export function configureApplication(app: NestExpressApplication, config: AppCon
   app.useGlobalPipes(createRequestValidationPipe());
   app.useGlobalFilters(new HttpErrorFilter());
   app.enableShutdownHooks();
-  const swagger = new DocumentBuilder().setTitle('GIU Airbnb API').setDescription('Foundation contracts; unfinished domain workflows are not exposed.').setVersion('0.1.0').addCookieAuth('__Host-travel_access').build();
+  const swagger = new DocumentBuilder().setTitle('GIU Airbnb API').setDescription('Milestone 1 backend for accounts, bookings, itineraries, community, and Shared services.').setVersion('0.1.0').addCookieAuth('__Host-travel_access').build();
   const document = SwaggerModule.createDocument(app, swagger);
   SwaggerModule.setup('api/docs', app, document, { jsonDocumentUrl: 'api/openapi.json' });
 }

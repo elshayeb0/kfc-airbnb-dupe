@@ -4,6 +4,8 @@ import { Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
+import type { ModerationTarget } from '../shared/moderation-target';
+import { ModerationTargets } from './moderation-targets';
 import { assertRegisteredUser, isDuplicateKey, normalizeIdempotencyKey, throwIfProblems } from './community-checks';
 import type { CommentRecord, ReportCreationRecordRecord, ReportRecord } from './persistence/post.records';
 import { PostAccess } from './post-access';
@@ -61,25 +63,26 @@ export class ReportsService {
     @InjectModel('Comment') private readonly comments: Model<CommentRecord>,
     @InjectConnection() private readonly connection: Connection,
     private readonly postAccess: PostAccess,
+    private readonly targets: ModerationTargets,
   ) {}
 
   /**
-   * GEN-09: report a post or comment the reporter can currently see, at most once per reporter and item.
+   * GEN-09: report content the reporter can currently see, at most once per reporter and item.
    * The same Idempotency-Key and input return the same report; changed input, or the same item under a new key, is 409.
-   * Review and Itinerary reports are 409 until Hotels and Itineraries expose a read operation for them.
    */
   async create(actor: Actor, idempotencyKey: string, input: ReportInputDto): Promise<ReportView> {
     assertRegisteredUser(actor);
     const key: string = normalizeIdempotencyKey(idempotencyKey);
     const normalized: ReportCreationInput = normalizeReportInput(input);
-    await this.requireVisibleTarget(actor, normalized.targetKind, new Types.ObjectId(normalized.targetId));
+    const external: ModerationTarget | null = this.targets.externalTarget(normalized.targetKind);
+    if (external === null) await this.requireVisibleTarget(actor, normalized.targetKind, new Types.ObjectId(normalized.targetId));
     let reportId: Types.ObjectId;
     try {
-      reportId = await this.createOnce(actor, key, normalized);
+      reportId = await this.createOnce(actor, key, normalized, external);
     } catch (error: unknown) {
       if (!isDuplicateKey(error)) throw error;
       // A concurrent request won a unique index; rerunning decides between the same report and "already reported".
-      reportId = await this.createOnce(actor, key, normalized);
+      reportId = await this.createOnce(actor, key, normalized, external);
     }
     const record: ReportRecord | null = await this.reports.findById(reportId).lean<ReportRecord>().exec();
     if (record === null) throw new ApiException(410, 'GONE', 'The report created with this Idempotency-Key no longer exists');
@@ -88,9 +91,6 @@ export class ReportsService {
 
   /** GEN-09: a missing item and one the reporter may not see are the same 404; a comment's post is never disclosed. */
   private async requireVisibleTarget(actor: Actor, targetKind: ReportTargetKind, targetId: Types.ObjectId): Promise<void> {
-    if (targetKind === 'Review' || targetKind === 'Itinerary') {
-      throw new ApiException(409, 'STATE_CONFLICT', `${targetKind} reports are not available yet`);
-    }
     if (targetKind === 'Post') {
       await this.postAccess.requireReadablePost(targetId, actor);
       return;
@@ -105,12 +105,13 @@ export class ReportsService {
     }
   }
 
-  private createOnce(actor: Actor, key: string, input: ReportCreationInput): Promise<Types.ObjectId> {
+  private createOnce(actor: Actor, key: string, input: ReportCreationInput, external: ModerationTarget | null): Promise<Types.ObjectId> {
     const reporterId: Types.ObjectId = new Types.ObjectId(actor.id);
     const targetId: Types.ObjectId = new Types.ObjectId(input.targetId);
     const fingerprint: string = reportCreationFingerprint(input);
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Types.ObjectId> => {
       const session = transactionSession(this.connection, scope);
+      if (external !== null) await external.requireReportable(actor, input.targetId, scope);
       const now: Date = new Date();
       const record: ReportCreationRecordRecord | null = await this.creationRecords.findOne({ reporterId, idempotencyKey: key }).session(session).lean<ReportCreationRecordRecord>().exec();
       const exists: boolean = record === null ? false : (await this.reports.exists({ _id: record.reportId, reporterId }).session(session).exec()) !== null;
