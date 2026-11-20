@@ -1,0 +1,63 @@
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, StreamableFile, UseGuards } from '@nestjs/common';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import { Actor, ActorParam } from '../accounts/actor';
+import { AuthGuard } from '../accounts/auth.guard';
+import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
+import { BookingListQueryDto, CancellationConfirmDto, FlightHoldDto, FlightSelectionDto } from './flight-booking.dto';
+import { FlightBookingReadsService } from './flight-booking-reads.service';
+import type { BookingPageView, FlightBookingView } from './flight-booking.presenter';
+import { systemFlightClock } from './flight-clock';
+import { FlightHoldsService, FlightPreviewView } from './flight-holds.service';
+import { CancellationQuoteView, FlightLifecycleService } from './flight-lifecycle.service';
+
+@ApiTags('flight-bookings')
+@Controller('flight-bookings')
+@UseGuards(AuthGuard, RolesGuard) @RequireRoles(['RegisteredUser']) @ApiCookieAuth()
+export class FlightBookingsController {
+  constructor(private readonly holds: FlightHoldsService, private readonly reads: FlightBookingReadsService, private readonly lifecycle: FlightLifecycleService) {}
+
+  @Post() @HttpCode(200)
+  @ApiOperation({ summary: 'FLT-19/21: booking summary (flights, passengers, baggage, total) before payment; reserves nothing' })
+  @ApiOkResponse({ description: 'FlightPreview' }) @ApiBadRequestResponse({ description: 'Invalid passengers, baggage or round trip' }) @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Flight not bookable or not enough seats' })
+  preview(@ActorParam() actor: Actor, @Body() selection: FlightSelectionDto): Promise<FlightPreviewView> { return this.holds.preview(actor, selection, new Date()); }
+
+  @Post('hold')
+  @ApiOperation({ summary: 'FLT-22: atomically hold the seats of every leg for 10 minutes as a PendingPayment booking' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Same key and body returns the same booking; never extends the hold' })
+  @ApiCreatedResponse({ description: 'FlightBooking' }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale preview, not enough seats or reused key' })
+  hold(@ActorParam() actor: Actor, @Body() input: FlightHoldDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
+    return this.holds.hold(actor, input, requestKey ?? '', systemFlightClock);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'FLT-25: own bookings, optionally one group (Upcoming, Past, Cancelled, PendingPayment, Expired), page of 10' })
+  @ApiOkResponse({ description: 'FlightBookingPage' }) @ApiBadRequestResponse() @ApiForbiddenResponse()
+  list(@ActorParam() actor: Actor, @Query() query: BookingListQueryDto): Promise<BookingPageView> { return this.reads.listOwn(actor, query.group ?? null, query.page ?? 1, new Date()); }
+
+  @Get(':id') @RequireRoles(['RegisteredUser', 'Administrator', 'AirlineModerator'])
+  @ApiOperation({ summary: 'FLT-25: booking details for the owner, an administrator or the airline moderator (documents masked for staff)' })
+  @ApiOkResponse({ description: 'FlightBooking' }) @ApiForbiddenResponse() @ApiNotFoundResponse()
+  read(@ActorParam() actor: Actor, @Param('id') id: string): Promise<FlightBookingView> { return this.reads.readOne(actor, id, new Date()); }
+
+  @Get(':id/e-ticket')
+  @ApiOperation({ summary: 'FLT-23: downloadable PDF e-ticket of an own Confirmed booking' })
+  @ApiProduces('application/pdf') @ApiOkResponse({ description: 'PDF' }) @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Booking not confirmed' })
+  async eTicket(@ActorParam() actor: Actor, @Param('id') id: string): Promise<StreamableFile> {
+    const pdf: Buffer = await this.reads.eTicket(actor, id, new Date());
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: `attachment; filename="e-ticket-${id}.pdf"` });
+  }
+
+  @Get(':id/cancellation-quote')
+  @ApiOperation({ summary: 'FLT-26: refund for cancelling an own Confirmed booking now, from the accepted airline tiers' })
+  @ApiOkResponse({ description: 'CancellationQuote' }) @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Confirmed or already departed' })
+  quote(@ActorParam() actor: Actor, @Param('id') id: string): Promise<CancellationQuoteView> { return this.lifecycle.cancellationQuote(actor, id, new Date()); }
+
+  @Post(':id/cancel') @HttpCode(200)
+  @ApiOperation({ summary: 'FLT-26: cancel an own Confirmed booking before departure after confirming the quote' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true })
+  @ApiOkResponse({ description: 'FlightBooking' }) @ApiBadRequestResponse() @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Stale quote, not Confirmed or departed' })
+  @ApiServiceUnavailableResponse({ description: 'A positive refund needs the payment refund operation, which is not available yet' })
+  cancel(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: CancellationConfirmDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
+    return this.lifecycle.cancelByTraveler(actor, id, input, requestKey ?? '', new Date());
+  }
+}
