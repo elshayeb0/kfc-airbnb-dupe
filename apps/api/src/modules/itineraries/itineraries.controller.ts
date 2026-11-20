@@ -148,7 +148,7 @@ export class ItinerariesController {
   @Get(':id/flights')
   @ApiOperation({ summary: 'ITN-26: one-way or round-trip flights from your origin airport to the city of the first day' })
   @ApiOkResponse({ type: FlightSearchResultDto, description: 'The Flights search result (FLT-11/12) for the derived airports and dates, unchanged; return is null for a one-way trip' })
-  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors: invalid query, unknownAirport, oneWayReturn or returnBeforeOutbound, or dates the Flights search rejects' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'HTTP_400 with fieldErrors for invalid query, unknownAirport, oneWayReturn or returnBeforeOutbound. SAME_AIRPORTS if the origin is the only airport in the city. Flights may also reject invalid dates.' })
   @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_REQUIRED / INVALID_SESSION / ACCESS_EXPIRED / SESSION_EXPIRED' })
   @ApiForbiddenResponse({ type: ErrorResponseDto, description: 'ROLE_FORBIDDEN (not an active registered traveller), ACCOUNT_SUSPENDED or PASSWORD_CHANGE_REQUIRED' })
   @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'NOT_FOUND: not your itinerary' })

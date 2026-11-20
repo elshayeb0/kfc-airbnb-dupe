@@ -1047,3 +1047,12 @@ Prompt summary: Reconcile PR #44 with develop and review itinerary-context trave
 Output and review: Preserved both sides of the AI log conflict. Reviewed ownership checks, derived dates and routes, and reuse of the application's existing Hotels and Flights registrations. Found that Flights rejects the whole search if the origin is included among the first-day city's airports, even if a route to another airport in that city exists.
 Verification: API build, lint, boundary and project-plan checks passed. All 17 focused itinerary travel-search and FX tests passed on isolated MongoDB. An additional isolated review probe reproduced HTTP 400 SAME_AIRPORTS for a seeded CAI-to-SPX route. The probe was removed and the finding remains open.
 ================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirement: ITN-26 (PR #44)
+Prompt summary: Fix and push the same-city flight search finding.
+Output and review: Excluded the selected origin from the first-day city's destination candidates before calling Flights. Preserved the 400 SAME_AIRPORTS response when the origin is the only airport, and updated the API contract and Swagger description.
+Verification: The isolated API regression failed before the fix and passed after, returning a seeded CAI-to-SPX flight and rejecting a single-airport city when its airport is the origin. All 17 focused travel-search and FX tests passed, along with API build, lint, module boundaries, project-plan validation and whitespace checks.
+================================================

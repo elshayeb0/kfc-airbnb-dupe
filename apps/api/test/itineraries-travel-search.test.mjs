@@ -139,6 +139,7 @@ test('ITN-26 acceptance (real Flights search): flights go to every airport of th
     await post(side, `/flights/${created.id}/cabins`, { cabinClass: 'Economy', capacity: 5, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 }, moderator);
     return created.id;
   };
+  const withinCairo = await flight('IA207', 'CAI', 'SPX', '2030-03-01');
   const toCairo = await flight('IA201', 'CDG', 'CAI', '2030-03-01');
   const toSphinx = await flight('IA202', 'CDG', 'SPX', '2030-03-01');
   await flight('IA203', 'CDG', 'CAI', '2030-03-02');
@@ -154,6 +155,15 @@ test('ITN-26 acceptance (real Flights search): flights go to every airport of th
   const oneWay = await (await api.call('GET', `/itineraries/${id}/flights?originAirportCode=CDG&trip=OneWay&passengerCount=1&outboundDate=2030-03-02`, undefined, owner)).json();
   assert.equal(oneWay.return, null);
   assert.equal(oneWay.outbound.total, 1, 'an explicit outbound date replaces the default');
+
+  const sameCity = await api.call('GET', `/itineraries/${id}/flights?originAirportCode=CAI&trip=OneWay&passengerCount=1`, undefined, owner);
+  assert.equal(sameCity.status, 200, await sameCity.clone().text());
+  assert.deepEqual(ids((await sameCity.json()).outbound), [withinCairo]);
+
+  const paris = await trip(api, owner, '2030-03-01', ['paris']);
+  const noDistinctAirport = await api.call('GET', `/itineraries/${paris.id}/flights?originAirportCode=CDG&trip=OneWay&passengerCount=1`, undefined, owner);
+  assert.equal(noDistinctAirport.status, 400);
+  assert.equal((await noDistinctAirport.json()).code, 'SAME_AIRPORTS');
 });
 
 test('ITN-25/26: the real application lets only the itinerary owner search', async () => {

@@ -44,7 +44,7 @@ export class TravelSearchService {
     });
   }
 
-  /** ITN-26: flights from the chosen origin airport to any airport in the city of the itinerary's first day. */
+  /** ITN-26: flights from the chosen origin airport to the other eligible airports in the itinerary's first-day city. */
   async flightsToStart(actor: Actor, itineraryId: string, query: ItineraryFlightQueryDto): Promise<FlightSearchResultView> {
     assertTraveller(actor);
     const parent: ItineraryRecord = await readOwnedParent(this.itineraries, new Types.ObjectId(actor.id), new Types.ObjectId(itineraryId), null, null);
@@ -58,8 +58,10 @@ export class TravelSearchService {
       if (!(error instanceof ApiException) || error.getStatus() !== 404) throw error;
       throw validationFailed('originAirportCode', 'unknownAirport', 'The airport is not in the reference list');
     }
-    const destinations: string[] = await this.airportsInCity(first.cityId);
-    if (destinations.length === 0) throw new ApiException(409, 'STATE_CONFLICT', 'The city of the first day has no airport in the reference list');
+    const cityAirports: string[] = await this.airportsInCity(first.cityId);
+    if (cityAirports.length === 0) throw new ApiException(409, 'STATE_CONFLICT', 'The city of the first day has no airport in the reference list');
+    const destinations: string[] = cityAirports.filter((code: string): boolean => code !== query.originAirportCode);
+    if (destinations.length === 0) throw new ApiException(400, 'SAME_AIRPORTS', 'Choose an origin other than the only airport in the first-day city');
     const dates: TripDates = tripDates(query.trip, parent.startDate, last.date, query.outboundDate ?? null, query.returnDate ?? null);
     if (dates.kind === 'Invalid') throw validationFailed(dates.field, dates.code, dates.message);
     return this.flights.searchFlights({

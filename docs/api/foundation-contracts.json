@@ -14992,9 +14992,9 @@
       ],
       "rules": [
         "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search.",
-        "Destinations are every reference airport of the first day's city (sorted by code); an itinerary without days, or whose first-day city has no airport, is 409. The origin must be a reference airport (400 unknownAirport).",
+        "Destinations are the reference airports of the first day's city, sorted by code, excluding the origin. An itinerary without days or whose first-day city has no airport is 409. The origin must be a reference airport (400 unknownAirport). If the origin is the city's only airport, return 400 SAME_AIRPORTS.",
         "outboundDate defaults to the start date; for RoundTrip returnDate defaults to the last day's date and may not be before the outbound date; OneWay takes no returnDate (400 oneWayReturn).",
-        "Reuses the Flights-owned FlightSearchService.searchFlights (FLT-11/12) through the application's single Flights registration, passing the origin, every first-day-city airport, the derived dates, passengers, cabin and page, and returns its outbound/return result unchanged; seat, fare and schedule rules stay with Flights."
+        "Reuses the Flights-owned FlightSearchService.searchFlights (FLT-11/12) through the application's single Flights registration, passing the origin, the eligible first-day-city airports, the derived dates, passengers, cabin and page, and returns its outbound/return result unchanged; seat, fare and schedule rules stay with Flights."
       ],
       "errors": [
         {
