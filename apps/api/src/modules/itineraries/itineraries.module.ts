@@ -14,6 +14,7 @@ import { FxController } from './fx.controller';
 import { ItinerariesController } from './itineraries.controller';
 import { ItinerariesService } from './itineraries.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
+import { PUBLIC_AUTHOR_ITINERARIES } from './public-author-itineraries';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { PublicItinerariesService } from './public-itineraries.service';
 import { ITINERARY_FLIGHT_SEARCH, ITINERARY_HOTEL_SEARCH, UnavailableFlightSearch, UnavailableHotelSearch, type ItineraryFlightSearch, type ItineraryHotelSearch } from './travel-search.ports';
@@ -68,8 +69,10 @@ export class ItinerariesModule {
         { provide: FX_RATES_PROVIDER, useValue: fx.provider },
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },
+        { provide: PUBLIC_AUTHOR_ITINERARIES, useExisting: PublicItinerariesService },
       ],
-      exports: [],
+      // BLG-12: other domains read public author itineraries only through this narrow operation.
+      exports: [PUBLIC_AUTHOR_ITINERARIES],
     };
   }
 }

@@ -1,4 +1,24 @@
 import type { TransactionScope } from '../../database/transaction';
+import type { HotelPage } from './hotels.dto';
+
+/** HTL-11: a stay search requested by another domain (ITN-25 itinerary days). Checkout is excluded. */
+export interface HotelStaySearch {
+  readonly cityId: string;
+  readonly checkInDate: string;
+  readonly checkOutDate: string;
+  readonly guests: number;
+  readonly rooms: number;
+  readonly page: number;
+}
+/**
+ * HTL-11/ITN-25: the only hotel search operation other domains may call. It applies every hotel
+ * availability, price and past-date rule and returns the same ten-per-page HotelPage as GET /hotels/search.
+ */
+export interface HotelSearchOperations {
+  searchStays(request: HotelStaySearch, now: Date): Promise<HotelPage>;
+}
+/** Injection token other modules use; they depend on HotelSearchOperations, never on HotelsService. */
+export const HOTEL_SEARCH_OPERATIONS: unique symbol = Symbol('HOTEL_SEARCH_OPERATIONS');
 export interface HotelPolicyConfiguration {
   readonly checkInTime: string | null;
   readonly checkOutTime: string | null;

@@ -6851,6 +6851,23 @@
         "id"
       ],
       "additionalProperties": false
+    },
+    "AuthorPageQuery": {
+      "type": "object",
+      "properties": {
+        "postsPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        },
+        "itinerariesPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -8645,13 +8662,20 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8718,13 +8742,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -8794,13 +8824,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8869,13 +8905,18 @@
       "requirementIds": [
         "FLT-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airports.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -8945,13 +8986,20 @@
       "requirementIds": [
         "FLT-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9019,13 +9067,19 @@
         "FLT-12",
         "FLT-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9093,13 +9147,19 @@
         "FLT-17",
         "FLT-30"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9321,13 +9381,20 @@
       "requirementIds": [
         "FLT-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9398,13 +9465,20 @@
         "FLT-04",
         "FLT-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9475,13 +9549,20 @@
         "FLT-04",
         "FLT-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9551,13 +9632,20 @@
       "requirementIds": [
         "FLT-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9622,13 +9710,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9693,13 +9787,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9789,13 +9889,19 @@
       "requirementIds": [
         "FLT-22"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9866,13 +9972,19 @@
         "FLT-19",
         "FLT-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9937,13 +10049,19 @@
       "requirementIds": [
         "FLT-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10234,13 +10352,19 @@
       "requirementIds": [
         "FLT-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10378,6 +10502,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10450,6 +10579,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_LOCATION_REQUIRED",
+          "when": "Neither city nor country supplied."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_PRICE_RANGE_INVALID",
+          "when": "Minimum nightly price exceeds the maximum."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10524,6 +10673,21 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10600,6 +10764,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10676,6 +10865,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10752,6 +10961,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_ROOM_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_RESERVED",
+          "when": "Deactivation while the room has Confirmed or unexpired pending nights."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10828,6 +11067,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_HAS_RESERVATIONS",
+          "when": "Delete of a room that was ever reserved."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10900,6 +11159,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10976,6 +11255,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -11052,6 +11361,46 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_CONFIRMED_REMOVAL",
+          "when": "Replacement would remove bookability from a Confirmed night."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_BLOCK_OVERLAPS_RESERVATION",
+          "when": "A block covers a Confirmed or unexpired pending night."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -11124,6 +11473,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_CALENDAR_RANGE_INVALID",
+          "when": "Calendar end date is not after its start date."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11200,6 +11569,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TIER_THRESHOLD_DUPLICATE",
+          "when": "Two cancellation tiers share a days-before threshold."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -15822,7 +16216,7 @@
           "$ref": "#/$defs/GetapiauthorsidParams"
         },
         "query": {
-          "$ref": "#/$defs/PageQuery"
+          "$ref": "#/$defs/AuthorPageQuery"
         },
         "headers": {
           "$ref": "#/$defs/Empty"
@@ -15842,7 +16236,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Active author only, name/join date and separate public post/itinerary pages; deactivated author404."
+        "Public author name and join date, with independently paged public posts and itineraries; deactivated author returns 404; suspended author remains public."
       ],
       "errors": [
         {
@@ -15878,13 +16272,19 @@
       "requirementIds": [
         "BLG-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-author-posts.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/authors.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -16244,13 +16644,19 @@
       "requirementIds": [
         "FLT-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-lifecycle.service.ts"
+      ]
     },
     {
       "method": "GET",

@@ -93,14 +93,18 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 #### Flights
 
-- `modules/flights/flights.module.ts`: registers flight-domain models; no full flight controller is registered yet.
+- `modules/flights/flights.module.ts`: registers flight-domain models, the airline/airport/flight/booking controllers and services with the shared Accounts registration; exports `FlightLifecycleService` (payment confirmation and booking reads) and `FlightSearchService` (itinerary flight search).
 - `modules/flights/contracts.ts`: flight booking read capabilities and pure airline readiness, fare qualification, membership and refund rules.
-- `modules/flights/persistence/flights.schemas.ts`: airlines, flights, cabin/policy snapshots, passenger/segment history, booking holds, inventory claims and flight revision membership.
+- `modules/flights/persistence/flights.schemas.ts`: airlines, flights, cabin/policy snapshots, passenger/segment history, booking holds, inventory claims, flight revision membership and actor/operation-scoped creation request keys (`flightRequestKeys`).
 
 #### Hotels
 
-- `modules/hotels/hotels.module.ts`: registers hotel-domain models; booking/search workflows remain sprint work.
-- `modules/hotels/contracts.ts`: typed hotel booking read facts and provider-readiness rules.
+- `modules/hotels/hotels.module.ts`: registers hotel-domain models, services and the controller; receives the shared Accounts registration for its guards.
+- `modules/hotels/hotels.controller.ts`: HTL-CATALOG HTTP routes (profile, policies, rooms, calendar ranges, moderator calendar, free rooms and search).
+- `modules/hotels/hotels.service.ts`, `rooms.service.ts`: owning operations for hotel profiles/policies/search and rooms/calendars.
+- `modules/hotels/hotel-availability.ts`, `hotel-inventory.reader.ts`, `hotel-records.ts`: pure half-open availability rules, inventory reads and private record mapping.
+- `modules/hotels/hotel-idempotency.ts`: catalog Idempotency-Key fingerprints and the `hotelRequestKeys` store for the hotel, room and availability POSTs.
+- `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules and the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25).
 - `modules/hotels/persistence/hotels.schemas.ts`: hotels, rooms, availability ranges, per-room-night inventory, reviews and hotel booking snapshots.
 
 #### Itineraries and budgets
