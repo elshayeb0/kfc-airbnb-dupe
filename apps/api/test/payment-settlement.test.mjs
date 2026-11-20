@@ -1034,3 +1034,44 @@ test('PAY-01/GEN-11 starvation: unverified older cancellations never block resum
     assert.equal(stripe.calls.cancelIntent.filter(key => key === `cancel-intent:${laterAttempt._id}`).length, 1, 'the later intent is cancelled with Stripe once');
   });
 });
+
+test('PAY-01/GEN-11 backlog: 40 older unverified cancellations (beyond the page cap) never block a later verified one', async () => {
+  await withSettlement(async ({ clock, stripe, settlementWith, paidBooking, doc, count, bookings, bookingOf, notifications }) => {
+    const older = [];
+    for (let index = 0; index < 40; index += 1) older.push(await paidBooking({}));
+    clock.current = new Date(clock.current.getTime() + 1_000);
+    const later = await paidBooking({});
+    // Every older Stripe cancellation keeps failing recoverably, so their CancelIntent actions stay Pending and unverified.
+    const olderIntents = new Set(older.map(entry => entry.intentId));
+    const cancel = stripe.cancelPaymentIntent.bind(stripe);
+    stripe.cancelPaymentIntent = async (intentId, key) => {
+      if (olderIntents.has(intentId)) throw new StripeGatewayError('api_connection_error', true, 'Simulated persistent Stripe outage for older intents', null);
+      return cancel(intentId, key);
+    };
+    clock.current = new Date((later.booking.holdExpiresAtEpochSeconds + 1) * 1000);
+    // Setup pass (a batch large enough for the cancellation scan): the later cancellation is verified, its first owner expiry fails.
+    await settlementWith(failingExpiry(bookings, 1), notifications).runRecovery(50);
+    const laterAttempt = await doc('paymentIntentAttempts', { stripePaymentIntentId: later.intentId });
+    assert.equal(laterAttempt.stripeStatus, 'canceled');
+    assert.equal(await count('pendingPaymentActions', { kind: 'CancelIntent', state: 'Pending', nextAttemptAt: null }), 40, '40 older unverified actions stay due');
+    const waiting = await doc('pendingPaymentActions', { kind: 'CancelIntent', paymentIntentAttemptId: laterAttempt._id });
+    assert.equal(waiting.state, 'Pending');
+    assert.ok(waiting.nextAttemptAt instanceof Date);
+    assert.equal(bookingOf(later.booking).status, 'PendingPayment');
+
+    // After the backoff, recovery with batch size 1 (40 pages x 1 would never reach the 41st action) must still progress.
+    const recovery = settlementWith(bookings, notifications);
+    clock.current = new Date(waiting.nextAttemptAt.getTime());
+    assert.equal((await recovery.runRecovery(1)).holdExpiries, 1, 'the first pass after the backoff resumes the later expiry');
+    assert.equal(bookingOf(later.booking).status, 'Expired');
+    assert.equal((await doc('pendingPaymentActions', { _id: waiting._id })).state, 'Succeeded');
+    for (let pass = 0; pass < 2; pass += 1) {
+      clock.current = new Date(clock.current.getTime() + 900_000);
+      assert.equal((await recovery.runRecovery(1)).holdExpiries, 0, 'later passes have nothing left to resume');
+    }
+    assert.equal(bookings.calls.expire.filter(command => command.bookingId === later.booking.bookingId).length, 1, 'the later hold is expired exactly once');
+    assert.equal(stripe.calls.cancelIntent.filter(key => key === `cancel-intent:${laterAttempt._id}`).length, 1, 'Stripe cancel is called once for the later intent');
+    assert.ok(older.every(entry => bookingOf(entry.booking).status === 'PendingPayment'), 'no older hold is expired without a verified cancellation');
+    assert.equal(await count('pendingPaymentActions', { kind: 'CancelIntent', state: 'Pending', nextAttemptAt: null }), 40);
+  });
+});
