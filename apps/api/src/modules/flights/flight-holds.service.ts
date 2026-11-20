@@ -8,7 +8,7 @@ import type { Actor } from '../accounts/actor';
 import type { AccountEligibility } from '../accounts/contracts';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
-import { AirlineRecord, AirlineView, toAirlineView } from './airlines.service';
+import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import type { FlightClock } from './flight-clock';
@@ -67,6 +67,7 @@ function selectionFingerprint(selection: FlightSelectionDto, segments: readonly 
 @Injectable()
 export class FlightHoldsService {
   constructor(
+    private readonly airlineViews: AirlinesService,
     @InjectConnection() private readonly connection: Connection,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
@@ -207,7 +208,7 @@ export class FlightHoldsService {
     if (!flight) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
     const airline: AirlineRecord | null = await this.airlines.findById(flight.airlineId).lean<AirlineRecord>().exec();
     if (!airline) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
-    const airlineView: AirlineView = toAirlineView(airline);
+    const airlineView: AirlineView = await this.airlineViews.view(airline);
     if (flight.status !== 'Scheduled' || flight.departureAt.getTime() <= now.getTime() || !airlineView.bookable || airline.extraBaggagePolicy === null) throw new ApiException(409, 'FLIGHT_NOT_BOOKABLE', 'This flight can no longer be booked');
     const cabin: CabinRecord | undefined = flight.cabins.find((candidate: CabinRecord): boolean => candidate.cabinClass === choice.cabinClass);
     if (cabin === undefined) throw new ApiException(404, 'NOT_FOUND', 'Cabin not found on this flight');

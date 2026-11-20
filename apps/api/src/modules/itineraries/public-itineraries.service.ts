@@ -1,3 +1,4 @@
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types, type QueryFilter } from 'mongoose';
@@ -7,7 +8,7 @@ import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { PublicAuthorSummary } from '../accounts/contracts';
 import { ReferenceService, type ReferenceKind, type ReferencePage } from '../reference/reference.service';
-import { toActivityView, type ActivityView } from './activities.service';
+import { activityViews, type ActivityView } from './activities.service';
 import { isPublicAuthor, toAuthorView } from './author-directory';
 import { BudgetSummaryService, type BudgetSummaryView } from './budget-summary.service';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision } from './child-creation';
@@ -65,6 +66,7 @@ function transportContent(record: TransportRecord): Record<string, unknown> {
 @Injectable()
 export class PublicItinerariesService implements PublicAuthorItineraries {
   constructor(
+    private readonly media: MediaAttachmentReader,
     @InjectModel('Itinerary') private readonly itineraries: Model<ItineraryRecord>,
     @InjectModel('Activity') private readonly activities: Model<ActivityRecord>,
     @InjectModel('BudgetEntry') private readonly budgets: Model<BudgetRecord>,
@@ -153,7 +155,7 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
       this.activities.find(filter).sort({ _id: 1 }).skip((page - 1) * childPageSize).limit(childPageSize).lean<ActivityRecord[]>().exec(),
       this.activities.countDocuments(filter).exec(),
     ]);
-    return { items: records.map(toActivityView), page, pageSize: childPageSize, total };
+    return { items: await activityViews(this.media, records, null), page, pageSize: childPageSize, total };
   }
 
   /** ITN-21: the public budget summary in the signed-in viewer's preferred currency, or USD for a guest. */

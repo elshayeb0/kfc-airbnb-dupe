@@ -1,3 +1,4 @@
+import { MediaDto } from '../shared/media.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /*
@@ -63,13 +64,8 @@ export class ActivityCostDto {
   @ApiProperty({ pattern: currencyPattern, example: 'EUR' }) currency!: string;
 }
 
-/** Catalog `Media`: delivered with the shared media capability (SHR-MEDIA); empty until then. */
-export class ActivityImageDto {
-  @ApiProperty({ pattern: idPattern }) id!: string;
-  @ApiProperty({ format: 'uri-reference' }) url!: string;
-  @ApiProperty({ enum: ['image/jpeg', 'image/png'] }) mimeType!: string;
-  @ApiProperty({ minimum: 1, maximum: 5242880 }) byteSize!: number;
-}
+/** Catalog `Media` within an activity response. */
+export class ActivityImageDto extends MediaDto {}
 
 /** Catalog `Activity`: absent optional fields answer null. */
 export class ActivityDto {

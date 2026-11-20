@@ -1,3 +1,4 @@
+import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
@@ -134,7 +135,16 @@ export class HotelsService implements HotelSearchOperations {
     private readonly references: ReferenceService,
     private readonly inventory: HotelInventoryReader,
     private readonly requestKeys: HotelRequestKeys,
+    private readonly media: MediaAttachmentReader,
   ) {}
+
+  private async view(record: HotelRecord, price: number | null): Promise<HotelView> {
+    const [rating, photos] = await Promise.all([
+      this.ratingOf(record),
+      this.media.readOne('Hotel', { id: record._id, assetIds: record.photoAssetIds }, null),
+    ]);
+    return toHotelView(record, rating, price, photos);
+  }
 
   /** HTL-01: an administrator creates an unconfigured profile; the zone comes from the reference city. */
   async createHotel(actor: Actor, input: HotelInputDto, requestKey: string, now: Date): Promise<HotelView> {
@@ -157,7 +167,7 @@ export class HotelsService implements HotelSearchOperations {
       },
       async (hotelId: Types.ObjectId): Promise<HotelView> => {
         const record: HotelRecord = await this.loadHotel(hotelId.toString());
-        return toHotelView(record, await this.ratingOf(record), null);
+        return this.view(record, null);
       },
     );
   }
@@ -165,7 +175,7 @@ export class HotelsService implements HotelSearchOperations {
   /** HTL-02: public details of an active hotel; the assigned moderator may also see an inactive one. */
   async getHotel(actor: Actor | null, hotelId: string): Promise<HotelView> {
     const record: HotelRecord = await this.loadVisibleHotel(actor, hotelId);
-    return toHotelView(record, await this.ratingOf(record), null);
+    return this.view(record, null);
   }
 
   /**
@@ -177,7 +187,7 @@ export class HotelsService implements HotelSearchOperations {
     assertStayDates(request.stay, localToday(record.timeZone, now));
     const freeRooms: FreeRoom[] = isHotelBookable(record) ? (await this.freeRoomsByHotel([record], request.stay, now)).get(record._id.toString()) ?? [] : [];
     const price: number | null = cheapestQualifyingNightlyPrice(freeRooms, request.rooms, request.guests);
-    return toHotelView(record, await this.ratingOf(record), price);
+    return this.view(record, price);
   }
 
   /** HTL-01: the assigned moderator edits the profile; a changed city or country is re-verified. */
@@ -202,7 +212,7 @@ export class HotelsService implements HotelSearchOperations {
       isSupportedRefundPercentage(tier.refundPercentage) ? [] : [{ field: `tiers.${index}.refundPercentage`, code: 'refundPercentage', message: 'Refund percentage must be between 0 and 100 with at most two decimal places' }]);
     if (fieldErrors.length > 0) throw new BadRequestException({ message: 'Invalid cancellation tiers', fieldErrors });
     const current: HotelRecord = await this.loadHotel(hotelId);
-    if (samePolicies(current, input)) return toHotelView(current, await this.ratingOf(current), null);
+    if (samePolicies(current, input)) return this.view(current, null);
     const timeZone: string = await this.zoneForStoredHotel(current);
     return this.saveChanges(current, {
       timeZone, checkInTime: input.checkInTime, checkOutTime: input.checkOutTime,
@@ -247,8 +257,9 @@ export class HotelsService implements HotelSearchOperations {
       return [{ hotel, price, rating: ratings.get(hotel._id.toString()) ?? NO_RATING }];
     }).filter((result: SearchResult): boolean => passesFilters(result, criteria)).sort(compareResults(criteria.sort));
     const pageItems: SearchResult[] = results.slice((criteria.page - 1) * PAGE_SIZE, criteria.page * PAGE_SIZE);
+    const photos = await this.media.read('Hotel', pageItems.map(({ hotel }) => ({ id: hotel._id, assetIds: hotel.photoAssetIds })), null);
     return {
-      items: pageItems.map((result: SearchResult): HotelView => toHotelView(result.hotel, result.rating, result.price)),
+      items: pageItems.map((result: SearchResult): HotelView => toHotelView(result.hotel, result.rating, result.price, photos.get(result.hotel._id.toHexString()) ?? [])),
       page: criteria.page, pageSize: PAGE_SIZE, total: results.length,
     };
   }
@@ -317,6 +328,6 @@ export class HotelsService implements HotelSearchOperations {
       .findOneAndUpdate({ _id: current._id, revision: current.revision }, { $set: changes, $inc: { revision: 1 } }, { returnDocument: 'after' })
       .lean<HotelRecord>().exec();
     if (updated === null) throw new ApiException(409, 'HOTEL_REVISION_CONFLICT', 'The hotel changed while you were editing; reload it and retry');
-    return toHotelView(updated, await this.ratingOf(updated), null);
+    return this.view(updated, null);
   }
 }

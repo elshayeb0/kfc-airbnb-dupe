@@ -1,6 +1,8 @@
 import { DynamicModule, Module, ModuleMetadata, Provider } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ReferenceModule } from '../reference/reference.module';
+import { SharedModule } from '../shared/shared.module';
+import { AirlineMediaProvider } from './airline-media.provider';
 import { AirlinesController } from './airlines.controller';
 import { AirportsController } from './airports.controller';
 import { AirlinesService } from './airlines.service';
@@ -49,15 +51,15 @@ export class FlightsModule {
   static compose(accounts: DynamicModule, ports: FlightIntegrationPorts): DynamicModule {
     return {
       module: FlightsModule,
-      imports: [MongooseModule.forFeature(flightDefinitions), accounts, ReferenceModule, ...ports.imports],
+      imports: [MongooseModule.forFeature(flightDefinitions), accounts, ReferenceModule, SharedModule, ...ports.imports],
       controllers: [AirlinesController, AirportsController, FlightsController, FlightBookingsController],
       providers: [
         AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService,
-        FlightRequestKeys, FlightPaymentOperations, OptionalActorGuard, ports.notificationWriter, ports.refunds,
+        FlightRequestKeys, FlightPaymentOperations, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
         { provide: FLIGHT_PAYMENT_BOOKING_SOURCE, useExisting: FlightPaymentOperations },
       ],
       // PAY-01/02/03 call FLIGHT_PAYMENT_BOOKING_SOURCE; ACC-16 calls FlightLifecycleService (FlightBookingReadOperations); ITN-26 calls FlightSearchService.searchFlights.
-      exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightLifecycleService, FlightSearchService],
+      exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightLifecycleService, FlightSearchService, AirlineMediaProvider],
     };
   }
 }
