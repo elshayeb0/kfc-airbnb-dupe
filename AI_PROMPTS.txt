@@ -918,3 +918,12 @@ Prompt summary: Asked to merge current develop into PR #48 and apply Ziad's appr
 Output and review: Merged develop keeping Flights, Hotels, Itineraries and Payments on one accounts instance. Refund percentages are 0 to 100 with at most two decimal places, never rounded, in the DTO, toStoredTiers, the Mongoose schema and the Airline collection validator. cancellationRefund now uses Payments' pure policyRefundUsdMinor basis-point calculation instead of floating-point arithmetic, so 250 cents at 64.6% gives 162 cents, as Payments expects. I reviewed the diff and the tests.
 Verification: new direct, HTTP and installed-validator tests (33.33 accepted; 33.333 and 33.330000000001 rejected without changes) and an exhaustive comparison with policyRefundUsdMinor. npm test passes 330 of 333 (the 3 reference tests still fail on this machine because of the Windows path bug fixed in PR #46); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The Airline validator change needs owner preflight; nothing was run against shared Atlas.
 ================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-22, GEN-11 (#4, #6; PR #48 review)
+Prompt summary: Asked to fix Ziad's two PR #48 findings (a stale clock in hold transaction attempts, and flight creation-key replay after departure) before the deadline, in coordination with Saadallah.
+Output and review: Added a FlightClock (systemFlightClock in the controllers). FlightHoldsService.hold reads fresh time for each transaction attempt; that time sets the hold clock and rechecks departure (409 FLIGHT_NOT_BOOKABLE), and replays still return the existing hold unchanged. createFlight checks the future-departure rule inside the creating attempt, after the key lookup, so the same key and body replay the created flight after departure while a reused key with other input stays 409. I reviewed the diff and the tests.
+Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
+================================================

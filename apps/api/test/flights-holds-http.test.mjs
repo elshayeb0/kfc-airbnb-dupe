@@ -203,7 +203,44 @@ test('FLT-19/22 impossible dates and missing nested input are 400 field errors a
   const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
   const codeOf = promise => promise.then(() => null, error => error.response?.code);
   assert.equal(await codeOf(holds.preview(actor, badBirth, new Date())), 'INVALID_LOCAL_DATE');
-  assert.equal(await codeOf(holds.hold(actor, { expectedPreviewFingerprint: 'x' }, 'direct-missing', new Date())), 'SELECTION_REQUIRED');
+  assert.equal(await codeOf(holds.hold(actor, { expectedPreviewFingerprint: 'x' }, 'direct-missing', { now: () => new Date() })), 'SELECTION_REQUIRED');
   assert.equal(await codeOf(holds.preview(actor, { segments: [], passengers: [adult()] }, new Date())), 'INVALID_SEGMENTS');
   assert.equal(await connection.collection('flightBookings').countDocuments({ clientRequestKey: { $in: ['bad-birth', 'missing-selection', 'direct-missing'] } }), 0);
+});
+
+/** A server clock that returns the given instants in order, then keeps returning the last one. */
+function scriptedClock(instants) {
+  const remaining = [...instants];
+  return { now: () => new Date((remaining.length > 1 ? remaining.shift() : remaining[0]).getTime()) };
+}
+
+test('FLT-22/GEN-11 each hold transaction attempt reads fresh server time: a delayed attempt cannot hold a departed flight or shorten the deadline', async () => {
+  const holds = app.get(FlightHoldsService, { strict: false });
+  const accountId = (await connection.collection('users').findOne({ emailNormalized: 'traveler@example.com' }))._id.toHexString();
+  const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const flightId = await scheduled('AT700', 'CAI', 'LHR', '2030-01-24', '10:00', '14:30', 3, 20000);
+  const selection = oneWay(flightId, [adult()]);
+  const quote = await previewed(traveler, selection);
+  const departureAt = (await flightDoc(flightId)).departureAt;
+
+  // The request is checked before departure, but its transaction attempt starts after departure.
+  const departed = holds.hold(actor, { selection, expectedPreviewFingerprint: quote.fingerprint }, 'delayed-departed', scriptedClock([new Date(), new Date(departureAt.getTime() + 1000)]));
+  await assert.rejects(departed, error => error.response?.code === 'FLIGHT_NOT_BOOKABLE');
+  assert.equal(await connection.collection('flightBookings').countDocuments({ clientRequestKey: 'delayed-departed' }), 0);
+  assert.equal((await flightDoc(flightId)).cabins[0].heldSeats, 0, 'a rejected attempt holds no seats');
+
+  // A delayed attempt before departure gets the full 600 seconds from the attempt, not from the request.
+  const requestedAt = new Date();
+  const attemptAt = new Date(requestedAt.getTime() + 120_000);
+  const created = await holds.hold(actor, { selection, expectedPreviewFingerprint: quote.fingerprint }, 'delayed-ok', scriptedClock([requestedAt, attemptAt]));
+  const stored = await connection.collection('flightBookings').findOne({ clientRequestKey: 'delayed-ok' });
+  assert.equal(stored.holdCreatedAtEpochSeconds, Math.floor(attemptAt.getTime() / 1000));
+  assert.equal(stored.holdExpiresAt.getTime(), (Math.floor(attemptAt.getTime() / 1000) + 600) * 1000);
+  assert.equal(created.summary.holdExpiresAt, stored.holdExpiresAt.toISOString());
+
+  // A later replay with the same key returns the same hold and never extends it.
+  const later = new Date(attemptAt.getTime() + 300_000);
+  const replayed = await holds.hold(actor, { selection, expectedPreviewFingerprint: quote.fingerprint }, 'delayed-ok', scriptedClock([later]));
+  assert.deepEqual([replayed.summary.id, replayed.summary.holdExpiresAt], [created.summary.id, created.summary.holdExpiresAt]);
+  assert.equal(await connection.collection('flightBookings').countDocuments({ clientRequestKey: 'delayed-ok' }), 1);
 });
