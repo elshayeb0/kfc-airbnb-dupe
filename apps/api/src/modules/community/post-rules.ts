@@ -25,6 +25,8 @@ export const MAX_TAGS: number = 5;
 export const MAX_TAG_LENGTH: number = 30;
 export const MAX_KEYWORD_LENGTH: number = 100;
 export const EXCERPT_LENGTH: number = 200;
+/** BLG-05: the workbook limit for one comment. */
+export const MAX_COMMENT_LENGTH: number = 500;
 
 /** BLG-08: trim and lowercase, then reject empty, over-long, duplicate or surplus tags without silently merging. */
 export function normalizeTags(rawTags: readonly string[]): NormalizedTags {
