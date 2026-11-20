@@ -154,3 +154,23 @@ test('GEN-13 multipart limits reject an oversized file, a second file or extra f
   assert.equal((await withField.json()).code, 'IMAGE_UPLOAD_INVALID');
   assert.equal((await connection.collection('hotels').findOne({ _id: hotelId })).photoAssetIds.length, 0);
 });
+
+test('GEN-13 public media reads use OptionalAuthGuard and Accounts is not a global module', async () => {
+  const { AccountsModule } = await import('../dist/modules/accounts/accounts.module.js');
+  const { ACCESS_COOKIE } = await import('../dist/modules/accounts/cookies.js');
+  const registration = AccountsModule.register(readConfig(testEnvironment(database)));
+  assert.notEqual(registration.global, true);
+
+  const hotelId = new Types.ObjectId();
+  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Guard Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
+  const cookie = await moderator('HotelModerator', 'Hotel', hotelId);
+  const media = await (await upload(`/api/hotels/${hotelId}/images`, cookie, png, 'image/png')).json();
+  assert.equal((await fetch(`${base}${media.url}`)).status, 200);
+  assert.equal((await fetch(`${base}${media.url}`, { headers: { Cookie: cookie } })).status, 200);
+  // Same rule as every OptionalAuthGuard read: a present but invalid credential is rejected, not downgraded to a guest.
+  assert.equal((await fetch(`${base}${media.url}`, { headers: { Cookie: `${ACCESS_COOKIE}=not-a-token` } })).status, 401);
+
+  // An inactive hotel's image is hidden from guests and other actors.
+  await connection.collection('hotels').updateOne({ _id: hotelId }, { $set: { status: 'Deactivated' } });
+  assert.equal((await fetch(`${base}${media.url}`)).status, 404);
+});

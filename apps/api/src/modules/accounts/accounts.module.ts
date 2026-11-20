@@ -30,7 +30,6 @@ export class AccountsModule {
 
     return {
       module: AccountsModule,
-      global: true,
       imports: [
         ReferenceModule,
         SharedModule,

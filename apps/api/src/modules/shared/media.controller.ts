@@ -1,11 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, Post, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseEnumPipe, Post, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ImageUploadInterceptor } from './image-upload.interceptor';
 import { ApiBody, ApiConsumes, ApiCookieAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
-import { AuthGuard } from '../accounts/auth.guard';
-import { ActorParam, type Actor } from '../accounts/actor';
-import { AccountsService } from '../accounts/accounts.service';
-import { ACCESS_COOKIE, readCookie } from '../accounts/cookies';
+import type { Response } from 'express';
+import { AuthGuard, OptionalAuthGuard } from '../accounts/auth.guard';
+import { ActorParam, OptionalActorParam, type Actor } from '../accounts/actor';
 import { ApiException } from '../../platform/http';
 import { MediaService } from './media.service';
 import { ConfirmMediaRemovalDto, ImageUploadDto, MediaDto, mediaTargetKinds } from './media.dto';
@@ -21,10 +19,7 @@ interface UploadedImage {
 @ApiTags('media')
 @Controller()
 export class MediaController {
-    constructor(
-        private readonly media: MediaService,
-        private readonly accounts: AccountsService,
-    ) {}
+    constructor(private readonly media: MediaService) {}
 
     @Post('posts/:id/images')
     @ApiCookieAuth() @ApiConsumes('multipart/form-data') @ApiBody({ type: ImageUploadDto }) @ApiCreatedResponse({ type: MediaDto })
@@ -58,18 +53,20 @@ export class MediaController {
         return this.upload(actor, 'Airline', id, file);
     }
 
-    /** GEN-13: streams the bytes only after the owning target authorizes the current association. */
+    /**
+     * GEN-13: streams the bytes only after the owning target authorizes the current association. Guests have no
+     * access cookie; a present cookie is authenticated like every other public read (OptionalAuthGuard).
+     */
     @Get('media/:targetKind/:targetId/:imageId')
     @ApiOkResponse({ description: 'The image bytes (image/jpeg or image/png)' })
+    @UseGuards(OptionalAuthGuard)
     async read(
+        @OptionalActorParam() actor: Actor | null,
         @Param('targetKind', new ParseEnumPipe(mediaTargetKinds)) targetKind: MediaTargetKind,
         @Param('targetId') targetId: string,
         @Param('imageId') imageId: string,
-        @Req() request: Request,
         @Res() response: Response,
     ): Promise<void> {
-        const access = readCookie(request, ACCESS_COOKIE);
-        const actor = access ? await this.accounts.authenticate(access) : null;
         const media = await this.media.readAuthorizedMedia({ actor, target: { kind: targetKind, id: targetId }, assetId: imageId });
         response.type(media.mimeType).send(media.bytes);
     }

@@ -14,6 +14,7 @@ import { SharedModule } from './modules/shared/shared.module';
 import { HealthController } from './health/health.controller';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MediaModule } from './modules/shared/media.module';
+import { NotificationModule } from './modules/shared/notification.module';
 
 @Module({})
 export class AppModule {
@@ -64,7 +65,8 @@ export class AppModule {
         itineraries,
         community,
         SharedModule,
-        MediaModule.register(itineraries, hotels, community, flights),
+        NotificationModule.register(accounts),
+        MediaModule.register(accounts, itineraries, hotels, community, flights),
         PaymentsModule.register(config, accounts),
       ],
       providers: [{ provide: APP_CONFIG, useValue: config }],
