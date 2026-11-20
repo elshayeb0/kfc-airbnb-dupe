@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
 
 import { transactionSession } from '../../database/transaction';
@@ -45,7 +46,7 @@ export class AirlineMediaProvider implements MediaTargetOperations {
     const airline = await this.findAirline(target);
 
     if (airline.status !== 'Active') {
-      throw new NotFoundException('Media was not found');
+      throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
     }
   }
 
@@ -97,7 +98,7 @@ export class AirlineMediaProvider implements MediaTargetOperations {
     );
 
     if (result.matchedCount === 0) {
-      throw new NotFoundException('Airline logo was not found');
+      throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
     }
   }
 
@@ -106,10 +107,14 @@ export class AirlineMediaProvider implements MediaTargetOperations {
       throw new Error('Airline media provider received an invalid target');
     }
 
-    const airline = await this.airlineModel.findById(target.id).lean();
+    if (!/^[a-fA-F0-9]{24}$/.test(target.id)) {
+      throw new ApiException(400, 'INVALID_ID', 'Invalid identifier');
+    }
+
+    const airline = await this.airlineModel.findById(new Types.ObjectId(target.id)).lean();
 
     if (!airline) {
-      throw new NotFoundException('Airline was not found');
+      throw new ApiException(404, 'AIRLINE_NOT_FOUND', 'Airline was not found');
     }
 
     return airline as AirlineMediaRecord;

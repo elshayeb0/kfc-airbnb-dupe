@@ -174,3 +174,23 @@ test('GEN-13 public media reads use OptionalAuthGuard and Accounts is not a glob
   await connection.collection('hotels').updateOne({ _id: hotelId }, { $set: { status: 'Deactivated' } });
   assert.equal((await fetch(`${base}${media.url}`)).status, 404);
 });
+
+test('GEN-13 hotel and airline media reject malformed or unknown ids with 400/404 codes, never a 500', async () => {
+  const hotelCookie = await moderator('HotelModerator', 'Hotel', new Types.ObjectId());
+  const airlineCookie = await moderator('AirlineModerator', 'Airline', new Types.ObjectId());
+  const expect = async (response, status, code) => {
+    assert.equal(response.status, status, await response.clone().text());
+    assert.equal((await response.json()).code, code);
+  };
+  await expect(await upload('/api/hotels/not-an-id/images', hotelCookie, png, 'image/png'), 400, 'INVALID_ID');
+  await expect(await upload('/api/airlines/not-an-id/images', airlineCookie, png, 'image/png'), 400, 'INVALID_ID');
+  await expect(await remove(`/api/hotels/not-an-id/images/${new Types.ObjectId()}`, hotelCookie, { confirmed: true }), 400, 'INVALID_ID');
+  await expect(await remove(`/api/airlines/not-an-id/images/${new Types.ObjectId()}`, airlineCookie, { confirmed: true }), 400, 'INVALID_ID');
+  await expect(await upload(`/api/hotels/${new Types.ObjectId()}/images`, hotelCookie, png, 'image/png'), 404, 'HOTEL_NOT_FOUND');
+  await expect(await upload(`/api/airlines/${new Types.ObjectId()}/images`, airlineCookie, png, 'image/png'), 404, 'AIRLINE_NOT_FOUND');
+
+  const hotelId = new Types.ObjectId();
+  await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Detach Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
+  const owner = await moderator('HotelModerator', 'Hotel', hotelId);
+  await expect(await remove(`/api/hotels/${hotelId}/images/${new Types.ObjectId()}`, owner, { confirmed: true }), 404, 'MEDIA_NOT_FOUND');
+});

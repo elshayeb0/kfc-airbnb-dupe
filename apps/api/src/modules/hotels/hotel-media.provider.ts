@@ -1,6 +1,7 @@
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
 
 import { transactionSession } from '../../database/transaction';
@@ -46,7 +47,7 @@ export class HotelMediaProvider implements MediaTargetOperations {
     const hotel = await this.findHotel(target);
 
     if (hotel.status !== 'Active') {
-      throw new NotFoundException('Media was not found');
+      throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
     }
   }
 
@@ -102,7 +103,7 @@ export class HotelMediaProvider implements MediaTargetOperations {
     );
 
     if (result.matchedCount === 0) {
-      throw new NotFoundException('Hotel photo was not found');
+      throw new ApiException(404, 'MEDIA_NOT_FOUND', 'Media was not found');
     }
   }
 
@@ -111,10 +112,14 @@ export class HotelMediaProvider implements MediaTargetOperations {
       throw new Error('Hotel media provider received an invalid target');
     }
 
-    const hotel = await this.hotelModel.findById(target.id).lean();
+    if (!/^[a-fA-F0-9]{24}$/.test(target.id)) {
+      throw new ApiException(400, 'INVALID_ID', 'Invalid identifier');
+    }
+
+    const hotel = await this.hotelModel.findById(new Types.ObjectId(target.id)).lean();
 
     if (!hotel) {
-      throw new NotFoundException('Hotel was not found');
+      throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel was not found');
     }
 
     return hotel as HotelMediaRecord;
