@@ -250,17 +250,20 @@ test('HTL-16 preview and hold totals stay exact: a total beyond the safe-integer
   const hotel = await hotelWithRooms([room('X1', 2, maxSafe), room('X2', 2, half), room('X3', 2, half)], true);
   const cookie = await traveller();
   const preview = body => call('POST', '/hotel-bookings/preview', { cookie, body });
-  const tooLarge = async (body, label) => {
+  const tooLarge = async (body, code, hint, label) => {
     const response = await preview(body);
     assert.equal(response.status, 400, `${label}: ${JSON.stringify(response.body)}`);
-    assert.equal(response.body.code, 'HOTEL_TOTAL_TOO_LARGE', label);
-    assert.match(response.body.message, /fewer rooms or a shorter stay/, label);
+    assert.equal(response.body.code, code, label);
+    assert.match(response.body.message, hint, label);
   };
 
-  // One room whose own stay total is unsafe: two nights at Number.MAX_SAFE_INTEGER cents.
-  await tooLarge(selection(hotel, '2030-03-20', '2030-03-22', [guests(hotel.rooms.X1, 1, [])]), 'unsafe room total');
+  // One room whose own stay total is unsafe (two nights at Number.MAX_SAFE_INTEGER cents): the free-room search's exact rule and code.
+  const unsafeRoom = selection(hotel, '2030-03-20', '2030-03-22', [guests(hotel.rooms.X1, 1, [])]);
+  await tooLarge(unsafeRoom, 'HOTEL_STAY_TOTAL_TOO_LARGE', /room X1 .*shorter stay/, 'unsafe room total');
+  const heldUnsafe = await call('POST', '/hotel-bookings', { cookie, key: 'unsafe-room-hold', body: { selection: unsafeRoom, expectedPreviewFingerprint: 'f'.repeat(64) } });
+  assert.deepEqual([heldUnsafe.status, heldUnsafe.body.code], [400, 'HOTEL_STAY_TOTAL_TOO_LARGE'], 'the hold applies the same per-room rule');
   // Two safe room totals (2^52 each) whose sum is 2^53, one above the limit.
-  await tooLarge(selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X2, 1, []), guests(hotel.rooms.X3, 1, [])]), 'unsafe booking total');
+  await tooLarge(selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X2, 1, []), guests(hotel.rooms.X3, 1, [])]), 'HOTEL_TOTAL_TOO_LARGE', /fewer rooms or a shorter stay/, 'unsafe booking total');
 
   // Exactly Number.MAX_SAFE_INTEGER is accepted, and the hold stores it exactly.
   const exact = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X1, 1, [])]);

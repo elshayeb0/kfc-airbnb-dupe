@@ -82,15 +82,20 @@ export function assertGuestRules(selection: HotelSelection, rooms: ReadonlyMap<s
 }
 
 /**
- * HTL-16: total = sum over rooms of nights x that room's current nightly price. A total beyond the safe
- * integer range cannot be stored exactly, so it is rejected instead of being rounded. One check on the
- * total is enough: floating-point rounding is monotonic, so any room total or sum above
- * Number.MAX_SAFE_INTEGER stays above it, and every total at or below it is exact.
+ * HTL-16: total = sum over rooms of nights x that room's current nightly price, never rounded. Each room's stay
+ * total uses the same exact rule as the free-room search (`exactStayTotalUsdMinor`, HTL-15): beyond the safe
+ * integer range it is 400 HOTEL_STAY_TOTAL_TOO_LARGE. A multi-room sum beyond the range is 400
+ * HOTEL_TOTAL_TOO_LARGE; floating-point addition of safe totals is monotonic, so that one check on the sum is exact.
  */
 export function quoteSelection(selection: HotelSelection, rooms: ReadonlyMap<string, RoomPriceFacts>, nights: number): QuoteFacts {
   const quoted: RoomQuoteFacts[] = selection.rooms.map((selected: RoomGuests): RoomQuoteFacts => {
     const room: RoomPriceFacts = rooms.get(selected.roomId) as RoomPriceFacts;
-    return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalUsdMinor: room.nightlyPriceUsdMinor * nights };
+    const exactStayTotal: bigint = BigInt(room.nightlyPriceUsdMinor) * BigInt(nights);
+    if (exactStayTotal > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new ApiException(400, 'HOTEL_STAY_TOTAL_TOO_LARGE',
+        `The ${nights}-night total for room ${room.roomNumber} exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); select a shorter stay`);
+    }
+    return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalUsdMinor: Number(exactStayTotal) };
   });
   const totalUsdMinor: number = quoted.reduce((sum: number, room: RoomQuoteFacts): number => sum + room.stayTotalUsdMinor, 0);
   if (!Number.isSafeInteger(totalUsdMinor)) {

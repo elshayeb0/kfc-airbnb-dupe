@@ -11641,8 +11641,13 @@
         },
         {
           "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+        },
+        {
+          "status": 400,
           "code": "HOTEL_TOTAL_TOO_LARGE",
-          "when": "The reservation total (sum of nightly price times nights per room) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -16426,8 +16431,13 @@
         },
         {
           "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+        },
+        {
+          "status": 400,
           "code": "HOTEL_TOTAL_TOO_LARGE",
-          "when": "The reservation total (sum of nightly price times nights per room) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
