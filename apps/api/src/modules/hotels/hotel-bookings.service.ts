@@ -160,7 +160,7 @@ export class HotelBookingsService {
     let expired: number = 0;
     for (const booking of due) {
       const changed: boolean = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<boolean> =>
-        this.expireBooking(booking._id, now, transactionSession(this.connection, scope)));
+        this.expireOverdueHold(booking._id, now, transactionSession(this.connection, scope)));
       if (changed) expired += 1;
     }
     return expired;
@@ -217,14 +217,14 @@ export class HotelBookingsService {
       state: 'Held', holdExpiresAt: { $lte: now },
     }).session(session).lean<ClaimRecord[]>().exec();
     const bookingIds: string[] = [...new Set(stale.map((claim: ClaimRecord): string => claim.bookingId.toString()))];
-    for (const bookingId of bookingIds) await this.expireBooking(new Types.ObjectId(bookingId), now, session);
+    for (const bookingId of bookingIds) await this.expireOverdueHold(new Types.ObjectId(bookingId), now, session);
   }
 
   /**
    * HTL-18: move one overdue PendingPayment reservation to Expired and delete only its own expired Held
    * claims. The status change is conditional, so a second caller changes nothing. Returns whether it expired.
    */
-  private async expireBooking(bookingId: Types.ObjectId, now: Date, session: ClientSession): Promise<boolean> {
+  async expireOverdueHold(bookingId: Types.ObjectId, now: Date, session: ClientSession): Promise<boolean> {
     const result = await this.bookings.updateOne(
       { _id: bookingId, status: 'PendingPayment', holdExpiresAt: { $lte: now } },
       { $set: { status: 'Expired', expiredAt: now, inventoryReleasedAt: now }, $inc: { revision: 1 } },
@@ -292,7 +292,7 @@ export class HotelBookingsService {
     if (booking.status !== 'PendingPayment' || booking.holdExpiresAt.getTime() > now.getTime()) return this.presentOne(booking, now);
 
     await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<boolean> =>
-      this.expireBooking(booking._id, now, transactionSession(this.connection, scope)));
+      this.expireOverdueHold(booking._id, now, transactionSession(this.connection, scope)));
     return this.presentOne(await this.loadBooking(booking._id), now);
   }
 

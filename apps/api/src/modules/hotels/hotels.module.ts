@@ -8,6 +8,9 @@ import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { HotelBookingsController, ReviewsController } from './hotel-bookings.controller';
 import { HotelBookingsService } from './hotel-bookings.service';
 import { HotelRequestKeys } from './hotel-idempotency';
+import { HotelSettlementService } from './hotel-settlement.service';
+import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS, HOTEL_SETTLEMENT_OPERATIONS } from './settlement-contracts';
+import { UnavailableNotificationWriter, UnavailableRefundRequests } from './unavailable-integration-ports';
 import { HotelInventoryReader } from './hotel-inventory.reader';
 import { HOTEL_MAINTENANCE_INTERVAL, HotelMaintenanceWorker } from './hotel-maintenance.worker';
 import { HotelReservationsService } from './hotel-reservations.service';
@@ -28,11 +31,15 @@ export class HotelsModule {
       module: HotelsModule,
       imports: [SharedModule, MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController, HotelBookingsController, ReviewsController],
-      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelMaintenanceWorker, HotelMediaProvider,
+      providers: [HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService, HotelMaintenanceWorker, HotelMediaProvider,
         { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService },
         { provide: HOTEL_MAINTENANCE_INTERVAL, useValue: config.environment === 'test' ? 0 : MAINTENANCE_INTERVAL_MILLISECONDS },
+        { provide: HOTEL_SETTLEMENT_OPERATIONS, useExisting: HotelSettlementService },
+        // Fail-closed until the integration layer provides Shared's NotificationWriter and the Payments refund operation.
+        { provide: HOTEL_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
+        { provide: HOTEL_REFUND_REQUESTS, useClass: UnavailableRefundRequests },
       ],
-      exports: [HOTEL_SEARCH_OPERATIONS, HotelMediaProvider],
+      exports: [HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider],
     };
   }
 }

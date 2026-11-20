@@ -7,7 +7,7 @@ import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import {
-  BookingListQueryDto, CancellationQuoteView, HotelBookingPage, HotelBookingView, HotelHoldDto, HotelPreviewView, HotelSelectionDto, ReviewDeleteDto,
+  BookingListQueryDto, HotelCancellationConfirmDto, CancellationQuoteView, HotelBookingPage, HotelBookingView, HotelHoldDto, HotelPreviewView, HotelSelectionDto, ReviewDeleteDto,
   ReviewInputDto, ReviewPatchDto, ReviewView,
 } from './hotel-bookings.dto';
 import { systemHotelClock } from './hotel-clock';
@@ -103,6 +103,25 @@ export class HotelBookingsController {
   @ApiConflictResponse({ description: 'CANCELLATION_NOT_ALLOWED (not Confirmed) or CANCELLATION_CLOSED (check-in date started)' })
   quoteCancellation(@Param('id') bookingId: string, @ActorParam() actor: Actor): Promise<CancellationQuoteView> {
     return this.reservations.quoteCancellation(actor, bookingId, new Date());
+  }
+
+  /** HTL-21: the owner cancels a Confirmed reservation as a whole against the quote they saw. */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @RequireRoles(['RegisteredUser'])
+  @ApiParam({ name: 'id', description: 'Reservation id' })
+  @ApiOperation({
+    summary: 'HTL-21: cancel a confirmed reservation as a whole; rooms are released and the quoted refund is requested',
+    description: 'Until the integration layer connects the Payments refund operation, a cancellation with a positive refund answers 503 REFUND_INTEGRATION_UNAVAILABLE and nothing changes.',
+  })
+  @ApiHeader(IDEMPOTENCY_HEADER)
+  @ApiOkResponse({ type: HotelBookingView })
+  @ApiBadRequestResponse({ description: 'HTTP_400 (confirmed must be true; Idempotency-Key required)' })
+  @ApiNotFoundResponse({ description: 'HOTEL_BOOKING_NOT_FOUND' })
+  @ApiConflictResponse({ description: 'CANCELLATION_NOT_ALLOWED, CANCELLATION_CLOSED, CANCELLATION_QUOTE_CHANGED or STATE_CONFLICT' })
+  @ApiServiceUnavailableResponse({ description: 'REFUND_INTEGRATION_UNAVAILABLE: refunds are not connected yet; nothing changed' })
+  cancel(@Param('id') bookingId: string, @Body() input: HotelCancellationConfirmDto, @Headers('idempotency-key') key: string | undefined, @ActorParam() actor: Actor): Promise<HotelBookingView> {
+    return this.reservations.cancelReservation(actor, bookingId, { confirmed: input.confirmed, quoteFingerprint: input.quoteFingerprint }, requireIdempotencyKey(key), new Date());
   }
 
   /** HTL-23: the owner reviews a completed stay once. */
