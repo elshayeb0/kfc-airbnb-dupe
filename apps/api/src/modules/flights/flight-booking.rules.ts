@@ -19,7 +19,8 @@ export interface PassengerChargeQuote {
   readonly fareUsdMinor: number; readonly baggageUsdMinor: number; readonly totalUsdMinor: number;
 }
 export interface StoredTierRule { readonly daysBeforeDeparture: number; readonly refundPercentage: number }
-export interface RefundQuote { readonly refundUsdMinor: number; readonly tierDays: number | null; readonly eligibleUntil: Date }
+/** FLT-26/PAY-03: the quoted refund and the policy basis Payments records with it. */
+export interface RefundQuote { readonly refundUsdMinor: number; readonly tierDays: number | null; readonly refundPercentage: number; readonly completeDays: number; readonly eligibleUntil: Date }
 
 const dayMs: number = 86_400_000;
 
@@ -117,9 +118,9 @@ export function cancellationRefund(totalUsdMinor: number, tiers: readonly Stored
   const tier: StoredTierRule | undefined = [...tiers]
     .filter((candidate: StoredTierRule): boolean => candidate.daysBeforeDeparture <= completeDays)
     .sort((left: StoredTierRule, right: StoredTierRule): number => right.daysBeforeDeparture - left.daysBeforeDeparture)[0];
-  if (tier === undefined) return { refundUsdMinor: 0, tierDays: null, eligibleUntil: departureAt };
+  if (tier === undefined) return { refundUsdMinor: 0, tierDays: null, refundPercentage: 0, completeDays, eligibleUntil: departureAt };
   if (!isSupportedRefundPercentage(tier.refundPercentage)) throw new ApiException(409, 'UNSUPPORTED_REFUND_PERCENTAGE', 'The accepted cancellation tier has more than two decimal places; an administrator must correct the stored policy');
-  return { refundUsdMinor: policyRefundUsdMinor(totalUsdMinor, tier.refundPercentage), tierDays: tier.daysBeforeDeparture, eligibleUntil: new Date(departureAt.getTime() - tier.daysBeforeDeparture * dayMs) };
+  return { refundUsdMinor: policyRefundUsdMinor(totalUsdMinor, tier.refundPercentage), tierDays: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage, completeDays, eligibleUntil: new Date(departureAt.getTime() - tier.daysBeforeDeparture * dayMs) };
 }
 
 /** CSV cell for spreadsheets: always quoted, and a leading formula character is neutralised. */

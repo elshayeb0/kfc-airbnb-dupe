@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
@@ -10,6 +10,8 @@ import type { FlightBookingStatus, FlightCabinClass } from './contracts';
 import type { PassengerCategory } from './flight-booking.rules';
 import { FlightBookingRecord, StoredPassenger, StoredPassengerCharge, StoredSegment } from './flight-booking.records';
 import { CabinRecord, FlightRecord, FlightView, toFlightView } from './flight-views';
+import type { RefundRead } from '../payments/payment.contracts';
+import { FLIGHT_REFUND_OPERATIONS, FlightRefundOperations } from './settlement-contracts';
 
 export interface PassengerChargeView {
   readonly passengerIndex: number; readonly category: PassengerCategory; readonly seatCount: number;
@@ -25,11 +27,16 @@ export interface BookingSummaryView {
   readonly id: string; readonly kind: 'Flight'; readonly reference: string | null; readonly owner: { readonly id: string | null; readonly name: string };
   readonly providerName: string; readonly travelStartDate: string; readonly travelEndDate: string;
   readonly totalUsdMinor: number; readonly currency: 'USD'; readonly status: FlightBookingStatus;
-  readonly holdExpiresAt: string | null; readonly invalidationReason: string | null; readonly refund: null;
+  readonly holdExpiresAt: string | null; readonly invalidationReason: string | null; readonly refund: RefundView | null;
+}
+/** PAY-03: the catalog `Refund` shape on a booking; status comes from Payments' verified provider state. */
+export interface RefundView {
+  readonly id: string; readonly bookingKind: 'Flight'; readonly bookingId: string; readonly amountUsdMinor: number; readonly currency: 'USD';
+  readonly status: 'Pending' | 'Refunded' | 'Failed'; readonly updatedAt: string;
 }
 export interface FlightBookingView {
   readonly summary: BookingSummaryView; readonly segments: readonly SegmentQuoteView[]; readonly passengers: readonly PassengerView[];
-  readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number; readonly occurredAt: string } | null;
+  readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number | null; readonly occurredAt: string } | null;
 }
 export interface BookingPageView { readonly items: readonly FlightBookingView[]; readonly page: number; readonly pageSize: number; readonly total: number }
 
@@ -61,9 +68,19 @@ export class FlightBookingPresenter {
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
     private readonly reference: ReferenceService,
     private readonly accounts: AccountsService,
+    @Inject(FLIGHT_REFUND_OPERATIONS) private readonly refunds: FlightRefundOperations,
   ) {}
 
   async view(booking: FlightBookingRecord, now: Date): Promise<FlightBookingView> {
+    return this.render(booking, now, 'Visible');
+  }
+
+  /** FLT-25/29: airline moderators cannot retrieve refund details. */
+  async viewForAirlineModerator(booking: FlightBookingRecord, now: Date): Promise<FlightBookingView> {
+    return maskDocumentNumbers(await this.render(booking, now, 'Hidden'));
+  }
+
+  private async render(booking: FlightBookingRecord, now: Date, refundVisibility: 'Visible' | 'Hidden'): Promise<FlightBookingView> {
     const [first] = booking.segments;
     if (first === undefined) throw new Error(`Flight booking ${booking._id.toHexString()} has no segments`);
     const segments: SegmentQuoteView[] = [];
@@ -79,12 +96,26 @@ export class FlightBookingPresenter {
         providerName: firstFlight.airline.name, travelStartDate: firstFlight.departureLocal.date, travelEndDate: lastFlight.arrivalLocal.date,
         totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
         holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
-        invalidationReason: booking.invalidation?.reason ?? null, refund: null,
+        invalidationReason: booking.invalidation?.reason ?? null, refund: refundVisibility === 'Visible' ? await this.refundOf(booking) : null,
       },
       segments,
       passengers: booking.passengers.map((passenger: StoredPassenger): PassengerView => passengerView(passenger, first)),
       policyAcceptedAt: booking.policyAcceptedAt?.toISOString() ?? null,
-      cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundUsdMinor: booking.cancellation.refundUsdMinor, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
+      cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundUsdMinor: refundVisibility === 'Visible' ? booking.cancellation.refundUsdMinor : null, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
+    };
+  }
+
+  /**
+   * PAY-03/FLT-25: the refund of a cancellation that granted one. Flights already authorized the viewer, so Payments is asked
+   * as the refund recipient (the owner). Bookings cancelled without a refund have none to show.
+   */
+  private async refundOf(booking: FlightBookingRecord): Promise<RefundView | null> {
+    if (booking.cancellation === undefined || booking.cancellation.refundUsdMinor === 0) return null;
+    const refund: RefundRead | null = await this.refunds.readRefund({ actorId: booking.ownerId.toHexString(), bookingKind: 'Flight', bookingId: booking._id.toHexString() });
+    if (refund === null) return null;
+    return {
+      id: refund.refundId, bookingKind: 'Flight', bookingId: refund.bookingId, amountUsdMinor: refund.amountUsdMinor, currency: 'USD', status: refund.status,
+      updatedAt: (refund.providerStatusVerifiedAt ?? booking.cancellation.occurredAt).toISOString(),
     };
   }
 

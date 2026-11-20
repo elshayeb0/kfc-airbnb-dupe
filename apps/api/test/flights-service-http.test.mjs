@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
-import { createApplication } from '../dist/bootstrap.js';
-import { readConfig } from '../dist/platform/config.js';
 import { runDatabaseTransaction } from '../dist/database/transaction.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { FlightLifecycleService } from '../dist/modules/flights/flight-lifecycle.service.js';
-import { startTestDatabase, testEnvironment } from './helpers.mjs';
+import { FLIGHT_PAYMENT_BOOKING_SOURCE } from '../dist/modules/flights/settlement-contracts.js';
+import { startTestDatabase } from './helpers.mjs';
+import { createComposedFlightsApp, createRecordingPorts } from './flights-test-app.mjs';
 
-let database, app, base, connection, lifecycle, adminCookie, moderator, otherModerator, traveler, otherTraveler, travelerId;
+let database, app, base, connection, lifecycle, source, ports, adminCookie, moderator, otherModerator, traveler, otherTraveler, travelerId;
 const headers = { 'Content-Type': 'application/json', Origin: 'http://localhost:3000' };
 const cookiesOf = response => response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
 /** FLT-01/03/04: the create routes need an Idempotency-Key; each call gets a fresh one unless the test passes its own. */
@@ -45,21 +45,24 @@ async function held(cookie, segments, passengers, key) {
   assert.equal(response.status, 201, JSON.stringify(await response.clone().json()));
   return (await response.json()).summary;
 }
-const success = (summary, overrides = {}) => ({
-  paymentId: new Types.ObjectId().toHexString(), paymentIntentAttemptId: new Types.ObjectId().toHexString(), stripePaymentIntentId: 'pi_test',
-  bookingKind: 'Flight', bookingId: summary.id, amountUsdMinor: summary.totalUsdMinor, currency: 'USD',
-  providerEventOccurredAt: new Date(), verifiedAt: new Date(), stripeEventId: 'evt_test', ...overrides,
+/** PAY-02 as Payments drives it: read the held terms' fingerprint and accept it for the owner. */
+const accept = (bookingId, ownerId) => runDatabaseTransaction(connection, async scope => {
+  const facts = await source.readPaymentBookingFacts('Flight', bookingId, scope);
+  return source.recordPolicyAcceptance({ bookingKind: 'Flight', bookingId, actorId: ownerId, policyFingerprint: facts.policyFingerprint }, scope);
 });
-const confirm = payment => runDatabaseTransaction(connection, scope => lifecycle.confirmFromVerifiedPayment(payment, scope));
+/** PAY-01 as Payments drives it after verifying Stripe success. */
+const confirm = (bookingId, providerSucceededAt = new Date()) => runDatabaseTransaction(connection, scope => source.confirmPaidBooking({ bookingKind: 'Flight', bookingId, paymentId: 'payment-1', providerSucceededAt }, scope));
 async function confirmed(cookie, segments, passengers, key) {
   const summary = await held(cookie, segments, passengers, key);
-  await confirm(success(summary));
+  assert.equal((await accept(summary.id, summary.owner.id)).accepted, true);
+  const result = await confirm(summary.id);
+  assert.equal(result.outcome, 'Confirmed');
+  ports.recordPayment(summary.id, summary.owner.id, summary.totalUsdMinor);
   return summary.id;
 }
 const bookingDoc = id => connection.collection('flightBookings').findOne({ _id: new Types.ObjectId(id) });
 const flightDoc = id => connection.collection('flights').findOne({ _id: new Types.ObjectId(id) });
 async function errorCode(response) { return (await response.json()).code; }
-async function rejectsWith(promise, code) { await assert.rejects(promise, error => error.response?.code === code); }
 function overdue(bookingId) {
   const past = Math.floor(Date.now() / 1000) - 3600;
   return connection.collection('flightBookings').updateOne({ _id: new Types.ObjectId(bookingId) }, { $set: { holdCreatedAtEpochSeconds: past, holdExpiresAtEpochSeconds: past + 600, holdExpiresAt: new Date((past + 600) * 1000) } });
@@ -67,10 +70,12 @@ function overdue(bookingId) {
 
 before(async () => {
   database = await startTestDatabase();
-  app = await createApplication(readConfig(testEnvironment(database)));
+  ports = createRecordingPorts();
+  app = await createComposedFlightsApp(database, ports);
   await app.listen(0, '127.0.0.1'); base = await app.getUrl();
   connection = app.get(getConnectionToken());
   lifecycle = app.get(FlightLifecycleService, { strict: false });
+  source = app.get(FLIGHT_PAYMENT_BOOKING_SOURCE, { strict: false });
   for (const model of Object.values(connection.models)) await model.createIndexes();
   await connection.models.Airport.collection.insertMany([
     { _id: 'CAI', name: 'Cairo International', cityId: 'CAIRO', countryCode: 'EG', timeZone: 'Africa/Cairo' },
@@ -95,11 +100,12 @@ after(async () => { if (app) await app.close(); if (database) await database.ser
 test('FLT-23 verified payment confirms the hold, books its seats and issues a reference once', async () => {
   const flight = await scheduled('AT100', 'CAI', 'LHR', '2030-01-20', '10:00', '14:30', 10);
   const summary = await held(traveler, [flight], [adult(), adult({ documentNumber: 'P2' })], 'confirm-1');
-  await rejectsWith(confirm(success(summary, { amountUsdMinor: summary.totalUsdMinor - 1 })), 'PAYMENT_AMOUNT_MISMATCH');
-  const facts = await confirm(success(summary));
-  assert.equal(facts.status, 'Confirmed'); assert.match(facts.reference, /^FLT-[0-9A-F]{10}$/);
-  const again = await confirm(success(summary));
-  assert.equal(again.reference, facts.reference);
+  assert.equal((await accept(summary.id, summary.owner.id)).accepted, true);
+  const first = await confirm(summary.id);
+  assert.equal(first.outcome, 'Confirmed'); assert.match(first.bookingReference, /^FLT-[0-9A-F]{10}$/);
+  const again = await confirm(summary.id);
+  assert.deepEqual(again, { outcome: 'AlreadyConfirmed', bookingReference: first.bookingReference });
+  assert.deepEqual(ports.notices.filter(notice => notice.subjectId === summary.id).map(notice => notice.message), [{ kind: 'BookingConfirmation', bookingReference: first.bookingReference }]);
   const cabin = (await flightDoc(flight)).cabins[0];
   assert.equal(cabin.heldSeats, 0); assert.equal(cabin.bookedSeats, 2);
   const stored = await bookingDoc(summary.id);
@@ -111,8 +117,9 @@ test('FLT-23 verified payment confirms the hold, books its seats and issues a re
 test('FLT-22/23 an expired hold cannot be confirmed and keeps its seats released', async () => {
   const flight = await scheduled('AT110', 'CAI', 'LHR', '2030-01-21', '10:00', '14:30', 10);
   const summary = await held(traveler, [flight], [adult()], 'late-1');
+  await accept(summary.id, summary.owner.id);
   await overdue(summary.id);
-  await rejectsWith(confirm(success(summary)), 'HOLD_NOT_CONFIRMABLE');
+  assert.deepEqual(await confirm(summary.id), { outcome: 'NotConfirmable', reason: 'HoldExpired', invalidationCause: null });
   assert.equal((await flightDoc(flight)).cabins[0].bookedSeats, 0);
 });
 
@@ -179,17 +186,126 @@ test('FLT-26 the owner sees the refund quote and cancels with it; seats return t
   assert.deepEqual(cancelledGroup.items.map(item => item.summary.id), [bookingId]);
 });
 
-test('FLT-26/PAY-03 a refundable cancellation waits for the refund operation; departed bookings cannot be cancelled', async () => {
+test('FLT-26/PAY-03 a refundable cancellation requests the tier refund in the same transaction; departed bookings cannot be cancelled', async () => {
   const later = await scheduled('AT150', 'CAI', 'LHR', '2030-02-01', '10:00', '14:30', 10);
   const refundable = await confirmed(traveler, [later], [adult()], 'refund-1');
   const quote = await (await call('GET', `/flight-bookings/${refundable}/cancellation-quote`, traveler)).json();
   assert.equal(quote.refundUsdMinor, 20000);
-  assert.equal(await errorCode(await call('POST', `/flight-bookings/${refundable}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'r-1' })), 'REFUND_UNAVAILABLE');
-  assert.equal((await bookingDoc(refundable)).status, 'Confirmed');
+  const cancelled = await call('POST', `/flight-bookings/${refundable}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'r-1' });
+  assert.equal(cancelled.status, 200);
+  const view = await cancelled.json();
+  assert.deepEqual([view.summary.status, view.cancellation.refundUsdMinor, view.summary.refund.status], ['Cancelled', 20000, 'Pending']);
+  const [instruction] = ports.refundRequests.filter(request => request.bookingId === refundable);
+  assert.deepEqual([instruction.amountUsdMinor, instruction.reason, instruction.recipientId, instruction.invalidationCause, instruction.policyBasis.refundPercentage, instruction.policyBasis.policyVersion], [20000, 'UserCancellation', travelerId, null, 100, 1]);
+  assert.ok(instruction.policyBasis.remainingDays >= 7);
+  assert.equal((await flightDoc(later)).cabins[0].bookedSeats, 0);
+  assert.equal((await call('POST', `/flight-bookings/${refundable}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'r-1' })).status, 200);
+  assert.equal(ports.refundRequests.filter(request => request.bookingId === refundable).length, 1);
   const departedFlight = await scheduled('AT151', 'CAI', 'LHR', '2030-02-02', '10:00', '14:30', 10);
   const departed = await confirmed(traveler, [departedFlight], [adult()], 'departed-1');
   await connection.collection('flights').updateOne({ _id: new Types.ObjectId(departedFlight) }, { $set: { departureAt: new Date(Date.now() - 60_000) } });
   assert.equal(await errorCode(await call('GET', `/flight-bookings/${departed}/cancellation-quote`, traveler)), 'CANCELLATION_AFTER_DEPARTURE');
+});
+
+
+test('FLT-25 unauthorized refunded booking reads return 404 without invoking Payments', async () => {
+  const flight = await scheduled('AT153', 'CAI', 'LHR', '2030-02-04', '10:00', '14:30', 10);
+  const bookingId = await confirmed(traveler, [flight], [adult()], 'refund-auth-1');
+
+  const quoteResponse = await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler);
+  assert.equal(quoteResponse.status, 200);
+
+  const quote = await quoteResponse.json();
+  assert.ok(quote.refundUsdMinor > 0);
+
+  const cancelled = await call(
+    'POST',
+    `/flight-bookings/${bookingId}/cancel`,
+    traveler,
+    { confirmed: true, quoteFingerprint: quote.fingerprint },
+    { 'Idempotency-Key': 'refund-auth-cancel-1' },
+  );
+
+  assert.equal(cancelled.status, 200);
+
+  const originalReadRefund = ports.refunds.readRefund;
+  let refundLookups = 0;
+
+  ports.refunds.readRefund = async (...args) => {
+    refundLookups += 1;
+    return originalReadRefund(...args);
+  };
+
+  try {
+    // A foreign traveler must not trigger a financial lookup.
+    const foreign = await call('GET', `/flight-bookings/${bookingId}`, otherTraveler);
+    assert.equal(foreign.status, 404);
+    assert.equal(refundLookups, 0);
+
+    // An unrelated airline moderator must also be denied.
+    const unrelatedModerator = await call('GET', `/flight-bookings/${bookingId}`, otherModerator);
+    assert.equal(unrelatedModerator.status, 404);
+    assert.equal(refundLookups, 0);
+
+    // The booking owner retains access to the refund details.
+    const ownerResponse = await call('GET', `/flight-bookings/${bookingId}`, traveler);
+    assert.equal(ownerResponse.status, 200);
+
+    const ownerView = await ownerResponse.json();
+    assert.equal(ownerView.summary.refund.status, 'Pending');
+    assert.equal(refundLookups, 1);
+
+    // Authorized airline staff retain access with masked documents.
+    const staffResponse = await call('GET', `/flight-bookings/${bookingId}`, moderator);
+    assert.equal(staffResponse.status, 200);
+
+    const staffView = await staffResponse.json();
+    assert.equal(staffView.passengers[0].documentNumber, '****4567');
+    assert.equal(staffView.summary.refund, null);
+    assert.equal(staffView.cancellation.refundUsdMinor, null);
+    assert.equal(refundLookups, 1, 'Moderator detail must not read Payments');
+
+    const providerResponse = await call('GET', `/flights/${flight}/bookings?status=Cancelled`, moderator);
+    assert.equal(providerResponse.status, 200);
+    const providerPage = await providerResponse.json();
+    const providerBooking = providerPage.items.find(item => item.summary.id === bookingId);
+    assert.ok(providerBooking);
+    assert.equal(providerBooking.summary.refund, null);
+    assert.equal(providerBooking.cancellation.refundUsdMinor, null);
+    assert.equal(refundLookups, 1, 'Moderator list must not read Payments');
+
+    const adminResponse = await call('GET', `/flight-bookings/${bookingId}`, adminCookie);
+    assert.equal(adminResponse.status, 200);
+    const adminView = await adminResponse.json();
+    assert.equal(adminView.summary.refund.status, 'Pending');
+    assert.equal(adminView.cancellation.refundUsdMinor, quote.refundUsdMinor);
+    assert.equal(adminView.passengers[0].documentNumber, '****4567');
+    assert.equal(refundLookups, 2, 'Administrator retains financial access');
+  } finally {
+    ports.refunds.readRefund = originalReadRefund;
+  }
+});
+
+
+test('FLT-26/PAY-03 a fractional tier on an odd total requests exactly the Payments basis-point refund', async () => {
+  const airlineId = (await connection.collection('airlines').findOne({ code: 'AT' }))._id.toHexString();
+  const setTiers = tiers => call('PUT', `/airlines/${airlineId}/cancellation-policy`, moderator, { tiers });
+  assert.equal((await setTiers([{ daysBefore: 7, refundPercentage: 64.6 }])).status, 200);
+  try {
+    const created = await call('POST', '/flights', moderator, { flightNumber: 'AT152', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR', departureLocal: { date: '2030-02-03', time: '10:00' }, arrivalLocal: { date: '2030-02-03', time: '14:30' } });
+    assert.equal(created.status, 201);
+    const { id: flightId } = await created.json();
+    assert.equal((await call('POST', `/flights/${flightId}/cabins`, moderator, { cabinClass: 'Economy', capacity: 5, fareUsdMinor: 250, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+    const bookingId = await confirmed(traveler, [flightId], [adult()], 'fractional-1');
+    const quote = await (await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler)).json();
+    assert.equal(quote.refundUsdMinor, 162, '250 cents at 64.6% is 162 cents, as Payments computes it');
+    const cancelled = await call('POST', `/flight-bookings/${bookingId}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'fractional-cancel' });
+    assert.equal(cancelled.status, 200, JSON.stringify(await cancelled.clone().json()));
+    const [instruction] = ports.refundRequests.filter(request => request.bookingId === bookingId);
+    assert.deepEqual([instruction.amountUsdMinor, instruction.policyBasis.refundPercentage], [162, 64.6]);
+  } finally {
+    assert.equal((await setTiers([{ daysBefore: 7, refundPercentage: 100 }])).status, 200);
+  }
 });
 
 test('FLT-29 the assigned moderator lists a flight\'s bookings and exports a safe passenger CSV', async () => {
@@ -211,7 +327,7 @@ test('FLT-29 the assigned moderator lists a flight\'s bookings and exports a saf
   assert.ok(!lines.join('\n').includes('D11112222'));
 });
 
-test('FLT-06 cancelling a flight hides it and invalidates pending holds on both legs; Confirmed bookings wait for refunds', async () => {
+test('FLT-06 cancelling a flight hides it and invalidates pending holds on both legs', async () => {
   const out = await scheduled('AT170', 'CAI', 'LHR', '2030-03-01', '10:00', '14:30', 10);
   const back = await scheduled('AT171', 'LHR', 'CAI', '2030-03-05', '09:00', '16:00', 10);
   const pending = await held(traveler, [out, back], [adult()], 'flight-cancel-1');
@@ -226,10 +342,31 @@ test('FLT-06 cancelling a flight hides it and invalidates pending holds on both 
   assert.ok(stored.inventoryReleasedAt instanceof Date);
   assert.deepEqual(stored.inventoryClaims.map(claim => claim.disposition), ['Released', 'Released']);
   assert.equal((await flightDoc(out)).cabins[0].heldSeats, 0); assert.equal((await flightDoc(back)).cabins[0].heldSeats, 0);
-  await rejectsWith(confirm(success(pending)), 'HOLD_NOT_CONFIRMABLE');
+  assert.deepEqual(await confirm(pending.id), { outcome: 'NotConfirmable', reason: 'HoldInvalidated', invalidationCause: 'FlightCancelled' });
   assert.equal((await cancelFlight(out, { confirmed: true })).status, 200);
-  const withConfirmed = await scheduled('AT172', 'CAI', 'LHR', '2030-03-02', '10:00', '14:30', 10);
-  await confirmed(traveler, [withConfirmed], [adult()], 'flight-cancel-2');
-  assert.equal(await errorCode(await cancelFlight(withConfirmed, { confirmed: true })), 'PROVIDER_CANCELLATION_UNAVAILABLE');
-  assert.equal((await flightDoc(withConfirmed)).status, 'Scheduled');
+});
+
+test('FLT-06/PAY-03 cancelling a flight cancels its Confirmed bookings whole with a 100% refund and a notice; a flown outbound keeps its history', async () => {
+  const cancelFlight = id => call('POST', `/flights/${id}/cancel`, moderator, { confirmed: true }, { 'Idempotency-Key': `fc-${id}` });
+  const single = await scheduled('AT172', 'CAI', 'LHR', '2030-03-02', '10:00', '14:30', 10);
+  const singleBooking = await confirmed(traveler, [single], [adult()], 'flight-cancel-2');
+  assert.equal((await cancelFlight(single)).status, 200);
+  const stored = await bookingDoc(singleBooking);
+  assert.deepEqual([stored.status, stored.cancellation.cause, stored.cancellation.refundUsdMinor], ['Cancelled', 'Provider', stored.totalUsdMinor]);
+  assert.equal((await flightDoc(single)).cabins[0].bookedSeats, 0);
+  const [refund] = ports.refundRequests.filter(request => request.bookingId === singleBooking);
+  assert.deepEqual([refund.amountUsdMinor, refund.reason, refund.policyBasis.refundPercentage, refund.invalidationCause], [stored.totalUsdMinor, 'ProviderCancellation', 100, null]);
+  assert.deepEqual(ports.notices.filter(notice => notice.subjectId === singleBooking).map(notice => notice.message.kind), ['BookingConfirmation', 'BookingCancellation']);
+  // A round trip whose outbound has already been flown: cancelling the return refunds the whole booking.
+  const out = await scheduled('AT180', 'CAI', 'LHR', '2030-03-10', '10:00', '14:30', 10);
+  const back = await scheduled('AT181', 'LHR', 'CAI', '2030-03-12', '09:00', '16:00', 10);
+  const roundTrip = await confirmed(traveler, [out, back], [adult()], 'flown-1');
+  await connection.collection('flights').updateOne({ _id: new Types.ObjectId(out) }, { $set: { departureAt: new Date(Date.now() - 7_200_000), arrivalAt: new Date(Date.now() - 3_600_000) } });
+  assert.equal((await cancelFlight(back)).status, 200);
+  const trip = await bookingDoc(roundTrip);
+  assert.deepEqual([trip.status, trip.cancellation.refundUsdMinor], ['Cancelled', trip.totalUsdMinor]);
+  assert.deepEqual(trip.inventoryClaims.map(claim => claim.disposition), ['Consumed', 'Released']);
+  assert.equal((await flightDoc(out)).cabins[0].bookedSeats, 1);
+  assert.equal((await flightDoc(back)).cabins[0].bookedSeats, 0);
+  assert.equal(ports.refundRequests.filter(request => request.bookingId === roundTrip)[0].amountUsdMinor, trip.totalUsdMinor);
 });
