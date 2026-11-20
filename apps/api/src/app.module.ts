@@ -1,27 +1,94 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseError } from 'mongoose';
+
+import { AppRefundAdapter } from './app-refund.adapter';
 import { APP_CONFIG, AppConfig } from './platform/config';
+import { AccountLifecycleModule } from './modules/accounts/account-lifecycle.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS } from './modules/flights/settlement-contracts';
 import { FlightsModule } from './modules/flights/flights.module';
+import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS } from './modules/hotels/settlement-contracts';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { CommunityModule } from './modules/community/community.module';
 import { SharedModule } from './modules/shared/shared.module';
 import { HealthController } from './health/health.controller';
+import { BookingOwnerAdapter } from './modules/payments/booking-owner.adapter';
+import { PAYMENT_BOOKING_SOURCE } from './modules/payments/payment-booking-source';
 import { PaymentsModule } from './modules/payments/payments.module';
+import { MediaModule } from './modules/shared/media.module';
+import { NotificationService } from './modules/shared/notification.service';
+import { NotificationModule } from './modules/shared/notification.module';
+
 @Module({})
 export class AppModule {
   static register(config: AppConfig): DynamicModule {
+    if (!config.database) {
+      return {
+        module: AppModule,
+        imports: [],
+        providers: [{ provide: APP_CONFIG, useValue: config }],
+        controllers: [HealthController],
+      };
+    }
+
+    // Reuse one Accounts instance for all modules that need its guards.
+    const accounts: DynamicModule = AccountsModule.register(config);
+    const flights: DynamicModule = FlightsModule.compose(accounts, {
+      imports: [],
+      notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
+      refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: AppRefundAdapter },
+    });
+    const hotels: DynamicModule = HotelsModule.register(config, accounts, {
+      provide: HOTEL_NOTIFICATION_WRITER, useExisting: NotificationService,
+    }, { provide: HOTEL_REFUND_REQUESTS, useClass: AppRefundAdapter });
+    const payments: DynamicModule = PaymentsModule.register(config, accounts, {
+      imports: [flights, hotels],
+      bookingSource: { provide: PAYMENT_BOOKING_SOURCE, useClass: BookingOwnerAdapter },
+    });
+    const itineraries: DynamicModule = ItinerariesModule.register(
+      config,
+      accounts,
+      hotels,
+      flights,
+    );
+    const community: DynamicModule = CommunityModule.register(
+      accounts,
+      itineraries,
+      hotels,
+    );
+
     return {
       module: AppModule,
-      imports: config.database ? [MongooseModule.forRoot(config.database.uri, {
-        dbName: config.database.name, autoIndex: false, autoCreate: false,
-        maxPoolSize: 10, minPoolSize: 0,
-        serverSelectionTimeoutMS: 5000, retryAttempts: 2, retryDelay: 500,
-        connectionErrorFactory: (): MongooseError => new MongooseError('Database connection failed; check Atlas access, network settings and local MONGODB_URI configuration'),
-      }), AccountsModule.register(config), ReferenceModule, FlightsModule, HotelsModule, ItinerariesModule, CommunityModule, SharedModule, PaymentsModule] : [],
+      imports: [
+        MongooseModule.forRoot(config.database.uri, {
+          dbName: config.database.name,
+          autoIndex: false,
+          autoCreate: false,
+          maxPoolSize: 10,
+          minPoolSize: 0,
+          serverSelectionTimeoutMS: 5000,
+          retryAttempts: 2,
+          retryDelay: 500,
+          connectionErrorFactory: (): MongooseError =>
+            new MongooseError(
+              'Database connection failed; check Atlas access, network settings and local MONGODB_URI configuration',
+            ),
+        }),
+        accounts,
+        AccountLifecycleModule.register(accounts, flights, hotels, payments),
+        ReferenceModule,
+        flights,
+        hotels,
+        itineraries,
+        community,
+        SharedModule,
+        NotificationModule.register(accounts),
+        MediaModule.register(accounts, itineraries, hotels, community, flights),
+        payments,
+      ],
       providers: [{ provide: APP_CONFIG, useValue: config }],
       controllers: [HealthController],
     };

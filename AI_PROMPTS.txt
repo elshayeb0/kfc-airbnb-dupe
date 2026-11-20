@@ -360,3 +360,934 @@ Related task: Record user-verified Atlas setup and complete teammate handoff doc
 Prompt summary: Perform the necessary documentation work and commit after the owner manually initialized the replacement Atlas environment, verified the Administrator/runtime logins and enabled access from anywhere.
 Output and review: Updated developer setup with the selected development IPv4 rule, exact role scope and Atlas collection checkbox behavior, distinct personal logins, URI/authSource/username handling, private credential delivery and a concrete fresh-clone acceptance procedure. Replaced superseded live Atlas status with explicitly user-reported initialization, owner/Admin/runtime evidence; retained limitations for runtime writes, teammate machines and unimplemented business workflows. Updated BACKEND/AGENTS to link to the single evidence section. Preserved the pre-existing toolchain work separately; no credentials or live database operations were accessed/performed for this task.
 Verification: Environment checker matched committed pins. Repository source/contract/link/hygiene and whitespace checks were run for this documentation change. No live Atlas calls or application tests were performed by the assistant; the live outcomes recorded here were supplied by Ziad in chat.
+
+================================================
+Date: 13 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #8 PAY-INTENT (PAY-01, PAY-02, PAY-04); issue #9 PAY-SETTLE deferred
+Prompt summary: Ahmed asked the assistant to read issues #8/#9, AGENTS.md and the project docs, summarize and plan before editing, work on a feature branch from current develop, follow CRAFT, ask before shared contract/schema/dependency/wiring changes, then implement #8 end to end with all five checks after every step. Later instructions: install Node 24.22.2 through nvm-windows keeping the existing Node; do #8 now and #9 later in a separate PR; do not add the stripe package without Ziad's approval; draft a Stripe-client decision message for Ziad and a booking-facts contract proposal for Ziad/Dakroury/Koury; build against clearly marked stand-ins; keep module wiring and the controller out until Ziad approves.
+Output and review: Created feature/PAY-01-payment-intent-settlement from origin/develop (ff8b96a). Found that #9 is blocked by open #6/#7, that approved FlightBookingFacts/HotelBookingFacts lack policy fingerprint/acceptance and have no implementation, and that no Stripe secret-key configuration or client exists. Added pure payment rules, a payments-local booking-facts port (proposal, not approved), a provider-neutral Stripe gateway port with a bounded-retry helper, catalog-aligned payment contracts, and an unregistered PaymentsService (policy acceptance, create/retry with durable intent generations, stored provider idempotency keys, verified-cancellation replacement within the original hold, owner reads without client secrets). Updated the docs/BACKEND.md Payments current-implementation note. Rejected adding the stripe dependency, config or module wiring without Ziad's approval. Strengthened the provider-retry scenario after a mutation check showed it missed a lost-response duplicate charge.
+Verification: Node 24.22.2/npm 11.21.2 matched manually because tools/check-environment.mjs crashes on Windows (spawnSync npm.cmd EINVAL). npm test: 35/38 pass, including all 10 new payments scenarios on isolated MongoDB 8.0.38. The 3 failures are reference tests that also fail at baseline on Windows (URL pathname path bug in reference.test.mjs). check:boundaries, typecheck, lint and build exit 0. check:boundaries does not enforce its rules on Windows (backslash paths); a POSIX-path copy was also run and passed. Mutation checks confirmed that the crash-recovery, concurrency and lost-response scenarios fail when the stored idempotency key is not used. Not tested: real Flights/Hotels booking integration (stand-ins only), live Stripe test mode (in-process test double), HTTP controller/Swagger and module wiring (not added), Idempotency-Key header fingerprint conflicts (needs a schema field).
+Follow-up (commit 80ad372): at Ahmed's request, recordPolicyAcceptance no longer takes acceptedAt from the caller; the owning booking domain timestamps acceptance with its own server clock and rejects unless strictly before the original hold deadline. npm test 35/38 (same 3 Windows-only baseline failures), typecheck, lint and build exit 0; Ubuntu CI passed.
+Follow-up (13 November 2026, commits e7aee77, cc11cee, 9e7acad, ae61b7e): because of the 20 November Swagger deadline and no reply yet from Ziad, Ahmed asked the assistant to prepare the remaining #8 pieces as separate, droppable commits. Added a fetch-based Stripe PaymentIntent adapter (Option A, no dependency, pinned Stripe-Version, stored Idempotency-Key, network/timeout/5xx recoverable, no secrets logged), optional STRIPE_SECRET_KEY config accepting only sk_test_ keys, a fail-closed booking source (503 BOOKING_INTEGRATION_UNAVAILABLE) instead of any permissive fake, owner-only policy reads, PaymentsModule wiring sharing one AccountsModule instance, and a traveller-only controller with Swagger DTOs and Cache-Control: no-store on client-secret responses. Flights/Hotels files and the shared database were not touched. Verification: npm test 42/45 on Windows (same 3 baseline reference failures), check:boundaries/typecheck/lint/build exit 0, a route listing confirmed a single login route and the five payment routes. HTTP scenarios use isolated MongoDB, a local fake Stripe HTTP server and the test-only booking stand-in. Not tested: real Flights/Hotels integration and live Stripe test mode (needs a personal sk_test key in the ignored .env). The repository hygiene check flagged the long fake test keys as possible Stripe credentials (no real key existed); they were shortened to obvious placeholders such as sk_test_fakeKey01 in a follow-up commit, and check:repo was added to the local check run.
+Follow-up (13 November 2026): at Ahmed's request, Stripe 429 is retried with exponential backoff honoring Retry-After (2 s cap; longer hints fail visibly), 409 is retried only for idempotency_key_in_use, within the same 3-attempt bound; Swagger documents the required Idempotency-Key header on all three mutation routes and Swagger UI requests from the API origin pass the Origin check (both asserted in HTTP tests). npm test 43/46 (same 3 Windows-only baseline failures); boundaries, typecheck, lint, build and check:repo exit 0.
+
+================================================
+Date: 13 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5), including one independent review subagent
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11); draft PR #33 stacked on PR #32
+Prompt summary: While Ahmed was away, he asked the assistant to work autonomously on #9 (Ziad told him on 13 November 2026 that #9 has no blocking dependencies): signed webhook (reusing verifyStripeSignature), verify-before-confirm settlement, failed/expired payment handling, policy-based refunds, GET /refunds/:id, idempotent and order-safe webhook handling, Swagger, config placeholders, service and HTTP tests on isolated MongoDB with a fake Stripe server, never touching Flights/Hotels files or shared data, fail-closed production providers, a final audit with requirement checklist, diff review, independent subagent review and mutation checks. After an interruption (API 403) he asked to resume, find a hanging test, store live-mode events without effect, stop expiry starvation, and narrow the refund validation workaround.
+Output and review: Branch feature/PAY-03-payment-settlement from feature/PAY-01-payment-intent-settlement. Added the Stripe cancel/refund gateway operations, pure settlement rules, verified event parsing, proposed confirmPaidBooking/expireUnpaidHold booking operations, Shared NotificationWriter usage, PaymentSettlementService (durable receipts, leases, verify-before-confirm, single full compensation refunds, verified refund outcomes with same-transaction notifications, owner-cancellation refunds, recipient-only reads, expiry), webhook/refund controllers, a recovery worker and wiring. Tests caught a stale-snapshot bug in compensation refunds and a foundation Mongoose validator bug (nullable policyBasis integers reject null); the workaround is limited to tolerating exactly that null error on refund inserts, because changing the validator would alter the generated collection validator. A hanging worker test (a never-settled promise in the test double) was fixed. The independent review found 10 issues (expiry ignored the owner result, holds were expired before cancelling with Stripe, flagged/exhausted work could not recover, heavy inline webhook processing, refund id lost when notifications fail, and smaller integrity gaps); all were fixed with tests.
+Verification: npm test 71/74 on Windows (the 3 failures are the Windows-only reference-test path bug that also fails on unmodified develop); check:boundaries (meaningful only on Ubuntu CI), typecheck, lint, build and check:repo exit 0; Ubuntu CI green on pushed commits. Mutation checks: disabling both signature checks, event-id deduplication, settlement idempotency, refund idempotency-key reuse, verify-before-confirm or the strict deadline each made targeted tests fail. Not tested: real Flights/Hotels/Shared integration (stand-ins only) and live Stripe test mode (local fakes only).
+
+================================================
+Date: 16 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #8 PAY-INTENT (PAY-01, PAY-02, PAY-04), PR #32 rework after Ziad's review; PR #33 (#9) kept in sync
+Prompt summary: Ahmed asked the assistant to follow every point (1-6) of Ziad's PR #32 review exactly and autonomously: implement the catalog Idempotency-Key contract for the three PAY-INTENT mutations, durably record the first Stripe submission time before the first create, model cached Stripe 500 responses as uncertain and leave them for reconciliation (citing Stripe's documentation), align the API catalog's BookingPolicies with the policyFingerprint the client needs, keep Option A and the fail-closed boundary, verify with all checks on isolated MongoDB only, never touch the shared database, never force push, then merge the PR #32 branch into PR #33 and make #9 honour the same rules.
+Output and review: Read Stripe's official idempotency and error-handling pages (keys retained at least 24 hours; v1 caches a keyed POST's 500 and replays it; Idempotent-Replayed and Stripe-Should-Retry headers; idempotency_key_in_use). Added a payments-owned paymentRequestKeys collection (unique actorId/operation/requestKey index, coherence rule) storing only request fingerprints and the resolved payment generation; replays revisit that generation with all rules rechecked and never create a new intent; conflicting reuse is 409. firstSubmittedAt is written before the first create and never replaced; a stored key is resent only within 23 hours. Keyed-POST 500s and replayed 5xx are provider_outcome_uncertain: flagged, 409 PAYMENT_RECONCILIATION_REQUIRED, nothing resent. Catalog BookingPolicies now requires policyFingerprint, error codes are listed, and a test compares catalog and Swagger shapes. The handoff rule for #9 is documented once in docs/BACKEND.md. Schema/index change requires owner setup (db:preflight, db:migrate); foundation docs and the collection-count test moved from 36 to 37.
+Verification: npm test 57/60 on Windows (the same 3 Windows-only reference-test baseline failures as unmodified develop), check:boundaries (meaningful on Ubuntu CI), typecheck, lint, build, check:repo and check-foundation-contracts exit 0; mutation checks confirmed the fingerprint conflict, the uncertain-500 classification, the reconciliation gate and the catalog/Swagger agreement test each fail when broken. Real Stripe test mode and real Flights/Hotels integration remain untested (local fakes and test-only stand-ins only).
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Investigate and fix two payment idempotency and reconciliation issues using isolated MongoDB integration tests and payment stand-ins. Do not merge, push, or access shared Atlas.
+Output and review: Reproduced an interrupted request whose key could create a new intent generation after the original intent was recorded as cancelled. Bound each create/retry request key to its payment generation transactionally before provider work, so the same key cannot select a replacement. Reproduced a concurrent recoverable failure clearing an earlier uncertain outcome's reconciliation flag and allowing another provider submission. Preserved the flag across concurrent failures and ordinary in-flight success, and rechecked it before provider retries. The paymentRequestKeys validator changed and requires review as part of the owner database setup.
+Verification: Five focused scenarios passed; npm run check passed with 64 tests; git diff --check passed. Tests used isolated MongoDB and payment stand-ins. Live Stripe and the updated integration with PR #33 were not tested.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Align payment create/retry contract descriptions and the owning handoff with Ziad's approved request-key, reconciliation, retention and owner database setup decisions; do not commit, push, merge or access shared Atlas.
+Output and review: Updated the two payment catalog entries to describe generation-bound request keys, conflicts for unusable generations, reconciliation requirements and safe provider-key retries. Recorded no TTL for payment request keys for now, separate retention assessment without deleting financial or idempotency evidence, verified evidence for automatic reconciliation, manual investigation of unresolved outcomes, and coordination of owner-only preflight/migration with the merge. Existing payment implementation and operation statuses were not changed.
+Verification: node tools/check-project-plan.mjs passed; the existing PAY-01/02 Swagger/catalog contract scenario passed (1 test) on isolated MongoDB with payment stand-ins. Live Stripe, shared Atlas and the updated PR #33 integration were not tested.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #8, PR #32 (PAY-01, PAY-02)
+Prompt summary: Address the final review with controlled deadline, provider mismatch and concurrency tests; align Swagger payment errors with the catalog and keep Atlas and live Stripe untouched.
+Output and review: Rechecked the original deadline before provider submissions and after recording responses; preserved late provider identities or flagged unresolved submitted outcomes. Kept amount/currency mismatches visible for reconciliation, including concurrent provider outcomes, and aligned Swagger 409/502 codes with the catalog. A flag check cannot atomically cancel an external call that has already passed it; such a result must be linked or reconciled. Verification results and remaining integration limitations are reported with the work.
+Verification: Eleven focused scenarios passed on isolated MongoDB and local payment stand-ins; npm run check passed with 72 tests and zero failures. Live Stripe and shared Atlas were not accessed.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: GEN-07 account audit dependency for ACC-CORE issue #3
+Prompt summary: Complete the remaining backend work for issue #3 against current integration.
+Output and review: Added a narrow shared account-audit writer that validates sanitized evidence and participates in the source transaction. Audit reads and other audit actions remain with SHR-AUDIT. The isolated scenario verifies rollback and committed evidence.
+Verification: Focused isolated MongoDB transaction scenario passed; see task report for full checks.
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-CORE issue #3
+Prompt summary: Work on issue #3 according to the project rules and current integration and repository status.
+Output and review: Implemented the ACC-08 self-service password-change endpoint with current-password validation, temporary-password access, transactional session revocation and credential-cookie clearing. Added an isolated HTTP/MongoDB integration scenario. Profile, account listing, moderator creation, administrator reset, audit integration and the milestone-two view remain unfinished.
+Verification: The focused ACC-08 isolated MongoDB scenario passed. Environment, boundary, typecheck, lint, build and project-plan checks passed; see the current task report for the complete test-suite result.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-07a, issue #3
+Prompt summary: Complete remaining backend work, preserving focused branches and current integrations.
+Output and review: Added administrator password reset with transactionally coupled session revocation and account audit. Account-owned request records store a fingerprint of non-password fields and a salted scrypt password verifier for replay; same-key replay returns the recorded safe response. The new collection and index require explicit owner setup, not startup mutation. Reset branch depends on GEN-07 account audit and ACC-08.
+Verification: Isolated HTTP/MongoDB scenario passed with explicit production collection validators, replay and session checks; see task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-13, issue #3
+Prompt summary: Complete the backend issue with focused branches and current domain integration.
+Output and review: Added audited, idempotent moderator creation. Airline and hotel ownership modules guard provider identity within the same transaction, preserving foreign-model boundaries. The branch depends on ACC-07a account idempotency, the GEN-07 writer and ACC-08.
+Verification: Isolated HTTP/MongoDB scenarios with production validators passed for airline and hotel assignment, wrong provider type and replay; see task report for full checks. Provider-domain owner coordination remains necessary before integration.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-09, issue #3
+Prompt summary: Continue the unimplemented work on separate requirement branches.
+Output and review: Implemented own profile read and update with validation against the reference currency capability and an isolated HTTP/MongoDB scenario. Remaining issue #3 requirements require separate implementation and integration.
+Verification: Focused ACC-09 integration scenario passed; see the task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-14, issue #3
+Prompt summary: Continue remaining issue implementations on focused requirement branches using current integration state.
+Output and review: Implemented administrator-only account listing with literal search, role/status filters and page-of-ten results, on a branch based on merged PAY-INTENT develop. Added an isolated HTTP/MongoDB scenario. Other issue #3 requirements remain separate.
+Verification: Focused ACC-14 integration scenario passed; see task report for full checks.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: GEN-07 audit read and ACC-CORE backend integration, issue #3
+Prompt summary: Complete the backend issue and integrate the separate requirement branches.
+Output and review: Combined ACC-07a/08/09/13/14 with the account audit writer, resolved branch conflicts and added administrator-only filtered audit reads. The existing shared audit issue still owns writers for additional domains and requires coordination with its owner. No shared Atlas data was changed.
+Verification: Combined account HTTP/MongoDB scenarios passed with actual validators; see task report for full checks and outstanding integration limitations.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: ACC-CORE issue #3 backend acceptance
+Prompt summary: Finish and close the issue from the backend perspective and explain the milestone-two views.
+Output and review: Rechecked the issue acceptance against the combined branch and expanded the isolated HTTP scenario to verify a second reset session is revoked, temporary credentials cannot access the normal profile route, and a signed-in moderator cannot access admin audit logs.
+Verification: The complete account integration test file passed 13 scenarios against isolated MongoDB after the added assertions. The prior full integrated suite passed 79 tests; the additional changes are test assertions only.
+
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; independent review
+Related task: ACC-CORE security review and Atlas integration
+Prompt summary: Continue the backend issue and close it only after relevant work is complete.
+Output and review: A reviewer identified that the original fast HMAC of a temporary password was unsafe because AUTH_SECRET is shared with developers. Replaced it with the account password's salted scrypt verifier and a fingerprint of non-password fields; the retained verifier is required for exact replay and remains sensitive. Read-only inspection found no existing accountRequestKeys records in shared development. The initial shared migration applied 38 collection definitions with zero record updates; runtime metadata and health readiness subsequently passed. The revised request-key validator was subsequently applied after another clean preflight; the repeated migration made zero record updates and runtime metadata and health readiness passed.
+Verification: Focused isolated reset and moderator integration scenarios passed with the revised verifier; the final full-suite results are reported with the PR.
+
+================================================
+Date: 16 November 2026
+Student: Renad Osama
+Tool: Claude (Anthropic) in a claude.ai Project chat; Claude Sonnet 5.5 for the latest session, earlier session model not recorded
+Related task: ITN-EDITOR (#16), PR 1 of 4: private itinerary create, list, open, edit and delete (ITN-01, ITN-03, ITN-05, ITN-20)
+Prompt summary: Guide a beginner step by step through the existing itinerary code, tests and project rules; plan the agreed four-PR split of #16; verify the work before pushing and write the PR text.
+Output and review: The assistant explained concepts in simple terms, helped inspect and test the itinerary create/list/open/edit/delete work, applied Ziad's decisions (30-day creation-idempotency record in an Itineraries-owned collection, 410 after delete, 409 on changed input, admins excluded from private itineraries, shared Accounts wiring) and kept Windows fixes out of feature PRs. I reviewed the test file for edit and delete, found and fixed one garbled line in docs/REPOSITORY_STRUCTURE.md, and ran the checks myself. Days, activities, budgets, transport, FX, public search and cloning are not part of this PR.
+Verification: On 16 November 2026 on Windows: itinerary test files 37 of 37 passed; full npm test 62 of 65 passed, with 3 failures from the known Windows path bug in apps/api/test/reference.test.mjs (C:\C:\ path), not from itinerary code; check:boundaries, typecheck, lint, build, check-project-plan and check:repo passed. node tools/check-environment.mjs fails on this machine (spawnSync npm.cmd EINVAL) as already reported to Ziad and was not rerun. No commands were run against the shared Atlas database. Swagger output for these routes was checked after the merge; see the follow-up below.
+Follow-up (17 November 2026): at Ziad's request, merged the latest develop (0ca77b4, PAY-INTENT PR #32) into this branch with a normal merge (8c146e3) and no force-push. Resolved conflicts in apps/api/src/app.module.ts (one shared AccountsModule instance used by ItinerariesModule.register(accounts) and PaymentsModule.register(config, accounts)), docs/BACKEND.md, docs/DEVELOPER_GUIDE.md and AI_PROMPTS.txt (both branches' entries kept). The collection count was recomputed from the compiled model definitions (38 distinct, including paymentRequestKeys and itineraryCreationRecords), so apps/api/test/migration.test.mjs changed from 37 to 38. Verification on Windows with isolated test databases only: check-project-plan, check:repo, check:boundaries, typecheck, lint and build passed; npm test passed 106 of 109, the 3 failures being the known reference.test.mjs C:\C:\ path bug that also fails on unmodified develop; the generated Swagger lists the five itinerary operations. Nothing was run against the shared Atlas database. The new itineraryCreationRecords collection needs the owner-only database setup after review.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude (Anthropic): Claude Sonnet 5.5 in a claude.ai session for the day routes; Claude Opus 5.5 in the Claude desktop app (Claude Code) for the merge, the second add-day test batch and the docs
+Related task: ITN-EDITOR (#16), PR 2 of 4: add, edit, reorder and delete itinerary days (ITN-05, ITN-07, ITN-08)
+Prompt summary: Build the four day routes step by step with the agreed idempotency pattern and revision guards; then merge the updated PR 1 branch, finish the add-day scenarios, update the contract and docs and verify everything before review.
+Output and review: The assistant wrote the day routes and their tests with Renad's approval at each step: reorder by exact permutation of stable IDs, day edit within the selected countries (notes at most 1000 characters, empty clears, null rejected), confirmed day delete with child cleanup in one transaction, and add day exactly once per owner and Idempotency-Key in the new itineraryDayCreationRecords collection (410 after delete, 409 on changed input, 409 for a 61st day). It merged the PR 1 branch with a normal merge; Git reported no conflict, but the collection count kept 38 on both sides, so it was recounted from the compiled models and set to 39. Batch 2 tests cover retry after delete, deleted or hidden parents, expired records replaced in code and same-key and different-key races.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 138 of 141 passed (the 3 failures are the known reference.test.mjs C:\C:\ path bug that also fails on unmodified develop); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; the same-key race test passed 10 of 10 repeated runs; the generated Swagger lists nine itinerary operations, with Idempotency-Key on the two creation routes. node tools/check-environment.mjs still fails on this machine (spawnSync npm.cmd EINVAL). Nothing was run against the shared Atlas database; itineraryDayCreationRecords needs the owner-only setup after review.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-EDITOR (#16), PR 3 of 4: day activities (ITN-10)
+Prompt summary: Renad asked the assistant to finish the whole of #16 itself, with the required tests and checks, asking before every push. She chose one shared itineraryChildCreationRecords collection for activity, budget and transport idempotency.
+Output and review: The assistant wrote add (Idempotency-Key), paged list, edit and confirmed delete of activities with exact original costs in supported currencies, explicit null clearing of time, cost and attraction, and attraction-to-day-city agreement. It added the shared child creation record collection (40 collections) and a narrow ReferenceService.attractionFacts read, listed activity IDs in day responses, and blocked a day city change while an activity names an attraction elsewhere (409). Every child write increments the parent itinerary revision, so it cannot race a day deletion into an orphan. It found that the stored activity, the foundation tests and ITN-10 all require a description although the contract marked it optional, so the API requires it and the contract was corrected for Ziad's review. It replaced a base class with composition after noticing that AGENTS.md forbids domain inheritance hierarchies.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 149 of 152 passed (the same 3 known reference.test.mjs Windows failures); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; a mutation check that removed the parent guard made the orphan race test fail 3 of 3 runs, and it passed again once the guard was restored; Swagger lists thirteen itinerary-related operations. Activity images remain SHR-MEDIA work. Nothing was run against the shared Atlas database; itineraryChildCreationRecords needs the owner-only setup after review.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-EDITOR (#16), PR 4 of 4: budget entries, transport costs and the budget summary (ITN-09, ITN-14, ITN-16), plus the #16 end-to-end acceptance scenarios
+Prompt summary: Same session as PR 3. Renad chose that the #16 budget summary converts with the newest complete stored rate snapshot into the preferred currency, answering 503 FX_RATES_UNAVAILABLE when none exists, while ITN-FX (#17) adds the daily provider refresh; this split needs Ziad's confirmation.
+Output and review: The assistant wrote add (Idempotency-Key), paged list, edit and confirmed delete of budget entries and intercity transport costs, keeping exact original amounts and currencies, through one composed child store shared by both services. The summary reads the parent and every child in one snapshot transaction, counts budget entries, activity costs (Activities) and transport costs (IntercityTransport) exactly once, converts each entry with exact BigInt arithmetic rounded half-up to the target minor unit and only then sums by category, day and consecutive-city group (check-in on the first day, check-out the day after the last). A newer partial snapshot is never mixed in. Pure rules have focused unit tests; HTTP scenarios cover access, validation, retries, editing, paging independence, recalculation after deletions, snapshot choice and races. One expected EGP total in a test was wrong (2361.00); the computed 2360.50 was checked by hand and the test corrected. Budget descriptions are limited to 1000 characters, matching day notes; the contract named no limit, so this is flagged for Ziad.
+Verification: On 17 November 2026 on Windows with isolated test databases only: npm test 165 of 168 passed, including the two end-to-end acceptance scenarios (the 3 failures are the same known reference.test.mjs Windows bug); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; removing the parent guard made the expense orphan race fail 3 of 3 runs; Swagger lists twenty-two itinerary-related operations with Idempotency-Key on all five creation routes. Not verified: real provider rates (ITN-FX), activity images (SHR-MEDIA), the frontend view (11 December milestone) and anything on the shared Atlas database.
+
+================================================
+Date: 17 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-FX (#17): daily shared FX refresh, dated fallback and exact budget conversion (ITN-18)
+Prompt summary: After Ziad answered the five open questions (rate split with #16, FX_RATES_API_KEY, moving the retry helper to platform/, serving cache during another instance's refresh, 15 minutes or Retry-After with three claims per UTC day), Renad asked the assistant to implement #17 with tests and checks, asking before any push.
+Output and review: The assistant read the official FXRatesAPI latest-rates and authentication documentation in the browser instead of guessing the format, then moved the provider-neutral retry helper unchanged to platform/provider-retry.ts in its own commit (Payments keeps its policy token and values; all 44 payments tests passed). It added the optional server-only FX_RATES_API_KEY, a fetch-based FXRatesAPI client using a Bearer header, pure daily-claim rules, the shared once-per-UTC-day claim with lease takeover and a fenced publish of complete snapshots only, the cached fallback, GET /api/fx/rates, and the refresh-before-conversion hook in the budget summary. ItinerariesModule.register now takes the configuration like PaymentsModule, and compose lets tests supply a fake provider and clock. Booking and payment amounts are untouched because FX stays private to Itineraries.
+Verification: On 17 November 2026 on Windows with isolated test databases and a local fake provider only: the API test suite passed 176 of 179 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; two API instances racing on a new UTC day made exactly one provider call, and skipping the shared claim made that test fail 2 of 2 runs; Swagger lists GET /api/fx/rates next to the 22 itinerary operations. A first npm test run launched through PowerShell hung without output and was stopped; running the same test files directly completed. No live FXRatesAPI call was made (no real key yet), the stale-lease publish fence is not exercised by a test, and nothing was run against the shared Atlas database.
+Follow-up (17 November 2026): at Renad's request the assistant closed the two evidence gaps. A two-instance test now lets one holder's lease expire mid-refresh while another instance takes the claim over; only the takeover's rates are published, and removing the publish fence made it fail 2 of 2 runs. A second test starts the full application and shows FxRatesService and BudgetSummaryService exist only in Itineraries, are not exported, and are imported by no other domain, so booking and payment amounts cannot be converted (PAY-04); exporting the FX service made it fail. The API test suite passed 179 of 182 (the same 3 known reference.test.mjs Windows failures) and check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed. A live FXRatesAPI call still needs a real key in the ignored apps/api/.env.
+Follow-up (18 November 2026, live check): Renad added her own FXRatesAPI key to the ignored apps/api/.env (it was never shown in chat or logs). A script read it from that file and made one real /latest call with the FXRatesAPI client: base USD, a rate date, and positive rates for all seven supported currencies (AED, EGP, EUR, GBP, JPY, SAR, USD) parsed as exact decimal strings and judged complete. One API instance on a disposable test database then answered GET /api/fx/rates with 200 and the seven rates (usingCachedRates false), stored exactly one snapshot under the Succeeded claim FXRatesAPI:USD:<UTC day> after one attempt, and a second read the same day reused it without another provider call. The shared Atlas database was not used.
+
+================================================
+Date: 17 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Related task: Issue #16, PR #34 and correction PR #42 (ITN-01)
+Prompt summary: Review the private itinerary editor implementation, identify operation-level contract violations, and guide a minimal, tested correction without modifying develop, main, or shared Atlas.
+Output and review: Identified that the DELETE controller required explicit confirmation but discarded it before calling ItinerariesService.remove(), allowing direct service callers to bypass the requirement. Added confirmation enforcement at the service boundary, forwarded the validated controller payload, and added regression coverage for missing, false, and true confirmation. Preserved owner authorization and transactional child deletion. Ziad reviewed and applied the changes in an isolated Git worktree.
+Verification: 110 backend tests passed; typecheck, lint, architectural boundary checks, production build, and git diff --check passed. Tests used isolated MongoDB. Shared Atlas migration/deployment was not verified or performed. The correction is proposed through PR #42 targeting PR #34's feature branch.
+================================================
+Date: 14-17 November 2026
+Student: Youssef Koury
+Tool: Claude (Anthropic) chat
+Related task: Issue #5 HTL-CATALOG, first slice: hotel profile and policies (HTL-01, HTL-09, HTL-10, HTL-02 read)
+Prompt summary: Beginner onboarding and guided start of the hotels domain: Windows toolchain setup against the pinned Node/npm, Atlas runtime configuration, then reading AGENTS.md, the developer guide, BACKEND.md, the HTL requirement records and the hotel API contracts before writing code. Asked for DTOs, an owning-domain service and an integration test for hotel creation, profile edits and policy configuration.
+Output and review: Claude explained the setup steps and the contract rules, and drafted hotels.dto.ts, hotels.service.ts, a hotels.module.ts update and apps/api/test/hotels.test.mjs. Reviewed and kept: administrator-only creation, assigned-moderator scope checked inside the service, city/country agreement and the time zone derived through ReferenceService.hotelCityFacts, versioned policies, and revision-guarded writes. Claude's first service draft omitted the eligibility fields from the record type; typecheck caught it and the type was corrected. Ziad's answers were applied: Accounts guards follow the PR #34 pattern, and the Idempotency-Key record is a hotel-owned design to propose in the PR, so idempotency, the controller, rooms, the calendar and search are not implemented yet. The photo field is left empty until Ziad confirms whether photos belong in this slice.
+Verification: npm run typecheck, npm run check:boundaries and npm run lint passed after the service was added. node --test apps/api/test/hotels.test.mjs ran 3 service-level scenarios against a disposable MongoDB 8.0.38 replica set: 3 passed, 0 failed. Not tested: HTTP controller, Swagger, Idempotency-Key, rooms, calendar, search. The shared Atlas database was not used for tests.
+================================================
+Date: 17 November 2026
+Student: Youssef Koury
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related task: Issue #5 HTL-CATALOG (HTL-01, HTL-02, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, HTL-11, HTL-12, HTL-15), PR #35 branch
+Prompt summary: First a plan-only request for the hotels HTTP controller (guards per route, DTOs, Swagger with requirement IDs, actor passing, hotels.module/app.module wiring following the PR #34 pattern, error mismatches, HTTP tests, questions for Ziad). Then: continue and finish the issue requirements. Thresholds: no invented Idempotency-Key design, business rules in services, no any/default parameters/boolean flags, never touch .env, shared Atlas, check-environment.mjs or apps/web/next-env.d.ts, no git add .
+Output and review: Added hotels.controller.ts (public GET search/details/free rooms; AuthGuard+RolesGuard per route for administrator create and assigned-moderator profile, policies, rooms, ranges and calendar), RoomsService and pure half-open availability rules (hotel-availability.ts), an inventory reader and record mapping, and HotelsService search/detail-for-stay with visible-review ratings. Calendar-changing writes run in one transaction that first bumps the room revision (shared room guard; HTL-HOLD must bump it too). Confirmed nights stay bookable, blocks reject Confirmed or unexpired held nights, deactivation rejects reserved rooms, deletion only for never-reserved rooms. HotelsModule became register(accounts); app.module.ts changes HotelsModule to HotelsModule.register(accounts) and needs Ziad review. Not implemented: Idempotency-Key on POST hotels/rooms/availability (no approved hotel design; header ignored and documented in Swagger), hotel photos (GEN-08 belongs to SHR-MEDIA), HotelDetailQuery page. Catalog error codes are specific (for example ROLE_FORBIDDEN, HOTEL_NOT_FOUND) rather than the generic catalog codes; CITY_NOT_FOUND stays 404. Resolved leftover merge-conflict markers in this file by keeping both sides. tools/check-environment.mjs crashed with spawnSync npm.cmd EINVAL; Node 24.22.2 and npm 11.21.2 were checked manually and match the pins.
+Verification: npm test 77/80 on Windows; the 3 failures are the existing reference tests (ENOENT on a doubled drive-letter path), unrelated to hotels. New hotels-http.test.mjs: 5 HTTP scenarios with real cookies on a disposable MongoDB 8.0.38 replica set, all passed; hotels.test.mjs 3/3. check:boundaries, typecheck, lint and build exit 0. Hold/confirmation rows in the HTTP tests are stand-ins inserted directly because HTL-HOLD does not exist; the race test shows concurrent calendar replacements never mix ranges but does not isolate the guard from MongoDB write conflicts. Shared Atlas was not used. The web build rewrote apps/web/next-env.d.ts; it is left unstaged.
+
+================================================
+Date: 17 November 2026
+Student: Youssef Koury
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related task: Issue #7 HTL-HOLD (HTL-16, HTL-18), branch feature/HTL-16-hotel-holds stacked on PR #35 (issue #5 not merged yet)
+Prompt summary: Start the next assigned issue. The assistant read issue #7, the HTL-16/18 records and the hotel-booking contracts, proposed a plan with open points (stacked branch, expiry trigger, payment hookup, 503 meaning), and the user approved starting on a branch stacked on PR #35.
+Output and review: Added pure booking rules (distinct rooms, at least one adult, per-room occupancy with children 0-17, nights x price totals, canonical fingerprints, local time to UTC instant with daylight saving), DTOs, HotelBookingsService and HotelBookingsController. Preview reserves nothing and returns a fingerprint of rooms, prices, price versions and policy terms. The hold runs in one transaction: guards the hotel and rooms (revision bumps, hasReservationHistory), rechecks account eligibility through Accounts, reprices and rejects a stale fingerprint (PREVIEW_CHANGED), releases expired holds on the requested nights, checks availability, creates the PendingPayment booking with an exact 600-second clock and policy/room snapshots, and inserts one Held claim per room-night; the unique room/night index is the final arbiter (INVENTORY_UNAVAILABLE, nothing held). Idempotency-Key uses the existing booking fields clientRequestKey/requestFingerprint (same key and input replays, other input 409). expireDueHolds expires overdue holds once and deletes only their own claims; no scheduler calls it yet. Bumping the hotel revision on every hold serializes holds per hotel and can make a simultaneous moderator profile edit return HOTEL_REVISION_CONFLICT; flagged for review. Payments is not yet connected to hotel booking facts (PaymentBookingSource is still a proposal); HTL-17 confirmation is out of scope.
+Verification: npm test 82/85 on Windows; the 3 failures are the existing reference tests (doubled drive-letter path). New hotel-bookings-http.test.mjs: 5 HTTP scenarios with real cookies on a disposable MongoDB 8.0.38 replica set, all passed, including four concurrent overlapping holds (exactly one wins, no partial booking or claim) and expiry (once, only owned claims). check:boundaries, typecheck, lint and build exit 0. Expiry tests move deadlines into the past in the test database because the server clock cannot be moved. Shared Atlas was not used.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #38 (ITN-10)
+Prompt summary: Review and prepare the activity slice for safe integration, preserving earlier itinerary work and shared data.
+Output and review: Reviewed activity access, idempotency, parent-guarded transactions, API contracts and merge compatibility. Corrected the collection inventory after owner-authorized PR #38 setup. No merge or teammate branch changes were made.
+Verification: The PR head passed npm run check (155 backend tests), browser smoke, and database-disabled configuration validation. Shared Atlas preflight scanned 41 records without issues or mutations; owner migration reported zero record updates and no issues. Read-only verification confirmed 40 registered collections and validators, required unique indexes, and the child creation TTL index; unrelated accountRequestKeys remained untouched.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue, pull request, and project board workflow
+Prompt summary: Clarify issue versus pull request tracking, support multiple PRs per issue without premature closure, and automate project tracking and issue references.
+Output and review: Proposed non-closing issue references, a PR reference validation workflow and an updated PR template and developer guide. Project auto-add is enabled; issue and PR status and final acceptance remain deliberate. GitHub Development sidebar links have different closure behavior from timeline cross-references. Review the automation and current project state before relying on it.
+Verification: Planning checks and PR reference scenarios are reported with the work. No shared database operations were performed.
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #16, PR #39 (ITN-09, ITN-14, ITN-16, ITN-18)
+Prompt summary: Review the expense and budget summary slice, reproduce and correct integration defects, and preserve teammate branches and shared data.
+Output and review: Ziad approved selecting the newest complete stored USD snapshot and a 1000-character budget description limit. Reproduced failure to find a complete snapshot beyond 31 partial snapshots, failure to parse valid small Decimal128 amounts in summaries, and the missing service-level description limit. Prepared targeted fixes and isolated integration scenarios. Provider refresh remains ITN-FX work.
+Verification: Focused isolated MongoDB budget and calculation scenarios passed; npm run check passed with 175 backend tests, and browser smoke passed. No shared database setup or mutation was performed for PR #39.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #17, PR #41 (ITN-18, ITN-14)
+Prompt summary: Reconcile the FX branch with current develop, preserve the reviewed budget corrections, and test and fix incomplete daily snapshots before PR review.
+Output and review: Merged the current develop history into the FX integration branch and resolved the summary conflict using one FX-owned complete-snapshot lookup and develop's exact Decimal128 conversion. Reproduced and corrected a same-day incomplete snapshot suppressing refresh; replacement is fenced by the shared claim and published transactionally. Kept the daily claim limit and cached-rate behavior. Verification and remaining limitations are reported with the review; no shared Atlas operations were performed.
+Verification: npm run check passed with 191 isolated backend tests, including the three budget regressions and two same-day snapshot scenarios. npm run test:browser passed using a disposable database. Tests used a local FX stand-in; shared Atlas and live FX were not accessed.
+
+================================================
+Student: Youssef Koury
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related task: Issue #11 HTL-SERVICE (HTL-20, HTL-21 quote, HTL-22, HTL-23, HTL-24), branch feature/HTL-20-hotel-reservations stacked on PR #40; also PR #35 maintenance
+Prompt summary: Post a review request on PR #35, then start issue #11. Along the way: resolve PR #35 conflicts with develop (PR #34), and add the HOTEL_SEARCH_OPERATIONS export Renad requested for ITN-25. Agreed scope for #11: build the hotel-owned parts; defer HTL-17 confirmation and the cancel operation until PAY-SETTLE/SHR-NOTIFY exist.
+Output and review: Added pure lifecycle rules (reconciled status: an overdue hold reads as Expired and a Confirmed stay past its accepted local checkout reads as Completed; groups and their MongoDB filters; FLT-09 tier selection; half-up refund cents with exact 100%), a shared HotelBookingPresenter built from accepted snapshots, HotelReservationsService (owner groups, owner/admin/assigned-moderator details with foreign bookings as 404, moderator reservation list, cancellation quote with local-midnight deadline and fingerprint, completeDueStays) and HotelReviewsService (one lifetime review per completed stay via the unique hotelBookingId index, identical retry replays, deletion keeps a tombstone, author-only edits, public newest-first visible reviews with Deleted user attribution). The review POST validates the required Idempotency-Key but does not store it, because each reservation can only ever have one review. No scheduler calls completeDueStays yet. Refund rounding mirrors PAY-03 settlement-rules (unmerged) and should be consolidated once PR #33 merges.
+Verification: npm test 124/127 on Windows; the 3 failures are the existing reference tests (doubled drive-letter path). New hotel-reservations-http.test.mjs: 4 HTTP scenarios with real cookies on a disposable MongoDB 8.0.38 replica set, all passed. check:boundaries, typecheck, lint and build exit 0. Confirmed bookings in the tests are real API holds confirmed by a direct test-database update (stand-in for PAY-SETTLE); completion/expiry are simulated by moving instants into the past. Shared Atlas was not used.
+
+================================================
+Date: 17 November 2026
+Student: Ziad
+Tool: OpenAI Codex desktop; independent review
+Related task: ACC-13 and hotel integration, issue #3
+Prompt summary: Continue the backend task through shared integration and current team work.
+Output and review: Inspected the live hotel PR #35 and identified that its HotelsModule imports Accounts, which would create a circular module dependency if Accounts imported the whole hotel module. Moved the existing airline and hotel assignment guards into narrow domain-owned capability modules and restored the main domain-module wiring. An independent reviewer found no actionable dependency-injection or concurrency issue by inspection. Hotel PR integration still requires its owner to reconcile and verify the combined work.
+Verification: Boundary, typecheck, lint, build and project-plan checks passed. Shared-development startup metadata validation passed and health readiness returned 200 after the refactor. See the final task report for the complete isolated-suite and GitHub results.
+
+================================================
+Date: 18 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #3, PR #36 (ACC-07a/08/09/13/14)
+Prompt summary: Review account acceptance, integrate current develop and preserve the existing local provider-assignment fix before merging.
+Output and review: Reconciled the account and itinerary branches with ordinary merges, preserved both assistance logs, reconciled the 41 registered collections, and added an isolated HTTP scenario proving an account currency change updates itinerary budget conversion. Preserved the existing provider-module decoupling commit. A read-only readiness check against the explicitly selected shared development database confirmed all 41 registered validators and required unique indexes; no migration or data mutation was performed.
+Verification: npm run check passed with 199 isolated backend tests, including the account and profile-to-budget scenarios. npm run test:browser and node tools/check-project-plan.mjs passed. The read-only shared metadata check passed; no shared account mutations were tested.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #12 (ACC-12/15/16)
+Prompt summary: Begin the blocked account lifecycle issue on its own branch while respecting the approved contracts and pending booking integrations.
+Output and review: Added input DTOs for explicit self-deactivation confirmation and administrative status-action confirmation with a reason. No lifecycle endpoint or state transition is exposed; booking guards, invalidation, notifications and audit integration remain required before those operations can be implemented safely.
+Verification: The focused DTO validation scenario passed after first failing because the DTOs were absent. Plan, boundary, typecheck, lint and build checks passed; the existing backend suite passed 199 tests on isolated MongoDB. No shared database operations were performed.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #12 (ACC-15)
+Prompt summary: Continue account lifecycle work safely while flight, hotel and shared integration work remains in review.
+Output and review: Added an unwired moderator-only transaction coordinator with administrator recheck, confirmation and reason validation, guarded status changes, session revocation on suspension, and required transactional audit and notification writer interfaces. Repeated transitions produce no duplicate target effects; the provider is untouched. Actual shared writer adapters and HTTP wiring are not implemented, and registered-user lifecycle operations and claim invalidation remain outstanding.
+Verification: An isolated real-MongoDB scenario exercises authorization, rollback on writer failure, concurrent duplicate suspension, session revocation, reactivation, and validated audit/notification records through test adapters. The pinned-toolchain npm run check passed all stages and 201 backend tests; a focused recheck passed after a type-visibility cleanup. Actual shared writer integration and shared Atlas mutations were not tested.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Issue #12 (ACC-17)
+Prompt summary: Continue administrator booking-view groundwork on the lifecycle branch without duplicating flight or hotel work or exposing an incomplete endpoint.
+Output and review: Added the approved account-owned filter DTO and parser with strict types, page normalization, real local-date validation, inclusive range ordering, rejected unknown inputs and safe field errors. No cross-domain persistence access, booking read port or endpoint was added; owner operations and merge ordering remain integration work.
+Verification: The focused parser scenario checked input preservation, supported filters, same-day ranges, invalid dates, reversed boundaries, unknown fields and page coercion. The pinned-toolchain npm run check passed all stages and 202 backend tests. No shared database operations were performed.
+Student: Youssef Koury
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related task: Issue #5 HTL-CATALOG, PR #35 review of head 78eb08e (HTL-01, HTL-02, HTL-03, HTL-04, HTL-12)
+Prompt summary: Address Ziad's PR #35 review: HTL-12 cheapest qualifying price, catalog Idempotency-Key for the hotel/room/availability POSTs with a concurrency backstop, an Accounts-owned optional-auth guard for hotel details, catalog-aligned error statuses/codes including unknown city and time-zone errors, and an empty hotel description; recheck against current develop.
+Output and review: Merged current develop (PR #36 ACC-CORE) first. HTL-12: the price is now the cheapest room that can join a feasible requested-room selection (the room plus the largest other free rooms hold the party), replacing cheapest-free-room; search and the details stay price use it. Idempotency: a hotel-owned hotelRequestKeys collection (actor, operation, key, fingerprint, result id; unique actor/operation/key index) written in the same transaction as the created hotel, room or ranges; same key and canonical input replay, changed input is STATE_CONFLICT, racing duplicates commit once and the losers replay. Accounts gained OptionalAuthGuard and OptionalActorParam: no cookie is a guest, a present invalid or expired cookie is rejected; GET /hotels/:id uses it so an assigned moderator sees their own deactivated hotel. Unknown city, missing/invalid/ambiguous zone and city/country mismatch are 400 HTTP_400 with fieldErrors on the submitted field; a stored city that no longer resolves during a policy change is 409 STATE_CONFLICT. Exact hotel codes were added to the catalog error lists of the #35 operations (53 rows) for Ziad to confirm. Hotel description may be empty: DTO no longer requires non-blank text, the schema requires a present string, and a collection rule keeps that backstop because the generated JSON schema cannot express it. Collection count is now 42 (migration test and developer guide updated).
+Verification: focused hotel tests 12/12 on a disposable MongoDB 8.0.38 replica set, including Ziad's $10/$100 four-guest case with inclusive min/max filters, key replay/conflict/races for all three POSTs, optional-auth cases and the error/description cases. Full-suite and check results are reported in the PR. Shared Atlas was not used; the new collection, its unique index and the hotels validator change need the owner preflight/migration with the merge.
+
+================================================
+Date: 19 November 2026
+Student: Youssef Koury
+Tool: Claude Code (desktop app, Claude Opus 5.5)
+Related task: Issue #11 HTL-SERVICE remaining parts (HTL-17 confirmation, HTL-18 expiry for Payments, HTL-21 cancel), branch feature/HTL-17-hotel-payment-operations stacked on PR #45
+Prompt summary: After Ziad's PR #33 review decided the integration (narrow transaction-scoped booking operations with owner rechecks; the booking owner writes the confirmation notification via Shared's NotificationWriter; Payments exposes a succeeded-payment lookup for authorized cancellations; ports composed in one integration layer without circular module imports), start the hotel side on a stacked branch.
+Output and review: Added settlement-contracts.ts with hotel-owned shapes mirroring the PR #33 PaymentBookingSource proposal: HOTEL_SETTLEMENT_OPERATIONS offered to Payments, and two needed ports, HOTEL_NOTIFICATION_WRITER (Shared NotificationWriter) and HOTEL_REFUND_REQUESTS (Payments resolves the payment; Hotels never stores payment or attempt ids). Only types are imported from Payments and Shared, so the hotel module imports neither module. HotelSettlementService implements payment facts, held policies, one-time policy acceptance on the hotel clock (strictly before the deadline), confirmPaidBooking (still PendingPayment, not invalidated, verified success strictly before the deadline, traveller eligibility via the Accounts guard, hotel eligibility via an epoch-guarded revision bump, all claims still owned; then Confirmed with HTL-<booking id> reference, Held to Booked once, notification in the same transaction; repeats return AlreadyConfirmed) and expireUnpaidHold (reusing the hold expiry that releases only the booking's own claims once). Cancellation shares the quote rule with the quote route, rechecks the quote fingerprint, sets Cancelled with a frozen cancellation snapshot, deletes the booking's claims and hands a positive refund to the refund port, all in one transaction under a CancelBooking Idempotency-Key; a zero refund calls no port. Both ports are fail-closed (503) until the integration layer exists. Booking views now show the cancellation.
+Verification: new hotel-settlement-http.test.mjs: 7 scenarios on a disposable MongoDB 8.0.38 replica set, all passing on the first run: fail-closed confirmation rolls back; facts/policies/acceptance; every confirmation recheck; a failing notification rolls the confirmation back and a retry succeeds; expiry once with neighbours untouched; cancellation with fail-closed refunds, zero refund, stale quote, replay, key conflict, released nights; Swagger. Settlement operations are called inside a real transaction with recording stand-in ports, because Payments, Shared notifications and the integration layer are not merged. Full-suite and check results are reported in the PR. Shared Atlas was not used.
+
+================================================
+Related task: Issue #11 HTL-SERVICE, PR #45 review of head a7d890a (HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24)
+Prompt summary: Address the parts of Ziad's PR #45 review that do not wait for PR #33 or the integration layer: bounded idempotent periodic execution of hold expiry and stay completion with multi-process safety; a persisted actor/operation-scoped idempotency record for review creation; catalog-aligned error codes.
+Output and review: Checked develop and open branches for scheduling infrastructure; there is none in develop, so HotelMaintenanceWorker mirrors the PR #33 PaymentRecoveryWorker pattern (unref timer started on bootstrap and cleared on shutdown, in-process overlap flag, bounded batches, interval disabled in the test environment). expireDueHolds and completeDueStays now take an explicit limit and process the oldest due bookings with per-booking conditional transitions that recheck status and time on write, which is what makes several processes safe. HotelsModule.register now takes config first (like Itineraries and Payments) to set the interval; app.module.ts changes accordingly. Review creation now runs through the hotelRequestKeys store with a CreateReview operation: same key and input replay, same key with other input or on another reservation is STATE_CONFLICT, a new key on a reviewed or tombstoned reservation is REVIEW_ALREADY_EXISTS / REVIEW_DELETED, and replaying a key whose review was deleted is REVIEW_DELETED. The catalog lists the exact codes of the #45 operations (20 rows). Deferred per the review: one shared refund calculation with Payments after PR #33 merges, and real transaction scenarios once the integration exists.
+Verification: hotel reservation and hold tests pass, including a new worker scenario (bounded expiry, expiry and completion in one pass, a repeat changes nothing, released claims) and review key reuse on another reservation. Full-suite and check results are reported with the push. Shared Atlas was not used; the request-key enum values need the owner migration with #35.
+
+================================================
+Related task: Issue #5 HTL-CATALOG, PR #35 second review of head 73533ff4 (HTL-01, HTL-02, HTL-04, HTL-05)
+Prompt summary: Address five review findings with regression scenarios: optional-auth empty cookie and temporary credentials; null description patch (500 with validators); availability replay after room deletion; hotel creation replay after a reference change; stale Swagger error descriptions.
+Output and review: OptionalAuthGuard now treats only an absent access cookie as a guest; a present cookie, even empty, is authenticated like AuthGuard (empty is 401 AUTH_REQUIRED) and a temporary-password session gets 403 PASSWORD_CHANGE_REQUIRED unless the handler allows it. HotelPatchDto and RoomPatchDto are explicit classes using a ValidateIf(value !== undefined) rule instead of PartialType, whose IsOptional also skipped null (so any null field, not only description, slipped through); the owning operations also reject null with fieldErrors for non-HTTP callers. Availability replays re-read the room and answer HOTEL_ROOM_NOT_FOUND after deletion. Hotel creation resolves the city zone only on the new-request path inside the key store, so a replay returns the committed hotel after a reference change while authorization is still checked. Create/patch/policies Swagger descriptions now match behavior (400 field errors for references, 409 STATE_CONFLICT for the key, no 404/422 city errors).
+Verification: hotels-http.test.mjs 13/13 on a disposable MongoDB 8.0.38 replica set, including new scenarios for absent/empty/invalid/temporary cookies, null hotel and room patches with the generated hotels/rooms collection validators installed (plus the owning operation), availability replay after room deletion, creation replay after the airport mapping was removed (a new key still validates; a moderator still gets ROLE_FORBIDDEN), and assertions on the generated OpenAPI document. One test expectation was corrected: a null name fails two rules, so field sets are compared. Full-suite and check results are reported with the push. Shared Atlas was not used.
+
+================================================
+Related task: Issue #11 HTL-SERVICE, PR #63 early review (HTL-17, HTL-18, HTL-21, PAY-02)
+Prompt summary: Address five review findings on the hotel settlement operations: confirmation must require recorded policy acceptance; claim ownership must be the exact room x night set, not a count; invalid success instants must be rejected; cancellation's explicit confirmation must be an invariant of the owning operation; use real isolated MongoDB transaction cases with rollback and side-effect assertions.
+Output and review: confirmPaidBooking now rejects an invalid providerSucceededAt first (400), then checks status, invalidation and the deadline, then requires policy acceptance recorded strictly before the original deadline (PolicyNotAccepted), then compares the Held claims with the exact set of every selected room for every night of [checkIn, checkOut) (ClaimsNotOwned for missing, moved, foreign-room or extra claims), and only then runs the eligibility guards that write. No source invalidation is fabricated: both new reasons carry a null cause and are proposed to Ahmed as a compensation contract (Payments compensates the verified charge once; the booking stays unchanged). cancelReservation takes an explicit confirmation object and rejects anything but confirmed: true before any read, write or key record, for every caller. BACKEND.md describes the rechecks.
+Verification: hotel-settlement-http.test.mjs 10/10 on a disposable MongoDB 8.0.38 replica set inside real transactions, with new scenarios for moved/foreign/extra claims and missing acceptance (booking, revision, claims and notifications unchanged), invalid instants, and direct-service cancellation with confirmed false or absent (booking Confirmed, claims Booked, no refund, no key record). check:boundaries, typecheck, lint, build, check:repo and check-project-plan pass. Full-suite results are reported with the push. Shared Atlas was not used.
+
+================================================
+Related task: Issue #11 HTL-SERVICE, PR #63 alignment with the merged PR #33 owner outcome contract (HTL-17, PAY-01, PAY-02, GEN-11)
+Prompt summary: PR #33 merged with Ziad's approved owner outcome contract (reason names, check order, cause only for HoldInvalidated); align the hotel confirmation with it.
+Output and review: Renamed ClaimsNotOwned to ClaimsUnavailable and documented the hotel reason type as mirroring the Payments BookingNotConfirmableReason. confirmPaidBooking now follows the contract order: NotPendingPayment (an expired hold is no longer pending and reports no cause), HoldInvalidated (recorded invalidation, else traveller or hotel ineligible at the captured epochs, read without writing), HoldExpired, PolicyNotAccepted, ClaimsUnavailable; the writing eligibility guards stay last as a backstop for concurrent changes, so a refusal still writes nothing.
+Verification: hotel-settlement-http.test.mjs 11/11 on a disposable MongoDB 8.0.38 replica set, including a new order scenario (expired+invalidated, hotel deactivated+late+unaccepted, late+unaccepted, unaccepted+missing claim, traveller ineligible+late) asserting the exact outcome and no booking, claim, hotel, account or notification write. Project checks are reported with the push. Shared Atlas was not used.
+
+================================================
+Date: 17 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 integration with develop after PR #32 merged (0ca77b4)
+Prompt summary: Ahmed asked the assistant to merge the latest develop into PR #33 with a normal merge (no force push), preserving PR #32's final payment safety rules and the settlement work. He asked for a review and tests of request-key generation binding, hold deadlines, uncertain outcomes and mismatch flags, verified webhook reconciliation, expiry/refund recovery, domain boundaries, and catalog/Swagger/docs consistency. He also asked to make refund currency handling consistent with Ziad's 72dfb09 (surface the currency, flag any currency or amount mismatch, never mark it Refunded), to keep the new tests, refund fix and catalog fix as separate commits, to use isolated test databases only, and to keep PR #33 a draft.
+Output and review: Resolved the two merge conflicts (stripe-rest.gateway.ts, docs/BACKEND.md) in merge commit d8bc547, keeping develop's currency surfacing and handoff rules plus this PR's refund/cancel operations. Reviewed settlement against the final PAY-INTENT rules; no settlement code change was needed for intents. Added three integration tests: a late response after the hold deadline is linked without a client secret and then cancelled by the sweep; a PAY-INTENT amount mismatch stays flagged when its webhook arrives; the original key replays its bound generation after webhook reconciliation. The refund adapter now surfaces the currency. Settlement treats a refund amount, currency or intent mismatch as an integrity failure: the refund stays Pending with no notification, and the refund action is flagged integrity:provider_refund_mismatch on both the worker and webhook paths (the webhook path did not flag it before). The catalog webhook operation now lists 400 STRIPE_EVENT_INVALID, its outdated "reaches 404" rule was corrected, and a test compares catalog Refund/WebhookAccepted with the Swagger DTOs. No new collections or indexes; no shared database command was run.
+Verification: On Windows with isolated MongoDB 8.0.38: typecheck, lint, build, check:boundaries (plus the POSIX-path copy), check:repo and check-foundation-contracts exit 0. npm test 106/110: 3 failures are the known Windows-only reference.test.mjs path baseline, and 1 was a MongoDB "Instance failed to start within 10000ms" startup timeout under machine load. payment-settlement.test.mjs passed 30/30 alone. Every payment-intent test that timed out passed when rerun by name (7/7 and 8/8); no assertion failure occurred. Ubuntu CI result is recorded in the PR. Live Stripe, real Flights/Hotels/Shared integration and multi-process behaviour were not tested.
+
+================================================
+Date: 19 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 rework after Ziad's 19 November review; HTL-SERVICE #11 coordination
+Prompt summary: Ahmed asked the assistant to read the new PR #33 comments, draft (not post) a reply to Youssef using Ziad's 19 November decisions with a proposed lookup signature, then decide the rest per AGENTS.md: fix the post-cancellation expiry recovery gap with a failure/restart test, merge current develop with a normal merge while keeping PR #32's rules and the Accounts/audit wiring, fix the moved provider-retry import, add the narrow succeeded-payment lookup with tests, add NOTIFICATION_INTEGRATION_UNAVAILABLE to the catalog, confirm Payments sends no booking confirmation notification, run focused tests per commit and the full checks once (low memory), push without force, keep PR #33 a draft and #9 open, and draft (not post) a reply to Ziad.
+Output and review: The CancelIntent action now stays Pending after a verified Stripe cancellation until the booking owner answers expireUnpaidHold. A leased completion step honours NotYetDue, retries transient failures with bounded backoff, then flags the action. The recovery worker resumes only verified-cancelled attempts and never calls Stripe again. No schema or index change. Develop (5b73365) was merged in 6d69053: AI_PROMPTS.txt and payments.module.ts conflicts were resolved keeping both sides, and settlement.service.ts now imports RetryPolicy and runWithBoundedRetry from platform/provider-retry. REFUND_OPERATIONS gained findSucceededBookingPayment(request, scope), which returns only paymentId, paymentIntentAttemptId, payerId, amountUsdMinor and currency inside the caller's transaction. The confirmPaidBooking docstring and BACKEND.md record that the owner writes the confirmation notification. NOTIFICATION_INTEGRATION_UNAVAILABLE is documented in the webhook and refund-read rules, because no Payments route returns it over HTTP. Amount/currency/intent checks and the nullable-integer workaround are unchanged.
+Verification: Focused runs on isolated MongoDB after each commit: payment-settlement 32/32 after the recovery fix; all payment files 84/84 on the merged tree; settlement files 40/40 after the lookup; typecheck and lint 0 each time. Full run before pushing: npm test 237/240 (the 3 failures are the known Windows-only reference.test.mjs path baseline; no startup timeouts or assertion failures), check:boundaries and its POSIX copy, typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration and multi-process behaviour were not tested; no shared database command was run.
+
+================================================
+Date: 19 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, PAY-03, GEN-11), PR #33 after Ziad approved the owner outcome contract (option b); PR #63 coordination
+Prompt summary: Ahmed asked the assistant to post the combined outcome-contract proposal on PR #33 with a pointer on PR #63, to watch both PRs for replies, and then autonomously implement Ziad's approved option (b). That meant ClaimsUnavailable and PolicyNotAccepted compensated as UnconfirmableBookingPayment, HoldInvalidated still requiring a real cause, and transient owner errors retried. He also asked to fix Ziad's resumeHoldExpiries starvation finding with his exact regression, without editing Shared/Flights/Hotels files, to draft a Shared coordination message, to list the owner migration, and to keep PR #33 a draft.
+Output and review: Added the two NotConfirmable reasons and documented the owner check order on the port. Added the RefundReason UnconfirmableBookingPayment (Payments refunds.reason validator), a pure notConfirmableContractViolation rule (a cause exactly for HoldInvalidated), the captured_without_policy_acceptance warning, and stand-in support. resumeHoldExpiries now pages through due CancelIntent actions so unverified cancellations cannot starve verified ones; a stash-based mutation check showed the regression fails without the fix. The Shared notification enum change was drafted for its owner and not edited. The owner preflight/migration (collMod of the refunds validator) is listed in the PR, and nothing was run on shared Atlas.
+Verification: Focused runs on isolated MongoDB: contract commit 78/78 (settlement, rules, settlement HTTP, payment-intent); starvation commit settlement 38/38; typecheck and lint 0 each time. Full run before pushing: npm test 243/246 (only the 3 known Windows-only reference.test.mjs path failures; no startup timeouts or assertion failures); boundaries (plus POSIX copy), typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration, the composed-port test and multi-process behaviour remain untested.
+
+================================================
+Related task: Issue #11 HTL-SERVICE, PR #63 follow-up for the Payments refund notification (PAY-03, HTL-17)
+Prompt summary: Ziad asked (also raised by Ahmed) to add bookingReference: string | null to HotelPaymentFacts, returning the hotel booking reference when confirmed and null otherwise, with a focused test for both cases.
+Output and review: HotelPaymentFacts gained bookingReference, matching the merged Payments PaymentBookingFacts field; readPaymentFacts returns the stored reference, which only confirmation assigns and which is kept after a later cancellation, so a refund notification for a cancelled booking still has it. A first run showed the new test leaked the connected refund stand-in into the later fail-closed cancellation test; the test now uses a zero-refund cancellation and leaves the port fail-closed.
+Verification: hotel-settlement-http.test.mjs 12/12 on a disposable MongoDB 8.0.38 replica set; the new scenario covers a pending hold, an accepted but unpaid hold and an expired never-confirmed hold (null), the confirmed booking (HTL- reference equal to the confirmation result) and the same booking after cancellation (reference kept). check:boundaries, typecheck, lint and check:repo pass. Shared Atlas was not used.
+
+================================================
+Related task: Issue #5 HTL-CATALOG, PR #35 third review of head f5b4b13 (HTL-10, HTL-11, HTL-15, ITN-25)
+Prompt summary: Address Ziad's review: exact free-room stay totals under the safe-integer money rule; positive safe-integer search invariants in the owning (exported) operation; coordinate refund-percentage precision with the merged Payments rule without inventing a business rule; refresh the PR description.
+Output and review: Free-room totals now use exactStayTotalUsdMinor with BigInt; a total beyond Number.MAX_SAFE_INTEGER cents is 400 HOTEL_STAY_TOTAL_TOO_LARGE with the room and a shorter-stay hint, never rounded (Swagger, error catalog and BACKEND.md updated). searchHotels, and so the exported searchStays, rejects non-positive or unsafe guests/rooms/page, negative or unsafe price bounds and a rating outside 1-5 with standard 400 fieldErrors. Checked HTL-10/FLT-09: they only say 0-100%, while the merged Payments policyRefundUsdMinor allows at most two decimals; no precision was enforced, and a proposal (two decimals at DTO, operation and schema, same basis-point quote, cross-contract regression) went to Ahmed and Ziad for decision. The PR description was rewritten to the current behavior.
+Verification: hotels-http.test.mjs 15/15 on a disposable MongoDB 8.0.38 replica set, including the reviewer's 3,002,399,751,580,331-cent probe, the exact MAX_SAFE_INTEGER boundary and direct calls of the exported search operation with zero, negative, fractional, NaN and unsafe numbers. Project checks and the full suite are reported with the push. Shared Atlas was not used.
+
+================================================
+Date: 19 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #9 PAY-SETTLE (PAY-01, GEN-11), follow-up to merged PR #33: hold-expiry recovery paging
+Prompt summary: Ahmed asked the assistant to fix Ziad's #9 follow-up in a new focused branch from origin/develop: resumeHoldExpiries could never reach a later verified cancellation behind a backlog of more than 40 pages of unverified CancelIntent actions. He asked to guarantee eventual progress while keeping bounded per-pass work, backoff, lease fencing and multi-process safety, preferably by driving the scan from the resumable side and without schema changes. He also asked to add Ziad's exact 40-action regression with a mutation check, run focused and full checks, and open a draft PR with a non-closing reference to #9.
+Output and review: resumeHoldExpiries now runs one aggregation over due CancelIntent actions in _id order (existing state/nextAttemptAt index), looks up each attempt by _id, keeps only verified canceled ones and stops at the batch limit. Unverified actions can no longer fill the result and there is no per-pass cursor reset. completeHoldExpiry, backoff, exhaustion flags and lease fencing are unchanged; no schema or index change. A marker-field alternative was rejected because three code paths (cancel scan, verified webhooks, PAY-INTENT retry) record cancelled attempts. Added the regression: batch size 1, 40 older failing cancellations, then a later verified cancellation whose first owner expiry fails, expired exactly once after the backoff with one Stripe cancel. With the fix stashed, the new test fails and the existing two-action regression still passes.
+Verification: Focused runs on isolated MongoDB: payment-settlement 39 tests, 38 passed plus one MongoDB startup timeout that passed when rerun alone; settlement HTTP + rules 8/8; typecheck and lint 0. Full run before pushing: npm test 244/247 (only the 3 known Windows-only reference.test.mjs path failures; no startup timeouts or assertion failures); boundaries (plus POSIX copy), typecheck, lint, build, check:repo and check-foundation-contracts exit 0. Live Stripe, real Flights/Hotels/Shared integration and multi-process behaviour were not tested; no shared database command was run.
+
+================================================
+Date: 19 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: HTL-10 and PAY-03, issue #5, PR #35
+Prompt summary: Apply the approved two-decimal refund percentage rule on the existing hotel feature branch, preserve teammate changes, and integrate current develop.
+Output and review: Hotel policies enforce the agreed basis-point precision in transport validation, the owning operation, Mongoose and the explicit database validator; the existing Payments calculation remains unchanged. The develop merge retains both contributors' assistance records. Existing invalid shared records require owner preflight and are not silently rounded.
+Verification: See PR checks for focused HTTP, direct-operation, isolated MongoDB validation and Payments compatibility; no shared migration was run.
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 review comment on head 0cef93b (HTL-16)
+Prompt summary: Ziad found that POST /api/hotel-bookings with an Idempotency-Key and no selection returned 500 INTERNAL_ERROR; add @IsDefined() to HotelHoldDto.selection and verify missing and null selection give the standard 400 with a selection field error, keeping the valid hold scenario.
+Output and review: Added @IsDefined() next to @ValidateNested() on HotelHoldDto.selection (ValidateNested alone skips an absent or null value, so the service received no selection). No booking rule changed.
+Verification: hotel-bookings-http.test.mjs 6/6 on a disposable MongoDB 8.0.38 replica set, including a new scenario: missing and null selection each return 400 HTTP_400 with a selection field error, no booking and no key record are written, and a valid hold still returns 201. With the decorator temporarily removed, the new scenario failed with the reported 500 INTERNAL_ERROR. check:boundaries, typecheck, lint, check:repo and check-project-plan pass. Shared Atlas was not used.
+
+================================================
+Date: 18 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18), part 1: public search, public read-only view and cloning (ITN-20, ITN-21)
+Prompt summary: Renad asked the assistant to solve #18. It found that ITN-25 needs Hotels search (unmerged PR #35) and ITN-26 needs a Flights search that does not exist yet; Renad chose to build ITN-20/21 now and leave ITN-25/26 for later, to store the clone's sourceAuthorId, to show public budgets in USD for guests and in the signed-in viewer's currency otherwise, and to keep clone idempotency records as a Clone kind in itineraryChildCreationRecords.
+Output and review: The assistant added guest-readable public search (literal case-insensitive keyword on title, country and city names or codes, inclusive duration, country and city filters, and the non-deactivated author rule, all applied before the page of ten), the public read-only view with public activity pages and budget summary (two supporting routes ITN-21 needs), an optional session read through Accounts' authenticate so a signed-in viewer's currency is used and anyone else reads as a guest, exactly-once private cloning under a source-revision guard that copies days, activities, budget entries and transport costs with new IDs and credits the root creator and immediate source, and the caller's own clone history. The foundation clone-attribution function and its test were left unchanged; sourceAuthorId is stored next to them. A first race test could not detect a missing clone guard (its revision check was always true); the assistant found this with a mutation check and rewrote it to require exactly one revision increment per committed operation.
+Verification: On 18 November 2026 on Windows with isolated test databases only: the API test suite passed 190 of 193 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); itineraries-public.test.mjs passed 7 of 7; check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; mutation checks failed the matching test when the active-author filter, the keyword escaping or the clone guard was removed. Swagger lists the six new routes. Not done: ITN-25/26 (blocked on Hotels and Flights search), activity images (SHR-MEDIA), the frontend view, and the owner setup for the changed itineraries validator; nothing was run against the shared Atlas database.
+Follow-up (19 November 2026, Ziad's review of ad19f06): through the Auto-fix review flow Renad had enabled, the assistant applied the review. The public routes' optional session now matches the Accounts OptionalAuthGuard proposed in #51 (no cookie is a guest with USD; a supplied invalid or expired cookie is 401, a suspended or temporary-password session 403, never a silent guest), to be replaced by that guard once merged. The four public routes, clone and clone history now document catalog-shaped response schemas (new response DTOs) and their error responses with the catalog Error shape. A migration test shows owner-only preflight reports a historical clone lacking sourceAuthorId and never invents it; the contract and BACKEND.md mark the image-bearing clone 409 as an explicitly partial slice. Verification: itineraries-public.test.mjs passed 8 of 8 including a new generated-OpenAPI check against the catalog; the migration test passed; mutation checks (invalid cookie downgraded to guest, a missing response schema, a DTO missing a catalog field, an optional sourceAuthorId) each made the matching test fail. Full-suite and repository check results are recorded in the PR.
+Follow-up (19 November 2026, Ziad's review of 8d61874): through the Auto-fix review flow, after merging current develop (382d36f), the assistant fixed both merge blockers. (1) Cloning now calls a new Accounts-owned, transaction-scoped guardPublicAuthor operation (a guarded account-revision write in the clone transaction, Active or Suspended accepted, null when deactivated) instead of reading the author outside the transaction, so a concurrent deactivation conflicts and the retry conceals the source as 404; Itineraries never touches account records. (2) The itinerary-local optional guard was removed in favour of the Accounts OptionalAuthGuard taken verbatim from Youssef's #35 (head 424ca26), so only an absent access cookie is a guest and #35 merges without a competing copy. Verification: itineraries-public.test.mjs passed 10 of 10, including a deterministic barrier scenario (the clone pauses at the author guard, an isolated equivalent of the deactivation write commits, the clone resumes: 404, a retry recheck, no clone or creation record), a suspended author still cloneable, the existing privacy race, and a cookie matrix on all four public routes (absent 200 with USD, empty 401 AUTH_REQUIRED, malformed 401 INVALID_SESSION, revoked 401 SESSION_EXPIRED, suspended 403 ACCOUNT_SUSPENDED, temporary password 403 PASSWORD_CHANGE_REQUIRED, valid viewer keeps preferred currency). Mutation checks (read-only author check, suspended authors excluded, empty cookie as guest, temporary password allowed) each made the matching test fail. Production deactivation integration (ACC-LIFECYCLE) is not claimed. Full-suite and repository check results are recorded in the PR.
+Follow-up (19 November 2026, Renad's request): the public-route cookie matrix now also covers a genuinely expired access credential (the same session signed with the application's own key and lifetime but issued ten minutes earlier, instead of waiting five minutes) answering 401 ACCESS_EXPIRED, and a session past its server-side idle expiry answering 401 SESSION_EXPIRED, next to the revoked case. Mutation checks: accepting expired access tokens, and removing both session-expiry filters, each made the test fail (removing only one filter did not, because authenticate checks session expiry twice).
+
+================================================
+Date: 19 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18) supporting operation for Community's public author page (BLG-12, ITN-21)
+Prompt summary: Hana asked Renad whether Itineraries could expose a read such as listPublicByAuthor(authorId, page) returning an author's Public, Visible itineraries from an active author, ten per page, in the contract's ItineraryPage shape, without Community touching itinerary collections. Renad replied yes with a drafted message and asked the assistant to build it.
+Output and review: The assistant added PublicItinerariesService.listPublicByAuthor, reusing the public search's page-of-ten query (extracted into one private helper, so ordering and presentation stay identical), and exported it from ItinerariesModule only through the narrow PUBLIC_AUTHOR_ITINERARIES token typed as PublicAuthorItineraries. A deactivated author lists nothing (the author page answers 404 from Accounts), suspension alone keeps itineraries visible, Accounts' own errors are passed through for an invalid (400) or unknown (404 AUTHOR_NOT_FOUND) author, and the page bounds of the HTTP list routes are enforced for programmatic callers. BACKEND.md records the exported operation. No schema, index or collection change.
+Verification: On 19 November 2026 on Windows with isolated test databases only: the new integration test failed before the operation existed and passed after it; itineraries-public.test.mjs passed 8 of 8; mutation checks (no moderation filter, no deactivation check, no page check, no author filter) each made the new test fail. Full-suite and repository check results are recorded in the PR. Not verified: Community's own author page calling it, which is Hana's work.
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02, BLG-09)
+Prompt summary: Implement GET /api/posts as the public post feed: write a failing integration test first, then the code, using only existing Accounts read operations and without touching shared Atlas.
+Output and review: Added a public feed operation that keeps only Published and Visible posts of authors who are not deactivated, applies literal case-insensitive keyword search over title, tags and author name and an exact normalized tag filter before paging and the total, and ranks by visible likes plus visible comments, then newest first publication, then highest ID. Added the query DTO, a pure tag-filter rule, the page view and Swagger documentation. The ID tie-breaker direction and treating a blank tag as no filter are proposals awaiting Ziad's confirmation.
+Verification: The seven feed scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; typecheck, lint, boundary checks, API build and the create-post scenarios were run with the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-03)
+Prompt summary: Implement GET /api/posts/mine for the author's own posts: write a failing integration test first, then the code, declaring the route before any future :id route.
+Output and review: Added an own-post list for active registered travellers that always filters by the session author and returns Draft, Published and Hidden summaries, newest update first, ten per page, with current like and visible comment counts. Moved the interaction count stages into one helper shared with the public feed. The order, newest update first and then ID, follows Ziad's agreed default.
+Verification: The five own-post scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-08)
+Prompt summary: Implement GET /api/tags/:tag/posts as the public clickable-tag page: write a failing integration test first, then the code, reusing the public feed rules.
+Output and review: Added a public tag page that normalizes the path tag by trimming and lowercasing, rejects blank or over-long tags, and returns the same visibility, ranking and paging as the public feed filtered by that exact tag; both routes now share one private feed operation. An unknown tag returns an empty page, which is a proposal awaiting Ziad's confirmation.
+Verification: The five tag-page scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB together with the feed, own-post and create-post scenarios, using the pinned Node 24.22.2 toolchain. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04, BLG-08)
+Prompt summary: Implement PATCH /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code, reusing the creation validation rules.
+Output and review: Added an author-only edit that conceals other users' and missing posts as 404, validates supplied title, body and tags with the creation rules, rejects an empty body and server-owned fields, and writes only changed fields. A pure rule sets publishedAt only on first publication, so unpublishing and republishing keep it; likes, comments and moderation state are never touched. The approved contract has no client revision field, so the server reads the revision and writes only if it is unchanged, answering 409 STATE_CONFLICT otherwise; an edit that changes nothing writes nothing.
+Verification: The nine edit scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 151 of 154, the three failures being the unrelated Windows reference-data path in reference.test.mjs. Pinned Node 24.22.2 and npm 11.21.2 were run through fnm because tools/check-environment.mjs cannot spawn npm.cmd on Windows. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-04)
+Prompt summary: Implement DELETE /api/posts/:id for the author: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added an author-only delete that requires { confirmed: true } in the DTO and again in the owning operation, conceals other users' and missing posts as 404, and removes the post with its likes and comments in one transaction. Reports on the post and its comments are kept as moderation evidence with their target identities, and the creation record is kept so repeating the original create answers 410. Deleting other users' comments with the post was a choice Hana approved; post images await SHR-MEDIA.
+Verification: The seven delete scenarios failed with 404 before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 161 of 161 using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-CONTENT, branch feature/BLG-01-travel-posts-feed (BLG-02)
+Prompt summary: Implement GET /api/posts/:id as the post page for guests and signed-in readers: plan first and wait for approval, write a failing integration test, then the code.
+Output and review: Added OptionalAuthGuard and OptionalActorParam in Accounts, sharing the session check with AuthGuard: no cookie continues as a guest, while an invalid cookie is 401; this Accounts change awaits Ziad's review. Added a pure canReadPost rule reusing isContentPubliclyVisible: the author reads every own post, an administrator reads published posts including hidden and deactivated-author ones but not drafts, and everyone else gets 404 for non-public posts. The response reuses the post view of create and edit with likedByMe for the signed-in reader and visible comments oldest first. The administrator scope was Hana's approved choice.
+Verification: The eight read scenarios failed before the route existed and passed afterwards on isolated MongoDB; the full API suite passed 169 of 169, and check:boundaries, typecheck and lint passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-06)
+Prompt summary: Plan BLG-INTERACT in three slices and wait for approval, then implement slice A, POST and DELETE /api/posts/:id/like: write a failing integration test first, then the code.
+Output and review: Added an in-domain PostAccess lookup that admits only currently public posts (Published, Visible, author not deactivated) and answers 404 otherwise, and a LikesService that upserts one like per user and post, treats a lost concurrent insert as already liked, and returns liked with the current like count; unliking again answers liked false. The Idempotency-Key is required and validated but not stored, because the unique (post, user) index already makes repeats harmless, which Hana approved. Shared registered-traveller and key checks moved from PostsService into community-checks.ts.
+Verification: The eight like scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 258 of 258, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-05, GEN-05)
+Prompt summary: Implement slice B, POST and GET /api/posts/:id/comments: write a failing integration test first, then the code, reusing the post creation idempotency rules.
+Output and review: Added a commentCreationRecords collection mirroring postCreationRecords, with the target post in the fingerprint so a key cannot be replayed onto another post; the decision delegates to the existing post creation rule. CommentsService creates comments only on currently public posts, revalidates trimmed 1 to 500 character bodies for every caller, and pages visible comments oldest first for any reader allowed to open the post, which Hana approved. Comment paging moved out of PostsService, and PostAccess now holds the single reader check used by the post page, likes and comments. The new collection needs Ziad's review and owner-only migration.
+Verification: The ten comment scenarios and the 42-collection migration check failed before the change and passed afterwards on isolated MongoDB; npm test passed 268 of 268, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, branch feature/BLG-05-comments-likes (BLG-07)
+Prompt summary: Implement slice C, GET /api/comments/:id/mine and PATCH and DELETE /api/comments/:id: write a failing integration test first, then the code.
+Output and review: Added own-comment read, edit and delete that look up the comment by ID and session author only and never read the parent post, so they keep working when the post is hidden, unpublished or by a deactivated author without disclosing it; other users, including the post author, get 404. Edits reuse the comment text rules, never change moderation state, write nothing for unchanged text and apply only if the stored text is unchanged, otherwise 409. Deletion requires confirmation in the DTO and the operation, keeps reports and the creation record, and lowers the computed counts immediately.
+Verification: The nine own-comment scenarios failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 277 of 277, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: BLG-MODERATE, branch feature/GEN-09-content-reports (GEN-09)
+Prompt summary: Plan the reporting part of BLG-MODERATE and wait for approval, then implement POST /api/reports for posts and comments: write a failing integration test first, then the code.
+Output and review: Added a reportCreationRecords collection mirroring the post and comment records, and a ReportsService that admits only registered travellers, requires the reporter to be able to open the post (or, for a comment, the visible comment and its post, without naming the post in the 404), allows one report per reporter and item with 409 for a second one, and returns the same report for a repeated key. Review and Itinerary reports answer 409 until Hotels and Itineraries expose reads, as Hana approved. The 1000-character reason limit is a proposal awaiting Ziad. The new collection needs Ziad's review and owner-only migration. Admin moderation (GEN-10) was not started because it requires SHR-AUDIT.
+Verification: The ten report scenarios and the 43-collection migration check failed before the change and passed afterwards on isolated MongoDB; npm test passed 287 of 287, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #19 BLG-CONTENT, branch feature/BLG-12-author-page (BLG-12)
+Prompt summary: Build the posts part of the public author page now, test first, while the route waits for Ziad and Renad to decide ownership, the join-date read, public itineraries and paging.
+Output and review: Added PostsService.listPublicByAuthor, which lists only Published and Visible posts of an author with a public profile, newest first publication then ID (a proposal awaiting Ziad), ten per page with visible like and comment counts; a suspended author keeps the list. Unknown and deactivated authors are the same 404 NOT_FOUND: the Accounts AUTHOR_NOT_FOUND error is translated so the page does not reveal deactivated accounts. No route was added.
+Verification: The five author-post scenarios failed before the operation existed and passed afterwards on isolated MongoDB; npm test passed 255 of 255, and check:boundaries, typecheck, lint and build passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 20 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #20 BLG-INTERACT, PR #53 review fixes (BLG-05, BLG-06, ACC-16)
+Prompt summary: Address Ziad's #53 review: merge the corrected #51 and develop, and close the parent eligibility race so comments and likes cannot commit after a concurrent post delete, hide or author deactivation, test first.
+Output and review: Added PostAccess.guardPublicPost, which inside the caller's transaction increments the post revision only if it is still Published and Visible (without changing updatedAt) and calls Accounts' existing guardPublicAuthor, so a concurrent delete, hide or deactivation conflicts and the transaction retries and sees the new state; likes, unlikes and comment creation now run entirely inside that transaction and answer the same concealed 404. Documented that the like Idempotency-Key is validated while idempotence comes from the unique post+user like. Merged the updated #51 (develop) and counted 44 collections.
+Verification: Six real-service race scenarios that hold a competing delete, hide or deactivation open in an uncommitted transaction failed with 201/200 before the guard and passed afterwards. npm test passed 375 of 375 on a re-run (a first full run stalled the local test database inside the tag-page tests, which passed alone and on the re-run); check:boundaries, typecheck, lint, build, check:config, test:browser, check-project-plan and the repository hygiene check passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+Student: Ziad Elshayeb
+Tool: Codex
+Related task: Project task scope and backend acceptance
+Prompt summary: Remove frontend implementation and acceptance obligations from project issues and focus work exclusively on backend delivery.
+Output and review: Aligned the authored sprint tasks and developer guidance with backend-only work; retained the out-of-scope WEB-01 entry solely for source traceability and preserved the authoritative course requirement snapshots. Frontend-only issue #23 was marked not planned; other issues retain their backend acceptance criteria.
+Verification: Project planning validation is recorded with the change.
+================================================
+Date: 18 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #21 BLG-MODERATE, branch feature/GEN-10-moderation (GEN-09, GEN-10)
+Prompt summary: Plan GEN-10 and wait for approval, then implement the admin report queue, report resolution, direct hide and delete, and moderation evidence test first, adding the missing Shared audit writer for review.
+Output and review: Added AuditWriter and AuditService in Shared, append-only and inside the caller's transaction, mirroring NotificationWriter, for Yaseen's and Ziad's review. Added ModerationService: an Open-first oldest-first queue; Dismissed closes one report with ReportDismissed; Hidden and Deleted act on the post or comment through Community's own operations, write ContentHidden or ContentDeleted and close every open report on that item; repeats of the same resolution change nothing and a different one is 409; direct hide and delete need confirmation and a 1 to 250 character reason matching the audit limit; evidence shows hidden content, author and report IDs. Post deletion is shared with the author delete. Review and Itinerary targets answer 409.
+Verification: The nine moderation scenarios, including a rollback when the audit collection rejects writes, failed with 404 before the routes existed and passed afterwards on isolated MongoDB; npm test passed 301 of 301, and check:boundaries, typecheck, lint, build, check:config, test:browser, check-project-plan and the repository hygiene check passed, using pinned Node 24.22.2 and npm 11.21.2 through fnm. Shared Atlas was not accessed.
+
+================================================
+Date: 20 November 2026
+Student: Hana Ahmed
+Tool: Claude Code
+Related task: Issue #21 BLG-MODERATE, PR #59 review fixes (GEN-10)
+Prompt summary: Address Ziad's #59 review: merge the reviewed GEN-09 branch with develop's Shared audit (#46), use one transaction-scoped AuditWriter, audit newly resolved reports on already-hidden content, and add a narrow report target filter, test first.
+Output and review: Replaced this branch's AuditService with develop's Shared AccountAuditWriter extended behind one AuditWriter contract (AccountAuditEntry or ModerationAuditEntry); Accounts' writer behaviour, the AuditReader and the single audit-logs route are unchanged and no Shared to Community import exists. Hiding already-hidden content now writes ContentHidden when it newly resolves reports, while a pure retry writes nothing. GET /api/admin/reports accepts targetKind and targetId together (400 for only one), listing an item's reports even after the content was deleted, and the API catalog records the filter.
+Verification: Three new scenarios (audit on already-hidden content, its rollback when the audit write is rejected, and the target filter with dismissal of a report on author-deleted content) failed before the fixes and passed afterwards; the 13 Accounts tests still pass on the shared writer. The full check results are recorded in the PR reply; Shared Atlas was not accessed.
+================================================
+
+================================================
+Related task: Issue #7 HTL-HOLD, PR #40 hold totals (HTL-16)
+Prompt summary: While merging the stack I flagged that the hold quote multiplies nightly price by nights and sums the rooms without the safe-integer check that PR #35 added for free-room totals; the user asked to fix it on #40.
+Output and review: On inspection the existing check in quoteSelection is already exact: floating-point rounding is monotonic, so any room total or sum above Number.MAX_SAFE_INTEGER stays above it and HOTEL_TOTAL_TOO_LARGE is raised, while every accepted total is exact. The earlier flag overstated the problem and was corrected on the PR. What was missing was coverage and documentation: the docstring now explains why one check suffices, the message is actionable (select fewer rooms or a shorter stay), and Swagger and the catalog list HOTEL_TOTAL_TOO_LARGE for preview and hold. The #40 selection test now checks the hold key where holds store it (booking clientRequestKey) instead of hotelRequestKeys, which holds do not use.
+Verification: hotel-bookings-http.test.mjs 7/7 on a disposable MongoDB 8.0.38 replica set, including a new boundary scenario: two nights at MAX_SAFE_INTEGER (unsafe room total) and two 2^52 rooms (unsafe sum) both return 400 HOTEL_TOTAL_TOO_LARGE, and a total of exactly MAX_SAFE_INTEGER previews and is held and stored exactly. check:boundaries, typecheck, lint, build, check:repo and check-project-plan pass. Shared Atlas was not used.
+
+================================================
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude Code (VS Code extension, Claude Opus 5.5)
+Related task: Issue #7 HTL-HOLD, PR #40 review fixes on Youssef's branch (HTL-15, HTL-16, HTL-18, PAY-02), with Youssef's agreement
+Prompt summary: Ziad asked Ahmed to review PR #40; Youssef agreed that Ahmed implements the confirmed findings. Ahmed asked the assistant to use fresh server time for every hold transaction attempt, add the displayed room details to the preview fingerprint after checking whether it is stored or used for replay, and optionally align the single-room overflow code with the free-room search in a separate commit. Each fix needed a test and a mutation check, isolated databases only, a stack merge check against #45/#63/#50, and nothing pushed until Ahmed confirms.
+Output and review: holdSelection takes a hotels-local HotelClock and reads it inside the runDatabaseTransaction callback, so each attempt's time drives the stay-date check, expired-claim release, availability and the hold deadline; replays keep the stored deadline. previewFingerprint now includes roomNumber, type and bedCount; it is never stored (holds store only the request fingerprint), so existing holds and replays are unaffected. An optional separate commit returns HOTEL_STAY_TOTAL_TOO_LARGE for one over-large room in preview and hold and updates the catalog and Swagger for Ziad's review. The stack merge check found two small conflicts plus one unflagged compile break (#45's replayed(..., now)); the resolution is documented for the stack merge.
+Verification: hotel-bookings-http 9/9 (including a forced driver retry, a midnight crossing and a stale room-details preview), hotels-http 16/16, hotels 3/3 and migration 4/4 on in-memory MongoDB 8.0.38. Each new test fails with its bug re-introduced. Typecheck, lint, check:boundaries and check-foundation-contracts pass. Shared Atlas was not used.
+
+================================================
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirement: BLG-12 (#19)
+Prompt summary: Prepare the backend author-page integration using existing domain reads and an Accounts-owned public join-date operation; preserve independent pagination and current author visibility.
+Output and review: Added the author route, safe Accounts profile read and shared dynamic-module wiring. Extended the route's query contract for independent post and itinerary pages and added HTTP integration scenarios. Shared post media remains separate. Ziad should review the shared wiring and contract before integration.
+Verification: Node 24.22.2 / npm 11.21.2. API build, typecheck, lint, boundary checks and project-plan checks passed; the focused author and itinerary suites passed 18/18, and npm test passed 387/387. Tests used disposable local MongoDB; shared Atlas and the separate Shared media integration were not exercised. The repository hygiene check passed in the isolated worktree.
+================================================
+================================================
+================================================
+================================================
+================================================
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-08, FLT-09 (issue #4, FLT-CATALOG)
+Prompt summary: Asked for an explanation of the project, my flights ownership and the workflow, then guidance to set up the repo on Windows and build the first FLT-CATALOG slice test-first.
+Output and review: Used the explanation to understand the module layout and rules. Created DTOs, pure tier/baggage validation rules and an AirlinesService that sets versioned baggage and cancellation policies with a scope check and a conditional (revision) write. Wrote an integration scenario first and watched it fail, then fixed a missing price check it exposed. Reviewed the code against docs/BACKEND.md and the API contract.
+Verification: node --test test\flights-catalog.test.mjs passes 4 of 4 against the in-memory database; npm run typecheck, lint and check:boundaries pass. Not verified: HTTP controller/Swagger routes (not built yet), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-08, FLT-09 (issue #4, FLT-CATALOG)
+Prompt summary: Asked how to expose the airline and policy operations over HTTP with the existing account guards, and how to wire the flights module without editing shared account code.
+Output and review: Added airline create/get/edit service operations, an AirlinesController with Swagger decorators, a dynamic FlightsModule importing AccountsModule, a unique index on airline code, and an HTTP integration test. Fixed a truncated app.module.ts and a type error found by the build. Reviewed behavior against the API contract and docs/BACKEND.md.
+Verification: node --test test\flights-airlines-http.test.mjs test\flights-catalog.test.mjs passes 7 of 7; typecheck, lint and check:boundaries pass. Not verified: Idempotency-Key replay (not implemented), the unique code index on the shared Atlas database (applied only when db:setup is run), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-04, FLT-30, GEN-06 (issue #4, FLT-CATALOG)
+Prompt summary: Asked how to create flights from airport-local times and manage cabins, including daylight-saving edge cases and ownership checks.
+Output and review: Added a pure local-time to UTC converter (gap and repeated-time handling), a flights service/controller for flight creation and cabin add/edit with scope, duplicate, capacity and editability rules, DTOs and Swagger decorators. Tests were written for the converter and the HTTP flows. Reviewed rules against docs/BACKEND.md and the API contract.
+Verification: node --test for flights-time, flights-flights-http, flights-airlines-http and flights-catalog passes 18 of 18; typecheck, lint and check:boundaries pass. Not verified: seed airports on Atlas (tests insert airports directly), full npm test (3 reference tests fail on this machine because the repo path contains a space).
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-11, FLT-12, FLT-15, FLT-17 (issue #4, FLT-CATALOG)
+Prompt summary: Asked to continue FLT-CATALOG with public flight search and flight details in the same test-first pattern.
+Output and review: Wrote the HTTP integration scenario first and watched it fail (404). Added GET /flights/search (departure-local date, enough seats per passenger, Scheduled flights of active fully configured airlines, round trip as independent outbound/return pages, cabin filter, inclusive adult-fare range with min > max error, PriceAsc/PriceDesc/DurationAsc/DepartureAsc stable sort, pages of 10) and GET /flights/:id (public only when bookable, any state for the assigned airline moderator via an optional session guard). Availability ignores seats of PendingPayment holds whose deadline has passed, without changing stored counters. Moved flight view mapping into a shared module file. Reviewed against docs/BACKEND.md and the GET /api/flights/search and GET /api/flights/:id contracts.
+Verification: node --test for the five flights test files passes 25 of 25; npm run typecheck, lint, check:boundaries and check:repo pass; npm test passes 50 of 53 (the 3 reference tests still fail on this machine because the repo path contains a space). Not verified: search performance on the shared Atlas data, one shared page number for outbound and return (contract has a single page field), the web search page.
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-12, FLT-19, FLT-21, FLT-22, GEN-11 (FLT-HOLD)
+Prompt summary: Asked to continue with the passenger preview and atomic one-way/round-trip seat holds.
+Output and review: Wrote the integration scenario first. Added pure booking rules (passenger type from date of birth on each leg local departure date, at least one adult and no more infants than adults, infant 10% fare half-up, extra-bag count/weight limits, round-trip shape, canonical fingerprint), POST /flight-bookings (non-reserving summary) and POST /flight-bookings/hold (Idempotency-Key, stale-fingerprint 409, one transaction guarding traveler eligibility epoch, airline epoch/policy versions and exact cabin counters on every leg, fixed 600-second deadline). Added the hold expiry operation that marks overdue holds Expired and releases their seats; it runs before new claims and on replay. Reviewed against docs/BACKEND.md and the FlightSelection/FlightPreview/FlightHold/FlightBooking contracts.
+Verification: all flights test files pass 33 of 33 (8 new hold scenarios including a two-traveler last-seat race and a round trip that cannot hold one leg alone); typecheck, lint and check:boundaries pass. Not verified: a periodic expiry sweep (no scheduler exists; expiry runs during claims and reads), policy acceptance timestamp (PAY-02 belongs to payment), PaymentIntent cancellation on expiry (PAY-01).
+================================================
+
+Date: 17 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-04, FLT-05, FLT-12, FLT-30, GEN-01 (FLT-CATALOG)
+Prompt summary: Asked to continue with flight schedule edits.
+Output and review: Wrote the integration scenario first. Added PATCH /flights/:id for times and airports of an own Scheduled flight: airports lock once any booking exists; time changes are checked against every existing booking including Expired/Cancelled history (passenger type on the new local departure date, round-trip order); duplicate number/date and past departure rejected. A time change affecting Confirmed bookings returns 503 SCHEDULE_NOTIFICATION_UNAVAILABLE because the required GEN-01 notification writer does not exist yet. Cabin capacity edits now release overdue holds first so capacity is compared with booked plus live held seats.
+Verification: all flights test files pass 39 of 39 (6 new schedule scenarios); typecheck, lint and check:boundaries pass. Not verified: notifying Confirmed travelers (needs SHR-NOTIFY).
+================================================
+
+Date: 18 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-06, FLT-23, FLT-25, FLT-26, FLT-29, FLT-30, GEN-11 (FLT-SERVICE)
+Prompt summary: Asked to finish the remaining flights work that does not depend on teammates and report what is left.
+Output and review: Added FlightLifecycleService: confirmFromVerifiedPayment for the payment domain (success strictly before the deadline, claims still held, traveler/airline/flight epochs still eligible; held seats become booked, unique FLT- reference, idempotent), readPaymentBookingFacts and hasIncompleteConfirmedBooking (FlightBookingReadOperations), completion after the final current arrival, cancellation quote from the accepted tiers (completed 24-hour periods), owner cancellation with quote fingerprint and Idempotency-Key, and provider flight cancellation that hides the flight and invalidates pending holds on both legs. Added owner list grouped Upcoming/Past/Cancelled/PendingPayment/Expired, scoped details (documents masked for staff), a dependency-free PDF e-ticket, provider booking list and formula-safe passenger CSV. Refund-bearing cancellations, provider cancellation with Confirmed bookings and the confirmation notice return explicit 503s or are documented integration points because PAY-03 refunds and GEN-01 notifications do not exist yet.
+Verification: 8 new service scenarios pass; npm test passes 72 of 75 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries and check:repo pass. Not verified: real Stripe confirmation (tests call the flights operation directly in a transaction), refunds, notifications, a periodic expiry/departure job.
+================================================
+
+Date: 18 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-02, FLT-11, FLT-12, ITN-26 (FLT-CATALOG #4)
+Prompt summary: Asked to finish the remaining independent FLT-CATALOG items, answer Renad's ITN-26 request for a reusable flight search, document the current Flights implementation and open the PR to develop.
+Output and review: Search criteria now take lists of departure and arrival airports (validated non-empty, unique, non-overlapping); the public route passes one of each and FlightSearchService.searchFlights (exported) searches one origin to several destination airports with one stable page and a reverse return leg. Added GET /airports (FLT-02) over the reference service. GET /airlines/:id now lets the assigned moderator read an own inactive airline. Updated docs/BACKEND.md Flights current implementation, REPOSITORY_STRUCTURE and marked 15 fully implemented Flights operations as implemented with source and test references; create routes needing Idempotency-Key replay and routes waiting for refunds/notifications stay planned.
+Verification: npm test passes 189 of 192 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Not verified: Renad's itinerary route calling searchFlights (needs Ziad's wiring of her port).
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-12, FLT-19, FLT-22 (#4, #6; PR #48 review)
+Prompt summary: Asked to address Ziad's PR #48 review findings.
+Output and review: Schedule edits now validate and write in one transaction that also bumps the revision of every booked round trip's other leg only if its times are unchanged, so concurrent edits to opposite legs conflict and the retry re-validates; a three-round concurrent HTTP regression asserts one 200, one 409 and a valid final pair. Impossible calendar dates and missing nested input now give 400 field errors at the DTO (strict ISO dates, IsDefined) and at the owning operations (assertLocalDate in passenger typing, assertSelectionShape in preview/hold), with direct service-call regressions. Added the flights-owned flightRequestKeys collection (unique actor/operation/key, fingerprint and result id only) and Idempotency-Key replay for POST /airlines, /flights and /flights/:id/cabins with replay, concurrent same-key, reused-key 409 and operation-scope regressions; migration test count updated to 42. Docs describe refund/notification/payment-source items as remaining integration work.
+Verification: npm test passes 298 of 301 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Not verified: the flightRequestKeys index on shared Atlas (needs Ziad's reviewed preflight/migration).
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-22, FLT-23, FLT-25, FLT-26, PAY-01, PAY-02, PAY-03, GEN-01, GEN-11 (#4, #6, #10; PR #48 review and Ahmed Saadallah's transaction review)
+Prompt summary: Asked to complete the remaining Flights settlement work in a second PR after the PR #48 review.
+Output and review: Replaced confirmFromVerifiedPayment with FlightPaymentOperations, the approved Payments PaymentBookingSource for Flight bookings (exported as FLIGHT_PAYMENT_BOOKING_SOURCE): facts with a held-terms fingerprint, held policies, owner-only acceptance strictly before the deadline and never overwritten, confirmPaidBooking returning NotPendingPayment / HoldInvalidated with its real cause / HoldExpired / PolicyNotAccepted / ClaimsUnavailable in the agreed order with nothing written, a 400 for a non-finite success time, the confirmation notice in the same transaction, and expireUnpaidHold outcomes. Added FLIGHT_NOTIFICATION_WRITER and FLIGHT_REFUND_OPERATIONS ports with fail-closed defaults and FlightsModule.compose(accounts, ports) for the integration layer. Owner and flight cancellations now request refunds (tier or 100%) with the frozen policy basis in one transaction, keep a flown outbound as Consumed and notify travelers of provider cancellations; schedule changes notify Confirmed travelers. Booking views show the refund of a refunded cancellation. Dropped the amount check that belongs to Payments; moveSeats throws a named integrity error.
+Verification: npm test passes 306 of 309 (the 3 reference tests still fail on this machine because the repo path contains a space); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. Settlement and cancellation scenarios use recording port stand-ins; the real Payments/Shared composition and the composed-port compensation test are not verified.
+================================================
+
+Date: 19 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-12, FLT-22, FLT-19, FLT-21, FLT-23, FLT-25, FLT-26, FLT-29 (#6, #10)
+Prompt summary: Asked to finish the remaining independent backend items: the round-trip rollback test and typed Swagger responses.
+Output and review: Added a race where two round trips compete for a one-seat return leg, asserting one 201, one 409 INSUFFICIENT_SEATS, a single outbound held seat and one booking. Added typed Swagger response DTOs for the booking routes (preview, booking, summary, segment quote, passenger charge, page, cancellation quote, refund, cancellation, owner) and a test comparing their fields and required lists, plus the existing flight/search shapes, with the API contract and checking each route's response schema. Renamed the flights ConfirmedActionDto to FlightConfirmedActionDto to avoid a Swagger schema-name clash with Itineraries. Showing compensation refunds on Expired bookings was deferred: before integration the fail-closed readRefund would turn every Expired booking read into a 503.
+Verification: npm test passes 308 of 311 (the 3 reference tests still fail on Windows because reference.test.mjs builds its path with URL.pathname); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The rollback test asserts the race outcome; it does not force the interleaving in which the loser already claimed its outbound seat.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-09, FLT-26, PAY-03 (#4, #10; PR #48 and #65 reviews)
+Prompt summary: Asked to merge current develop into PR #48 and apply Ziad's approved two-decimal cancellation-percentage rule and the refund-precision finding from Ziad and Saadallah.
+Output and review: Merged develop keeping Flights, Hotels, Itineraries and Payments on one accounts instance. Refund percentages are 0 to 100 with at most two decimal places, never rounded, in the DTO, toStoredTiers, the Mongoose schema and the Airline collection validator. cancellationRefund now uses Payments' pure policyRefundUsdMinor basis-point calculation instead of floating-point arithmetic, so 250 cents at 64.6% gives 162 cents, as Payments expects. I reviewed the diff and the tests.
+Verification: new direct, HTTP and installed-validator tests (33.33 accepted; 33.333 and 33.330000000001 rejected without changes) and an exhaustive comparison with policyRefundUsdMinor. npm test passes 330 of 333 (the 3 reference tests still fail on this machine because of the Windows path bug fixed in PR #46); typecheck, lint, check:boundaries, check:repo and check-project-plan pass. The Airline validator change needs owner preflight; nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-05, FLT-06, FLT-26, PAY-01, PAY-03 (#4, #10; PR #65 review)
+Prompt summary: Asked to apply Ziad's and Saadallah's PR #65 review on the settlement branch after the PR #48 fixes.
+Output and review: Merged the updated #48 branch, so owner cancellations use the exact Payments basis-point refund. The recording refund stand-in now runs Payments' pure checkRefundInstruction against the paid amount, so any amount Payments would reject fails the tests. Added an HTTP cancellation with a 64.6% tier on a 250-cent booking (162 cents requested), a comment explaining why the out-of-session Accounts read in liveInvalidation is safe, and the REFUND_INTEGRATION_UNAVAILABLE, NOTIFICATION_INTEGRATION_UNAVAILABLE, PAYMENT_NOT_FOUND, PAYER_MISMATCH and UNSUPPORTED_REFUND_PERCENTAGE errors on the affected Flights contract routes. I reviewed the diff and the tests.
+Verification: see the PR #65 reply for the full-suite and repository-check results on this head. The real composed Payments/Shared flow and Stripe stay unverified until the integration layer exists.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Dakroury
+Tool: Claude
+Related requirement: FLT-03, FLT-22, GEN-11 (#4, #6; PR #48 review)
+Prompt summary: Asked to fix Ziad's two PR #48 findings (a stale clock in hold transaction attempts, and flight creation-key replay after departure) before the deadline, in coordination with Saadallah.
+Output and review: Added a FlightClock (systemFlightClock in the controllers). FlightHoldsService.hold reads fresh time for each transaction attempt; that time sets the hold clock and rechecks departure (409 FLIGHT_NOT_BOOKABLE), and replays still return the existing hold unchanged. createFlight checks the future-departure rule inside the creating attempt, after the key lookup, so the same key and body replay the created flight after departure while a reused key with other input stays 409. I reviewed the diff and the tests.
+Verification: new isolated scenarios with a scripted clock (an attempt after departure holds nothing; a delayed attempt gets the full 600 seconds from the attempt; a later replay keeps the deadline; replay after departure, reused key 409, new key 400, and another actor not replaying). Full results are in the PR #48 reply. Nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, PAY-03 (#65)
+Prompt summary: Reviewed flight booking details authorization and corrected a financial lookup occurring before access control.
+Output and review: Updated FlightBookingReadsService.readOne to authorize the booking owner, administrator or assigned airline moderator before invoking FlightBookingPresenter, which may call Payments readRefund. Preserved the existing owner response and staff document masking. Added a real HTTP regression covering foreign travelers, unrelated airline moderators, authorized owners and assigned moderators. Verified that unauthorized requests produce 404 without invoking the refund adapter.
+Verification: API build, typecheck, lint and boundary checks passed. All 37 focused Flights integration tests passed using isolated MongoDB. GitHub Repository checks passed on the original PR #65 head before this correction. The corrected head has not yet been pushed or verified by GitHub CI. Real Payments/Shared integration and Stripe remain outside this focused fix.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirement: FLT-25, FLT-29, PAY-03 (#65)
+Prompt summary: Implemented the owner's Decision A restricting refund information to booking owners and administrators.
+Output and review: Airline moderators retain operational booking access but receive null refund details. Both individual and provider booking-list views skip Payments refund lookups. Cancellation quote amounts and underlying refund operations remain unchanged. Extended HTTP regression coverage for owner, administrator, assigned moderator, unrelated moderator and foreign traveler.
+Verification: Focused authorization regression, API build, typecheck and lint passed. All 37 affected Flights integration tests passed using isolated MongoDB; API build, typecheck, lint, repository checks and whitespace validation passed. The corrected commit has not yet been pushed or checked by GitHub CI.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: ACC-07a, ACC-08, FLT-22, FLT-23, PAY-01 (PR #65)
+Prompt summary: Clarified temporary password-reset eligibility for active flight holds.
+Output and review: Preserved the existing Accounts and Flights business logic. Documented that a forced password reset revokes sessions and temporarily blocks booking operations and confirmation, without automatically invalidating existing holds or changing their original deadlines. Added an isolated HTTP and transaction regression verifying session revocation, blocked booking access, unchanged pending inventory, preservation of existing Confirmed bookings, and successful confirmation after password replacement.
+Verification: API build, typecheck, lint, repository checks and all 38 affected Flights integration tests passed. No shared Atlas mutations. Real Stripe payment compensation remains outside this regression. The new commit has not yet undergone GitHub CI.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT (GPT-6)
+Related requirements: PAY-01, PAY-03, FLT-22, FLT-23, GEN-11 (PR #65)
+Prompt summary: Approved the late Stripe webhook and compensation policy for flight holds.
+Output and review: Preserved the existing payment and booking business logic. Documented that verified provider success must occur strictly before the original hold deadline. Delayed processing can confirm only while the booking remains PendingPayment and retains its original valid claims. Released or expired claims cannot be revived; Payments must compensate a successful charge with an idempotent full refund. Added an isolated Flights regression covering delayed confirmation with retained inventory and rejection after expiry released inventory.
+Verification: API build, typecheck, lint, repository checks, whitespace validation and all 86 affected Flights and Payments tests passed. Payment tests use simulated integrations and provider adapters; real Flights-Payments-Shared composition remains unverified. No shared Atlas mutations.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-25, FLT-29, PAY-03 (PR #65)
+Prompt summary: Align the cancellation response contract with the approved moderator refund redaction and streamline the PR description.
+Output and review: Updated BookingCancellation.refundUsdMinor to accept null while retaining the required field, matching the existing Flights presenter. Shortened the PR description and restored the plain Related issues label required by the issue-reference checker.
+Verification: node tools/check-project-plan.mjs passed under Node 26.10.0; git diff --check passed. The project toolchain check reported Node/npm mismatch in this worktree; no npm checks were run in this session. The application behavior and live cross-domain integration were not retested.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude
+Related requirement: PAY-01, PAY-03, GEN-01 (#9)
+Prompt summary: Asked to fix the missing UnconfirmableBookingPayment reason in Shared refund notifications in a separate PR, proving the bug with a failing test first, without touching PR #46 or Payments wiring.
+Output and review: Added UnconfirmableBookingPayment to the Shared refund-message reason enum, which the notifications collection validator is generated from. Payments behavior, payments.module.ts and the fail-closed writer are unchanged. I reviewed the diff and the tests.
+Verification: a new isolated test stores every Payments refund reason through the Notification model in a transaction and through the generated validator alone. Before the fix it failed with "messageData.reason: `UnconfirmableBookingPayment` is not a valid enum value for path `reason`", and the raw validator rejected the document (code 121). It passes after the fix and fails again when the value is removed. financial-foundation, migration, payment-settlement, settlement-rules and payment-settlement-http tests pass; typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan pass. The notifications validator change needs the owner preflight and migration; nothing was run against shared Atlas.
+================================================
+
+================================================
+Date: 18 November 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: ITN-PUBLIC (#18), part 2: itinerary-context hotel and flight search (ITN-25, ITN-26)
+Prompt summary: Hotels search (PR #35) and Flights search (Ahmed Dakroury's FLT-01 branch) exist but are unmerged and not exported. Renad asked whether building the itinerary side behind small interfaces was acceptable; after the assistant explained the Payments fail-closed precedent and the risks (the interfaces need the owners' agreement, and Flights must decide how several airports in one city are searched), she asked it to draft messages to both owners and build it.
+Output and review: The assistant drafted messages to Youssef and Ahmed Dakroury proposing ItineraryHotelSearch.searchStays and ItineraryFlightSearch.searchFlights and asking Ahmed how multiple destination airports should be searched. It then built GET /api/itineraries/:id/hotels (city-group stay: check-in on the group's first day, check-out the day after its last day, rooms defaulting to 1) and GET /api/itineraries/:id/flights (every airport of the first-day city, outbound date defaulting to the start date and the round-trip return to the last day's date), both owner-only, handing the derived inputs to the proposed interfaces and returning the owners' results unchanged. The application wires fail-closed implementations that answer 503 HOTEL_SEARCH_UNAVAILABLE / FLIGHT_SEARCH_UNAVAILABLE until the owners export their searches; no hotel or flight logic is duplicated.
+Verification: On 18 November 2026 on Windows with isolated test databases only: the API test suite passed 195 of 198 (the 3 failures are the known reference.test.mjs C:\C:\ path bug); itineraries-travel-search.test.mjs passed 5 of 5 using recording stand-ins and the real application (503); check:boundaries, typecheck, lint, build, check-project-plan, check:repo and check-foundation-contracts passed; mutation checks failed the matching test when the check-out date, the group-start rule or the return-date default was broken. Not verified: real hotel or flight results, which need the owners to export their searches and agree the interface shapes.
+Follow-up (20 November 2026, after Hotels #35 and Flights #48 merged): at Renad's request, and following Ziad's #44 review, the assistant merged current develop and replaced both 503 placeholders with the owners' exported searches: HOTEL_SEARCH_OPERATIONS.searchStays called with the server clock, and FlightSearchService.searchFlights, reached through the application's single HotelsModule and FlightsModule registrations passed into ItinerariesModule.register (app.module wiring, for Ziad's review); no model imports or circular modules. The ports now use the owners' own request/result types, the travel routes document HotelPage and FlightSearchResultDto with their errors, and the contract drops the 503 errors. Verification: on 20 November 2026 on Windows with isolated test databases only, real-application tests created hotels, airlines and flights through the owners' own HTTP routes: a Cairo city group returns exactly the hotel free on both nights (the one-night-short and other-city hotels are excluded) and equals the direct Hotels search; a round trip returns outbound flights to both Cairo airports on the start date and the return on the last day's date, and an explicit outbound date replaces the default; guest 401, administrator 403, another user 404, owner 200. itineraries-travel-search.test.mjs and itineraries-fx.test.mjs passed 17 of 17. Mutation checks (check-out on the last day, only the first city airport, a wrong clock for Hotels, return defaulting to the start date) each made a real-search test fail.
+================================================
+
+Date: 20 November 2026
+Student: Ahmed Saadallah
+Tool: Claude
+Related requirement: GEN-01, GEN-07, GEN-13, PAY-03 (#13, #14, #15; PR #46 review fixes, agreed with Yaseen and Ziad)
+Prompt summary: Asked to apply my PR #46 review fixes on Yaseen's branch: catalog contract alignment for notifications, media and audit, multipart upload limits, removing the global Accounts module, provider id validation, scope reverts, real-database tests, the Payments docstrings and formatting, with one commit per item and failing tests first.
+Output and review: Notifications return the catalog NotificationPage and Notification, with plain-text messages rendered per kind. The duplicate audit route and AuditService.list are removed; AuditReader stays the single read path. Media uses the catalog routes, Media shape, confirmed 204 removals and the catalog upload error codes. Multer limits are applied before buffering. NotificationModule and MediaModule receive the Accounts module explicitly, so it is no longer global. Hotel and airline providers validate ids. The out-of-scope tool and test changes are reverted. NotificationWriter.append is unchanged. I reviewed every diff and test.
+Verification: new failing-first HTTP and real-database tests for each behaviour change, each confirmed by a mutation check. The test files run one at a time, plus typecheck, lint, check:boundaries, check:repo, check-foundation-contracts and check-project-plan; exact results are in the PR #46 report. Nothing was run against shared Atlas.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: GEN-07, GEN-08, ITN-10, ITN-12, BLG-10 (#13, #15; PR #46 review)
+Prompt summary: Fix the media response regressions and contract mismatches found in PR #46, reconcile the merge conflict in an isolated checkout, and push to the existing PR.
+Output and review: Shared resolves metadata for authorized owner records. Activity, post, hotel and airline responses now include current media; the multipart handling accepts exactly 5,000,000 bytes and rejects larger files before the route handler. The API catalog records the audit filters, specific media/notification errors and consistent image size. The final commit is based on the team's reconciliation of #67, preserving both AI entries.
+Verification: API build, typecheck and lint, repository and boundary checks, and 127 focused API tests passed on disposable MongoDB replica sets. The tests include activity upload, owner/public reads, edit, create replay and removal, route detail responses and the inclusive size boundary. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-23, PAY-01, PAY-03 (PR #65)
+Prompt summary: Restore the flight-departure guard identified during final review.
+Output and review: Confirmation uses the earlier of the original hold deadline and the current departures of all legs, compared against verified provider success time. Existing live invalidation checks keep precedence. The late-payment outcome uses the existing Payments compensation path.
+Verification: The isolated regression reproduced confirmation at departure before the fix. After the fix it verifies rejection at and after departure without booking, seat or notification changes, and confirmation just before departure. All 56 focused Flights and Payments tests passed, along with API build, lint, project-plan and whitespace checks. Live Stripe and cross-domain composition were outside this verification.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ITN-25, ITN-26 (PR #44)
+Prompt summary: Reconcile PR #44 with develop and review itinerary-context travel search.
+Output and review: Preserved both sides of the AI log conflict. Reviewed ownership checks, derived dates and routes, and reuse of the application's existing Hotels and Flights registrations. Found that Flights rejects the whole search if the origin is included among the first-day city's airports, even if a route to another airport in that city exists.
+Verification: API build, lint, boundary and project-plan checks passed. All 17 focused itinerary travel-search and FX tests passed on isolated MongoDB. An additional isolated review probe reproduced HTTP 400 SAME_AIRPORTS for a seeded CAI-to-SPX route. The probe was removed and the finding remains open.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirement: ITN-26 (PR #44)
+Prompt summary: Fix and push the same-city flight search finding.
+Output and review: Excluded the selected origin from the first-day city's destination candidates before calling Flights. Preserved the 400 SAME_AIRPORTS response when the origin is the only airport, and updated the API contract and Swagger description.
+Verification: The isolated API regression failed before the fix and passed after, returning a seeded CAI-to-SPX flight and rejecting a single-airport city when its airport is the origin. All 17 focused travel-search and FX tests passed, along with API build, lint, module boundaries, project-plan validation and whitespace checks.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: FLT-23, PAY-01, PAY-03, GEN-08 (PR #46 after PR #65)
+Prompt summary: Reconcile PR #46 with develop after PR #65 merged and verify both scopes together.
+Output and review: FlightsModule keeps its settlement composition ports and exports the airline media provider with Shared's attachment reader available. Preserved both branches' AI records and inspected the auto-merged Flights services and API contract.
+Verification: 129 focused Flights, Payments, media, itinerary and notification tests passed with disposable MongoDB. API build, lint, import boundaries, repository checks and diff checks passed. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Related requirements: GEN-07, GEN-08, GEN-09, GEN-10 (#21; PR #59)
+Prompt summary: Reconcile PR #59 against develop after #46, verify the affected behavior, retarget and push.
+Output and review: Community now uses the existing Shared AuditService in the caller's transaction. Shared contracts and the Accounts adapter stay on develop's implementation. Preserved author-page and media wiring, and included accessible post images in moderation evidence using the existing post read policy.
+Verification: 40 focused moderation, report, deletion, audit and media tests passed, including real MongoDB rollback and hidden-image authorization. API build, focused lint, project-plan and import-boundary checks passed. Shared Atlas was not used.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ITN-25, ITN-26, GEN-01, GEN-08 (PR #44)
+Prompt summary: Reconcile PR #44 with develop after Shared PR #46 merged.
+Output and review: Preserved the Shared media and notification wiring and reused the registered Hotels and Flights modules in Itineraries. Kept the AI log entries from both branches.
+Verification: API build, lint, import boundaries and project-plan checks passed. All 41 focused travel search, FX, public itinerary, media route and notification HTTP tests passed using disposable MongoDB. No shared database changes.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: HTL-05, HTL-06, HTL-16, HTL-18, GEN-08 (PR #40)
+Prompt summary: Reconcile Hotel holds with develop and verify the catalog and hold acceptance boundary.
+Output and review: Preserved the existing Hotels search and media exports, registered the booking controller and service, and reused the Shared attachment reader for booking responses. An overdue hold replay now expires the same booking with the existing transaction-scoped expiry operation. The bulk expiry operation still needs runtime scheduling.
+Verification: The expired replay regression failed on the unmodified booking logic and passed after the fix. An isolated HTTP race between a calendar block and a real hold verified that only one can succeed and the calendar and claims reflect the winner. The catalog suite also verified that confirmed dates cannot be removed using seeded confirmed claims. All 39 focused Hotel, itinerary travel-search, and media tests passed, along with API build, lint, module boundaries, plan and whitespace checks. No shared Atlas changes.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24, GEN-08 (PR #45)
+Prompt summary: Resolve the PR #45 merge conflicts with develop and review the combined code without rerunning tests.
+Output and review: Kept the shared application registrations, Hotel search and media exports, hold retry clock, and transactional expiry on overdue replays. Integrated the reservation presenter with the existing batched attachment reader and preserved PR #45's bounded maintenance worker and reservation and review routes. Updated the FX test setup to pass the Hotel module's configuration.
+Verification: API typecheck, lint, boundary checks, project-plan validation and whitespace checks passed. No tests ran at Ziad's request.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: HTL-17, HTL-18, HTL-21, PAY-02, PAY-03, GEN-08 (PR #63)
+Prompt summary: Reconcile PR #63 with develop, review the settlement code, and run only focused checks.
+Output and review: Kept maintenance, media and settlement module wiring, reconciled the renamed expiry operation, reused Payments' refund rounding helper, and separated the Hotel and Flight cancellation request schemas in Swagger. Flagged Hotel policy acceptance checking an existing timestamp before checking that the hold is still eligible for acceptance.
+Verification: API build, lint, module boundaries, project-plan and whitespace checks passed. All 27 focused Hotel hold, reservation and settlement tests passed on isolated MongoDB. Rebuilt after renaming the Swagger DTO and reran its single integration test successfully. No full suite or live Stripe run.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirement: PAY-02 (PR #63)
+Prompt summary: Fix Hotel policy acceptance replay after hold invalidation or expiry.
+Output and review: Moved the original acceptance timestamp replay behind the existing pending, invalidation and deadline checks. Eligible replays return the original timestamp.
+Verification: The single focused Hotel integration test reproduced the invalidated-hold replay failure before the fix and passed after, including replay rejection after expiry and preservation of the stored timestamp. API build, lint and whitespace checks passed. No full suite or live Stripe run.
+================================================
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ACC-15, GEN-01, GEN-07 (issue #12)
+Prompt summary: Start account lifecycle with moderator suspension and reactivation.
+Output and review: Wired the approved admin routes to the Accounts transaction and the Shared audit and notification writers. Reused the safe account profile response and gave the request its own Swagger schema name.
+Verification: An isolated HTTP test reproduced the missing route and verified suspension, session revocation, fresh login after reactivation, provider preservation and one audit and notification per transition. The transaction test verified rollback on notification failure and concurrent retries. The HTTP test also checks the request and response schemas in OpenAPI.
+The full API suite passed 550 of 550 tests on isolated MongoDB. API lint, typecheck, repository checks, module boundaries and whitespace checks passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: ACC-11, ACC-12, ACC-15, ACC-16, ACC-17 (issue #12)
+Prompt summary: Finish and directly integrate all remaining account lifecycle backend acceptance.
+Output and review: Added traveler status, self-deactivation, independent provider status, and scoped admin booking reads. Composed owning Flight, Hotel and Payment operations so pending inventory release, confirmed booking preservation, verified compensation, audit and notifications use the existing transaction boundaries. Updated the owning contracts and acceptance evidence.
+Verification: All 556 API tests passed on disposable MongoDB. Lifecycle HTTP acceptance uses the application modules and production collection validators. The payment race uses a local Stripe gateway substitute and verifies one full refund and one outcome notice. API build, API lint and typecheck, repository plan and hygiene, import boundaries and whitespace checks passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: FLT-05, GEN-01 (issue #4)
+Prompt summary: Verify the flight schedule-notification requirement through the composed application.
+Verification: An isolated MongoDB test creates and confirms a real Flight hold, applies a compatible schedule edit, and reads exactly one schedule-change notice through the traveler's authenticated notifications endpoint. The targeted test passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: GEN-08, ITN-12, ITN-21, BLG-10 (issues #13 and #18)
+Prompt summary: Complete independent activity-image cloning and verify Shared media acceptance.
+Verification: The clone uses a distinct authorized association to immutable MongoDB bytes and stays private. A retry returns the same clone and its image survives source detach. Focused tests verified cross-target URL rejection and concurrent use of the final image slot. API build, 21 itinerary and media HTTP regressions, scoped lint, import boundaries and the project-plan check passed.
+================================================
+
+Date: 20 November 2026
+Student: Ziad Elshayeb
+Tool: Codex (GPT-6)
+Related requirements: PAY-01/02/03/04, FLT-06/23/26, HTL-17/21, GEN-01/09/10/11 and REL-01 (issues #9, #10, #11, #14, #21 and #22)
+Prompt summary: Finish the mandatory Milestone 1 backend and verify the composed API against the course scope.
+Output and review: Connected Flight and Hotel cancellation refunds to Payments. Extended reporting and moderation to Reviews and Itineraries. Final review identified a direct moderation path that could mutate unreported private itineraries. Authorization now runs in the mutation transaction, and the regression verifies concealment and unchanged data. Verified and updated the existing requirement and route evidence indexes and README walkthrough.
+Verification: The final repository check passed with 562 API tests using disposable MongoDB. The running OpenAPI document exposed all 110 mandatory course routes and 25 supporting routes. Chromium verified secure-cookie behavior and Swagger UI login and authenticated current-user requests. Read-only Atlas startup verified validators, indexes, readiness, Swagger and seeded reference reads. The isolated API refreshed live FXRatesAPI rates. Real Stripe test-mode Flight and Hotel payments completed through locally signed replays of real provider events, followed by one verified refund and one notice per cancellation. Shared Atlas data was left untouched.

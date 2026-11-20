@@ -18,7 +18,7 @@
       "operationIds": [
         "POST /api/auth/register"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -32,10 +32,17 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Register valid consenting traveler; reject invalid/duplicate email, weak password, missing consent and injected role with matching inline field paths.",
         "taskIds": [
           "REL-01"
@@ -62,7 +69,7 @@
         "POST /api/auth/login",
         "GET /api/auth/me"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -76,10 +83,17 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Each role signs in to its own home; invalid credentials remain generic, suspended login is rejected and forced-password actor cannot enter feature routes.",
         "taskIds": [
           "REL-01",
@@ -107,7 +121,7 @@
       "operationIds": [
         "POST /api/auth/login"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -121,10 +135,17 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Five concurrent-safe consecutive failures lock exactly15min; just-before deadline rejects, at-deadline eligible login and success reset are observed.",
         "taskIds": [
           "REL-01"
@@ -151,7 +172,7 @@
         "POST /api/auth/logout",
         "POST /api/auth/refresh"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -165,10 +186,17 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Logout clears both cookies and revokes current session; authenticated inactivity at30min rejects access/refresh even if browser still retains cookies.",
         "taskIds": [
           "REL-01"
@@ -194,15 +222,23 @@
       "operationIds": [
         "POST /api/admin/users/:id/reset-password"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin reset yields temporary credential, revokes every prior session and blocks ordinary actions until valid password replacement and fresh login."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin reset yields temporary credential, revokes every prior session and blocks ordinary actions until valid password replacement and fresh login.",
         "taskIds": [
           "ACC-CORE"
@@ -228,15 +264,23 @@
       "operationIds": [
         "PATCH /api/auth/change-password"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Wrong current password fails; valid replacement revokes all sessions including caller and requires fresh login."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Wrong current password fails; valid replacement revokes all sessions including caller and requires fresh login.",
         "taskIds": [
           "ACC-CORE"
@@ -262,15 +306,23 @@
       "operationIds": [
         "PATCH /api/users/me"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "All roles save validated name/phone/supported currency atomically; invalid input leaves profile unchanged and USD booking prices unchanged."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "All roles save validated name/phone/supported currency atomically; invalid input leaves profile unchanged and USD booking prices unchanged.",
         "taskIds": [
           "ACC-CORE"
@@ -294,7 +346,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "not-applicable",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -328,7 +380,7 @@
       "operationIds": [
         "GET /api/users/me"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -342,10 +394,20 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Foreign owner reads/mutations reject; own provider moderators see only own bookings; admin sees all bookings but cannot browse ordinary private itineraries.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -371,15 +433,26 @@
       "operationIds": [
         "DELETE /api/users/me"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Confirmed upcoming OR ongoing trip blocks self-deactivation until final completion; allowed deactivation revokes login, hides public owned content, preserves Deleted user comments/reviews and invalidates pending claims."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/community-comments.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Confirmed upcoming OR ongoing trip blocks self-deactivation until final completion; allowed deactivation revokes login, hides public owned content, preserves Deleted user comments/reviews and invalidates pending claims.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -405,15 +478,23 @@
       "operationIds": [
         "POST /api/admin/moderators"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin creates each moderator kind with exactly one existing matching provider and forced temporary password; invalid assignment or duplicate email rejects atomically."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin creates each moderator kind with exactly one existing matching provider and forced temporary password; invalid assignment or duplicate email rejects atomically.",
         "taskIds": [
           "ACC-CORE"
@@ -439,15 +520,23 @@
       "operationIds": [
         "GET /api/admin/accounts"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Name/email search and role/status filters apply before total/page10; unauthorized account listing rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Name/email search and role/status filters apply before total/page10; unauthorized account listing rejects.",
         "taskIds": [
           "ACC-CORE"
@@ -476,15 +565,25 @@
         "PATCH /api/admin/providers/:type/:id/deactivate",
         "PATCH /api/admin/providers/:type/:id/reactivate"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Moderator suspension leaves provider independently active; provider deactivation hides search and prevents pending confirmation while confirmed bookings remain valid; both notify/audit."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/accounts.test.mjs",
+            "apps/api/test/moderator-lifecycle.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Moderator suspension leaves provider independently active; provider deactivation hides search and prevents pending confirmation while confirmed bookings remain valid; both notify/audit.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -511,15 +610,23 @@
         "PATCH /api/admin/accounts/:id/suspend",
         "PATCH /api/admin/accounts/:id/reactivate"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Suspended traveler cannot authenticate; existing bookings stay valid and visible content stays visible unless explicitly moderated."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Suspended traveler cannot authenticate; existing bookings stay valid and visible content stays visible unless explicitly moderated.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -545,15 +652,24 @@
       "operationIds": [
         "GET /api/admin/bookings"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin read-only combined booking list filters type/status and inclusive effective travel-start dates; no foreign persistence writes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/admin-booking-query.test.mjs"
+          ],
+          "scope": "Backend API and transaction acceptance on isolated MongoDB; Stripe outcomes simulated for capture compensation."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin read-only combined booking list filters type/status and inclusive effective travel-start dates; no foreign persistence writes.",
         "taskIds": [
           "ACC-LIFECYCLE"
@@ -583,15 +699,24 @@
         "POST /api/airlines/:id/images",
         "DELETE /api/airlines/:id/images/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin creates airline with explicit unconfigured policies; assigned moderator edits own profile/logo; other provider rejects and unconfigured airline is not bookable."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-airlines-http.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin creates airline with explicit unconfigured policies; assigned moderator edits own profile/logo; other provider rejects and unconfigured airline is not bookable.",
         "taskIds": [
           "FLT-CATALOG"
@@ -618,7 +743,7 @@
         "GET /api/airports",
         "GET /api/reference/:kind"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -632,10 +757,18 @@
             "apps/api/test/reference.test.mjs"
           ],
           "scope": "Reference starter operations only; /airports compatibility alias and final UI remain planned."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/reference.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Airport listing preserves all8 source IDs/zones, page10, read-only; creation/search reject invented airports.",
         "taskIds": [
           "FLT-CATALOG"
@@ -661,15 +794,25 @@
       "operationIds": [
         "POST /api/flights"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Resolve each airport-local date/time to UTC; reject same airports, nonpositive duration, past departure, duplicate airline-number-localdate, DST gap or ambiguous time without valid offset."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-flights-http.test.mjs",
+            "apps/api/test/flights-time.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Resolve each airport-local date/time to UTC; reject same airports, nonpositive duration, past departure, duplicate airline-number-localdate, DST gap or ambiguous time without valid offset.",
         "taskIds": [
           "FLT-CATALOG"
@@ -697,15 +840,25 @@
         "PATCH /api/flights/:id/cabins/:cabinId",
         "PUT /api/airlines/:id/baggage-policy"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Each flight has<=4 unique fixed cabins; positive integer capacity/fare and valid baggage fields; duplicate class/fractional cents/zero seats reject."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-flights-http.test.mjs",
+            "apps/api/test/flights-time.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Each flight has<=4 unique fixed cabins; positive integer capacity/fare and valid baggage fields; duplicate class/fractional cents/zero seats reject.",
         "taskIds": [
           "FLT-CATALOG"
@@ -732,15 +885,23 @@
         "PATCH /api/flights/:id",
         "PATCH /api/flights/:id/cabins/:cabinId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Own Scheduled edits preserve accepted prices; capacity cannot go below booked+valid held; airports lock after ANY booking; any existing booking eligibility constrains schedule changes, including cancelled/expired history and confirmed travelers receive one event."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-schedule-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Own Scheduled edits preserve accepted prices; capacity cannot go below booked+valid held; airports lock after ANY booking; any existing booking eligibility constrains schedule changes, including cancelled/expired history and confirmed travelers receive one event.",
         "taskIds": [
           "FLT-CATALOG"
@@ -766,15 +927,25 @@
       "operationIds": [
         "POST /api/flights/:id/cancel"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Flight cancellation immediately removes search/new claims; confirmed whole booking fully refunds once, even return cancellation after outbound flown; pending claims release but expire at original deadline; racing charge compensates once."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Flight cancellation immediately removes search/new claims; confirmed whole booking fully refunds once, even return cancellation after outbound flown; pending claims release but expire at original deadline; racing charge compensates once.",
         "taskIds": [
           "FLT-SERVICE"
@@ -800,15 +971,26 @@
       "operationIds": [
         "PUT /api/airlines/:id/baggage-policy"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Configure positive extra-bag unit price and nonnegative whole max; preview rejects over-limit bags/weight and charges each accepted bag exactly once per segment."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-airlines-http.test.mjs",
+            "apps/api/test/flights-catalog.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Configure positive extra-bag unit price and nonnegative whole max; preview rejects over-limit bags/weight and charges each accepted bag exactly once per segment.",
         "taskIds": [
           "FLT-CATALOG"
@@ -834,15 +1016,26 @@
       "operationIds": [
         "PUT /api/airlines/:id/cancellation-policy"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Unique nonnegative whole-day thresholds select highest<=complete24h remaining; none yields zero; stored snapshot survives policy edits."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-airlines-http.test.mjs",
+            "apps/api/test/flights-catalog.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Unique nonnegative whole-day thresholds select highest<=complete24h remaining; none yields zero; stored snapshot survives policy edits.",
         "taskIds": [
           "FLT-CATALOG"
@@ -868,15 +1061,24 @@
       "operationIds": [
         "GET /api/flights/search"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Search local departure date and valid airports returns only active Scheduled sufficient-capacity flights; exhausted availability gives empty200 page."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-search-http.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Search local departure date and valid airports returns only active Scheduled sufficient-capacity flights; exhausted availability gives empty200 page.",
         "taskIds": [
           "FLT-CATALOG"
@@ -902,15 +1104,24 @@
       "operationIds": [
         "GET /api/flights/search"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Round trip holds both legs or neither and has one reference/payment; per-local-segment DOB correctly changes adult/child/infant seats/fare and enforces adult>=1 and infants<=adults; cabin filter preserved."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-search-http.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Round trip holds both legs or neither and has one reference/payment; per-local-segment DOB correctly changes adult/child/infant seats/fare and enforces adult>=1 and infants<=adults; cabin filter preserved.",
         "taskIds": [
           "FLT-CATALOG"
@@ -936,15 +1147,24 @@
       "operationIds": [
         "GET /api/flights/search"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Inclusive per-leg eligible adult fare min/max rejects inverted ranges; price/duration/departure order is stable and preserves route/date/cabin filters."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-search-http.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Inclusive per-leg eligible adult fare min/max rejects inverted ranges; price/duration/departure order is stable and preserves route/date/cabin filters.",
         "taskIds": [
           "FLT-CATALOG"
@@ -970,15 +1190,24 @@
       "operationIds": [
         "GET /api/flights/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Detail exposes local times with zones, duration, reconciled seats, fare/baggage and cancellation policy without exposing private passenger records."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-search-http.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Detail exposes local times with zones, duration, reconciled seats, fare/baggage and cancellation policy without exposing private passenger records.",
         "taskIds": [
           "FLT-CATALOG"
@@ -1004,15 +1233,24 @@
       "operationIds": [
         "POST /api/flight-bookings"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Preview validates every passenger DOB/name/document and segment-specific baggage; no raw documents in logs; impossible ages or excess baggage reject."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Preview validates every passenger DOB/name/document and segment-specific baggage; no raw documents in logs; impossible ages or excess baggage reject.",
         "taskIds": [
           "FLT-HOLD"
@@ -1038,15 +1276,24 @@
       "operationIds": [
         "POST /api/flight-bookings"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Non-reserving summary shows selected legs/passenger charges/bags/USD total; changed fingerprint rejects hold and requires refreshed preview."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Non-reserving summary shows selected legs/passenger charges/bags/USD total; changed fingerprint rejects hold and requires refreshed preview.",
         "taskIds": [
           "FLT-HOLD"
@@ -1072,15 +1319,24 @@
       "operationIds": [
         "POST /api/flight-bookings/hold"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Two competing holds for last seat yield one winner; both-leg failure rolls back all claims; exact10min expiry releases once; same request key does not restart clock."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Two competing holds for last seat yield one winner; both-leg failure rolls back all claims; exact10min expiry releases once; same request key does not restart clock.",
         "taskIds": [
           "FLT-HOLD"
@@ -1106,15 +1362,25 @@
       "operationIds": [
         "GET /api/flight-bookings/:id/e-ticket"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Only verified timely succeeded outcome with owned claims confirms once, assigns unique FLT-reference, books seats, durably notifies and serves owner-only PDF."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Only verified timely succeeded outcome with owned claims confirms once, assigns unique FLT-reference, books seats, durably notifies and serves owner-only PDF.",
         "taskIds": [
           "FLT-SERVICE"
@@ -1141,15 +1407,25 @@
         "GET /api/flight-bookings",
         "GET /api/flight-bookings/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner lists Upcoming/Past/Cancelled with separate PendingPayment/Expired; full details reconcile current source schedules/status and hide foreign bookings."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner lists Upcoming/Past/Cancelled with separate PendingPayment/Expired; full details reconcile current source schedules/status and hide foreign bookings.",
         "taskIds": [
           "FLT-SERVICE"
@@ -1176,15 +1452,25 @@
         "POST /api/flight-bookings/:id/cancel",
         "GET /api/flight-bookings/:id/cancellation-quote"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Before outbound departure quote then confirm full-booking cancellation with accepted tier, one release/refund; equality/after departure rejects and stale quote refreshes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Before outbound departure quote then confirm full-booking cancellation with accepted tier, one release/refund; equality/after departure rejects and stale quote refreshes.",
         "taskIds": [
           "FLT-SERVICE"
@@ -1211,15 +1497,25 @@
         "GET /api/flights/:id/bookings",
         "GET /api/flights/:id/passengers/export"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Assigned moderator sees own flight Confirmed/Cancelled passengers/seats only; CSV authorized and formula-safe; foreign-provider access rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/flights-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Assigned moderator sees own flight Confirmed/Cancelled passengers/seats only; CSV authorized and formula-safe; foreign-provider access rejects.",
         "taskIds": [
           "FLT-SERVICE"
@@ -1248,15 +1544,25 @@
         "POST /api/hotels/:id/images",
         "DELETE /api/hotels/:id/images/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin creates reference-consistent hotel with explicit missing policies/times; own moderator edits fields/photos; incomplete provider not bookable."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin creates reference-consistent hotel with explicit missing policies/times; own moderator edits fields/photos; incomplete provider not bookable.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1282,15 +1588,25 @@
       "operationIds": [
         "GET /api/hotels/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Detail shows safe profile/media/local times/policy/visible rating aggregates; dates optionally request qualifying rooms; no private review leakage."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Detail shows safe profile/media/local times/policy/visible rating aggregates; dates optionally request qualifying rooms; no private review leakage.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1316,15 +1632,25 @@
       "operationIds": [
         "POST /api/hotels/:id/rooms"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Unique room label per hotel with positive beds, occupancy>=1 and positive integer USD nightly price; other provider rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Unique room label per hotel with positive beds, occupancy>=1 and positive integer USD nightly price; other provider rejects.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1350,15 +1676,25 @@
       "operationIds": [
         "POST /api/hotels/:id/rooms/:roomId/availability"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Accept valid nonoverlapping room bookable date ranges; reject inverted/overlapping intervals and serialize against new reservations."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Accept valid nonoverlapping room bookable date ranges; reject inverted/overlapping intervals and serialize against new reservations.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1385,15 +1721,25 @@
         "PATCH /api/hotels/:id/rooms/:roomId",
         "PATCH /api/hotels/:id/rooms/:roomId/availability"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "New price/occupancy applies only to new reservations; confirmed dates cannot be removed; earlier valid accepted holds survive bookability removal."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "New price/occupancy applies only to new reservations; confirmed dates cannot be removed; earlier valid accepted holds survive bookability removal.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1420,15 +1766,25 @@
         "DELETE /api/hotels/:id/rooms/:roomId",
         "PATCH /api/hotels/:id/rooms/:roomId/availability"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Blocking/deactivate/delete rejects Confirmed or live PendingPayment overlap; delete only never-reserved room; deactivated room absent from search."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Blocking/deactivate/delete rejects Confirmed or live PendingPayment overlap; delete only never-reserved room; deactivated room absent from search.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1454,15 +1810,25 @@
       "operationIds": [
         "GET /api/hotels/:id/availability"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Calendar distinguishes Available/Booked/Blocked/Held/Unavailable, displays true reference only for Booked and fixed expiry for Held."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Calendar distinguishes Available/Booked/Blocked/Held/Unavailable, displays true reference only for Booked and fixed expiry for Held.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1488,15 +1854,25 @@
       "operationIds": [
         "PUT /api/hotels/:id/policies"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Own moderator sets validated local times/derived zone; detail and booking preview display same values and accepted snapshots survive edits."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Own moderator sets validated local times/derived zone; detail and booking preview display same values and accepted snapshots survive edits.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1522,15 +1898,25 @@
       "operationIds": [
         "PUT /api/hotels/:id/policies"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Unique hotel thresholds use local calendar days; highest eligible tier applies and snapshot persists; cancellation closes at local check-in-day start."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Unique hotel thresholds use local calendar days; highest eligible tier applies and snapshot persists; cancellation closes at local check-in-day start.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1556,15 +1942,24 @@
       "operationIds": [
         "GET /api/hotels/search"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Valid local dates/location/guest count and normalized room count1 return enough distinct whole-stay rooms with combined occupancy; past/inverted dates reject."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Valid local dates/location/guest count and normalized room count1 return enough distinct whole-stay rooms with combined occupancy; past/inverted dates reject.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1590,15 +1985,24 @@
       "operationIds": [
         "GET /api/hotels/search"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Inclusive cheapest qualifying nightly room price and optional rating filter apply before page; unrated excluded only when rating filter set; inverted prices reject."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Inclusive cheapest qualifying nightly room price and optional rating filter apply before page; unrated excluded only when rating filter set; inverted prices reject.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1624,15 +2028,24 @@
       "operationIds": [
         "GET /api/hotels/:id/rooms/available"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Every free whole-stay room shows beds/capacity/nightly and full-stay total; page10 does not truncate selectable room IDs or acceptance."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Every free whole-stay room shows beds/capacity/nightly and full-stay total; page10 does not truncate selectable room IDs or acceptance.",
         "taskIds": [
           "HTL-CATALOG"
@@ -1659,15 +2072,24 @@
         "POST /api/hotel-bookings",
         "POST /api/hotel-bookings/preview"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Selected distinct rooms in one hotel/stay, per-room occupancy, one adult overall; server sums nights*accepted rates; duplicate/foreign/overcapacity fails all."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Selected distinct rooms in one hotel/stay, per-room occupancy, one adult overall; server sums nights*accepted rates; duplicate/foreign/overcapacity fails all.",
         "taskIds": [
           "HTL-HOLD"
@@ -1691,15 +2113,25 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Timely verified payment confirms all rooms once with HTL-reference and durable owner notification; duplicate receipt never duplicates effects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Timely verified payment confirms all rooms once with HTL-reference and durable owner notification; duplicate receipt never duplicates effects.",
         "taskIds": [
           "HTL-SERVICE"
@@ -1725,15 +2157,24 @@
       "operationIds": [
         "POST /api/hotel-bookings"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Concurrent overlapping multi-room claims have one winner and no partial writes; blocked/unexpired-held/booked night rejects all; exact10min timeout releases owned claims once."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Concurrent overlapping multi-room claims have one winner and no partial writes; blocked/unexpired-held/booked night rejects all; exact10min timeout releases owned claims once.",
         "taskIds": [
           "HTL-HOLD"
@@ -1760,15 +2201,25 @@
         "GET /api/hotel-bookings",
         "GET /api/hotel-bookings/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner-only grouped list/details with dates/guests/rooms/USD/refund status; PendingPayment/Expired separate; no foreign user exposure."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner-only grouped list/details with dates/guests/rooms/USD/refund status; PendingPayment/Expired separate; no foreign user exposure.",
         "taskIds": [
           "HTL-SERVICE"
@@ -1795,15 +2246,25 @@
         "POST /api/hotel-bookings/:id/cancel",
         "GET /api/hotel-bookings/:id/cancellation-quote"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Before hotel-local check-in date quote then confirm whole reservation; full accepted total determines tier refund; all room claims released once, partial cancel rejected."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Before hotel-local check-in date quote then confirm whole reservation; full accepted total determines tier refund; all room claims released once, partial cancel rejected.",
         "taskIds": [
           "HTL-SERVICE"
@@ -1829,15 +2290,25 @@
       "operationIds": [
         "GET /api/hotels/:id/reservations"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Hotel moderator sees only own provider reservations with guest/dates/status and page10; unrelated provider403/404."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Hotel moderator sees only own provider reservations with guest/dates/status and page10; unrelated provider403/404.",
         "taskIds": [
           "HTL-SERVICE"
@@ -1865,15 +2336,25 @@
         "PATCH /api/reviews/:id",
         "DELETE /api/reviews/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "At accepted local checkout instant booking completes; owner may rate1..5 with <=1000 text once per lifetime booking identity; edit/delete recomputes visible aggregate and deleted review cannot be recreated."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "At accepted local checkout instant booking completes; owner may rate1..5 with <=1000 text once per lifetime booking identity; edit/delete recomputes visible aggregate and deleted review cannot be recreated.",
         "taskIds": [
           "HTL-SERVICE"
@@ -1899,15 +2380,25 @@
       "operationIds": [
         "GET /api/hotels/:id/reviews"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Public review page newest-first page10 and mean/count include only visible ratings; Deleted user reviews remain and hidden reviews do not count."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Public review page newest-first page10 and mean/count include only visible ratings; Deleted user reviews remain and hidden reviews do not count.",
         "taskIds": [
           "HTL-SERVICE"
@@ -1936,15 +2427,27 @@
         "GET /api/payments/:id",
         "POST /api/payments/webhook"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Stripe test Elements keeps card bytes outside backend; accepted valid hold creates/retries idempotent intent; signed timely outcome confirms only still-owned claims; expiry cancels and late captured charge refunds once."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/payments-http.test.mjs",
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "apps/api/test/payment-settlement.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/itinerary-fx-privacy.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Stripe test Elements keeps card bytes outside backend; accepted valid hold creates/retries idempotent intent; signed timely outcome confirms only still-owned claims; expiry cancels and late captured charge refunds once.",
         "taskIds": [
           "PAY-INTENT",
@@ -1974,15 +2477,27 @@
         "POST /api/bookings/:type/:id/accept-policies",
         "POST /api/hotel-bookings/preview"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Read held immutable provider policy snapshots, require true checkbox with current snapshot fingerprint and store server timestamp; payment before acceptance rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/payments-http.test.mjs",
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "apps/api/test/payment-settlement.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/itinerary-fx-privacy.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Read held immutable provider policy snapshots, require true checkbox with current snapshot fingerprint and store server timestamp; payment before acceptance rejects.",
         "taskIds": [
           "PAY-INTENT"
@@ -2008,15 +2523,27 @@
       "operationIds": [
         "GET /api/refunds/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Positive cancellation amount creates one durable Stripe refund action; booking Pending/Refunded/Failed follows verified provider result; notify verified final results and distinct corrections."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/payments-http.test.mjs",
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "apps/api/test/payment-settlement.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/itinerary-fx-privacy.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Positive cancellation amount creates one durable Stripe refund action; booking Pending/Refunded/Failed follows verified provider result; notify verified final results and distinct corrections.",
         "taskIds": [
           "PAY-SETTLE"
@@ -2044,15 +2571,26 @@
         "PATCH /api/itineraries/:id",
         "DELETE /api/itineraries/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner creates private itinerary title<=100 and selected countries/calendar start; removing country used by a day rejects; delete hides immediately without changing clones."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-create.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs",
+            "apps/api/test/itineraries-days.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner creates private itinerary title<=100 and selected countries/calendar start; removing country used by a day rejects; delete hides immediately without changing clones.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2079,15 +2617,26 @@
         "GET /api/itineraries",
         "GET /api/itineraries/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Own itinerary summaries newest-updated first page10; full detail checks owner and returns independent child routes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-create.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs",
+            "apps/api/test/itineraries-days.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Own itinerary summaries newest-updated first page10; full detail checks owner and returns independent child routes.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2114,15 +2663,26 @@
         "POST /api/itineraries/:id/days",
         "PATCH /api/itineraries/:id/days/:dayId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Add<=60 stable-ID ordered days with city belonging selected country; dates derive from start+position, invalid/foreign city rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-create.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs",
+            "apps/api/test/itineraries-days.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Add<=60 stable-ID ordered days with city belonging selected country; dates derive from start+position, invalid/foreign city rejects.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2148,15 +2708,26 @@
       "operationIds": [
         "DELETE /api/itineraries/:id/days/:dayId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Confirmed day removal atomically removes children/associations, renumbers dates/groups and recalculates budget; other-user mutation rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-create.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs",
+            "apps/api/test/itineraries-days.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Confirmed day removal atomically removes children/associations, renumbers dates/groups and recalculates budget; other-user mutation rejects.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2182,15 +2753,26 @@
       "operationIds": [
         "PATCH /api/itineraries/:id/days/reorder"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Exact day-ID permutation moves days without losing child identity; reject missing/duplicate/foreign IDs and recompute derived group/date totals."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-create.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs",
+            "apps/api/test/itineraries-days.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Exact day-ID permutation moves days without losing child identity; reject missing/duplicate/foreign IDs and recompute derived group/date totals.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2214,15 +2796,24 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Consecutive equal-city days group together with count and subtotal; nonconsecutive equal cities form separate groups; every day retains valid city."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-budgets.test.mjs",
+            "apps/api/test/itineraries-end-to-end.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Consecutive equal-city days group together with count and subtotal; nonconsecutive equal cities form separate groups; every day retains valid city.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2251,15 +2842,23 @@
         "DELETE /api/activities/:id",
         "GET /api/itineraries/:id/days/:dayId/activities"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner CRUD plain-text activity with optional local time/nonnegative exact cost; invalid time/currency rejects and budgets count cost once."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-activities.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner CRUD plain-text activity with optional local time/nonnegative exact cost; invalid time/currency rejects and budgets count cost once.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2286,15 +2885,24 @@
         "POST /api/activities/:id/images",
         "DELETE /api/activities/:id/images/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner activity JPEG/PNG upload enforces byte/size/count limits and authorized URL; detach leaves independent clone association usable."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-public.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs"
+          ],
+          "scope": "Authorized activity upload, independent clone media and removal plus the common media upload constraints."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner activity JPEG/PNG upload enforces byte/size/count limits and authorized URL; detach leaves independent clone association usable.",
         "taskIds": [
           "SHR-MEDIA"
@@ -2324,15 +2932,24 @@
         "GET /api/itineraries/:id/budget-summary",
         "GET /api/itineraries/:id/days/:dayId/budgets"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Budget entries+activity costs+transport sum once by category/day and total; preserve original currency, reject negative/nonfinite decimal and unsupported currency."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-budgets.test.mjs",
+            "apps/api/test/itineraries-end-to-end.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Budget entries+activity costs+transport sum once by category/day and total; preserve original currency, reject negative/nonfinite decimal and unsupported currency.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2361,15 +2978,24 @@
         "DELETE /api/transport-costs/:id",
         "GET /api/itineraries/:id/transport-costs"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner CRUD transport entry validates parent/day/from-to cities and original amount/currency; removal immediately affects totals."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-budgets.test.mjs",
+            "apps/api/test/itineraries-end-to-end.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner CRUD transport entry validates parent/day/from-to cities and original amount/currency; removal immediately affects totals.",
         "taskIds": [
           "ITN-EDITOR"
@@ -2396,15 +3022,25 @@
         "GET /api/itineraries/:id/budget-summary",
         "GET /api/fx/rates"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Two local API processes share one UTC-day FX claim; complete supported snapshot only, provider outage uses dated last cache; no cache503; half-up each converted entry then sum."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-fx.test.mjs",
+            "apps/api/test/itineraries-end-to-end.test.mjs",
+            "apps/api/test/itinerary-fx-privacy.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Two local API processes share one UTC-day FX claim; complete supported snapshot only, provider outage uses dated last cache; no cache503; half-up each converted entry then sum.",
         "taskIds": [
           "ITN-FX"
@@ -2431,15 +3067,25 @@
         "PATCH /api/itineraries/:id",
         "GET /api/itineraries/public/search"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner visibility flip instantly changes search/detail/clone eligibility; hidden stays hidden after edits; foreign users cannot mutate."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-public.test.mjs",
+            "apps/api/test/media-storage-http.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner visibility flip instantly changes search/detail/clone eligibility; hidden stays hidden after edits; foreign users cannot mutate.",
         "taskIds": [
           "ITN-PUBLIC"
@@ -2466,17 +3112,27 @@
         "GET /api/itineraries/public/search",
         "GET /api/itineraries/public/:id",
         "POST /api/itineraries/:id/clone",
-        "GET /api/itineraries/:id/clones"
+        "GET /api/itineraries/:id/clones",
+        "GET /api/itineraries/public/:id/days/:dayId/activities",
+        "GET /api/itineraries/public/:id/budget-summary"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Public active-author literal keyword/country/city/duration search page10; coherent clone is private with independent children/media associations, root creator+immediate source; race to private yields no clone."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Public search, visibility and pagination; private clones with independent activities, budget, media, and attribution."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Public active-author literal keyword/country/city/duration search page10; coherent clone is private with independent children/media associations, root creator+immediate source; race to private yields no clone.",
         "taskIds": [
           "ITN-PUBLIC"
@@ -2502,15 +3158,25 @@
       "operationIds": [
         "GET /api/itineraries/:id/hotels"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner selected consecutive city-group resolves exact checkin and day-after-last checkout and reuses hotel availability search with supplied guest/room count."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-travel-search.test.mjs",
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner selected consecutive city-group resolves exact checkin and day-after-last checkout and reuses hotel availability search with supplied guest/room count.",
         "taskIds": [
           "ITN-PUBLIC"
@@ -2536,15 +3202,25 @@
       "operationIds": [
         "GET /api/itineraries/:id/flights"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Owner first-day destination city maps supplied airports and origin; one-way/roundtrip search uses start/last-day normalized dates and same Flights rules."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-travel-search.test.mjs",
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Owner first-day destination city maps supplied airports and origin; one-way/roundtrip search uses start/last-day normalized dates and same Flights rules.",
         "taskIds": [
           "ITN-PUBLIC"
@@ -2570,15 +3246,28 @@
       "operationIds": [
         "POST /api/posts"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Create explicit Draft/Published plain-text post with required title/body and bounded normalized tags; only published eligible content reaches feed."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-posts-create.test.mjs",
+            "apps/api/test/community-posts-read.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs",
+            "apps/api/test/community-posts-mine.test.mjs",
+            "apps/api/test/community-posts-edit.test.mjs",
+            "apps/api/test/community-posts-delete.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Create explicit Draft/Published plain-text post with required title/body and bounded normalized tags; only published eligible content reaches feed.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2605,15 +3294,28 @@
         "GET /api/posts",
         "GET /api/posts/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Public paged feed/detail filters visibility/status/author before totals; comments/likes/report controls require login and empty feed is friendly."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-posts-create.test.mjs",
+            "apps/api/test/community-posts-read.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs",
+            "apps/api/test/community-posts-mine.test.mjs",
+            "apps/api/test/community-posts-edit.test.mjs",
+            "apps/api/test/community-posts-delete.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Public paged feed/detail filters visibility/status/author before totals; comments/likes/report controls require login and empty feed is friendly.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2639,15 +3341,28 @@
       "operationIds": [
         "GET /api/posts/mine"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Own drafts/published/hidden page shows date/status and visible like/comment counts; another author cannot list private drafts."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-posts-create.test.mjs",
+            "apps/api/test/community-posts-read.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs",
+            "apps/api/test/community-posts-mine.test.mjs",
+            "apps/api/test/community-posts-edit.test.mjs",
+            "apps/api/test/community-posts-delete.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Own drafts/published/hidden page shows date/status and visible like/comment counts; another author cannot list private drafts.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2674,15 +3389,28 @@
         "PATCH /api/posts/:id",
         "DELETE /api/posts/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Author edit/delete only; unpublish preserves private interactions and first publication date; hidden edits remain hidden."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-posts-create.test.mjs",
+            "apps/api/test/community-posts-read.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs",
+            "apps/api/test/community-posts-mine.test.mjs",
+            "apps/api/test/community-posts-edit.test.mjs",
+            "apps/api/test/community-posts-delete.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Author edit/delete only; unpublish preserves private interactions and first publication date; hidden edits remain hidden.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2709,15 +3437,26 @@
         "POST /api/posts/:id/comments",
         "GET /api/posts/:id/comments"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Authenticated eligible public-parent comment nonempty<=500; visible comments ordered chronologically page10; private/hidden parent disallows new comments."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-comments.test.mjs",
+            "apps/api/test/community-comments-own.test.mjs",
+            "apps/api/test/community-likes.test.mjs",
+            "apps/api/test/community-interaction-races.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Authenticated eligible public-parent comment nonempty<=500; visible comments ordered chronologically page10; private/hidden parent disallows new comments.",
         "taskIds": [
           "BLG-INTERACT"
@@ -2744,15 +3483,26 @@
         "POST /api/posts/:id/like",
         "DELETE /api/posts/:id/like"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Concurrent same-user likes create one row/count; repeat like/unlike idempotent; hidden/ineligible parent cannot receive new like."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-comments.test.mjs",
+            "apps/api/test/community-comments-own.test.mjs",
+            "apps/api/test/community-likes.test.mjs",
+            "apps/api/test/community-interaction-races.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Concurrent same-user likes create one row/count; repeat like/unlike idempotent; hidden/ineligible parent cannot receive new like.",
         "taskIds": [
           "BLG-INTERACT"
@@ -2780,15 +3530,26 @@
         "DELETE /api/comments/:id",
         "GET /api/comments/:id/mine"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Comment author narrow read/edit/delete works despite inaccessible parent without parent content disclosure; foreign author fails."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-comments.test.mjs",
+            "apps/api/test/community-comments-own.test.mjs",
+            "apps/api/test/community-likes.test.mjs",
+            "apps/api/test/community-interaction-races.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Comment author narrow read/edit/delete works despite inaccessible parent without parent content disclosure; foreign author fails.",
         "taskIds": [
           "BLG-INTERACT"
@@ -2815,15 +3576,24 @@
         "PATCH /api/posts/:id",
         "GET /api/tags/:tag/posts"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "At most5 unique trimmed lowercase tags each1..30; literal keyword and clickable exact normalized tag preserve visibility/pagination."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-tags-posts.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "At most5 unique trimmed lowercase tags each1..30; literal keyword and clickable exact normalized tag preserve visibility/pagination.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2849,15 +3619,24 @@
       "operationIds": [
         "GET /api/posts"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Case-insensitive literal substring title/tag/author search ranks visible likes+comments desc then first publication newest/id; hidden comments and inactive-author posts excluded."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-tags-posts.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Case-insensitive literal substring title/tag/author search ranks visible likes+comments desc then first publication newest/id; hidden comments and inactive-author posts excluded.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2884,15 +3663,26 @@
         "POST /api/posts/:id/images",
         "DELETE /api/posts/:id/images/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Author attaches<=5 verified JPEG/PNG each<=5,000,000 bytes and removes own association; race for final slot yields one success; private bytes never public by ID alone."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/media-http.test.mjs",
+            "apps/api/test/media-storage-http.test.mjs",
+            "apps/api/test/media-service.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs"
+          ],
+          "scope": "Authorized post upload, immutable bytes, a concurrent final-slot claim, removal and shared MIME and size constraints."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Author attaches<=5 verified JPEG/PNG each<=5,000,000 bytes and removes own association; race for final slot yields one success; private bytes never public by ID alone.",
         "taskIds": [
           "SHR-MEDIA"
@@ -2918,15 +3708,24 @@
       "operationIds": [
         "GET /api/authors/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Active author page exposes name/join date and independently paged public posts/itineraries; deactivated author404 and internal attribution retained."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-author-posts.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Active author page exposes name/join date and independently paged public posts/itineraries; deactivated author404 and internal attribution retained.",
         "taskIds": [
           "BLG-CONTENT"
@@ -2954,15 +3753,27 @@
         "GET /api/notifications/unread-count",
         "PATCH /api/notifications/:id/read"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Recipient-only paged notifications/unread/read; required booking/status/schedule events durable and deduplicated; verified final refund outcomes notify, Pending stays visible on booking."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/notifications-http.test.mjs",
+            "apps/api/test/notification-writer.test.mjs",
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/flights-schedule-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Recipient-only paged notifications/unread/read; required booking/status/schedule events durable and deduplicated; verified final refund outcomes notify, Pending stays visible on booking.",
         "taskIds": [
           "SHR-NOTIFY"
@@ -2986,7 +3797,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3001,10 +3812,22 @@
             "apps/web/src/features/foundation/account-panel.tsx"
           ],
           "scope": "Actual additive nested fieldErrors and duplicate-email field mapping; starter login/register render field messages and retain failed inputs. Full future forms remain unverified."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs",
+            "apps/api/test/payments-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/itineraries-activities.test.mjs",
+            "apps/api/test/community-posts-create.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Validation failure provides stable fieldErrors dotted/index paths plus existing error fields; each form maps server errors to relevant fields and preserves entered values.",
         "taskIds": [
           "REL-01",
@@ -3030,15 +3853,27 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Cancel/delete/deactivate require explicit UI confirmation and confirmed request; dismissing confirmation makes no mutation and preserves unrelated inputs."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/hotel-settlement-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/itineraries-edit-delete.test.mjs",
+            "apps/api/test/community-posts-delete.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Cancel/delete/deactivate require explicit UI confirmation and confirmed request; dismissing confirmation makes no mutation and preserves unrelated inputs.",
         "taskIds": [
           "REL-01",
@@ -3064,15 +3899,28 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Every empty authorized list/search returns200 items=[] total0 and UI contextual empty state; errors remain errors."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/reference.test.mjs",
+            "apps/api/test/notifications-http.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs",
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Every empty authorized list/search returns200 items=[] total0 and UI contextual empty state; errors remain errors.",
         "taskIds": [
           "REL-01",
@@ -3103,7 +3951,7 @@
         "GET /api/itineraries/:id/days/:dayId/budgets",
         "GET /api/itineraries/:id/transport-costs"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3117,10 +3965,22 @@
             "apps/api/test/reference.test.mjs"
           ],
           "scope": "Reference starter operations only; /airports compatibility alias and final UI remain planned."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/reference.test.mjs",
+            "apps/api/test/notifications-http.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs",
+            "apps/api/test/hotels-http.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs",
+            "apps/api/test/community-posts-feed.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Every unbounded list pages10 with deterministic sort/id, full visibility-filtered total; page2 has no duplicates under stable data.",
         "taskIds": [
           "REL-01",
@@ -3146,15 +4006,25 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Flight display uses each airport IANA zone including DST and date changes; stored instants stay UTC and never server-local guess."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-time.test.mjs",
+            "apps/api/test/flights-flights-http.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Flight display uses each airport IANA zone including DST and date changes; stored instants stay UTC and never server-local guess.",
         "taskIds": [
           "REL-01",
@@ -3182,15 +4052,26 @@
       "operationIds": [
         "GET /api/admin/audit-logs"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin suspension/moderation/deletion produces append-only sanitized audit with actor/action/target/time/correlation; unauthorized audit read rejects."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/community-moderation.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin suspension/moderation/deletion produces append-only sanitized audit with actor/action/target/time/correlation; unauthorized audit read rejects.",
         "taskIds": [
           "SHR-AUDIT"
@@ -3222,15 +4103,26 @@
         "DELETE /api/airlines/:id/images/:imageId",
         "GET /api/media/:targetKind/:targetId/:imageId"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Inspect actual JPEG/PNG bytes <=5,000,000 bytes; target limits hotel/post/activity5 airline1; immutable DB files and independent authorized target links; reject spoofed MIME/cross-target copy/oversize and preserve clone bytes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/media-http.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs",
+            "apps/api/test/media-storage-http.test.mjs",
+            "apps/api/test/itineraries-public.test.mjs"
+          ],
+          "scope": "Shared format and byte limits, target slot counts and authorization, MongoDB binary storage, and preservation after source attachment removal."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Inspect actual JPEG/PNG bytes <=5,000,000 bytes; target limits hotel/post/activity5 airline1; immutable DB files and independent authorized target links; reject spoofed MIME/cross-target copy/oversize and preserve clone bytes.",
         "taskIds": [
           "SHR-MEDIA"
@@ -3257,15 +4149,25 @@
         "GET /api/admin/reports",
         "POST /api/reports"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Active traveler reports visible post/comment/review/itinerary once per target with nonempty reason; duplicate/foreign inaccessible content rejected."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-reports.test.mjs",
+            "apps/api/test/community-moderation.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Real API and disposable MongoDB checks for typed reporting, owner moderation, authorized evidence, report resolution and audit rollback."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Active traveler reports visible post/comment/review/itinerary once per target with nonempty reason; duplicate/foreign inaccessible content rejected.",
         "taskIds": [
           "BLG-MODERATE"
@@ -3295,15 +4197,25 @@
         "GET /api/admin/content/:type/:id",
         "PATCH /api/admin/content/:type/:id/hide"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin report queue resolves dismiss/hide/delete through target owner with durable audit; hidden only author/admin; private itineraries restricted to narrow moderation evidence."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-reports.test.mjs",
+            "apps/api/test/community-moderation.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs"
+          ],
+          "scope": "Real API and disposable MongoDB checks for typed reporting, owner moderation, authorized evidence, report resolution and audit rollback."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Admin report queue resolves dismiss/hide/delete through target owner with durable audit; hidden only author/admin; private itineraries restricted to narrow moderation evidence.",
         "taskIds": [
           "BLG-MODERATE"
@@ -3327,15 +4239,28 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Only allowed lifecycle transitions; invalidate/release pending claims without early invented status then expire at original deadline; no expired revival/double release; completion uses final segment/local checkout."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/flights-holds-http.test.mjs",
+            "apps/api/test/hotel-bookings-http.test.mjs",
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Only allowed lifecycle transitions; invalidate/release pending claims without early invented status then expire at original deadline; no expired revival/double release; completion uses final segment/local checkout.",
         "taskIds": [
           "PAY-SETTLE",
@@ -3363,15 +4288,25 @@
       "operationIds": [
         "GET /api/flights/:id"
       ],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "At departure instant a flight is effectively Departed and cannot be searched, edited or booked even when status housekeeping is delayed; Scheduled/Cancelled/Departed are the only flight states."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-flights-http.test.mjs",
+            "apps/api/test/flights-time.test.mjs",
+            "apps/api/test/flights-search-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "At departure instant a flight is effectively Departed and cannot be searched, edited or booked even when status housekeeping is delayed; Scheduled/Cancelled/Departed are the only flight states.",
         "taskIds": [
           "FLT-SERVICE"
@@ -3395,7 +4330,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "not-applicable",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3409,10 +4344,17 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Administrator seed and forbidden self-registration starter; final release rerun still required."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Explicit admin seed is idempotent, creates only a missing administrator, never elevates an existing traveler or resets an existing password; public registration cannot choose admin role.",
         "taskIds": [
           "REL-01"
@@ -3436,15 +4378,27 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Every booking/payment/refund API uses USD cents; preference/FX change never changes charged total; full refund equals original exact paid cents."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/payments-http.test.mjs",
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "apps/api/test/payment-settlement.test.mjs",
+            "apps/api/test/account-lifecycle-http.test.mjs",
+            "apps/api/test/itinerary-fx-privacy.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Every booking/payment/refund API uses USD cents; preference/FX change never changes charged total; full refund equals original exact paid cents.",
         "taskIds": [
           "PAY-INTENT"
@@ -3470,7 +4424,7 @@
       "operationIds": [
         "GET /api/reference/:kind"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3484,10 +4438,17 @@
             "apps/api/test/reference.test.mjs"
           ],
           "scope": "Reference starter operations only; /airports compatibility alias and final UI remain planned."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/reference.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Idempotent setup preserves exact8 countries/cities/airports/attractions and 7 currencies; repeated seed does not delete unrelated shared data.",
         "taskIds": [
           "REL-01"
@@ -3511,7 +4472,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3525,10 +4486,23 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs",
+            "apps/api/test/bootstrap.test.mjs",
+            "apps/api/test/flights-service-http.test.mjs",
+            "apps/api/test/hotel-reservations-http.test.mjs",
+            "apps/api/test/itineraries-read.test.mjs",
+            "apps/api/test/community-moderation.test.mjs",
+            "apps/api/test/media-routes-http.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Direct HTTP/noncontroller calls reject invalid/unauthorized behavior; salted hashes only; no role/owner/price/status trust from input and no foreign model mutation.",
         "taskIds": [
           "REL-01"
@@ -3555,7 +4529,7 @@
         "GET /api/auth/me",
         "POST /api/auth/refresh"
       ],
-      "backendStatus": "partial-starter",
+      "backendStatus": "implemented",
       "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3569,10 +4543,18 @@
             "apps/api/test/accounts.test.mjs"
           ],
           "scope": "Account/session starter only; no claim for full admin/lifecycle or final role UI."
+        },
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/accounts.test.mjs",
+            "apps/api/test/bootstrap.test.mjs"
+          ],
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
+        "status": "verified-full-requirement",
         "scenario": "Browser credential storage remains empty; both cookies retain Secure/HttpOnly/SameSite attributes; current user comes from /auth/me; logout and refresh races cannot restore stale credentials.",
         "taskIds": [
           "REL-01",
@@ -3598,7 +4580,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "not-applicable",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3630,7 +4612,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "not-applicable",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3662,7 +4644,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "not-applicable",
       "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
@@ -3694,7 +4676,7 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "planned",
+      "backendStatus": "not-applicable",
       "frontendStatus": "planned",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [

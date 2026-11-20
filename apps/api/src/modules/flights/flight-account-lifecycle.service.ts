@@ -1,0 +1,219 @@
+import { Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, PipelineStage, QueryFilter, Types } from 'mongoose';
+import { TransactionScope, transactionSession } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
+import { AccountsService } from '../accounts/accounts.service';
+import type {
+  AdminBookingCriteria, AdminBookingDomainPage, BookingHoldInvalidation, BookingLifecycleOperations,
+  LifecycleProviderStatus, ProviderStatusChange,
+} from '../accounts/booking-lifecycle.contracts';
+import type { PublicAuthorSummary } from '../accounts/contracts';
+import type { AirportFacts } from '../reference/contracts';
+import { ReferenceService } from '../reference/reference.service';
+import type { AirlineRecord } from './airlines.service';
+import { BookingSummaryView, FlightBookingPresenter, FlightBookingSummaryRecord } from './flight-booking.presenter';
+import { FlightBookingRecord, StoredInvalidation } from './flight-booking.records';
+import { releaseFlightHoldClaims } from './flight-inventory';
+import { FlightHoldsService } from './flight-holds.service';
+import type { FlightRecord } from './flight-views';
+import { utcToLocalFlightTime } from './flights.time';
+
+type Arrival = Pick<FlightRecord, '_id' | 'arrivalAt' | 'arrivalAirportCode'>;
+type Departure = Pick<FlightRecord, 'departureLocalDate' | 'airlineId'>;
+interface ScheduleRow {
+  readonly _id: Types.ObjectId;
+  readonly ownerId: Types.ObjectId;
+  readonly status: FlightBookingRecord['status'];
+  readonly arrival: Arrival | null;
+}
+interface AdminBookingRow extends FlightBookingSummaryRecord {
+  readonly status: FlightBookingRecord['status'];
+  readonly arrival: Arrival | null;
+  readonly departure: Departure | null;
+}
+
+function flightLookup(
+  index: 0 | -1, output: 'departures' | 'arrivals', projection: Readonly<Record<string, 1>>,
+): PipelineStage.Lookup {
+  return {
+    $lookup: {
+      from: 'flights',
+      let: { flightId: { $arrayElemAt: ['$segments.flightId', index] } },
+      pipeline: [{ $match: { $expr: { $eq: ['$_id', '$$flightId'] } } }, { $project: projection }],
+      as: output,
+    },
+  };
+}
+
+const lookupArrival: PipelineStage.Lookup = flightLookup(-1, 'arrivals', { arrivalAt: 1, arrivalAirportCode: 1 });
+const lookupDeparture: PipelineStage.Lookup = flightLookup(0, 'departures', { departureLocalDate: 1, airlineId: 1 });
+const setArrival: PipelineStage.Set = { $set: { arrival: { $ifNull: [{ $first: '$arrivals' }, null] } } };
+
+function requireArrival(booking: Pick<ScheduleRow, '_id' | 'arrival'>): Arrival {
+  if (booking.arrival === null) throw new Error(`Flight booking ${booking._id.toHexString()} is missing its final flight`);
+  return booking.arrival;
+}
+
+function requireId(id: string, message: string): Types.ObjectId {
+  if (!Types.ObjectId.isValid(id)) throw new ApiException(400, 'INVALID_ID', message);
+  return new Types.ObjectId(id);
+}
+
+/** Flight-owned account/provider lifecycle effects and read-only admin booking visibility. */
+@Injectable()
+export class FlightAccountLifecycleService implements BookingLifecycleOperations {
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
+    @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
+    @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
+    private readonly holds: FlightHoldsService,
+    private readonly accounts: AccountsService,
+    private readonly reference: ReferenceService,
+    private readonly presenter: FlightBookingPresenter,
+  ) {}
+
+  /** ACC-12/15/16: release all held legs once, without extending a deadline or changing confirmed inventory. */
+  async invalidatePendingHolds(input: BookingHoldInvalidation, scope: TransactionScope): Promise<readonly string[]> {
+    if (input.target === 'Hotel') return [];
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const id: Types.ObjectId = requireId(input.id, 'Invalid flight hold subject');
+    const match: QueryFilter<FlightBookingRecord> = input.target === 'User'
+      ? { ownerId: id, ownerEligibilityEpoch: { $lt: input.eligibilityEpoch } }
+      : { segments: { $elemMatch: { airlineId: id, airlineEligibilityEpoch: { $lt: input.eligibilityEpoch } } } };
+    const bookings: FlightBookingRecord[] = await this.bookings.find({ ...match, status: 'PendingPayment', invalidation: null })
+      .session(session).lean<FlightBookingRecord[]>().exec();
+    const owners: Set<string> = new Set<string>();
+    const invalidation: StoredInvalidation = {
+      sourceKind: input.target,
+      sourceId: id,
+      sourceEligibilityEpoch: input.eligibilityEpoch,
+      effectiveAt: input.effectiveAt,
+      reason: input.target === 'User' ? 'TravellerIneligible' : 'ProviderDeactivated',
+    };
+    for (const booking of bookings) {
+      if (booking.holdExpiresAt.getTime() <= input.effectiveAt.getTime()) {
+        await this.holds.expireInScope(booking._id, input.effectiveAt, scope);
+        continue;
+      }
+      const released = await releaseFlightHoldClaims(this.flights, booking, input.effectiveAt, session);
+      const result = await this.bookings.updateOne(
+        { _id: booking._id, revision: booking.revision, status: 'PendingPayment', invalidation: null },
+        { $set: { invalidation, inventoryReleasedAt: input.effectiveAt, inventoryClaims: released.claims, flightMemberships: released.memberships }, $inc: { revision: 1 } },
+        { session },
+      ).exec();
+      if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'A flight hold changed during account or airline deactivation. Retry the request.');
+      owners.add(booking.ownerId.toHexString());
+    }
+    return [...owners];
+  }
+
+  /** ACC-12: confirmed trips block account removal until the last leg's current arrival. */
+  async hasIncompleteConfirmedBooking(ownerId: string, now: Date, scope: TransactionScope): Promise<boolean> {
+    const id: Types.ObjectId = requireId(ownerId, 'Invalid flight booking account');
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const rows: ScheduleRow[] = await this.scheduleRows({ ownerId: id, status: 'Confirmed' }, session);
+    for (const row of rows) {
+      const arrival: Arrival = requireArrival(row);
+      if (arrival.arrivalAt > now) return true;
+      // Serialize against a concurrent edit of the effective arrival used by this decision.
+      const guard = await this.flights.updateOne(
+        { _id: arrival._id, arrivalAt: arrival.arrivalAt }, { $inc: { revision: 1 } }, { session, timestamps: false },
+      ).exec();
+      if (guard.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'A flight schedule changed while checking the account. Retry the request.');
+    }
+    return false;
+  }
+
+  /** ACC-15: change only the airline's eligibility and revision in the caller's transaction. */
+  async setProviderStatus(id: string, status: LifecycleProviderStatus, now: Date, scope: TransactionScope): Promise<ProviderStatusChange | null> {
+    const airlineId: Types.ObjectId = requireId(id, 'Invalid airline identifier');
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const updated: ProviderStatusChange | null = await this.airlines.findOneAndUpdate(
+      { _id: airlineId, status: { $ne: status } },
+      { $set: { status, eligibilityChangedAt: now }, $inc: { eligibilityEpoch: 1, revision: 1 } },
+      { returnDocument: 'after', session },
+    ).select('eligibilityEpoch revision -_id').lean<ProviderStatusChange>().exec();
+    if (updated === null && !await this.airlines.exists({ _id: airlineId }).session(session)) {
+      throw new ApiException(404, 'NOT_FOUND', 'Airline not found');
+    }
+    return updated;
+  }
+
+  /** ACC-15: select travelers with a live hold or a confirmed trip that has not finally arrived. */
+  async listAffectedProviderTravellers(id: string, now: Date, scope: TransactionScope): Promise<readonly string[]> {
+    const airlineId: Types.ObjectId = requireId(id, 'Invalid airline identifier');
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const rows: ScheduleRow[] = await this.scheduleRows({
+      'segments.airlineId': airlineId,
+      $or: [{ status: 'Confirmed' }, { status: 'PendingPayment', invalidation: null, holdExpiresAt: { $gt: now } }],
+    }, session);
+    return [...new Set(rows.filter((row: ScheduleRow): boolean => row.status === 'PendingPayment'
+      || requireArrival(row).arrivalAt > now).map((row: ScheduleRow): string => row.ownerId.toHexString()))];
+  }
+
+  /** ACC-17: use current airport-local dates and report effective status without mutating bookings. */
+  async listAdminBookings(criteria: AdminBookingCriteria, limit: number, scope: TransactionScope): Promise<AdminBookingDomainPage> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const now: Date = new Date();
+    const date: { $gte?: string; $lte?: string } = {
+      ...(criteria.fromDate === null ? {} : { $gte: criteria.fromDate }),
+      ...(criteria.toDate === null ? {} : { $lte: criteria.toDate }),
+    };
+    const filter: Record<string, unknown> = {
+      ...(criteria.status === null ? {} : { status: criteria.status }),
+      ...(Object.keys(date).length === 0 ? {} : { 'departure.departureLocalDate': date }),
+    };
+    const selection: PipelineStage[] = [
+      { $project: { ownerId: 1, status: 1, reference: 1, totalUsdMinor: 1, holdExpiresAt: 1, invalidation: 1, cancellation: 1, 'segments.flightId': 1 } },
+      lookupDeparture, lookupArrival, setArrival,
+      {
+        $set: {
+          departure: { $ifNull: [{ $first: '$departures' }, null] },
+          status: {
+            $switch: {
+              branches: [
+                { case: { $and: [{ $eq: ['$status', 'PendingPayment'] }, { $lte: ['$holdExpiresAt', now] }] }, then: 'Expired' },
+                { case: { $and: [{ $eq: ['$status', 'Confirmed'] }, { $ne: ['$arrival', null] }, { $lte: ['$arrival.arrivalAt', now] }] }, then: 'Completed' },
+              ],
+              default: '$status',
+            },
+          },
+        },
+      },
+      { $match: filter },
+    ];
+    const [count]: { total: number }[] = await this.bookings.aggregate<{ total: number }>([...selection, { $count: 'total' }]).session(session).exec();
+    const total: number = count?.total ?? 0;
+    const take: number = Math.min(limit, total);
+    if (take === 0) return { items: [], total };
+    const rows: AdminBookingRow[] = await this.bookings.aggregate<AdminBookingRow>([
+      ...selection, { $sort: { 'departure.departureLocalDate': -1, _id: -1 } }, { $limit: take },
+    ]).session(session).exec();
+    const authors: readonly PublicAuthorSummary[] = await this.accounts.readPublicAuthors(rows.map((row: AdminBookingRow): string => row.ownerId.toHexString()));
+    const owners: ReadonlyMap<string, PublicAuthorSummary> = new Map(authors.map((author: PublicAuthorSummary): [string, PublicAuthorSummary] => [author.accountId, author]));
+    const items: BookingSummaryView[] = [];
+    for (const row of rows) {
+      const departure: Departure | null = row.departure;
+      const arrival: Arrival = requireArrival(row);
+      if (departure === null) throw new Error(`Flight booking ${row._id.toHexString()} is missing its first flight`);
+      const airline: Pick<AirlineRecord, 'name'> | null = await this.airlines.findById(departure.airlineId, { name: 1 })
+        .session(session).lean<Pick<AirlineRecord, 'name'>>().exec();
+      const owner: PublicAuthorSummary | undefined = owners.get(row.ownerId.toHexString());
+      if (airline === null || owner === undefined) throw new Error(`Flight booking ${row._id.toHexString()} is missing its airline or owner`);
+      const airport: AirportFacts = await this.reference.airportFacts(arrival.arrivalAirportCode, scope);
+      items.push(await this.presenter.summary(
+        row, owner, airline.name, departure.departureLocalDate,
+        utcToLocalFlightTime(arrival.arrivalAt, airport.timeZone).date, 'Hidden',
+      ));
+    }
+    return { items, total };
+  }
+
+  private scheduleRows(filter: QueryFilter<FlightBookingRecord>, session: ClientSession): Promise<ScheduleRow[]> {
+    return this.bookings.aggregate<ScheduleRow>([
+      { $match: filter }, lookupArrival, setArrival, { $project: { ownerId: 1, status: 1, arrival: 1 } },
+    ]).session(session).exec();
+  }
+}

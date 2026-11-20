@@ -21,8 +21,9 @@ const amount = {
 const daySchema = new Schema({
     _id: objectId, cityId: text, notes: { type: String }
 }, { _id: false, strict: 'throw' });
+/** ITN-21: root creator and immediate source of a clone; sourceAuthorId keeps the immediate source credit even after that source is deleted. */
 const attributionSchema = new Schema({
-    originalItineraryId: objectId, originalAuthorId: objectId, sourceItineraryId: objectId, authorName: text
+    originalItineraryId: objectId, originalAuthorId: objectId, sourceItineraryId: objectId, sourceAuthorId: objectId, authorName: text
 }, { _id: false, strict: 'throw' });
 const itinerarySchema = new Schema({
     ownerId: objectId, title: { ...text, maxlength: 100 }, countryCodes: {
@@ -80,8 +81,37 @@ const claimSchema = new Schema({
 claimSchema.index({
     state: 1, nextAttemptAt: 1, leaseUntil: 1
 });
+/** ITN-01: one record per owner and Idempotency-Key; it survives itinerary deletion and keeps no response body. */
+const creationRecordSchema = new Schema({
+    ownerId: objectId, idempotencyKey: { ...text, maxlength: 128 }, fingerprint: { ...text, match: /^[0-9a-f]{64}$/ }, itineraryId: objectId, expiresAt: { type: Date, required: true }
+}, {
+    collection: 'itineraryCreationRecords', timestamps: { createdAt: true, updatedAt: false }, strict: 'throw'
+});
+creationRecordSchema.index({ ownerId: 1, idempotencyKey: 1 }, { unique: true });
+/** Housekeeping only: the service compares expiresAt itself, because database TTL cleanup can run late. */
+creationRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+/** ITN-05: one record per owner and Idempotency-Key for adding a day; it survives day deletion and keeps no response body. */
+const dayCreationRecordSchema = new Schema({
+    ownerId: objectId, idempotencyKey: { ...text, maxlength: 128 }, fingerprint: { ...text, match: /^[0-9a-f]{64}$/ }, itineraryId: objectId, dayId: objectId, expiresAt: { type: Date, required: true }
+}, {
+    collection: 'itineraryDayCreationRecords', timestamps: { createdAt: true, updatedAt: false }, strict: 'throw'
+});
+dayCreationRecordSchema.index({ ownerId: 1, idempotencyKey: 1 }, { unique: true });
+/** Housekeeping only: the service compares expiresAt itself, because database TTL cleanup can run late. */
+dayCreationRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+/** The kinds of itinerary child that are created with an Idempotency-Key. */
+export const itineraryChildKinds = ['Activity', 'Budget', 'Transport', 'Clone'] as const;
+/** ITN-10/14/16/21: one record per owner, kind (child or clone) and Idempotency-Key; it survives child deletion and keeps no response body. */
+const childCreationRecordSchema = new Schema({
+    ownerId: objectId, kind: { ...text, enum: itineraryChildKinds }, idempotencyKey: { ...text, maxlength: 128 }, fingerprint: { ...text, match: /^[0-9a-f]{64}$/ }, itineraryId: objectId, childId: objectId, expiresAt: { type: Date, required: true }
+}, {
+    collection: 'itineraryChildCreationRecords', timestamps: { createdAt: true, updatedAt: false }, strict: 'throw'
+});
+childCreationRecordSchema.index({ ownerId: 1, kind: 1, idempotencyKey: 1 }, { unique: true });
+/** Housekeeping only: the service compares expiresAt itself, because database TTL cleanup can run late. */
+childCreationRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 /** ITN-01/05/10/14/16/18: setup definitions; no cloning, access, conversion or FX refresh operations. */
-export const itineraryDefinitions: ModelDefinition[] = [{ name: 'Itinerary', schema: itinerarySchema }, { name: 'Activity', schema: activitySchema }, { name: 'BudgetEntry', schema: budgetSchema }, { name: 'TransportCost', schema: transportSchema }, { name: 'ExchangeRateSnapshot', schema: snapshotSchema }, { name: 'FxRefreshClaim', schema: claimSchema }];
+export const itineraryDefinitions: ModelDefinition[] = [{ name: 'Itinerary', schema: itinerarySchema }, { name: 'Activity', schema: activitySchema }, { name: 'BudgetEntry', schema: budgetSchema }, { name: 'TransportCost', schema: transportSchema }, { name: 'ExchangeRateSnapshot', schema: snapshotSchema }, { name: 'FxRefreshClaim', schema: claimSchema }, { name: 'ItineraryCreationRecord', schema: creationRecordSchema }, { name: 'ItineraryDayCreationRecord', schema: dayCreationRecordSchema }, { name: 'ItineraryChildCreationRecord', schema: childCreationRecordSchema }];
 
 /** ITN-01/05: stable bounded day identities and explicit country choices also hold for raw writes. */
 export const itineraryCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {

@@ -727,7 +727,7 @@
         "byteSize": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 5242880
+          "maximum": 5000000
         }
       },
       "required": [
@@ -1519,7 +1519,15 @@
           ]
         },
         "refundUsdMinor": {
-          "$ref": "#/$defs/Money"
+          "description": "Refund amount is hidden from airline moderators.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Money"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "occurredAt": {
           "$ref": "#/$defs/Instant"
@@ -3027,6 +3035,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "policyFingerprint": {
+          "$ref": "#/$defs/Text"
+        },
         "flightPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
         },
@@ -3054,6 +3065,7 @@
         "bookingKind",
         "bookingId",
         "version",
+        "policyFingerprint",
         "acceptedAt"
       ],
       "additionalProperties": false
@@ -3279,7 +3291,8 @@
           "$ref": "#/$defs/ReferenceId"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3294,7 +3307,8 @@
           "$ref": "#/$defs/ReferenceId"
         },
         "notes": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [],
@@ -3487,7 +3501,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3521,7 +3535,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -3532,7 +3547,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3585,7 +3600,7 @@
           "$ref": "#/$defs/Text"
         },
         "description": {
-          "type": "string"
+          "$ref": "#/$defs/Text"
         },
         "time": {
           "anyOf": [
@@ -3633,7 +3648,8 @@
         "time",
         "cost",
         "attractionId",
-        "images"
+        "images",
+        "description"
       ],
       "additionalProperties": false
     },
@@ -3687,7 +3703,8 @@
           "$ref": "#/$defs/Currency"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3716,7 +3733,8 @@
           "$ref": "#/$defs/Currency"
         },
         "description": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 1000
         }
       },
       "required": [],
@@ -4724,10 +4742,24 @@
             "Open",
             "Resolved"
           ]
+        },
+        "targetKind": {
+          "$ref": "#/$defs/ContentKind"
+        },
+        "targetId": {
+          "$ref": "#/$defs/Id"
         }
       },
       "required": [],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "targetKind": [
+          "targetId"
+        ],
+        "targetId": [
+          "targetKind"
+        ]
+      }
     },
     "ReportResolve": {
       "type": "object",
@@ -4879,7 +4911,43 @@
           "$ref": "#/$defs/Id"
         },
         "action": {
-          "$ref": "#/$defs/Text"
+          "type": "string",
+          "enum": [
+            "AccountCreated",
+            "AccountUpdated",
+            "TemporaryPasswordIssued",
+            "AccountSuspended",
+            "AccountReactivated",
+            "AccountDeactivated",
+            "ProviderCreated",
+            "ProviderStatusChanged",
+            "ProviderPoliciesChanged",
+            "ContentHidden",
+            "ContentDeleted",
+            "ReportDismissed",
+            "FlightCancelled",
+            "FlightScheduleChanged",
+            "RoomBlocked",
+            "RoomDeleted"
+          ]
+        },
+        "targetKind": {
+          "type": "string",
+          "enum": [
+            "User",
+            "Airline",
+            "Hotel",
+            "Flight",
+            "FlightBooking",
+            "HotelBooking",
+            "Room",
+            "Post",
+            "Comment",
+            "Review",
+            "Itinerary",
+            "Activity",
+            "Report"
+          ]
         },
         "from": {
           "$ref": "#/$defs/Instant"
@@ -5002,7 +5070,7 @@
           "type": "string",
           "format": "binary",
           "contentMediaType": "image/jpeg or image/png",
-          "maxLength": 5242880
+          "maxLength": 5000000
         }
       },
       "required": [
@@ -6813,6 +6881,51 @@
       },
       "required": [],
       "additionalProperties": false
+    },
+    "GetapiitinerariespubliciddaysdayIdactivitiesParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "dayId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "dayId"
+      ],
+      "additionalProperties": false
+    },
+    "GetapiitinerariespublicidbudgetsummaryParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "AuthorPageQuery": {
+      "type": "object",
+      "properties": {
+        "postsPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        },
+        "itinerariesPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 214748364
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -7292,10 +7405,15 @@
       "requirementIds": [
         "ACC-07a"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7371,10 +7489,15 @@
       "requirementIds": [
         "ACC-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7521,10 +7644,15 @@
       "requirementIds": [
         "ACC-11"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7600,10 +7728,15 @@
       "requirementIds": [
         "ACC-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7676,10 +7809,17 @@
       "requirementIds": [
         "ACC-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7752,10 +7892,15 @@
       "requirementIds": [
         "ACC-13"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7823,10 +7968,15 @@
       "requirementIds": [
         "ACC-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7900,10 +8050,17 @@
         "ACC-15",
         "ACC-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -7977,10 +8134,17 @@
         "ACC-15",
         "ACC-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8053,10 +8217,17 @@
       "requirementIds": [
         "ACC-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8129,10 +8300,17 @@
       "requirementIds": [
         "ACC-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8200,10 +8378,17 @@
       "requirementIds": [
         "ACC-17"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/account-lifecycle.controller.ts",
+        "apps/api/src/modules/accounts/account-lifecycle.workflow.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8235,7 +8420,7 @@
         "Administrator"
       ],
       "rules": [
-        "Open by default, stable oldest-first report queue; no broad private-itinerary access."
+        "Open by default, stable oldest-first report queue; no broad private-itinerary access. Optional targetKind+targetId (both or neither) narrows to one item's reports, including reports on deleted content."
       ],
       "errors": [
         {
@@ -8272,13 +8457,20 @@
         "GEN-09",
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -8348,13 +8540,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -8424,13 +8623,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8495,10 +8701,16 @@
       "requirementIds": [
         "GEN-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/shared/audit.reader.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/accounts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -8571,13 +8783,20 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8644,13 +8863,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -8720,13 +8945,19 @@
       "requirementIds": [
         "FLT-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8795,13 +9026,18 @@
       "requirementIds": [
         "FLT-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airports.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -8871,13 +9107,20 @@
       "requirementIds": [
         "FLT-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "GET",
@@ -8945,13 +9188,19 @@
         "FLT-12",
         "FLT-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9019,13 +9268,19 @@
         "FLT-17",
         "FLT-30"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-search.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9086,6 +9341,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "NOTIFICATION_INTEGRATION_UNAVAILABLE",
+          "when": "The Shared notification writer is not composed yet; the whole change rolls back."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -9095,13 +9355,19 @@
       "requirementIds": [
         "FLT-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9162,6 +9428,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "The Payments refund operations are not composed yet; the whole cancellation rolls back."
+        },
+        {
+          "status": 503,
+          "code": "NOTIFICATION_INTEGRATION_UNAVAILABLE",
+          "when": "The Shared notification writer is not composed yet; the whole change rolls back."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_NOT_FOUND",
+          "when": "A positive refund is due but the booking has no succeeded payment."
+        },
+        {
+          "status": 409,
+          "code": "PAYER_MISMATCH",
+          "when": "The succeeded payment was not made by the booking owner."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -9171,13 +9457,21 @@
       "requirementIds": [
         "FLT-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-settlement-http.test.mjs",
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9247,13 +9541,20 @@
       "requirementIds": [
         "FLT-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts",
+        "apps/api/src/modules/flights/flight-request-keys.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -9324,13 +9625,20 @@
         "FLT-04",
         "FLT-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-flights-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flights.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9401,13 +9709,20 @@
         "FLT-04",
         "FLT-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -9477,13 +9792,20 @@
       "requirementIds": [
         "FLT-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/flights-catalog.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/airlines.controller.ts",
+        "apps/api/src/modules/flights/airlines.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9548,13 +9870,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9619,13 +9947,19 @@
       "requirementIds": [
         "FLT-29"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flights.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9715,13 +10049,19 @@
       "requirementIds": [
         "FLT-22"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -9792,13 +10132,19 @@
         "FLT-19",
         "FLT-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-holds-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-holds.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9863,13 +10209,19 @@
       "requirementIds": [
         "FLT-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -9927,6 +10279,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "Showing the refund of a refunded cancellation needs the Payments refund read, which is not composed yet."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -9936,13 +10293,21 @@
       "requirementIds": [
         "FLT-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-service-http.test.mjs",
+        "apps/api/test/flights-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -10003,6 +10368,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "REFUND_INTEGRATION_UNAVAILABLE",
+          "when": "The Payments refund operations are not composed yet; the whole cancellation rolls back."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_NOT_FOUND",
+          "when": "A positive refund is due but the booking has no succeeded payment."
+        },
+        {
+          "status": 409,
+          "code": "PAYER_MISMATCH",
+          "when": "The succeeded payment was not made by the booking owner."
+        },
+        {
+          "status": 409,
+          "code": "UNSUPPORTED_REFUND_PERCENTAGE",
+          "when": "The accepted tier has more than two decimal places and cannot match the PAY-03 refund calculation."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10012,13 +10397,21 @@
       "requirementIds": [
         "FLT-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-service-http.test.mjs",
+        "apps/api/test/flights-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10160,13 +10553,19 @@
       "requirementIds": [
         "FLT-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-booking-reads.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10304,6 +10703,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10313,13 +10717,21 @@
       "requirementIds": [
         "HTL-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10376,6 +10788,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_LOCATION_REQUIRED",
+          "when": "Neither city nor country supplied."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_SEARCH_PRICE_RANGE_INVALID",
+          "when": "Minimum nightly price exceeds the maximum."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10386,13 +10818,20 @@
         "HTL-11",
         "HTL-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10450,6 +10889,21 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10459,13 +10913,21 @@
       "requirementIds": [
         "HTL-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10526,6 +10988,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10535,13 +11022,21 @@
       "requirementIds": [
         "HTL-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -10602,6 +11097,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10611,13 +11126,21 @@
       "requirementIds": [
         "HTL-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10678,6 +11201,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_ROOM_PATCH_EMPTY",
+          "when": "PATCH supplied no field to change."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_NUMBER_TAKEN",
+          "when": "Another room in the hotel already uses this number/name."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_RESERVED",
+          "when": "Deactivation while the room has Confirmed or unexpired pending nights."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10687,13 +11240,21 @@
       "requirementIds": [
         "HTL-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -10754,6 +11315,26 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_ROOM_HAS_RESERVATIONS",
+          "when": "Delete of a room that was ever reserved."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10763,13 +11344,21 @@
       "requirementIds": [
         "HTL-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -10826,6 +11415,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_DATES_INVALID",
+          "when": "Check-out is not after check-in."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_IN_PAST",
+          "when": "Check-in date is before today in the hotel time zone."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -10835,13 +11444,20 @@
       "requirementIds": [
         "HTL-15"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -10902,6 +11518,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -10911,13 +11557,21 @@
       "requirementIds": [
         "HTL-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -10978,6 +11632,46 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_ROOM_NOT_FOUND",
+          "when": "Room missing, malformed id, or not in this hotel."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_DATE_RANGE_INVALID",
+          "when": "A range end date is not after its start date."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_OVERLAP",
+          "when": "Ranges of one kind overlap each other (400) or an existing bookable range (409)."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_AVAILABILITY_CONFIRMED_REMOVAL",
+          "when": "Replacement would remove bookability from a Confirmed night."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_BLOCK_OVERLAPS_RESERVATION",
+          "when": "A block covers a Confirmed or unexpired pending night."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -10988,13 +11682,21 @@
         "HTL-05",
         "HTL-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11050,6 +11752,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_CALENDAR_RANGE_INVALID",
+          "when": "Calendar end date is not after its start date."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11059,13 +11781,21 @@
       "requirementIds": [
         "HTL-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "PUT",
@@ -11126,6 +11856,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id, or deactivated and the actor is not its assigned moderator."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TIER_THRESHOLD_DUPLICATE",
+          "when": "Two cancellation tiers share a days-before threshold."
+        },
+        {
+          "status": 409,
+          "code": "HOTEL_REVISION_CONFLICT",
+          "when": "The hotel changed between read and write; reload and retry."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -11136,13 +11891,21 @@
         "HTL-09",
         "HTL-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11198,6 +11961,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 403,
+          "code": "PROVIDER_FORBIDDEN",
+          "when": "Hotel moderator assigned to a different hotel."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11207,13 +11980,21 @@
       "requirementIds": [
         "HTL-22"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11294,6 +12075,16 @@
           "status": 503,
           "code": "ATOMIC_WORK_UNAVAILABLE",
           "when": "Preplanned transaction workload cannot complete within platform limits; no partial reservation."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TOTAL_TOO_LARGE",
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -11304,13 +12095,20 @@
         "HTL-16",
         "HTL-18"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11366,6 +12164,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11375,13 +12178,21 @@
       "requirementIds": [
         "HTL-20"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11439,6 +12250,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_BOOKING_NOT_FOUND",
+          "when": "Reservation missing, malformed id, or not visible to this actor (foreign reservations are concealed)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11448,13 +12269,21 @@
       "requirementIds": [
         "HTL-20"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11524,13 +12353,21 @@
       "requirementIds": [
         "HTL-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11591,6 +12428,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_BOOKING_NOT_FOUND",
+          "when": "Reservation missing, malformed id, or not visible to this actor (foreign reservations are concealed)."
+        },
+        {
+          "status": 409,
+          "code": "REVIEW_STAY_NOT_COMPLETED",
+          "when": "The stay is not Completed (reconciled with the clock)."
+        },
+        {
+          "status": 409,
+          "code": "REVIEW_ALREADY_EXISTS",
+          "when": "The reservation already has its one lifetime review."
+        },
+        {
+          "status": 409,
+          "code": "REVIEW_DELETED",
+          "when": "The reservation review was deleted; its tombstone prevents a new one."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -11600,13 +12462,21 @@
       "requirementIds": [
         "HTL-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -11667,6 +12537,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "REVIEW_NOT_FOUND",
+          "when": "Review missing, deleted, or not written by this actor."
+        },
+        {
+          "status": 400,
+          "code": "REVIEW_PATCH_EMPTY",
+          "when": "PATCH supplied neither rating nor text."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -11676,13 +12561,21 @@
       "requirementIds": [
         "HTL-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -11743,6 +12636,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "REVIEW_NOT_FOUND",
+          "when": "Review missing, deleted, or not written by this actor."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -11752,13 +12655,21 @@
       "requirementIds": [
         "HTL-23"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -11815,6 +12726,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id or not active."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11824,13 +12740,21 @@
       "requirementIds": [
         "HTL-24"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11963,6 +12887,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -11972,13 +12901,23 @@
       "requirementIds": [
         "PAY-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12039,6 +12978,11 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12048,13 +12992,23 @@
       "requirementIds": [
         "PAY-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12109,28 +13063,68 @@
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Booking or payment state, eligibility, hold deadline or idempotency conflicts with the requested mutation; a key bound to a cancelled, replaced or otherwise unusable generation can return 409. A new key may request a replacement only after verified cancellation and while the original hold remains valid; a succeeded payment cannot be replaced."
         },
         {
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier provider outcome is uncertain or the stored provider key is past the 23-hour safe resend window; do not submit with the old or a new key until reconciled. Automatic reconciliation requires verified evidence; unresolved outcomes require manual investigation before another payment attempt."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same provider key; a later request may reuse that key only within the safe resend window, while the hold is valid and reconciliation is not required."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Actor/operation-scoped Idempotency-Key and canonical request fingerprint; changed input returns 409. Each key binds to one intent generation before provider work; replay rechecks eligibility and the original hold deadline. A cancelled, replaced or otherwise unusable bound generation returns 409; a new key is required to request a replacement, only after verified cancellation and while the hold remains valid.",
       "timeBoundary": "Create/retry only while server now < original holdExpiresAt; no client-provided amount or success state; no external Stripe call inside DB transaction.",
       "id": "POST /api/payments",
       "source": "pdf",
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12185,28 +13179,68 @@
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Booking or payment state, eligibility, hold deadline or idempotency conflicts with the requested mutation; a key bound to a cancelled, replaced or otherwise unusable generation can return 409. A new key may request a replacement only after verified cancellation and while the original hold remains valid; a succeeded payment cannot be replaced."
         },
         {
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
+        },
+        {
+          "status": 409,
+          "code": "PAYMENT_RECONCILIATION_REQUIRED",
+          "when": "An earlier provider outcome is uncertain or the stored provider key is past the 23-hour safe resend window; do not submit with the old or a new key until reconciled. Automatic reconciliation requires verified evidence; unresolved outcomes require manual investigation before another payment attempt."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_REJECTED",
+          "when": "Stripe rejected the PaymentIntent request; the action is kept and flagged for reconciliation instead of being resent."
+        },
+        {
+          "status": 502,
+          "code": "PAYMENT_PROVIDER_MISMATCH",
+          "when": "The verified PaymentIntent amount or currency differs from the recorded payment."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_UNAVAILABLE",
+          "when": "Stripe stayed unreachable or returned transient errors after bounded retries with the same provider key; a later request may reuse that key only within the safe resend window, while the hold is valid and reconciliation is not required."
+        },
+        {
+          "status": 503,
+          "code": "PAYMENT_PROVIDER_NOT_CONFIGURED",
+          "when": "No Stripe test-mode secret key (STRIPE_SECRET_KEY) is configured on the server."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Actor/operation-scoped Idempotency-Key and canonical request fingerprint; changed input returns 409. Each key binds to one intent generation before provider work; replay rechecks eligibility and the original hold deadline. A cancelled, replaced or otherwise unusable bound generation returns 409; a new key is required to request a replacement, only after verified cancellation and while the hold remains valid.",
       "timeBoundary": "Retry never restarts hold; at deadline reject and arrange cancellation; only verified succeeded-event time strictly before deadline may confirm still-owned claims.",
       "id": "POST /api/payments/:id/retry",
       "source": "pdf",
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12262,6 +13296,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "BOOKING_INTEGRATION_UNAVAILABLE",
+          "when": "Flights/Hotels payment-facing booking operations are not available yet; the registered booking source fails closed and nothing is read, accepted or paid."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12271,13 +13310,23 @@
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/payments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12307,13 +13356,19 @@
       ],
       "rules": [
         "Verify raw bytes with configured Stripe signature before durable safe receipt; deduplicate receipt and outcome, handle reordered events; acknowledge only after durable acceptance.",
-        "Foundation currently captures raw bytes and verifies HMAC-SHA256 signature timestamp tolerance300 seconds before trusting parsed event. Valid signed request reaches404 until this planned controller exists; no payment settlement success is implemented."
+        "PR #33 (planned, pending review): the controller re-verifies the HMAC-SHA256 signature over the raw bytes (300-second tolerance), parses only the verified bytes, stores a durable receipt, answers { received: true } and processes in the background; signed live-mode events are stored without effect. Settlement re-verifies every outcome with Stripe before any effect.",
+        "PR #33 (planned): background processing never changes the acknowledgement. While the booking owner or Shared's NotificationWriter is unavailable, it records BOOKING_INTEGRATION_UNAVAILABLE or NOTIFICATION_INTEGRATION_UNAVAILABLE on the receipt or refund action and retries within bounds; these codes are never returned to Stripe."
       ],
       "errors": [
         {
           "status": 400,
           "code": "STRIPE_SIGNATURE_INVALID",
           "when": "Signature missing, expired, mismatched or malformed payload."
+        },
+        {
+          "status": 400,
+          "code": "STRIPE_EVENT_INVALID",
+          "when": "The signature is valid but the body is not a recognizable Stripe event (missing id, type, creation time or object reference)."
         },
         {
           "status": 503,
@@ -12328,13 +13383,23 @@
       "requirementIds": [
         "PAY-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/settlement.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12363,7 +13428,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Refund owner-only; Pending/Refunded/Failed reflect verified final provider result, never assumed success."
+        "Refund owner-only; Pending/Refunded/Failed reflect verified final provider result, never assumed success.",
+        "PR #33 (planned): a verified final refund result is recorded only together with its required notification; while Shared's NotificationWriter is unavailable (NOTIFICATION_INTEGRATION_UNAVAILABLE, recorded on the refund action and retried) the refund reads Pending. The code is not an HTTP response of this route."
       ],
       "errors": [
         {
@@ -12399,13 +13465,23 @@
       "requirementIds": [
         "PAY-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Saadallah",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/payments/settlement.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12466,22 +13542,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for an itinerary that has since been deleted; nothing is created."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and POST /api/itineraries. An Itineraries-owned record stores the key, a canonical SHA-256 fingerprint of the validated, normalized input (trimmed title, order-insensitive countries, start date) and the itinerary ID for 30 days from creation; no response body snapshot is kept. While the itinerary exists, the same key and input returns 201 with the itinerary's current authorized representation and creates nothing new. The same key with changed input returns 409 STATE_CONFLICT, also after deletion. If the itinerary was deleted, the same key and input returns 410 GONE and creates nothing. After expiry the key no longer guarantees deduplication. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries",
       "source": "pdf",
       "requirementIds": [
         "ITN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12546,13 +13636,22 @@
       "requirementIds": [
         "ITN-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -12617,13 +13716,22 @@
       "requirementIds": [
         "ITN-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -12694,13 +13802,24 @@
         "ITN-01",
         "ITN-20"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -12770,13 +13889,22 @@
       "requirementIds": [
         "ITN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -12805,7 +13933,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Guard parent; valid city belongs selected country; max60; stable day id, derived position/date."
+        "Guard parent; valid city belongs selected country; max60; stable day id, derived position/date.",
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected.",
+        "The 61st day answers 409 STATE_CONFLICT and adds nothing."
       ],
       "errors": [
         {
@@ -12837,22 +13967,36 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a day that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and POST /api/itineraries/:id/days. An Itineraries-owned itineraryDayCreationRecords record stores the key, a canonical SHA-256 fingerprint of the itinerary ID, city and normalized notes, and the day ID for 30 days; no response body snapshot is kept. While the day exists, the same key and input returns 201 with the day as it is now, even when the itinerary has since reached 60 days. The same key with changed input or another itinerary returns 409 STATE_CONFLICT. If the day was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code, not left to TTL cleanup. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days",
       "source": "pdf",
       "requirementIds": [
         "ITN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -12881,7 +14025,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups."
+        "Owner parent/day existence checked, city-country agreement; recalculate consecutive groups.",
+        "Notes are trimmed plain text of at most 1000 characters; an empty string clears them and a day without notes omits the notes field; null is rejected.",
+        "A day's city cannot change while one of its activities names an attraction in another city (409 STATE_CONFLICT)."
       ],
       "errors": [
         {
@@ -12922,13 +14068,22 @@
       "requirementIds": [
         "ITN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -12998,13 +14153,22 @@
       "requirementIds": [
         "ITN-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13074,13 +14238,22 @@
       "requirementIds": [
         "ITN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-create.test.mjs",
+        "apps/api/test/itineraries-read.test.mjs",
+        "apps/api/test/itineraries-edit-delete.test.mjs",
+        "apps/api/test/itineraries-days.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13109,7 +14282,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent and day required; plain text, optional time/cost, supported currency and valid attraction relationship."
+        "Owner parent and day required; plain text, optional time/cost, supported currency and valid attraction relationship.",
+        "Name and description are required trimmed plain text (ITN-10). Cost is an exact nonnegative Decimal of at most 34 digits in a supported currency; the original amount and currency are kept unchanged.",
+        "An attraction must exist and be in the city of the activity's day; otherwise 400 with fieldErrors on attractionId.",
+        "Every activity write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13141,22 +14317,33 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for an activity that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Activity kind. An Itineraries-owned itineraryChildCreationRecords record stores the key, a canonical SHA-256 fingerprint of the itinerary, day and normalized activity fields, and the activity ID for 30 days; no response body snapshot is kept. While the activity exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If the activity was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary or day returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days/:dayId/activities",
       "source": "pdf",
       "requirementIds": [
         "ITN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13185,7 +14372,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Parent-owned update; explicit null clears optional time/cost/attraction; no unapproved implicit clear."
+        "Parent-owned update; explicit null clears optional time/cost/attraction; no unapproved implicit clear.",
+        "Description cannot be cleared. A new attraction must be in the day's city. Another user's activity answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13226,13 +14414,19 @@
       "requirementIds": [
         "ITN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/activities.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -13261,7 +14455,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner confirmation; remove independent attachment association and recalculate budget."
+        "Owner confirmation; remove independent attachment association and recalculate budget.",
+        "Image associations are delivered with SHR-MEDIA; until then activities carry no images."
       ],
       "errors": [
         {
@@ -13302,13 +14497,19 @@
       "requirementIds": [
         "ITN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/activities.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13384,6 +14585,26 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -13394,13 +14615,22 @@
         "ITN-12",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -13461,6 +14691,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -13470,13 +14710,20 @@
       "requirementIds": [
         "ITN-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13505,7 +14752,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day, nonnegative exact decimal and supported currency; category-specific explicit expense."
+        "Owner parent/day, nonnegative exact decimal and supported currency; category-specific explicit expense.",
+        "The amount is an exact nonnegative Decimal of at most 34 digits and is returned exactly as entered. Description is trimmed plain text of at most 1000 characters; empty is not stored. A missing day answers 404.",
+        "Every write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13537,22 +14786,34 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a budget entry that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Budget kind of POST /api/itineraries/:id/days/:dayId/budgets. The shared Itineraries-owned itineraryChildCreationRecords collection stores the key, a canonical SHA-256 fingerprint of the itinerary, day, category, amount, currency and normalized description, and the created ID for 30 days; no response body snapshot is kept. While the record exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If it was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/days/:dayId/budgets",
       "source": "pdf",
       "requirementIds": [
         "ITN-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13581,7 +14842,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent child edit; no double-count of activity costs, derived totals update."
+        "Owner parent child edit; no double-count of activity costs, derived totals update.",
+        "An empty description clears it. Another user's entry answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13622,13 +14884,20 @@
       "requirementIds": [
         "ITN-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -13698,13 +14967,20 @@
       "requirementIds": [
         "ITN-14"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13733,7 +15009,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day, valid supplied cities, nonnegative original amount/currency, include under intercity transport."
+        "Owner parent/day, valid supplied cities, nonnegative original amount/currency, include under intercity transport.",
+        "dayId must be a day of this itinerary (otherwise 400 on dayId); fromCityId and toCityId must be reference cities. The amount is kept exactly as entered.",
+        "Every write increments the parent itinerary revision, so it cannot race a day or itinerary deletion into an orphan."
       ],
       "errors": [
         {
@@ -13765,22 +15043,34 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used with identical input for a transport cost that has since been deleted; nothing is added."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Transport kind of POST /api/itineraries/:id/transport-costs. The shared Itineraries-owned itineraryChildCreationRecords collection stores the key, a canonical SHA-256 fingerprint of the itinerary, day, mode, cities, amount and currency, and the created ID for 30 days; no response body snapshot is kept. While the record exists, the same key and input returns 201 with its current representation. Changed input, or the same key on another itinerary or day, returns 409 STATE_CONFLICT. If it was deleted, the same key and input returns 410 GONE. A missing or another user's itinerary returns 404. An expired record is replaced in code. Authentication and ownership are rechecked on every retry.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/transport-costs",
       "source": "pdf",
       "requirementIds": [
         "ITN-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -13809,7 +15099,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent/day and cities revalidated; totals derived from updated original values."
+        "Owner parent/day and cities revalidated; totals derived from updated original values.",
+        "A new dayId must belong to the same itinerary (otherwise 400). Another user's cost answers the same 404 as a missing one."
       ],
       "errors": [
         {
@@ -13850,13 +15141,20 @@
       "requirementIds": [
         "ITN-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -13926,13 +15224,20 @@
       "requirementIds": [
         "ITN-16"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/expenses.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -13961,7 +15266,11 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group."
+        "Own summary includes explicit entries+activity costs+intercity costs exactly once; half-up EACH converted entry to target minor unit then sum by category/day/city group.",
+        "The target currency is the actor's preferredCurrency; an unsupported preference answers 409 STATE_CONFLICT.",
+        "Before converting, the first request of a UTC day may refresh the rates under the shared daily claim (see GET /api/fx/rates). Rates then come from the newest stored USD exchangeRateSnapshot that contains every supported currency; a newer partial snapshot is never mixed in. usingCachedRates is true when that snapshot is not for the current UTC day.",
+        "All five categories (Food, Accommodation, LocalTransport, Activities, IntercityTransport) are always listed in that order, also per day. City groups are maximal runs of consecutive days in the same city; checkOutDate is the day after the group's last day.",
+        "Parent and every child are read in one snapshot transaction."
       ],
       "errors": [
         {
@@ -14003,13 +15312,22 @@
         "ITN-14",
         "ITN-18"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/itineraries-fx.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -14039,7 +15357,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Visible Public active-author records only; Unicode normalized case-insensitive literal substring over title/country/city; inclusive duration; filters before pagination."
+        "Visible Public active-author records only; Unicode normalized case-insensitive literal substring over title/country/city; inclusive duration; filters before pagination.",
+        "Keyword: trimmed NFC text of 1-100 characters, matched as an escaped literal (no pattern characters) case-insensitively against the title, and against the code or name of reference countries (selected countries) and cities (any day city).",
+        "minDays/maxDays are inclusive day counts from 0 to 60 and minDays > maxDays is 400; unknown countryCode or cityId is 400. Suspended authors stay visible; deactivated authors are excluded before the total and page are computed. Ordered by updatedAt then id, newest first."
       ],
       "errors": [
         {
@@ -14076,10 +15396,16 @@
         "ITN-20",
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -14112,7 +15438,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Public visible active-author coherent read only; hide private/hidden/deactivated author as404."
+        "Public visible active-author coherent read only; hide private/hidden/deactivated author as404.",
+        "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request.",
+        "The owner is the author's public view; cloneAttribution names the root creator and immediate source, with a deactivated author shown as { id: null, name: \"Deleted user\" }."
       ],
       "errors": [
         {
@@ -14148,10 +15476,16 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -14183,7 +15517,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution."
+        "Recheck source public/visible/active-author under clone guard; copy independent day/child IDs and associations; private clone retains root creator plus immediate source attribution.",
+        "Under the clone guard the source revision is incremented without changing its updatedAt, so a concurrent privacy, moderation or content change collides with the clone instead of producing a stale or mixed copy. In the same transaction the Accounts guardPublicAuthor operation writes the author's account revision, so a concurrent deactivation conflicts and the retry conceals the source as 404; Active and Suspended authors remain cloneable.",
+        "Days, activities, budget entries and transport costs are copied with new IDs and remapped days; the clone is Private and Visible with revision 0. Stored attribution keeps originalItineraryId, originalAuthorId, sourceItineraryId, sourceAuthorId and the root author name, so credit survives deletion of the source. Activity images get new target-specific associations to the same immutable files in the clone transaction. Each association follows its own activity's authorization and removal."
       ],
       "errors": [
         {
@@ -14215,19 +15551,31 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The Idempotency-Key was used for this source and the clone it created has since been deleted; nothing is created."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Required Idempotency-Key (1-128 characters) scoped to the owner and the Clone kind in the shared itineraryChildCreationRecords collection (30 days, fingerprint of the source itinerary ID, no response snapshot). The same key and source returns 201 with the existing clone, even if the source has since become private; the same key for another source is 409; a deleted clone is 410. An expired record is replaced in code.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/clone",
       "source": "pdf",
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts",
+        "apps/api/src/modules/shared/activity-image-cloner.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -14259,7 +15607,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner city group resolves first day to day-after-last; reuse Hotels search and caller guest/room values."
+        "Owner city group resolves first day to day-after-last; reuse Hotels search and caller guest/room values.",
+        "groupFirstDayId must be the first day of a run of consecutive days in one city (otherwise 400 notGroupStart; a day not in the itinerary is 400 unknownDay). Check-in is that day's date and check-out the day after the group's last day; rooms default to 1; guests and rooms pass through unchanged.",
+        "Reuses the Hotels-owned HOTEL_SEARCH_OPERATIONS.searchStays (HTL-11) through the application's single Hotels registration, passing the derived city, check-in, check-out, guests, rooms and page together with the server clock, and returns its HotelPage unchanged; availability, price, policy and past-date rules stay with Hotels."
       ],
       "errors": [
         {
@@ -14295,13 +15645,21 @@
       "requirementIds": [
         "ITN-25"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-travel-search.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -14330,7 +15688,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search."
+        "Owner first-day city maps supplied airports; date defaults start/last day only at HTTP normalization; reuse Flights search.",
+        "Destinations are the reference airports of the first day's city, sorted by code, excluding the origin. An itinerary without days or whose first-day city has no airport is 409. The origin must be a reference airport (400 unknownAirport). If the origin is the city's only airport, return 400 SAME_AIRPORTS.",
+        "outboundDate defaults to the start date; for RoundTrip returnDate defaults to the last day's date and may not be before the outbound date; OneWay takes no returnDate (400 oneWayReturn).",
+        "Reuses the Flights-owned FlightSearchService.searchFlights (FLT-11/12) through the application's single Flights registration, passing the origin, the eligible first-day-city airports, the derived dates, passengers, cabin and page, and returns its outbound/return result unchanged; seat, fare and schedule rules stay with Flights."
       ],
       "errors": [
         {
@@ -14366,13 +15727,21 @@
       "requirementIds": [
         "ITN-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-travel-search.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -14591,13 +15960,24 @@
       "requirementIds": [
         "BLG-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -14664,13 +16044,25 @@
         "BLG-02",
         "BLG-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs",
+        "apps/api/test/community-tags-posts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -14736,13 +16128,24 @@
       "requirementIds": [
         "BLG-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -14807,13 +16210,24 @@
       "requirementIds": [
         "BLG-03"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -14884,13 +16298,25 @@
         "BLG-04",
         "BLG-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs",
+        "apps/api/test/community-tags-posts.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -14960,13 +16386,24 @@
       "requirementIds": [
         "BLG-04"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-posts-create.test.mjs",
+        "apps/api/test/community-posts-read.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs",
+        "apps/api/test/community-posts-mine.test.mjs",
+        "apps/api/test/community-posts-edit.test.mjs",
+        "apps/api/test/community-posts-delete.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -15036,13 +16473,22 @@
       "requirementIds": [
         "BLG-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/comments.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -15112,13 +16558,22 @@
       "requirementIds": [
         "BLG-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/own-comments.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -15188,13 +16643,22 @@
       "requirementIds": [
         "BLG-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/own-comments.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -15264,13 +16728,22 @@
       "requirementIds": [
         "BLG-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/likes.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -15340,13 +16813,22 @@
       "requirementIds": [
         "BLG-06"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/likes.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -15422,6 +16904,26 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -15432,13 +16934,23 @@
         "BLG-10",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/media-service.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -15499,6 +17011,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -15508,13 +17030,22 @@
       "requirementIds": [
         "BLG-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/media-service.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15580,13 +17111,20 @@
       "requirementIds": [
         "BLG-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-tags-posts.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/tags.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15596,7 +17134,7 @@
           "$ref": "#/$defs/GetapiauthorsidParams"
         },
         "query": {
-          "$ref": "#/$defs/PageQuery"
+          "$ref": "#/$defs/AuthorPageQuery"
         },
         "headers": {
           "$ref": "#/$defs/Empty"
@@ -15616,7 +17154,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Active author only, name/join date and separate public post/itinerary pages; deactivated author404."
+        "Public author name and join date, with independently paged public posts and itineraries; deactivated author returns 404; suspended author remains public."
       ],
       "errors": [
         {
@@ -15652,13 +17190,19 @@
       "requirementIds": [
         "BLG-12"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-author-posts.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/authors.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -15937,6 +17481,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+        },
+        {
+          "status": 400,
+          "code": "HOTEL_TOTAL_TOO_LARGE",
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -15947,13 +17501,25 @@
         "HTL-16",
         "PAY-02"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-bookings-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/payments-http.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16009,6 +17575,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 409,
+          "code": "UNSUPPORTED_REFUND_PERCENTAGE",
+          "when": "The accepted tier has more than two decimal places and cannot match the PAY-03 refund calculation."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -16018,13 +17589,19 @@
       "requirementIds": [
         "FLT-26"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-service-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-bookings.controller.ts",
+        "apps/api/src/modules/flights/flight-lifecycle.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16080,6 +17657,26 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ROLE_FORBIDDEN",
+          "when": "Authenticated actor lacks the required role (Accounts RolesGuard mapping)."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_BOOKING_NOT_FOUND",
+          "when": "Reservation missing, malformed id, or not visible to this actor (foreign reservations are concealed)."
+        },
+        {
+          "status": 409,
+          "code": "CANCELLATION_NOT_ALLOWED",
+          "when": "The reservation is not Confirmed (reconciled with the clock)."
+        },
+        {
+          "status": 409,
+          "code": "CANCELLATION_CLOSED",
+          "when": "The local check-in date has started; cancellation is closed."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -16089,13 +17686,21 @@
       "requirementIds": [
         "HTL-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/hotel-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-bookings.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16163,13 +17768,23 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/notification-writer.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/notification.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16237,13 +17852,23 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/notification-writer.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/notification.controller.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -16307,6 +17932,16 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "NOTIFICATION_NOT_FOUND",
+          "when": "The notification does not exist for the current recipient."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -16316,13 +17951,23 @@
       "requirementIds": [
         "GEN-01"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/notification-writer.test.mjs",
+        "apps/api/test/payment-settlement-http.test.mjs",
+        "apps/api/test/account-lifecycle-http.test.mjs",
+        "apps/api/test/flights-schedule-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/notification.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -16392,13 +18037,21 @@
       "requirementIds": [
         "GEN-09"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-reports.test.mjs",
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/reports.controller.ts",
+        "apps/api/src/modules/community/reports.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16463,13 +18116,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "PATCH",
@@ -16539,13 +18199,20 @@
       "requirementIds": [
         "GEN-10"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-moderation.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/moderation.controller.ts",
+        "apps/api/src/modules/community/moderation.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16610,13 +18277,22 @@
       "requirementIds": [
         "BLG-07"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/own-comments.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16683,13 +18359,28 @@
         "BLG-05",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/community-comments.test.mjs",
+        "apps/api/test/community-comments-own.test.mjs",
+        "apps/api/test/community-likes.test.mjs",
+        "apps/api/test/community-interaction-races.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/comments.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16718,7 +18409,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by activity ID. Day.activities in itinerary and day responses lists the same IDs in the same order."
       ],
       "errors": [
         {
@@ -16755,13 +18447,25 @@
         "ITN-10",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-activities.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16790,7 +18494,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by ID."
       ],
       "errors": [
         {
@@ -16827,13 +18532,26 @@
         "ITN-14",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16862,7 +18580,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page."
+        "Owner parent only; stable page10; all entries remain included in full budget calculation independent of page.",
+        "Ordered oldest first by ID."
       ],
       "errors": [
         {
@@ -16899,13 +18618,26 @@
         "ITN-16",
         "GEN-05"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-budgets.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/reference.test.mjs",
+        "apps/api/test/notifications-http.test.mjs",
+        "apps/api/test/flights-search-http.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs",
+        "apps/api/test/community-posts-feed.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16934,7 +18666,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Own clone history only, not other users private cloned content; immediate-source attribution on own records."
+        "Own clone history only, not other users private cloned content; immediate-source attribution on own records.",
+        "Lists the caller's own itineraries whose immediate source is :id (cloneAttribution.sourceItineraryId), newest first, ten per page; the source itself need not exist or be public."
       ],
       "errors": [
         {
@@ -16970,10 +18703,16 @@
       "requirementIds": [
         "ITN-21"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
@@ -17005,7 +18744,11 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Current complete seven-currency snapshot/date with cache flag, no API credential or fabricated rate; same daily claim as conversion."
+        "Current complete seven-currency snapshot/date with cache flag, no API credential or fabricated rate; same daily claim as conversion.",
+        "The first read or conversion of a UTC day takes the shared fxRefreshClaims claim FXRatesAPI:USD:<day>; only the lease holder calls FXRatesAPI (latest, base USD, supported currencies, Bearer key) with a bounded retry, and it publishes a snapshot only if every supported currency has a positive rate and its lease is still its own.",
+        "While another instance refreshes, or after a failure, the newest complete snapshot is served immediately with its rate date and usingCachedRates true; with none, 503 FX_RATES_UNAVAILABLE.",
+        "After a failed claim the next claim is allowed 15 minutes later, or later if Retry-After requires it; at most three claims per UTC day across all instances, the first included. An expired lease may be taken over and counts as a claim.",
+        "Rates are listed for exactly the supported currencies, sorted by currency code, as exact decimal strings. FX_RATES_API_KEY is optional and server-only; without it every refresh fails visibly and cached rates are served."
       ],
       "errors": [
         {
@@ -17046,13 +18789,21 @@
       "requirementIds": [
         "ITN-18"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/itineraries-fx.test.mjs",
+        "apps/api/test/itineraries-end-to-end.test.mjs",
+        "apps/api/test/itinerary-fx-privacy.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/fx.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -17128,6 +18879,31 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "The target hotel does not exist."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -17138,13 +18914,24 @@
         "HTL-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -17205,6 +18992,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "The target hotel does not exist."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17215,13 +19017,24 @@
         "HTL-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/hotels-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "POST",
@@ -17297,6 +19110,31 @@
           "status": 409,
           "code": "IMAGE_LIMIT_REACHED",
           "when": "Guarded target already has its allowed number of attachments."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_REQUIRED",
+          "when": "The multipart request has no image in the file field."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_EMPTY",
+          "when": "The uploaded file does not contain any bytes."
+        },
+        {
+          "status": 400,
+          "code": "IMAGE_UPLOAD_INVALID",
+          "when": "The multipart request is malformed, contains extra fields or includes more than one file."
+        },
+        {
+          "status": 404,
+          "code": "AIRLINE_NOT_FOUND",
+          "when": "The target airline does not exist."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -17307,13 +19145,23 @@
         "FLT-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -17374,6 +19222,21 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
+        },
+        {
+          "status": 404,
+          "code": "AIRLINE_NOT_FOUND",
+          "when": "The target airline does not exist."
         }
       ],
       "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
@@ -17384,13 +19247,23 @@
         "FLT-01",
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/flights-airlines-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17450,6 +19323,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_ID",
+          "when": "A supplied identifier is malformed."
+        },
+        {
+          "status": 404,
+          "code": "MEDIA_NOT_FOUND",
+          "when": "The image is missing, detached or concealed by target visibility."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -17459,13 +19342,22 @@
       "requirementIds": [
         "GEN-08"
       ],
-      "status": "planned",
+      "status": "implemented",
       "contractStatus": "approved-foundation-convention",
       "owner": "Yaseen Zaki",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/bootstrap.test.mjs",
+        "apps/api/test/media-http.test.mjs",
+        "apps/api/test/media-routes-http.test.mjs",
+        "apps/api/test/media-storage-http.test.mjs",
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/shared/media.controller.ts"
+      ]
     },
     {
       "method": "GET",
@@ -17761,6 +19653,170 @@
       "contractStatus": "deferred-design",
       "owner": "Ziad",
       "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/itineraries/public/:id/days/:dayId/activities",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapiitinerariespubliciddaysdayIdactivitiesParams"
+        },
+        "query": {
+          "$ref": "#/$defs/PageQuery"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/ActivityPage"
+        }
+      },
+      "actors": [
+        "Guest",
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read-only activities of one day of a public itinerary (ITN-21 requires viewing activities), stable page of ten, oldest first.",
+        "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/itineraries/public/:id/days/:dayId/activities",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-21"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-foundation-convention",
+      "owner": "Renad Osama",
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/itineraries/public/:id/budget-summary",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapiitinerariespublicidbudgetsummaryParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/BudgetSummary"
+        }
+      },
+      "actors": [
+        "Guest",
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read-only budget of a public itinerary (ITN-21 requires viewing the budget) with the same exactly-once, half-up conversion and grouping rules as the owner summary.",
+        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
+        "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "FX_RATES_UNAVAILABLE",
+          "when": "Provider unavailable and no last complete supported-currency cache exists."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization",
+      "timeBoundary": "First conversion per UTC day acquires shared DB FX claim; publish complete supported-currency snapshot; on outage return last complete cache/date; 503 if none, never invented rates.",
+      "id": "GET /api/itineraries/public/:id/budget-summary",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-21"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-foundation-convention",
+      "owner": "Renad Osama",
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/public-itineraries.controller.ts",
+        "apps/api/src/modules/itineraries/public-itineraries.service.ts"
+      ],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-public.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
