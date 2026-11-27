@@ -86,10 +86,18 @@ inventorySchema.pre('validate', function (): void {
 });
 inventorySchema.index({ roomId: 1, stayDate: 1 }, { unique: true });
 inventorySchema.index({ bookingId: 1, _id: 1 });
+/**
+ * HTL-26: the hotel's single reply to a review. Only body and timestamps are public; the replying moderator id is
+ * kept for audit and never exposed. Idempotency-Key records live in hotelRequestKeys (operation ReplyToReview).
+ */
+const reviewReplySchema = new Schema({
+    body: { type: String, required: true, minlength: 1, maxlength: 1000 }, authorId: objectId,
+    createdAt: { type: Date, required: true }, updatedAt: { type: Date, required: true }
+}, { _id: false, strict: 'throw' });
 const reviewSchema = new Schema({
     deletedAt: { type: Date, default: null }, hotelBookingId: objectId, hotelId: objectId, authorId: objectId, rating: { ...positiveInteger, max: 5 }, body: {
         type: String, maxlength: 1000, default: undefined
-    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }
+    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }, reply: { type: reviewReplySchema, default: null }
 }, {
     collection: 'reviews', timestamps: true, strict: 'throw'
 });
@@ -160,7 +168,7 @@ bookingSchema.index({
  * operation and key; it stores only the canonical-input fingerprint and the created resource id, never the input.
  */
 const requestKeySchema = new Schema({
-    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview', 'CancelBooking'], immutable: true },
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview', 'CancelBooking', 'ReplyToReview'], immutable: true },
     requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
     requestFingerprint: { type: String, required: true, minlength: 64, maxlength: 64, match: /^[a-f0-9]{64}$/, immutable: true },
     resultId: { ...objectId, immutable: true }

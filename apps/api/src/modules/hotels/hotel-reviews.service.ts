@@ -4,14 +4,22 @@ import { ClientSession, Connection, Model, QueryFilter, Types } from 'mongoose';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
-import { Actor } from '../accounts/actor';
+import { Actor, assertHotelScope } from '../accounts/actor';
 import { PublicAuthorSummary } from '../accounts/contracts';
 import { assertModerationAdministrator, ModerationTarget, TargetEvidence } from '../shared/moderation-target';
 import { authorView } from './hotel-booking.presenter';
 import { HotelRequestKeys, requestFingerprint } from './hotel-idempotency';
-import type { ReviewPage, ReviewView } from './hotel-bookings.dto';
-import { HotelBookingRecord, HotelRecord, isDuplicateKeyError, parseObjectId, ReviewRecord } from './hotel-records';
+import type { ReviewPage, ReviewReplyView, ReviewView } from './hotel-bookings.dto';
+import { HotelBookingRecord, HotelRecord, isDuplicateKeyError, parseObjectId, ReviewRecord, ReviewReplyRecord } from './hotel-records';
 import { effectiveStatus } from './reservation-rules';
+
+/** HTL-26: a moderator's reply request; `body` is the submitted text, normalized by the operation. */
+export interface ReplyRequest {
+  readonly body: string;
+  readonly requestKey: string;
+}
+
+
 
 /** HTL-23: input for a new review or an edit; `body` is optional plain text up to 1000 characters. */
 export interface ReviewContent {
@@ -39,13 +47,41 @@ function assertReviewContent(rating: number | null, body: string | null): void {
   if (body !== null && body.length > 1000) throw new ApiException(400, 'REVIEW_BODY_TOO_LONG', 'A review can be at most 1000 characters');
 }
 
+/** HTL-26: only the reply text and its timestamps are public; the moderator and request data stay private. */
+function toReplyView(reply: ReviewReplyRecord | null | undefined): ReviewReplyView | null {
+  if (reply === null || reply === undefined) return null;
+  return { body: reply.body, createdAt: reply.createdAt.toISOString(), updatedAt: reply.updatedAt.toISOString() };
+}
+
 function toReviewView(review: ReviewRecord, authors: ReadonlyMap<string, PublicAuthorSummary>): ReviewView {
   return {
     id: review._id.toString(), hotelId: review.hotelId.toString(), bookingId: review.hotelBookingId.toString(),
     author: authorView(review.authorId.toString(), authors), rating: review.rating,
     ...(review.body === undefined ? {} : { body: review.body }),
+    reply: toReplyView(review.reply),
     createdAt: review.createdAt.toISOString(), updatedAt: review.updatedAt.toISOString(),
   };
+}
+
+/**
+ * HTL-26: an active hotel moderator who finished the temporary-password flow. Mirrors the guard responses for
+ * callers that do not pass through HTTP (PASSWORD_CHANGE_REQUIRED, then ROLE_FORBIDDEN).
+ */
+function assertHotelModerator(actor: Actor): void {
+  if (actor.mustChangePassword) throw new ApiException(403, 'PASSWORD_CHANGE_REQUIRED', 'Change the temporary password before using this operation');
+  if (actor.role !== 'HotelModerator' || actor.status !== 'Active') throw new ApiException(403, 'ROLE_FORBIDDEN', 'This operation requires an authorized role');
+}
+
+/** HTL-26 normalization: trim surrounding whitespace; the trimmed text must be 1-1000 characters. */
+function normalizeReplyBody(body: string): string {
+  const trimmed: string = body.trim();
+  if (trimmed.length < 1 || trimmed.length > 1000) throw new ApiException(400, 'HTTP_400', 'A reply must be 1-1000 characters after trimming');
+  return trimmed;
+}
+
+/** HTL-23/26: hidden and tombstoned reviews are concealed exactly like missing ones. */
+function isPubliclyVisible(review: ReviewRecord | null): review is ReviewRecord {
+  return review !== null && review.deletedAt === null && review.moderationState === 'Visible';
 }
 
 /**
@@ -161,6 +197,45 @@ export class HotelReviewsService implements ModerationTarget {
   private async tombstoneReview(filter: QueryFilter<ReviewRecord>, now: Date, session: ClientSession | null): Promise<boolean> {
     const result = await this.reviews.updateOne({ ...filter, deletedAt: null }, { $set: { deletedAt: now } }).session(session).exec();
     return result.modifiedCount === 1;
+  }
+
+  /**
+   * HTL-26: the moderator assigned to the review's hotel writes the hotel's one reply to a visible review.
+   * Hidden, deleted and missing reviews are concealed (404) and nothing is stored. Idempotency follows the
+   * catalog through the hotel-owned hotelRequestKeys record (operation ReplyToReview): its unique actor/operation/key
+   * index commits in the same transaction as the reply, so the same key and canonical input replay the original
+   * reply, the same key with other input (including another review, even concurrently) is STATE_CONFLICT, and a
+   * review that already has a reply with different content is STATE_CONFLICT. The reply never changes the rating or the review's own timestamps.
+   */
+  async replyToReview(actor: Actor, reviewId: string, request: ReplyRequest, now: Date): Promise<ReviewView> {
+    assertHotelModerator(actor);
+    const body: string = normalizeReplyBody(request.body);
+    const review: ReviewRecord = await this.loadVisibleReview(reviewId, null);
+    assertHotelScope(actor, review.hotelId.toString());
+    const actorId: Types.ObjectId = new Types.ObjectId(actor.id);
+    return this.requestKeys.run(
+      { actorId: actor.id, operation: 'ReplyToReview', requestKey: request.requestKey, requestFingerprint: requestFingerprint('ReplyToReview', { reviewId: review._id.toString(), body }) },
+      async (session: ClientSession): Promise<Types.ObjectId> => {
+        // Conditional write in the same transaction as the unique key record: concurrent requests commit once.
+        const stored: ReviewRecord | null = await this.reviews.findOneAndUpdate(
+          { _id: review._id, hotelId: review.hotelId, deletedAt: null, moderationState: 'Visible', reply: null },
+          { $set: { reply: { body, authorId: actorId, createdAt: now, updatedAt: now } } },
+          { returnDocument: 'after', timestamps: false, session },
+        ).lean<ReviewRecord>().exec();
+        if (stored !== null) return stored._id;
+        const current: ReviewRecord = await this.loadVisibleReview(reviewId, session);
+        // The review already has the hotel's reply: the same text is a harmless retry; other text conflicts.
+        if (current.reply?.body === body) return current._id;
+        throw new ApiException(409, 'STATE_CONFLICT', 'This review already has a different hotel reply');
+      },
+      async (repliedId: Types.ObjectId): Promise<ReviewView> => this.present(await this.loadVisibleReview(repliedId.toString(), null)),
+    );
+  }
+
+  private async loadVisibleReview(reviewId: string, session: ClientSession | null): Promise<ReviewRecord> {
+    const review: ReviewRecord | null = await this.reviews.findById(parseObjectId(reviewId, 'REVIEW_NOT_FOUND', 'Review not found')).session(session).lean<ReviewRecord>().exec();
+    if (!isPubliclyVisible(review)) throw new ApiException(404, 'REVIEW_NOT_FOUND', 'Review not found');
+    return review;
   }
 
   /** HTL-24: visible, non-deleted reviews of an active hotel, newest first, ten per page. */

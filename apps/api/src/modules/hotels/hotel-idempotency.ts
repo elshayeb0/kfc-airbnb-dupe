@@ -6,8 +6,8 @@ import { runDatabaseTransaction, TransactionScope, transactionSession } from '..
 import { ApiException } from '../../platform/http';
 import { isDuplicateKeyError } from './hotel-records';
 
-/** HTL-01/03/04/21/23: the catalog POST operations that carry an Idempotency-Key. */
-export type HotelRequestOperation = 'CreateHotel' | 'CreateRoom' | 'AddAvailability' | 'CreateReview' | 'CancelBooking';
+/** HTL-01/03/04/21/23/26: the catalog POST operations that carry an Idempotency-Key. */
+export type HotelRequestOperation = 'CreateHotel' | 'CreateRoom' | 'AddAvailability' | 'CreateReview' | 'CancelBooking' | 'ReplyToReview';
 
 /** Who asked for what: the key is scoped to the actor and the operation. */
 export interface RequestIdentity {
