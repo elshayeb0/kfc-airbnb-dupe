@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, StreamableFile, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, StreamableFile, UseGuards } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam } from '../accounts/actor';
 import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { BookingListQueryDto, CancellationConfirmDto, FlightHoldDto, FlightSelectionDto } from './flight-booking.dto';
+import { BookingListQueryDto, CancellationConfirmDto, FlightHoldDto, FlightSelectionDto, SeatChoiceDto } from './flight-booking.dto';
+import { requireIdempotencyKey } from './flight-request-keys';
+import { FlightSeatsService } from './flight-seats.service';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
 import { FlightBookingDto, FlightBookingPageDto, FlightCancellationQuoteDto, FlightPreviewDto } from './flight-booking-views.dto';
 import type { BookingPageView, FlightBookingView } from './flight-booking.presenter';
@@ -15,7 +17,7 @@ import { CancellationQuoteView, FlightLifecycleService } from './flight-lifecycl
 @Controller('flight-bookings')
 @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['RegisteredUser']) @ApiCookieAuth()
 export class FlightBookingsController {
-  constructor(private readonly holds: FlightHoldsService, private readonly reads: FlightBookingReadsService, private readonly lifecycle: FlightLifecycleService) {}
+  constructor(private readonly holds: FlightHoldsService, private readonly reads: FlightBookingReadsService, private readonly lifecycle: FlightLifecycleService, private readonly seats: FlightSeatsService) {}
 
   @Post() @HttpCode(200)
   @ApiOperation({ summary: 'FLT-19/21: booking summary (flights, passengers, baggage, total) before payment; reserves nothing' })
@@ -52,6 +54,15 @@ export class FlightBookingsController {
   @ApiOperation({ summary: 'FLT-26: refund for cancelling an own Confirmed booking now, from the accepted airline tiers' })
   @ApiOkResponse({ type: FlightCancellationQuoteDto }) @ApiNotFoundResponse() @ApiConflictResponse({ description: 'Not Confirmed or already departed' })
   quote(@ActorParam() actor: Actor, @Param('id') id: string): Promise<CancellationQuoteView> { return this.lifecycle.cancellationQuote(actor, id, new Date()); }
+
+  @Patch(':id/seat')
+  @ApiOperation({ summary: 'FLT-28 (bonus): choose or change the seat of one traveler on one segment of an own Confirmed booking, free, until 1 hour before departure' })
+  @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'Same key and body replay the booking; other input under the key is 409' })
+  @ApiOkResponse({ type: FlightBookingDto }) @ApiBadRequestResponse({ description: 'Invalid seat or segment/passenger index' }) @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'BOOKING_NOT_CONFIRMED, SEAT_SELECTION_CLOSED, SEAT_MAP_UNAVAILABLE, SEAT_NOT_APPLICABLE, SEAT_TAKEN or IDEMPOTENCY_KEY_REUSED' })
+  chooseSeat(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: SeatChoiceDto, @Headers('idempotency-key') requestKey: string | undefined): Promise<FlightBookingView> {
+    return this.seats.chooseSeat(actor, id, { segmentIndex: input.segmentIndex, passengerIndex: input.passengerIndex, seatNumber: input.seatNumber }, requireIdempotencyKey(requestKey), new Date());
+  }
 
   @Post(':id/cancel') @HttpCode(200)
   @ApiOperation({ summary: 'FLT-26: cancel an own Confirmed booking before departure after confirming the quote' })

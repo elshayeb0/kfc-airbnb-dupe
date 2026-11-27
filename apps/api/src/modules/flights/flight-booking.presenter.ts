@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { AccountsService } from '../accounts/accounts.service';
 import type { PublicAuthorSummary } from '../accounts/contracts';
 import type { AirportFacts } from '../reference/contracts';
@@ -22,7 +22,13 @@ export interface SegmentQuoteView {
   readonly flight: FlightView; readonly cabinClass: FlightCabinClass; readonly charges: readonly PassengerChargeView[];
   readonly seatCount: number; readonly totalUsdMinor: number; readonly baggagePolicy: SegmentBaggagePolicyView;
 }
-export interface PassengerView { readonly fullName: string; readonly birthDate: string; readonly documentNumber: string; readonly extraBags: number; readonly bagWeightKg: number }
+/** FLT-28: a traveler's chosen seat on one segment of the booking. */
+export interface PassengerSeatView { readonly segmentIndex: number; readonly seatNumber: string }
+export interface PassengerView {
+  readonly fullName: string; readonly birthDate: string; readonly documentNumber: string; readonly extraBags: number; readonly bagWeightKg: number;
+  readonly seats: readonly PassengerSeatView[];
+}
+interface StoredSeat { readonly flightId: Types.ObjectId; readonly passengerId: Types.ObjectId; readonly seatCode: string }
 export interface BookingSummaryView {
   readonly id: string; readonly kind: 'Flight'; readonly reference: string | null; readonly owner: { readonly id: string | null; readonly name: string };
   readonly providerName: string; readonly travelStartDate: string; readonly travelEndDate: string;
@@ -50,10 +56,10 @@ function chargeView(charge: StoredPassengerCharge, passengerIndex: number): Pass
 }
 
 /** Passenger extra bags were captured identically on every segment, so the first segment describes them. */
-function passengerView(passenger: StoredPassenger, firstSegment: StoredSegment): PassengerView {
+function passengerView(passenger: StoredPassenger, firstSegment: StoredSegment, seats: readonly PassengerSeatView[]): PassengerView {
   const charge: StoredPassengerCharge | undefined = firstSegment.passengerCharges.find((candidate: StoredPassengerCharge): boolean => candidate.passengerId.equals(passenger.passengerId));
   if (charge === undefined) throw new Error(`Passenger ${passenger.passengerId.toHexString()} has no captured charge`);
-  return { fullName: passenger.fullName, birthDate: passenger.dateOfBirth, documentNumber: passenger.passportOrIdNumber, extraBags: charge.extraBagWeightsKg.length, bagWeightKg: charge.extraBagWeightsKg[0] ?? 0 };
+  return { fullName: passenger.fullName, birthDate: passenger.dateOfBirth, documentNumber: passenger.passportOrIdNumber, extraBags: charge.extraBagWeightsKg.length, bagWeightKg: charge.extraBagWeightsKg[0] ?? 0, seats };
 }
 
 /** FLT-29: airline staff see only the last four characters of passport or ID numbers. */
@@ -71,6 +77,7 @@ export class FlightBookingPresenter {
     private readonly reference: ReferenceService,
     private readonly accounts: AccountsService,
     @Inject(FLIGHT_REFUND_OPERATIONS) private readonly refunds: FlightRefundOperations,
+    @InjectModel('FlightSeatAssignment') private readonly seatAssignments: Model<StoredSeat>,
   ) {}
 
   async view(booking: FlightBookingRecord, now: Date): Promise<FlightBookingView> {
@@ -94,10 +101,21 @@ export class FlightBookingPresenter {
     return {
       summary: await this.summary(booking, owner, firstFlight.airline.name, firstFlight.departureLocal.date, lastFlight.arrivalLocal.date, refundVisibility),
       segments,
-      passengers: booking.passengers.map((passenger: StoredPassenger): PassengerView => passengerView(passenger, first)),
+      passengers: await this.passengersWithSeats(booking, first),
       policyAcceptedAt: booking.policyAcceptedAt?.toISOString() ?? null,
       cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundUsdMinor: refundVisibility === 'Visible' ? booking.cancellation.refundUsdMinor : null, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
     };
+  }
+
+  /** FLT-28: each traveler's chosen seats, ordered by segment. */
+  private async passengersWithSeats(booking: FlightBookingRecord, first: StoredSegment): Promise<PassengerView[]> {
+    const stored: StoredSeat[] = await this.seatAssignments.find({ bookingId: booking._id }, { flightId: 1, passengerId: 1, seatCode: 1 }).lean<StoredSeat[]>().exec();
+    return booking.passengers.map((passenger: StoredPassenger): PassengerView => {
+      const seats: PassengerSeatView[] = booking.segments.flatMap((segment: StoredSegment, segmentIndex: number): PassengerSeatView[] => stored
+        .filter((seat: StoredSeat): boolean => seat.flightId.equals(segment.flightId) && seat.passengerId.equals(passenger.passengerId))
+        .map((seat: StoredSeat): PassengerSeatView => ({ segmentIndex, seatNumber: seat.seatCode })));
+      return passengerView(passenger, first, seats);
+    });
   }
 
   /** FLT-25/ACC-17: use one summary projection for booking details and the admin list. */

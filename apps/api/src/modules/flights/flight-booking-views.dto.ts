@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { FlightBookingStatus, FlightCabinClass } from './contracts';
-import { FlightSelectionDto, PassengerDto } from './flight-booking.dto';
+import { FlightSelectionDto } from './flight-booking.dto';
 import { cabinClasses } from './flight-catalog.rules';
 import { FlightResponseDto } from './flight-catalog.dto';
 import { CancellationPolicyViewDto } from './flights.dto';
@@ -87,11 +87,27 @@ export class FlightBookingCancellationDto {
   @ApiProperty({ description: 'UTC instant' }) occurredAt!: string;
 }
 
+/** FLT-28: a traveler's chosen seat on one segment. */
+export class PassengerSeatDto {
+  @ApiProperty({ minimum: 0, maximum: 1 }) segmentIndex!: number;
+  @ApiProperty({ example: '12C' }) seatNumber!: string;
+}
+
+/** Swagger documentation of a booked passenger (catalog `Passenger`) with chosen seats. */
+export class PassengerViewDto {
+  @ApiProperty() fullName!: string;
+  @ApiProperty({ example: '1990-05-01' }) birthDate!: string;
+  @ApiProperty({ description: 'Passport or ID number; masked for staff' }) documentNumber!: string;
+  @ApiProperty({ minimum: 0 }) extraBags!: number;
+  @ApiProperty({ minimum: 0 }) bagWeightKg!: number;
+  @ApiProperty({ type: PassengerSeatDto, isArray: true, description: 'FLT-28: chosen seats, one per segment at most; empty when none' }) seats!: PassengerSeatDto[];
+}
+
 /** Swagger documentation of a flight booking (catalog `FlightBooking`); staff views mask document numbers. */
 export class FlightBookingDto {
   @ApiProperty({ type: FlightBookingSummaryDto }) summary!: FlightBookingSummaryDto;
   @ApiProperty({ type: FlightSegmentQuoteDto, isArray: true }) segments!: FlightSegmentQuoteDto[];
-  @ApiProperty({ type: PassengerDto, isArray: true }) passengers!: PassengerDto[];
+  @ApiProperty({ type: PassengerViewDto, isArray: true }) passengers!: PassengerViewDto[];
   @ApiProperty({ type: String, nullable: true }) policyAcceptedAt!: string | null;
   @ApiProperty({ type: FlightBookingCancellationDto, nullable: true }) cancellation!: FlightBookingCancellationDto | null;
 }

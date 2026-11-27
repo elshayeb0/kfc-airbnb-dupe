@@ -973,6 +973,9 @@
         "maxBagWeightKg": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "seatLayout": {
+          "$ref": "#/$defs/SeatLayout"
         }
       },
       "required": [
@@ -1003,6 +1006,9 @@
         "maxBagWeightKg": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "seatLayout": {
+          "$ref": "#/$defs/SeatLayout"
         }
       },
       "required": [],
@@ -1036,6 +1042,16 @@
         "maxBagWeightKg": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "seatLayout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeatLayout"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1044,7 +1060,8 @@
         "availableSeats",
         "fareUsdMinor",
         "freeBagCount",
-        "maxBagWeightKg"
+        "maxBagWeightKg",
+        "seatLayout"
       ],
       "additionalProperties": false
     },
@@ -1328,6 +1345,98 @@
         "documentNumber",
         "extraBags",
         "bagWeightKg"
+      ],
+      "additionalProperties": false
+    },
+    "SeatLayout": {
+      "type": "object",
+      "description": "FLT-28 (bonus, proposed): cabin seat grid; seat numbers are row + letter, for example 12C.",
+      "properties": {
+        "firstRow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "lastRow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "letters": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]$"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "firstRow",
+        "lastRow",
+        "letters"
+      ],
+      "additionalProperties": false
+    },
+    "PassengerSeat": {
+      "type": "object",
+      "description": "FLT-28 (bonus, proposed): a chosen seat of one traveler on one booking segment.",
+      "properties": {
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "seatNumber": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,2}[A-Z]$"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "seatNumber"
+      ],
+      "additionalProperties": false
+    },
+    "BookedPassenger": {
+      "type": "object",
+      "description": "A booked passenger in booking responses: the Passenger fields plus chosen seats (FLT-28, empty when none).",
+      "properties": {
+        "fullName": {
+          "$ref": "#/$defs/Text"
+        },
+        "birthDate": {
+          "$ref": "#/$defs/LocalDate"
+        },
+        "documentNumber": {
+          "$ref": "#/$defs/Text"
+        },
+        "extraBags": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bagWeightKg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "seats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassengerSeat"
+          },
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "fullName",
+        "birthDate",
+        "documentNumber",
+        "extraBags",
+        "bagWeightKg",
+        "seats"
       ],
       "additionalProperties": false
     },
@@ -1694,7 +1803,7 @@
         "passengers": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Passenger"
+            "$ref": "#/$defs/BookedPassenger"
           }
         },
         "policyAcceptedAt": {
@@ -10578,7 +10687,7 @@
           "$ref": "#/$defs/Empty"
         },
         "headers": {
-          "$ref": "#/$defs/Empty"
+          "$ref": "#/$defs/IdempotencyHeader"
         },
         "body": {
           "$ref": "#/$defs/SeatChoice"
@@ -10594,8 +10703,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus: per-segment seat choice and uniqueness require separate approved optional seat-map design.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Deferred bonus with a proposed implementation (draft PR, pending Ziad/Dakroury approval): the owner chooses or changes one seat per traveler per segment of a Confirmed booking, free of charge, until 1 hour before the flight's current departure.",
+        "The seat must exist in the cabin seat layout set by the airline moderator; a cabin without a layout offers no seat choice. Infants occupy no seat.",
+        "A unique (flight, cabin, seat) index makes concurrent picks of one seat commit at most once; one seat per traveler per segment. Seats are released when the booking or the flight is cancelled and kept on a schedule change."
       ],
       "errors": [
         {
@@ -10627,9 +10737,49 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_SEAT",
+          "when": "The seat number does not exist in the cabin seat layout."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_SEAT_TARGET",
+          "when": "segmentIndex or passengerIndex does not match the booking."
+        },
+        {
+          "status": 409,
+          "code": "BOOKING_NOT_CONFIRMED",
+          "when": "The booking is not Confirmed."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_SELECTION_CLOSED",
+          "when": "The flight departs within 1 hour or is no longer Scheduled."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_MAP_UNAVAILABLE",
+          "when": "The cabin has no seat layout yet."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_NOT_APPLICABLE",
+          "when": "The traveler (an infant) occupies no seat."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_TAKEN",
+          "when": "Another traveler holds the seat, including a concurrent pick that committed first."
+        },
+        {
+          "status": 409,
+          "code": "IDEMPOTENCY_KEY_REUSED",
+          "when": "The Idempotency-Key was used for different input."
         }
       ],
-      "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
+      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "PATCH /api/flight-bookings/:id/seat",
       "source": "pdf",

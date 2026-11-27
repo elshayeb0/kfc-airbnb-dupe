@@ -13,6 +13,8 @@ import type { FlightBookingRecord, StoredSegment } from './flight-booking.record
 import type { FlightClock } from './flight-clock';
 import { FlightHoldsService } from './flight-holds.service';
 import { FlightRequestKeys, flightRequestFingerprint } from './flight-request-keys';
+import { assertSeatLayout, layoutSeatCount, SeatLayout } from './flight-seat.rules';
+import { FlightSeatsService } from './flight-seats.service';
 import { readOverdueHeldSeats } from './flight-inventory';
 import { airportOrBadRequest, CabinRecord, FlightRecord, FlightView, OverdueHeldSeats, toFlightView } from './flight-views';
 import { assertScheduleCompatible, OtherLegTimes } from './flight-schedule.rules';
@@ -35,6 +37,7 @@ export class FlightsService {
     private readonly reference: ReferenceService,
     private readonly holds: FlightHoldsService,
     private readonly requestKeys: FlightRequestKeys,
+    private readonly seats: FlightSeatsService,
     @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
   ) {}
 
@@ -73,13 +76,15 @@ export class FlightsService {
     );
   }
 
-  /** FLT-04: add one of the four cabin classes to an editable flight. */
+  /** FLT-04/28: add one of the four cabin classes to an editable flight, optionally with its seat layout. */
   async addCabin(actor: Actor, flightId: string, input: CabinInputDto, requestKey: string): Promise<FlightView> {
     assertCabinValues({ capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg });
+    const seatLayout: SeatLayout | undefined = input.seatLayout ? { firstRow: input.seatLayout.firstRow, lastRow: input.seatLayout.lastRow, letters: [...input.seatLayout.letters] } : undefined;
+    if (seatLayout) assertSeatLayout(seatLayout, input.capacity);
     const owned: FlightRecord = await this.loadOwnedFlight(actor, flightId);
-    const cabin: CabinRecord = { cabinClass: input.cabinClass, capacity: input.capacity, heldSeats: 0, bookedSeats: 0, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg, priceVersion: 1 };
+    const cabin: CabinRecord = { cabinClass: input.cabinClass, capacity: input.capacity, heldSeats: 0, bookedSeats: 0, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg, priceVersion: 1, ...(seatLayout ? { seatLayout } : {}) };
     return this.requestKeys.run(
-      { actorId: actor.id, operation: 'AddCabin', requestKey, requestFingerprint: flightRequestFingerprint('AddCabin', { flightId: owned._id.toHexString(), cabinClass: input.cabinClass, capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg }) },
+      { actorId: actor.id, operation: 'AddCabin', requestKey, requestFingerprint: flightRequestFingerprint('AddCabin', { flightId: owned._id.toHexString(), cabinClass: input.cabinClass, capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg, seatLayout: seatLayout ?? null }) },
       async (session: ClientSession): Promise<Types.ObjectId> => {
         const flight: FlightRecord | null = await this.flights.findById(owned._id).session(session).lean<FlightRecord>().exec();
         if (!flight) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
@@ -92,10 +97,13 @@ export class FlightsService {
     );
   }
 
-  /** FLT-04/05: edit capacity, fare or baggage terms; capacity cannot drop below seats already held or booked. */
+  /**
+   * FLT-04/05/28: edit capacity, fare, baggage terms or the seat layout. Capacity cannot drop below seats already held or
+   * booked, nor grow beyond the layout's seats; a new layout must cover the capacity and keep every assigned seat.
+   */
   async updateCabin(actor: Actor, flightId: string, cabinClass: string, input: CabinPatchDto): Promise<FlightView> {
     if (!isCabinClass(cabinClass)) throw new ApiException(404, 'NOT_FOUND', 'Cabin not found');
-    if (input.capacity === undefined && input.fareUsdMinor === undefined && input.freeBagCount === undefined && input.maxBagWeightKg === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
+    if (input.capacity === undefined && input.fareUsdMinor === undefined && input.freeBagCount === undefined && input.maxBagWeightKg === undefined && input.seatLayout === undefined) throw new ApiException(400, 'EMPTY_PATCH', 'Provide at least one field to change');
     assertCabinValues({ capacity: input.capacity, fareUsdMinor: input.fareUsdMinor, freeBagCount: input.freeBagCount, maxBagWeightKg: input.maxBagWeightKg });
     const owned: FlightRecord = await this.loadOwnedFlight(actor, flightId);
     // Seats of overdue holds are released first, so capacity is compared with booked plus live held seats.
@@ -105,11 +113,20 @@ export class FlightsService {
     const existing: CabinRecord | undefined = flight.cabins.find((cabin: CabinRecord): boolean => cabin.cabinClass === cabinClass);
     if (!existing) throw new ApiException(404, 'NOT_FOUND', 'Cabin not found');
     if (input.capacity !== undefined && input.capacity < existing.heldSeats + existing.bookedSeats) throw new ApiException(409, 'CAPACITY_BELOW_COMMITTED_SEATS', 'Capacity cannot be lower than the seats already held or booked');
+    const capacity: number = input.capacity ?? existing.capacity;
+    const requestedLayout: SeatLayout | undefined = input.seatLayout ? { firstRow: input.seatLayout.firstRow, lastRow: input.seatLayout.lastRow, letters: [...input.seatLayout.letters] } : undefined;
+    if (requestedLayout) {
+      assertSeatLayout(requestedLayout, capacity);
+      await this.seats.assertLayoutKeepsAssignments(flight._id, existing.cabinClass, requestedLayout);
+    } else if (existing.seatLayout && layoutSeatCount(existing.seatLayout) < capacity) {
+      throw new ApiException(409, 'SEAT_LAYOUT_TOO_SMALL', 'Capacity cannot exceed the seats of the cabin layout; send a larger seatLayout with it');
+    }
+    const seatLayout: SeatLayout | undefined = requestedLayout ?? existing.seatLayout;
     const fareUsdMinor: number = input.fareUsdMinor ?? existing.fareUsdMinor;
     const freeBagCount: number = input.freeBagCount ?? existing.freeBagCount;
     const maxBagWeightKg: number = input.maxBagWeightKg ?? existing.maxBagWeightKg;
     const termsChanged: boolean = fareUsdMinor !== existing.fareUsdMinor || freeBagCount !== existing.freeBagCount || maxBagWeightKg !== existing.maxBagWeightKg;
-    const updated: CabinRecord = { ...existing, capacity: input.capacity ?? existing.capacity, fareUsdMinor, freeBagCount, maxBagWeightKg, priceVersion: termsChanged ? existing.priceVersion + 1 : existing.priceVersion };
+    const updated: CabinRecord = { ...existing, capacity, fareUsdMinor, freeBagCount, maxBagWeightKg, priceVersion: termsChanged ? existing.priceVersion + 1 : existing.priceVersion, ...(seatLayout ? { seatLayout } : {}) };
     const cabins: CabinRecord[] = flight.cabins.map((cabin: CabinRecord): CabinRecord => cabin.cabinClass === cabinClass ? updated : cabin);
     await this.commitCabins(flight, cabins, null);
     return this.view({ ...flight, cabins, revision: flight.revision + 1 });
