@@ -4628,6 +4628,16 @@
         },
         "likedByMe": {
           "type": "boolean"
+        },
+        "itinerary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttachedItinerary"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -4635,7 +4645,8 @@
         "body",
         "images",
         "comments",
-        "likedByMe"
+        "likedByMe",
+        "itinerary"
       ],
       "additionalProperties": false
     },
@@ -7162,6 +7173,40 @@
       "required": [
         "id",
         "linkId"
+      ],
+      "additionalProperties": false
+    },
+    "AttachedItinerary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "countryCodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReferenceId"
+          }
+        },
+        "startDate": {
+          "$ref": "#/$defs/LocalDate"
+        },
+        "dayCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "countryCodes",
+        "startDate",
+        "dayCount"
       ],
       "additionalProperties": false
     }
@@ -17675,7 +17720,9 @@
       ],
       "rules": [
         "Deferred bonus author-owned eligible itinerary association; avoid disclosing private source.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Bonus, proposed design (PR for #28), awaiting Ziad/Hana approval; the operation stays deferred until approved.",
+        "Only the post's author; eligible means one of the author's own itineraries that Itineraries currently lists as Public and Visible (the BLG-12 public-author read). Anything else, including the author's own private itinerary, is 404 without a reason. null detaches; repeating the current state changes nothing; a concurrent post change is 409.",
+        "Only the reference is stored. Every post read re-checks the source, so Post.itinerary shows the public summary (id, title, countries, start date, day count) only while the itinerary is public and is null after it becomes private, hidden or deleted, or its author is deactivated. Feed summaries are unchanged."
       ],
       "errors": [
         {
@@ -17696,12 +17743,12 @@
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "Post missing or not the actor's own, or the itinerary is not currently one of the author's public itineraries (private ones are not revealed)."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The post changed concurrently between the read and the guarded write; retry."
         },
         {
           "status": 403,

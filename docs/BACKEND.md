@@ -503,7 +503,7 @@ ITN-EDITOR → ITN-FX / ITN-PUBLIC; integration with catalog/media capabilities.
 
 ### Community
 
-Requirement references: BLG-01/02/03/04/05/06/07/08/09/10/12; GEN-09/10 and related ACC-12/16, GEN-02/04/05/08/13. BLG-13 deferred.
+Requirement references: BLG-01/02/03/04/05/06/07/08/09/10/12; GEN-09/10 and related ACC-12/16, GEN-02/04/05/08/13. BLG-13 is a deferred bonus with a proposed implementation under review (#28): `PATCH /api/posts/:id/itinerary` lets the post author attach one of their own currently Public, Visible itineraries (checked through the Itineraries `PUBLIC_AUTHOR_ITINERARIES` read) or detach it with null; posts store only the optional `attachedItineraryId`, and every post read re-checks the source so `Post.itinerary` shows a public summary only while the itinerary stays public. Contract status stays deferred until approved; the `posts` validator gains the optional field.
 
 #### Current implementation
 

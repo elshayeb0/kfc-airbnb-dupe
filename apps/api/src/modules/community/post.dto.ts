@@ -39,6 +39,12 @@ export class UpdatePostDto {
   @ApiPropertyOptional({ enum: publicationStatuses }) @ValidateIf(isSupplied) @IsIn(publicationStatuses) publicationStatus?: PublicationStatus;
 }
 
+/** BLG-13: body of PATCH /api/posts/:id/itinerary (the reserved PostItinerary shape); null detaches. */
+export class PostItineraryDto {
+  @ApiProperty({ type: String, nullable: true, pattern: '^[a-fA-F0-9]{24}$', description: 'One of your own Public itineraries, or null to detach' })
+  @ValidateIf((_object: PostItineraryDto, value: unknown): boolean => value !== null) @IsString() @Matches(/^[a-fA-F0-9]{24}$/) itineraryId!: string | null;
+}
+
 /** Path parameter of the single-post routes: an opaque 24-character identifier. */
 export class PostIdParamDto {
   @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) @Matches(/^[a-fA-F0-9]{24}$/) id!: string;
