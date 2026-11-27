@@ -13,6 +13,7 @@ import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS } from './modules/hote
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { CommunityModule } from './modules/community/community.module';
+import { FavouritesModule } from './modules/favourites/favourites.module';
 import { SharedModule } from './modules/shared/shared.module';
 import { HealthController } from './health/health.controller';
 import { BookingOwnerAdapter } from './modules/payments/booking-owner.adapter';
@@ -84,6 +85,7 @@ export class AppModule {
         hotels,
         itineraries,
         community,
+        FavouritesModule.register(accounts, hotels, itineraries),
         SharedModule,
         NotificationModule.register(accounts),
         MediaModule.register(accounts, itineraries, hotels, community, flights),
