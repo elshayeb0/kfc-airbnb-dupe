@@ -7035,6 +7035,135 @@
       },
       "required": [],
       "additionalProperties": false
+    },
+    "ItineraryBookingLink": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "itineraryId": {
+          "$ref": "#/$defs/Id"
+        },
+        "dayId": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingKind": {
+          "type": "string",
+          "enum": [
+            "Flight",
+            "Hotel"
+          ]
+        },
+        "bookingId": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingReference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bookingStatus": {
+          "type": "string",
+          "enum": [
+            "PendingPayment",
+            "Confirmed",
+            "Completed",
+            "Expired",
+            "Cancelled"
+          ]
+        },
+        "amount": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "countsInBudget": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "id",
+        "itineraryId",
+        "dayId",
+        "bookingKind",
+        "bookingId",
+        "bookingReference",
+        "bookingStatus",
+        "amount",
+        "currency",
+        "countsInBudget",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "ItineraryBookingLinkPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ItineraryBookingLink"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "pageSize": {
+          "const": 10
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "page",
+        "pageSize",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "GetapiitinerariesidbookingsParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "DeleteapiitinerariesidbookingslinkIdParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "linkId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "linkId"
+      ],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -15913,7 +16042,7 @@
       "response": {
         "status": 201,
         "schema": {
-          "$ref": "#/$defs/Itinerary"
+          "$ref": "#/$defs/ItineraryBookingLink"
         }
       },
       "actors": [
@@ -15921,7 +16050,10 @@
       ],
       "rules": [
         "Deferred bonus owner-only linkage and budget deduplication; no mandatory dependency on linking.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
+        "Only the itinerary owner may link, and only their own Flight or Hotel booking (read through the owning domain's exported operation in the same transaction); another user's or an unknown booking is 404.",
+        "Only a Confirmed or Completed booking is linkable (409 BOOKING_NOT_LINKABLE). One booking is linked at most once per itinerary (unique index; 409 BOOKING_ALREADY_LINKED), so the budget counts it once.",
+        "A linked booking counts in the owner's budget summary at its exact USD total (Hotel as Accommodation, Flight as IntercityTransport), converted like any entry; it stops counting once the owner reports it Cancelled or Expired. Public summaries and clones never include links."
       ],
       "errors": [
         {
@@ -15942,12 +16074,27 @@
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "Itinerary, day or booking missing, or concealed because it belongs to another user."
+        },
+        {
+          "status": 409,
+          "code": "BOOKING_NOT_LINKABLE",
+          "when": "The booking is PendingPayment, Expired or Cancelled."
+        },
+        {
+          "status": 409,
+          "code": "BOOKING_ALREADY_LINKED",
+          "when": "The same booking is already linked to this itinerary."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The Idempotency-Key was already used with a different link request."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The link created with this Idempotency-Key was removed."
         },
         {
           "status": 403,
@@ -15959,6 +16106,145 @@
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/itineraries/:id/bookings",
       "source": "pdf",
+      "requirementIds": [
+        "ITN-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Renad Osama",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/itineraries/:id/bookings",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapiitinerariesidbookingsParams"
+        },
+        "query": {
+          "$ref": "#/$defs/PageQuery"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/ItineraryBookingLinkPage"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
+        "Owner parent only; stable page of ten ordered oldest first by ID, each link with the owning domain's current booking status and USD total; the budget always counts every link independent of page."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Itinerary missing or owned by another user."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization and current booking facts",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/itineraries/:id/bookings",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Renad Osama",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/itineraries/:id/bookings/:linkId",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/DeleteapiitinerariesidbookingslinkIdParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/ConfirmedAction"
+        }
+      },
+      "response": {
+        "status": 204,
+        "schema": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
+        "Owner only, after explicit confirmation, under the parent guard. Removes only the link: the booking is never changed or cancelled, other links stay, and the budget stops counting it. Deleting the day or itinerary also removes its links."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Link or itinerary missing, or owned by another user."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        }
+      ],
+      "idempotency": "confirmed delete; repeating it after success returns 404",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "DELETE /api/itineraries/:id/bookings/:linkId",
+      "source": "supporting",
       "requirementIds": [
         "ITN-27"
       ],
@@ -15998,7 +16284,9 @@
       ],
       "rules": [
         "Deferred bonus owner-authorized print/export from coherent private itinerary snapshot.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
+        "Owner only; another user's itinerary, even a public one, is 404. Itinerary, days, activities, budget entries, transport costs, linked bookings and the converted budget summary are read in one snapshot transaction.",
+        "A4 PDF with standard Helvetica text, several pages as needed; characters outside Latin-1 print as \"?\". Served as an attachment with Cache-Control no-store."
       ],
       "errors": [
         {
@@ -16025,6 +16313,11 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "FX_RATES_UNAVAILABLE",
+          "when": "No stored exchange rates exist for the budget summary."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",

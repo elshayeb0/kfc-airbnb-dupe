@@ -11,7 +11,7 @@ import type { PublicAuthorSummary } from '../accounts/contracts';
 import { ReferenceService, type ReferenceKind, type ReferencePage } from '../reference/reference.service';
 import { activityViews, type ActivityView } from './activities.service';
 import { isPublicAuthor, toAuthorView } from './author-directory';
-import { BudgetSummaryService, type BudgetSummaryView } from './budget-summary.service';
+import { BudgetSummaryService, noLinkedBookings, type BudgetSummaryView } from './budget-summary.service';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision } from './child-creation';
 import { cloneAttributionForSource, type CloneAttribution } from './contracts';
 import type { PublicSearchQueryDto } from './public-itineraries.dto';
@@ -159,7 +159,7 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
     return { items: await activityViews(this.media, records, null), page, pageSize: childPageSize, total };
   }
 
-  /** ITN-21: the public budget summary in the signed-in viewer's preferred currency, or USD for a guest. */
+  /** ITN-21: the public budget summary in the signed-in viewer's preferred currency, or USD for a guest; linked bookings stay private (ITN-27). */
   async publicSummary(viewer: Actor | null, itineraryId: string): Promise<BudgetSummaryView> {
     const id: Types.ObjectId = new Types.ObjectId(itineraryId);
     await this.readable(id);
@@ -167,7 +167,7 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
       const record: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ...publicFilter }).session(session).lean<ItineraryRecord>().exec();
       if (record === null) throw notFound();
       return record;
-    });
+    }, noLinkedBookings);
   }
 
   /** ITN-21: the caller's own clones whose immediate source is the given itinerary, most recently updated first. */

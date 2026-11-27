@@ -2,6 +2,7 @@ import { Inject, Injectable, type DynamicModule, type Provider } from '@nestjs/c
 import { FlightSearchService, type FlightSearchResultView, type FlightTripSearchRequest } from '../flights/flight-search.service';
 import { HOTEL_SEARCH_OPERATIONS, type HotelSearchOperations, type HotelStaySearch } from '../hotels/contracts';
 import type { HotelPage } from '../hotels/hotels.dto';
+import { ITINERARY_BOOKING_FACTS, OwnerBookingFacts } from './booking-links.ports';
 
 /**
  * ITN-25/26: the narrow Hotels and Flights search operations Itineraries calls. Itineraries only derives the inputs
@@ -50,14 +51,14 @@ export class FlightsTripSearch implements ItineraryFlightSearch {
   }
 }
 
-/** The modules and providers that supply ITINERARY_HOTEL_SEARCH and ITINERARY_FLIGHT_SEARCH to the Itineraries module. */
+/** The modules and providers that supply ITINERARY_HOTEL_SEARCH, ITINERARY_FLIGHT_SEARCH and ITINERARY_BOOKING_FACTS (ITN-27) to the Itineraries module. */
 export interface TravelSearchWiring {
   readonly imports: readonly DynamicModule[];
   readonly providers: readonly Provider[];
 }
 
 /**
- * ITN-25/26: wire the owners' searches. `hotels` and `flights` must be the application's single HotelsModule and
+ * ITN-25/26/27: wire the owners' searches and booking-fact reads. `hotels` and `flights` must be the application's single HotelsModule and
  * FlightsModule registrations (Nest identifies dynamic modules by reference), so no second instance is built.
  */
 export function ownerTravelSearch(hotels: DynamicModule, flights: DynamicModule, clock: TravelSearchClock): TravelSearchWiring {
@@ -67,6 +68,7 @@ export function ownerTravelSearch(hotels: DynamicModule, flights: DynamicModule,
       { provide: TRAVEL_SEARCH_CLOCK, useValue: clock },
       { provide: ITINERARY_HOTEL_SEARCH, useClass: HotelsStaySearch },
       { provide: ITINERARY_FLIGHT_SEARCH, useClass: FlightsTripSearch },
+      { provide: ITINERARY_BOOKING_FACTS, useClass: OwnerBookingFacts },
     ],
   };
 }
