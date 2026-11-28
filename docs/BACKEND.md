@@ -2,7 +2,7 @@
 
 [Developer guide](DEVELOPER_GUIDE.md) · [Repository file map](REPOSITORY_STRUCTURE.md)
 
-This is the single design reference for module ownership, persistence conventions, approved decisions and domain rules. Code/Swagger defines implemented behavior; [verification evidence](DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) and [sprint tasks](sprint-tasks.json) distinguish the foundation from unfinished features.
+This is the single design reference for module ownership, persistence conventions, approved decisions and domain rules. Code/Swagger defines implemented behavior; [verification evidence](DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) and [sprint tasks](sprint-tasks.json) distinguish accepted backend behavior from remaining frontend, rollout and optional work.
 
 - [Architecture and ownership](#architecture-and-ownership)
 - [Scope, source authority and decisions](#scope-and-decisions)
@@ -57,7 +57,7 @@ For self-deactivation, the application workflow checks booking eligibility throu
 
 ### Persistence conventions
 
-These conventions describe engineering rules and proposed transaction mechanisms, not completed workflows. Implemented scope is stated in the business-domain sections below. Pin versions through manifests/lockfile and apply setup using [setup instructions](DEVELOPER_GUIDE.md#first-clone-and-daily-development).
+These conventions govern persistence and transaction boundaries. Implemented scope is stated in the business-domain sections below and the coverage matrix; environment readiness is recorded separately. Pin versions through manifests/lockfile and apply setup using [setup instructions](DEVELOPER_GUIDE.md#first-clone-and-daily-development).
 
 #### Field types
 

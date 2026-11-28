@@ -41,7 +41,7 @@ Use the [root README](../README.md) for the overview and quick start, and the [d
 - `.github/CODEOWNERS`: default ownership suggestions for GitHub review routing.
 - `.github/copilot-instructions.md`: repository context for GitHub Copilot; `AGENTS.md` remains the shared project authority.
 - `.github/pull_request_template.md`: prompts for requirement links, scope, verification and reviewer context.
-- `.github/ISSUE_TEMPLATE/backend-task.yml`: structured form for backend CRAFT work.
+- `.github/ISSUE_TEMPLATE/backend-task.yml`: structured CRAFT form for setup, design, backend and frontend work.
 
 ## API workspace: `apps/api`
 
@@ -261,7 +261,7 @@ The current screen is a foundation example. It is not the complete hotel, flight
 3. Nest bootstraps in `apps/api/src/main.ts`/`bootstrap.ts`, applies origin and DTO validation, then reaches a controller.
 4. A controller calls its owning module service/operation. Guards establish transport identity; the operation still enforces the domain invariant.
 5. The domain uses only its own Mongoose schema. Cross-domain work crosses typed contracts and, when needed, one `TransactionScope` from `src/database/transaction.ts`.
-6. Mongo collection validators/indexes are applied by explicit owner setup. Startup only checks readiness. Stripe/FX/background workflows are not fully implemented merely because their schemas and contracts exist.
+6. Mongo collection validators/indexes are applied by explicit owner setup. Startup only checks readiness; apply the [current shared-database prerequisite](DEVELOPER_GUIDE.md#current-shared-development-readiness) before running against Atlas. Isolated backend acceptance does not establish shared-environment readiness.
 7. Source requirements live in course material; JSON snapshots, API catalog, coverage records and sprint briefs trace each implementation back to the source.
 
 ## Common commands
@@ -272,4 +272,4 @@ The current screen is a foundation example. It is not the complete hotel, flight
 - `npm run db:migrate` / `npm run db:init`: owner-only migration/setup, with `db:init` also seeding references.
 - `npm run test:browser`: browser smoke against a disposable local database.
 
-See [setup](DEVELOPER_GUIDE.md#first-clone-and-daily-development) for environment and Atlas details; see [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff) for incomplete business features.
+See [setup](DEVELOPER_GUIDE.md#first-clone-and-daily-development) for environment and Atlas details; see [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff) for accepted backend scope and remaining frontend, rollout and optional work.

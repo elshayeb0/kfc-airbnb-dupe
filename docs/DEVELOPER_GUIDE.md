@@ -342,7 +342,7 @@ The issue should supply the values; teammates should not need to reconstruct the
 ### Build and verify
 
 - Work in a small reviewable slice. Define a meaningful failing integration/smoke scenario first where it is needed, then implement and verify it.
-- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. The current project work is backend-only; frontend implementation is out of scope.
+- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. For Milestone 2, implement feature screens in the web workspace against accepted backend operations; keep persistence and business rules in their owning API domains.
 - Keep business calculations in pure functions and explain their inputs and assumptions.
 - Use current primary framework/provider documentation for the installed versions when researching behavior.
 - Review the result against the requirement, MVC boundaries, ownership, security, and existing code. Run the checks rather than relying on an assistant's completion claim.
@@ -445,11 +445,11 @@ The reviewed handoff adds [foundation-coverage.json](requirements/foundation-cov
 
 ### HTTP contract catalog
 
-[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pair and 27 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Implemented bonus interfaces have owning source and acceptance evidence; other optional interfaces remain deferred design.
+[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pairs and 32 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Implemented bonus interfaces have owning source and acceptance evidence; FLT-27 remains deferred.
 
 Use the [coverage matrix](requirements/foundation-coverage.json) to trace requirement→task→contract→observable scenario and [sprint briefs](sprint-tasks.json) to implement a coherent vertical slice. The full course wording stays in the original sources/derived snapshots. Live Swagger/DTO source owns actual implemented wire behavior; a planned contract does not make a controller exist.
 
-Implemented catalog entries cover auth registration/login/me/refresh/logout and the current `/reference/:kind` route. PDF `/airports` is a planned compatibility route over the same reference capability. Existing starter responses stay compatible. Error `fieldErrors` is additive to code/message/requestId/details. Planned mutations use explicit allowlists and owning-operation invariants for HTTP, jobs and provider handlers.
+The catalog records 150 implemented operations across the accepted backend and one deferred flight-change operation. `/airports` is implemented over the read-only reference capability. Existing authentication/reference responses remain compatible. Error `fieldErrors` is additive to code/message/requestId/details. Mutations use explicit allowlists and owning-operation invariants for HTTP, jobs and provider handlers.
 
 `node tools/check-foundation-contracts.mjs` verifies exact IDs/pairs, closed shape references, local files, statuses and cycle-free sprint blockers. It validates the handoff index rather than running business workflows or proving deployed OpenAPI coverage.
 
