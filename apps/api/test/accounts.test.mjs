@@ -350,7 +350,7 @@ test('ACC-18 admin seed is idempotent and actor-based scope enforcement rejects 
 test('ACC-04 verifies credentials before disclosing suspended account status', async () => {
   const { hashPassword } = await import('../dist/modules/accounts/passwords.js');
   const now = new Date();
-  await connection.collection('users').insertOne({ name: 'Suspended', email: 'suspended@example.com', emailNormalized: 'suspended@example.com', passwordHash: await hashPassword('travel12345'), phone: null, preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Suspended', moderatorAssignment: null, registrationConsent: { acceptedAt: now, termsVersion: 'test', privacyVersion: 'test' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 1, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  await connection.collection('users').insertOne({ name: 'Suspended', email: 'suspended@example.com', emailNormalized: 'suspended@example.com', passwordHash: await hashPassword('travel12345'), phone: null, preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Suspended', moderatorAssignment: null, registrationConsent: { acceptedAt: now, termsVersion: 'test', privacyVersion: 'test' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: null, revision: 0, eligibilityEpoch: 1, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
   assert.equal((await post('login', { email: 'suspended@example.com', password: 'wrong12345' }, '')).status, 401);
   assert.equal((await post('login', { email: 'suspended@example.com', password: 'travel12345' }, '')).status, 403);
 });
@@ -382,7 +382,7 @@ test('ACC-12/16 account read contracts return safe attribution and serialize cap
   const original = await connection.collection('users').findOne({ _id: new Types.ObjectId(actor.id) });
   assert.equal(original.eligibilityEpoch, 0);
   assert.ok(original.eligibilityChangedAt instanceof Date);
-  assert.deepEqual(await service.readBookingEligibility(actor.id), { accountId: actor.id, role: 'RegisteredUser', status: 'Active', eligibilityEpoch: 0, mustChangePassword: false });
+  assert.deepEqual(await service.readBookingEligibility(actor.id), { accountId: actor.id, role: 'RegisteredUser', status: 'Active', eligibilityEpoch: 0, mustChangePassword: false, emailVerified: true });
   assert.deepEqual(await service.findPublicAuthorIdsByName('[literal]'), [actor.id]);
   assert.deepEqual(await service.readPublicAuthors([actor.id, actor.id]), [{ accountId: actor.id, displayName: 'Source [literal]', publicProfileVisible: true }]);
   let completedScope;
