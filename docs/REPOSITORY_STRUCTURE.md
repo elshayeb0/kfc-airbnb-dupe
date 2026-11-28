@@ -79,6 +79,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/accounts/roles.guard.ts`: checks role/assignment metadata at the HTTP boundary; owning operations must still check business authorization.
 - `modules/accounts/cookies.ts`: creates and clears secure session cookies with the configured development behavior.
 - `modules/accounts/passwords.ts`: password hashing and comparison connector logic.
+- `modules/accounts/admin-analytics.ts`, `admin-analytics.workflow.ts`, `admin-analytics.controller.ts`: BON-01 query validation and pure provider grouping, the composition of Payments cash facts with Flights/Hotels provider attribution, and `GET /api/admin/analytics`.
 - `modules/accounts/persistence/user.schema.ts`: user, role, assignment, consent, account status, eligibility epoch and uniqueness rules.
 - `modules/accounts/persistence/session.schema.ts`: refresh session, token digest, revocation, idle/absolute expiry fields and indexes.
 
@@ -142,6 +143,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 
 - `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
 - `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
+- `modules/payments/payment-revenue.reader.ts`: BON-01 `PAYMENT_REVENUE_READER`, per-booking cash-basis cents for a UTC period without payment or Stripe identities.
 - `modules/payments/payments.service.ts`, `payment-rules.ts`: payment creation/retry/read and policy acceptance; pure eligibility rules.
 - `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and the injection token for the Stripe retry policy.
 - `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.

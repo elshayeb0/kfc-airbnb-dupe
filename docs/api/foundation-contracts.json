@@ -5113,13 +5113,22 @@
         "providerId": {
           "$ref": "#/$defs/Id"
         },
+        "providerName": {
+          "$ref": "#/$defs/Text"
+        },
         "bookingCount": {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "revenueUsdMinor": {
+        "grossRevenueUsdMinor": {
           "$ref": "#/$defs/Money"
+        },
+        "refundedUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "revenueUsdMinor": {
+          "$ref": "#/$defs/SignedMoney"
         },
         "currency": {
           "const": "USD"
@@ -5128,7 +5137,10 @@
       "required": [
         "kind",
         "providerId",
+        "providerName",
         "bookingCount",
+        "grossRevenueUsdMinor",
+        "refundedUsdMinor",
         "revenueUsdMinor",
         "currency"
       ],
@@ -6926,6 +6938,11 @@
       },
       "required": [],
       "additionalProperties": false
+    },
+    "SignedMoney": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
     }
   },
   "operations": [
@@ -19386,34 +19403,26 @@
         "Administrator"
       ],
       "rules": [
-        "Deferred BON-01: read-only provider bookings/revenue grouped over selected inclusive calendar period; revenue recognition/refund accounting needs bonus design.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-01: Administrator only (active, no temporary password), rechecked in the read transaction. fromDate and toDate are required real YYYY-MM-DD dates, fromDate <= toDate, inclusive UTC calendar days, at most 366 days; page defaults to 1.",
+        "BON-01 cash basis: grossRevenueUsdMinor = payments whose successful provider attempt succeeded inside the period; refundedUsdMinor = refunds with status Refunded whose completedAt is inside the period; revenueUsdMinor = gross - refunded (negative when the period only holds refunds of earlier payments); bookingCount = bookings whose payment succeeded in the period. Pending and Failed refunds never count. USD safe-integer cents.",
+        "BON-01: a provider appears when it has any counted payment or refund in the period, deactivated providers included, with its current name. A flight booking belongs to its outbound (first segment) airline. Order: revenueUsdMinor descending, then providerId ascending, then kind; ten per page with total.",
+        "Implemented with Ziad's approval (PR for #29); proposed contract change: providerName, grossRevenueUsdMinor and refundedUsdMinor added, revenueUsdMinor signed (SignedMoney). Status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "Missing fromDate or toDate, a date that is not a real YYYY-MM-DD calendar date, fromDate after toDate, a period of more than 366 days, a page that is not a whole number from 1, or an unknown query field."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED)."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Not an active Administrator (ROLE_FORBIDDEN) or a temporary-password session (PASSWORD_CHANGE_REQUIRED)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -19429,7 +19438,13 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/admin-analytics.controller.ts",
+        "apps/api/src/modules/accounts/admin-analytics.workflow.ts",
+        "apps/api/src/modules/accounts/admin-analytics.ts",
+        "apps/api/src/modules/payments/payment-revenue.reader.ts"
+      ]
     },
     {
       "method": "GET",

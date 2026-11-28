@@ -5021,7 +5021,16 @@
       "observableAcceptance": [
         "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/admin-analytics.workflow.ts",
+            "apps/api/test/admin-analytics-http.test.mjs"
+          ],
+          "scope": "Backend BON-01 implemented with Ziad's approval (PR for #29): cash-basis provider analytics over inclusive UTC dates with isolated MongoDB HTTP scenarios for mixed providers, partial/full and cross-period refunds, boundaries, ordering, paging and authorization. Awaiting owner review of the proposed contract change; no frontend; status stays deferred as the checker requires."
+        }
+      ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
         "scenario": "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation.",
