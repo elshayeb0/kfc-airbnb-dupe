@@ -162,7 +162,7 @@ The source-of-truth course operation inventory is available in [`docs/requiremen
 
 The latest backend integration acceptance is recorded for `a1a4b50` (28 November 2026): **653 passing API scenarios**, both workspace type checks/lint, Docker production builds, browser smoke and isolated production-image smoke. Requirement-level acceptance covers 99 mandatory backend requirements and ten workbook bonuses. The API catalog records 150 implemented operations and the deferred FLT-27 flight-change operation.
 
-**Shared Atlas is not ready for this code revision:** read-only preflight found a legacy `users.emailVerifiedAt` validator transition that blocks migration. The [developer guide](docs/DEVELOPER_GUIDE.md#current-shared-development-readiness) owns the exact findings and owner-only rollout prerequisites. Isolated test success does not establish shared-database readiness.
+**Shared Atlas schema readiness verified on 28 November 2026:** the reviewed migration applied all 52 collection validators and 97 registered indexes. Final preflight reports no issues or pending record updates. The [developer guide](docs/DEVELOPER_GUIDE.md#current-shared-development-readiness) owns the live verification scope and onboarding guidance.
 
 Recorded Milestone 1 live-provider evidence includes Stripe test-mode Flight/Hotel payments and refunds, live FX refresh and browser authentication. SMTP bonus configuration, the full frontend and public deployment remain separate. See [acceptance issue #22](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/22), the [verification boundary](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) and [requirement-level coverage](docs/requirements/foundation-coverage.json).
 

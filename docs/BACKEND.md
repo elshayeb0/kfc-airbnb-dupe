@@ -168,10 +168,9 @@ Use domain-owned collections for independently queried or potentially growing re
 | [Itineraries](BACKEND.md#itineraries) | itineraries, activities, budgetEntries, transportCosts, exchangeRateSnapshots, fxRefreshClaims, itineraryCreationRecords, itineraryDayCreationRecords, itineraryChildCreationRecords, itineraryBookingLinks | Itinerary embeds at most 60 ordered stable-ID days; growing child records and daily rate/refresh coordination and creation-idempotency records stay separate. |
 | [Community](BACKEND.md#community) | posts, comments, likes, reports | Tags/images are bounded Post arrays. Comments/likes/reports are separate so posts cannot grow without bound. |
 | [Favourites](BACKEND.md#favourites) | favourites, favouriteCreationRecords | One record per owner/kind/target with no stored title; the target owner decides visibility and title on every read. |
-| Favourites | favourites, favouriteCreationRecords | Owner-private references and bounded-lifetime creation idempotency; target facts remain with Hotels/Itineraries. |
 | [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks, emailOutbox | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
 
-The integrated application defines 52 domain-owned collections. The four newest collections are favourites, favouriteCreationRecords, identityTokens and emailOutbox; their validators/indexes and the users.emailVerifiedAt adoption require the reviewed owner migration. Earlier shared-environment verification remains recorded in the developer guide and does not establish that these newer schemas have been applied. This is a collection inventory, not a service-per-collection architecture. Code owns implemented field/index definitions.
+The integrated application defines 52 domain-owned collections. Their validators/indexes and the users.emailVerifiedAt adoption are applied to shared development as recorded in the [current readiness evidence](DEVELOPER_GUIDE.md#current-shared-development-readiness). Other targets require their own reviewed owner migration. This is a collection inventory, not a service-per-collection architecture. Code owns implemented field/index definitions.
 
 ### Why these choices
 
@@ -425,7 +424,7 @@ Implemented with Ziad's approval, following his 20 November design on #24, behin
 
 #### Migration notes for the owner (email identity bonus)
 
-Owner-only schema work uses the [current Atlas readiness and transition guidance](DEVELOPER_GUIDE.md#current-shared-development-readiness). The read-only preflight has been run; no transition or migration was applied:
+Owner-only schema work uses the [current Atlas readiness and transition guidance](DEVELOPER_GUIDE.md#current-shared-development-readiness). These definitions are applied and verified in shared development; other targets still require reviewed setup:
 - **New `identityTokens`:** unique `{digest}`; `{userId, purpose, createdAt: -1}`; no TTL.
 - **New `emailOutbox`:** unique `{deliveryKey}`; `{state, nextAttemptAt, _id}`.
 - **`users` validator gains nullable `emailVerifiedAt`.** After the separately reviewed legacy-validator transition, adoption must write explicit `null` for existing unverified accounts; it never invents a verification instant.
