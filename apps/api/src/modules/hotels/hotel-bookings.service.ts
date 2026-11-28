@@ -132,6 +132,7 @@ export class HotelBookingsService {
     if (!isAcceptedTravellerEligible(account, account.eligibilityEpoch)) {
       throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'This account cannot book right now');
     }
+    if (!account.emailVerified) throw new ApiException(403, 'EMAIL_NOT_VERIFIED', 'Verify your email before booking');
     try {
       const committed: { readonly bookingId: Types.ObjectId; readonly attemptedAt: Date } = await runDatabaseTransaction(this.connection,
         async (scope: TransactionScope): Promise<{ readonly bookingId: Types.ObjectId; readonly attemptedAt: Date }> => {
@@ -176,7 +177,7 @@ export class HotelBookingsService {
     const hotel: HotelRecord = await this.guardHotel(selection.hotelId, session);
     const stay: DateRange = { startDate: selection.checkInDate, endDate: selection.checkOutDate };
     assertStayDates(stay, localToday(hotel.timeZone, now));
-    await this.accounts.guardBookingEligibility(actor.id, identity.ownerEpoch, scope);
+    await this.accounts.guardNewBookingEligibility(actor.id, identity.ownerEpoch, scope);
     const rooms: RoomRecord[] = await this.guardRooms(hotel, selection, session);
     const policies: PolicyFacts = policyFacts(hotel);
     const quote: QuoteFacts = this.quote(selection, rooms, stay);

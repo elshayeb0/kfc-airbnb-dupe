@@ -163,6 +163,7 @@ export class FlightHoldsService {
   private async eligibleTraveller(actor: Actor): Promise<AccountEligibility> {
     const eligibility: AccountEligibility = await this.accounts.readBookingEligibility(actor.id);
     if (eligibility.role !== 'RegisteredUser' || eligibility.status !== 'Active' || eligibility.mustChangePassword) throw new ApiException(403, 'BOOKING_ACCOUNT_INELIGIBLE', 'Only an active registered traveler can book flights');
+    if (!eligibility.emailVerified) throw new ApiException(403, 'EMAIL_NOT_VERIFIED', 'Verify your email before booking');
     return eligibility;
   }
 
@@ -230,7 +231,7 @@ export class FlightHoldsService {
    */
   private async claimAndCreate(ownerId: Types.ObjectId, accountEpoch: number, selection: FlightSelectionDto, quote: SelectionQuote, key: string, requestFingerprint: string, attemptAt: Date, scope: TransactionScope): Promise<Types.ObjectId> {
     const session: ClientSession = transactionSession(this.connection, scope);
-    await this.accounts.guardBookingEligibility(ownerId.toHexString(), accountEpoch, scope);
+    await this.accounts.guardNewBookingEligibility(ownerId.toHexString(), accountEpoch, scope);
     const createdAtEpochSeconds: number = Math.floor(attemptAt.getTime() / 1000);
     const passengerIds: Types.ObjectId[] = selection.passengers.map((): Types.ObjectId => new Types.ObjectId());
     const claims: StoredClaim[] = [];

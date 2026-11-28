@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AccountsService } from './accounts.service';
 import { AccountListQueryDto, AccountPageDto, AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
@@ -9,10 +9,12 @@ import { Actor, ActorParam } from './actor';
 import { AllowTemporaryPassword, AuthGuard } from './auth.guard';
 import { RequireRoles, RolesGuard } from './roles.guard';
 import { clearCredentials, readCookie, REFRESH_COOKIE, writeCredentials } from './cookies';
+import { AcceptedDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailQueryDto } from './identity.dto';
+import { IdentityService } from './identity.service';
 @ApiTags('accounts')
 @Controller('auth')
 export class AccountsController {
-  constructor(private readonly accounts: AccountsService) {}
+  constructor(private readonly accounts: AccountsService, private readonly identity: IdentityService) {}
   @Post('register') @ApiCreatedResponse({ type: ActorDto }) @ApiOperation({ summary: 'ACC-01: register a traveller with explicit consent' })
   register(@Body() input: RegisterDto): Promise<Actor> { return this.accounts.register(input); }
   @Post('login') @HttpCode(200) @ApiOkResponse({ type: ActorDto }) @ApiOperation({ summary: 'ACC-04/05: sign in using secure cookies' })
@@ -29,6 +31,14 @@ export class AccountsController {
   async refresh(@Body() _input: EmptyBodyDto, @Req() req: Request, @Res({ passthrough: true }) response: Response): Promise<Actor> {
     const result = await this.accounts.refresh(readCookie(req, REFRESH_COOKIE)); writeCredentials(response, result.credentials); return result.actor;
   }
+  @Get('verify-email') @ApiOkResponse({ type: AcceptedDto }) @ApiOperation({ summary: 'ACC-02: verify the email with the single-use 24-hour token (identity bonus; 404 when disabled or the link is unusable)' })
+  async verifyEmail(@Query() query: VerifyEmailQueryDto): Promise<AcceptedDto> { await this.identity.verifyEmail(query.token); return { accepted: true }; }
+  @Post('resend-verification') @HttpCode(202) @UseGuards(AuthGuard) @ApiCookieAuth() @ApiAcceptedResponse({ type: AcceptedDto }) @ApiOperation({ summary: 'ACC-02: send a new verification email (once a minute; the older link stops working)' })
+  async resendVerification(@ActorParam() actor: Actor, @Body() _input: EmptyBodyDto): Promise<AcceptedDto> { await this.identity.resendVerification(actor); return { accepted: true }; }
+  @Post('forgot-password') @HttpCode(202) @ApiAcceptedResponse({ type: AcceptedDto }) @ApiOperation({ summary: 'ACC-07: request a 30-minute single-use reset link; the same answer whether or not the email exists' })
+  async forgotPassword(@Body() input: ForgotPasswordDto): Promise<AcceptedDto> { await this.identity.forgotPassword(input.email); return { accepted: true }; }
+  @Post('reset-password') @HttpCode(204) @ApiNoContentResponse() @ApiOperation({ summary: 'ACC-07: set a new password with the emailed token; every session is revoked' })
+  async resetPassword(@Body() input: ResetPasswordDto): Promise<void> { await this.identity.resetPassword(input.token, input.newPassword); }
   @Post('logout') @HttpCode(204)
   async logout(@Body() _input: EmptyBodyDto, @Req() req: Request, @Res({ passthrough: true }) response: Response): Promise<void> {
     await this.accounts.logout(readCookie(req, REFRESH_COOKIE)); clearCredentials(response);

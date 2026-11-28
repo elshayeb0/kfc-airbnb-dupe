@@ -7,6 +7,8 @@ export interface UserRecord {
   moderatorAssignment: { kind: 'Airline' | 'Hotel'; providerId: Types.ObjectId } | null;
   registrationConsent: { acceptedAt: Date; termsVersion: string; privacyVersion: string } | null;
   mustChangePassword: boolean; failedLoginCount: number; lockedUntil: Date | null;
+  /** ACC-02: when the account proved control of its email; null until verified, never invented for older accounts. */
+  emailVerifiedAt: Date | null;
   eligibilityEpoch: number; eligibilityChangedAt: Date;
   revision: number; createdAt: Date; updatedAt: Date;
 }
@@ -22,7 +24,7 @@ export const UserSchema: Schema<UserRecord> = new Schema<UserRecord>({
   moderatorAssignment: { type: assignment, default: null },
   registrationConsent: { type: consent, default: null },
   mustChangePassword: { type: Boolean, required: true }, failedLoginCount: { type: Number, min: 0, required: true, validate: Number.isInteger },
-  lockedUntil: { type: Date, default: null }, revision: { type: Number, min: 0, required: true, validate: Number.isInteger },
+  lockedUntil: { type: Date, default: null }, emailVerifiedAt: { type: Date, default: null }, revision: { type: Number, min: 0, required: true, validate: Number.isInteger },
 }, { collection: 'users', timestamps: true, strict: 'throw', autoIndex: false, autoCreate: false, versionKey: false });
 UserSchema.index({ emailNormalized: 1 }, { unique: true });
 UserSchema.index({ role: 1, status: 1, createdAt: -1 });
