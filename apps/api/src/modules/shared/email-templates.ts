@@ -54,7 +54,7 @@ export function renderEmail(template: EmailTemplate, recipientName: string, fiel
       return compose(field(template, fields, 'subject'), recipientName, [field(template, fields, 'message')], null);
     case 'ModeratorInvitation':
       return compose('Your GIU Airbnb moderator account', recipientName, [
-        `An administrator created a ${field(template, fields, 'roleLabel')} account for ${field(template, fields, 'providerName')} with this email address.`,
+        `An administrator created a ${field(template, fields, 'roleLabel')} account with this email address.`,
         'Your administrator will send your temporary password separately. You must replace it when you first sign in.',
       ], { label: 'Sign in', url: field(template, fields, 'signInUrl') });
   }

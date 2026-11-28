@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, transactionSession, type TransactionScope } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
-import { sealEmailPayload } from '../shared/email-payload-crypto';
+import { openEmailPayloadRecord, sealEmailPayload } from '../shared/email-payload-crypto';
 import { EmailOutboxWriter } from '../shared/email-outbox.writer';
 import type { Actor } from './actor';
 import { identityTokenPattern } from './identity.dto';
@@ -187,6 +187,19 @@ export class IdentityService {
       if (user.matchedCount !== 1) throw new ApiException(409, 'ACCOUNT_NOT_ELIGIBLE', 'This account cannot reset its password');
       await this.sessions.updateMany({ userId: consumed.userId, revokedAt: null }, { $set: { revokedAt: now }, $inc: { revision: 1 } }, { session }).exec();
     });
+  }
+
+  /**
+   * GEN-01-B (ACC-13): queue the moderator invitation inside the account-creation transaction. It names the role and
+   * links to sign-in; it never contains the temporary password, which the administrator transmits separately.
+   */
+  async inviteModerator(userId: Types.ObjectId, role: 'AirlineModerator' | 'HotelModerator', now: Date, scope: TransactionScope): Promise<void> {
+    if (!this.settings.enabled) throw new Error('Moderator invitations require the identity bonus');
+    await this.outbox.enqueue({
+      deliveryKey: `ModeratorInvitation:${userId.toHexString()}`, recipientId: userId.toHexString(), template: 'ModeratorInvitation',
+      payload: openEmailPayloadRecord({ roleLabel: role === 'AirlineModerator' ? 'airline moderator' : 'hotel moderator', signInUrl: `${this.settings.webOrigin}/login` }),
+      payloadExpiresAt: null, now,
+    }, scope);
   }
 
   private latest(userId: Types.ObjectId, purpose: IdentityTokenPurpose, session: ClientSession): Promise<Pick<IdentityTokenRecord, 'createdAt'> | null> {

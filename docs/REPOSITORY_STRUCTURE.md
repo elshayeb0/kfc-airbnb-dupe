@@ -153,6 +153,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 #### Payments and shared services
 
 - `modules/shared/email-outbox.writer.ts`, `email-outbox.worker.ts`, `email.module.ts`, `email-transport.ts`, `email-payload-crypto.ts`, `email-templates.ts`, `persistence/email-outbox.schema.ts`: GEN-01-B durable email outbox (transactional enqueue, leased delivery with bounded retries, AES-256-GCM sealed payloads, nodemailer SMTP adapter, escaped templates).
+- `modules/shared/email-feature.ts`: the global GEN-01-B email-copy flag and the per-kind notification email subjects.
 
 - `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
 - `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
