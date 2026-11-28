@@ -143,7 +143,8 @@ export class IdentityService {
     const normalized: string = email.trim().toLowerCase();
     if (!isEmail(normalized)) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'email', code: 'isEmail', message: 'email must be an email' }] });
     const issued: IssuedToken = issueToken();
-    const user: Pick<UserRecord, '_id'> | null = await this.users.findOne({ emailNormalized: normalized, role: 'RegisteredUser', status: 'Active' }).select('_id').lean<Pick<UserRecord, '_id'>>().exec();
+    // The transaction below rechecks Active status under the account guard, so suspended accounts take the same path.
+    const user: Pick<UserRecord, '_id'> | null = await this.users.findOne({ emailNormalized: normalized, role: 'RegisteredUser' }).select('_id').lean<Pick<UserRecord, '_id'>>().exec();
     if (user !== null) {
       await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
         const session: ClientSession = transactionSession(this.connection, scope);

@@ -188,6 +188,16 @@ test('ACC-02: an expired verification link is 404 and leaves the email unverifie
   assert.equal(await tokens().countDocuments({ userId: new Types.ObjectId(raced.id), consumedAt: { $ne: null } }), 1);
 });
 
+test('ACC-02: a verification link of a deactivated account is 404 and verifies nothing', async () => {
+  const user = await register();
+  await deliver();
+  const token = tokenFrom(lastMessageTo(user.email), 'verify-email');
+  await users().updateOne({ _id: new Types.ObjectId(user.id) }, { $set: { status: 'Deactivated' } });
+  assertCode(await call('GET', `/auth/verify-email?token=${token}`), 404, 'NOT_FOUND');
+  assert.equal((await users().findOne({ _id: new Types.ObjectId(user.id) })).emailVerifiedAt, null);
+  assert.equal(await tokens().countDocuments({ userId: new Types.ObjectId(user.id), consumedAt: null }), 1, 'the token stays unused');
+});
+
 test('ACC-02/ACC-07: tokens must look like real tokens; unknown fields are 400 and malformed tokens get the same 404', async () => {
   assertCode(await call('GET', '/auth/verify-email'), 400, 'HTTP_400');
   assertCode(await call('GET', '/auth/verify-email?token=short'), 400, 'HTTP_400');
