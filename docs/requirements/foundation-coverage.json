@@ -5090,7 +5090,18 @@
       "observableAcceptance": [
         "Deferred: choose hosting only after mandatory acceptance, securely configure one shared database/origins/provider secrets and demonstrate public HTTPS/backend readiness plus course bonus conditions."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "docs/DEPLOYMENT.md",
+            "Dockerfile",
+            "render.yaml",
+            "deploy/start-production.mjs"
+          ],
+          "scope": "Deployment preparation only, with Ziad's approval (#31): HTTPS plan, container and Render blueprint without secrets. Nothing deployed; the start script was smoke-tested locally; the image was not built locally. Graded only on the deployed version, to deploy after the Milestone 2 frontend; status stays deferred."
+        }
+      ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
         "scenario": "Deferred: choose hosting only after mandatory acceptance, securely configure one shared database/origins/provider secrets and demonstrate public HTTPS/backend readiness plus course bonus conditions.",

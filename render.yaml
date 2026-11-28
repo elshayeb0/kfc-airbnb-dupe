@@ -1,0 +1,37 @@
+# PDF-7.3 optional cloud deployment blueprint for Render (see docs/DEPLOYMENT.md). Prepared only: deploy after the
+# Milestone 2 frontend is complete. Every secret is `sync: false`, so values are entered in the Render dashboard and are
+# never stored in git. Replace the example origin once the service URL or custom domain is known.
+services:
+  - type: web
+    name: giu-airbnb
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt
+    autoDeploy: false
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: "4000"
+      - key: API_INTERNAL_URL
+        value: http://localhost:4000
+      - key: DATABASE_ENABLED
+        value: "true"
+      - key: DATABASE_NAME
+        value: giu_airbnb_prod
+      - key: WEB_ORIGIN
+        value: https://giu-airbnb.onrender.com
+      - key: API_ORIGIN
+        value: https://giu-airbnb.onrender.com
+      - key: MONGODB_URI
+        sync: false
+      - key: AUTH_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: FX_RATES_API_KEY
+        sync: false
