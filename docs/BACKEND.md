@@ -312,7 +312,7 @@ The PDF's 119 illustrative method/path pairs (110 mandatory, nine optional) are 
 
 - Mandatory backend and Swagger evaluation: **20 November 2026**; frontend and integration: **11 December 2026**. Exact submission times remain unconfirmed.
 - Mandatory itinerary budgeting/FX belongs to backend delivery. Complete mandatory workflows before bonuses.
-- All 11 workbook bonuses and the PDF deployment bonus are reviewed, assigned and **deferred**. This includes BON-01 analytics and BON-02 favourites. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
+- All 11 workbook bonuses and the PDF deployment bonus are reviewed, assigned and **deferred**. ACC-02/ACC-07 email identity (with the GEN-01-B outbox core) is implemented with Ziad's approval behind `BONUS_IDENTITY_ENABLED` (first PR for #24) and awaits his review and migration. This includes BON-01 analytics and BON-02 favourites. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
 - Docker and AI tools remain optional. Public travel-community presentation must retain required blog pages/search/pagination.
 - DMs, following, recommendations and similar social extensions are separate future work owned by Ziad with no current teammate assignment or delivery date.
 
@@ -360,7 +360,7 @@ Update this owning register, domain contracts and affected task when course clar
 
 ### Accounts
 
-Requirement references: ACC-01/04/05/06/07a/08/09/10/11/12/13/14/15/16/17/18/19; related GEN-07/10/13. ACC-02/07 deferred.
+Requirement references: ACC-01/04/05/06/07a/08/09/10/11/12/13/14/15/16/17/18/19, ACC-02/07 (identity bonus, see below); related GEN-07/10/13, GEN-01-B.
 
 #### Current implementation
 
@@ -377,6 +377,42 @@ Registration/login/me/refresh/logout, own profile read/update, administrator acc
 - Moderator suspension is separate from provider deactivation. Suspended registered-user content stays visible until explicit moderation; deactivated author public posts/itineraries disappear, retained comments/reviews show Deleted user.
 - Admin booking view is read-only and uses inclusive effective travel-start calendar dates. Ordinary private itineraries stay owner-only; narrow moderation evidence is separate.
 - User eligibilityEpoch/eligibilityChangedAt and guard writes coordinate critical workflows; no client-submitted eligibility assertion. Administration composes owner operations without mutating foreign models.
+
+#### Email identity bonus (ACC-02, ACC-07; first PR for #24)
+
+Implemented with Ziad's approval, following his 20 November design on #24, behind `BONUS_IDENTITY_ENABLED` (default `false`). While disabled, registration, login, booking and every mandatory flow are unchanged: no email is queued, the identity routes answer 404 and SMTP is never needed. ACC-07a administrator temporary-password reset stays separate.
+
+- Tokens (`identityTokens`):
+  - 32 random bytes (base64url, 43 characters) are emailed; only the SHA-256 digest is stored, with purpose, account, expiry and consumed/superseded instants.
+  - A token is usable once, before its expiry, and only while no newer token of the same purpose exists.
+  - Consumption is a conditional update inside a transaction, so concurrent redemptions have exactly one winner.
+  - Expiry is checked by the operation, never by TTL.
+- Verification (ACC-02):
+  - Registration creates the account, a 24-hour verification token and its email in one transaction.
+  - `GET /api/auth/verify-email?token=` sets `emailVerifiedAt`.
+  - `POST /api/auth/resend-verification` (signed-in, active, unverified traveller) sends a new link at most once a minute (429 `RESEND_COOLDOWN`); the new link supersedes the old one.
+  - Unknown, used, superseded and expired links, and links of deactivated accounts, all answer the same 404.
+  - Existing accounts keep `emailVerifiedAt: null` (no invented evidence), so after the bonus is enabled they must verify through resend before booking.
+- Booking enforcement:
+  - `AccountEligibility.emailVerified` is false only for an unverified traveller while the bonus is enabled. Flights and Hotels hold creation reject that traveller with 403 `EMAIL_NOT_VERIFIED`.
+  - The hold transactions take the new `guardNewBookingEligibility`, which also requires a verified email, so a racing request cannot skip verification.
+  - Confirming an existing hold keeps `guardBookingEligibility`, so a hold created before the bonus was enabled can still be paid.
+- Recovery (ACC-07):
+  - `POST /api/auth/forgot-password` always answers the same 202 `{accepted:true}` after a fixed minimum of 400 ms. A token is generated for every request, so known and unknown emails do similar work.
+  - Only an Active RegisteredUser gets an email: a reset link valid for exactly 30 minutes, at most one new email per account per minute. A newer request supersedes older links. Suspended, deactivated and staff accounts get nothing.
+  - `POST /api/auth/reset-password` does all of this in one transaction: it consumes the token, replaces the password, clears `mustChangePassword` and the failed-login lock, and revokes every session.
+  - A suspended or deactivated account gets 409 `ACCOUNT_NOT_ELIGIBLE`, and its token stays unused.
+- Rate limiting: per-account one-minute cooldowns in the database (shared by every process) plus the constant answer time. Per-IP throttling belongs to the deployment proxy.
+- Links point to `WEB_ORIGIN/verify-email?token=` and `WEB_ORIGIN/reset-password?token=`. The Milestone 2 frontend must provide those pages and call the API.
+
+#### Migration notes for the owner (email identity bonus)
+
+Reviewed `db:preflight`/`db:migrate` by Ziad only; nothing was run against shared Atlas:
+- **New `identityTokens`:** unique `{digest}`; `{userId, purpose, createdAt: -1}`; no TTL.
+- **New `emailOutbox`:** unique `{deliveryKey}`; `{state, nextAttemptAt, _id}`.
+- **`users` validator gains nullable `emailVerifiedAt`.** Migration adoption writes an explicit `null` for every existing account; it never invents a verification instant.
+- **`migration.test.mjs`** expects 48 collections.
+- **Enabling in an environment:** set `BONUS_IDENTITY_ENABLED=true`, the `SMTP_*` values and a fresh 32-byte base64 `EMAIL_PAYLOAD_KEY`. Plan for existing travellers, who must verify before their next booking.
 
 #### Sprint slice
 
@@ -527,7 +563,7 @@ BLG-CONTENT → BLG-INTERACT / BLG-MODERATE; integrate Shared media/audit. Exist
 
 ### Shared
 
-Requirement references: GEN-01/07/08/12; cross-domain GEN-02/05/09/10/13, FLT-02, ITN-12, BLG-10. GEN-01-B deferred.
+Requirement references: GEN-01/07/08/12; cross-domain GEN-02/05/09/10/13, FLT-02, ITN-12, BLG-10. GEN-01-B: delivery core implemented (see the email outbox below); notification copies follow.
 
 #### Current implementation
 
@@ -544,6 +580,28 @@ Read-only reference API, explicit idempotent seeding and actual typed `airportFa
 - Append-only audit captures safe actor/action/typed target/reason/time/correlation for required admin actions; persist atomically or durable proven recovery. Admin-only filtered page read; no full request/provider sensitive dumps.
 - IntegrationTask source change is committed with immutable typed bounded payload, stable operation key, cursor, lease fencing, attempt/deadline/error state. Immediate source visibility/eligibility is authoritative; per-booking effects use owning operations and checkpoint only committed work. Do not mark completed before every required effect durable.
 - Per-leg Flight revision membership and provider/account eligibility epochs supply source-time eligibility without unbounded recipient arrays. Multiple local processes coordinate through MongoDB, not in-memory locks. Financial receipt/action ownership stays Payments; Shared is not a generic workflow engine.
+
+#### Email outbox (GEN-01-B delivery core; first PR for #24)
+
+- `emailOutbox` records each email with a unique `deliveryKey` per source event (for example `PasswordReset:<tokenId>`).
+- Rows are written by `EmailOutboxWriter.enqueue` inside the owning transaction. The write is an upsert on `deliveryKey`, so a replayed event never aborts the caller and never queues a second message.
+- Token-bearing payloads are sealed with AES-256-GCM using the server-only `EMAIL_PAYLOAD_KEY`; non-secret payloads are plain JSON of minimal facts.
+- `EmailOutboxWorker`, in `EmailModule`, composed by the application with its Accounts registration:
+  - Leases a due Pending row (owner + 60-second deadline) and sends it after commit through nodemailer, with bounded connection, greeting and socket timeouts.
+  - Fences every final write on its lease. A crashed worker's expired lease is recovered.
+  - Retries transient failures after 30 s, 2 min, 10 min and 30 min, failing for good after five attempts. 5xx replies fail at once.
+  - Expired content (`PAYLOAD_EXPIRED`), deactivated recipients (`RECIPIENT_UNAVAILABLE`) and tampered payloads (`PAYLOAD_INTEGRITY`) fail without sending.
+  - Stores only sanitized codes such as `SMTP_451` and the printable final SMTP reply. Removes the payload when a row is Sent or Failed.
+  - Polls every five seconds outside tests, and only while the bonus is enabled.
+- Recipient addresses come from `AccountsService.readEmailRecipient` (the `EMAIL_RECIPIENT_DIRECTORY` port), so Shared never reads `users`.
+- Every message keeps one stable Message-ID across retries.
+- **Delivery limitation:** the database guarantees one queued message per source event, but ordinary SMTP cannot guarantee exactly-once inbox delivery. If a send succeeds but the reply or the final write is lost (timeout or crash), the row is retried, so the recipient may get a duplicate with the same Message-ID.
+- GEN-01 notification copies and moderator invitations are queued by the second PR for #24. The template enum already includes `Notification` and `ModeratorInvitation`, so that PR needs no further validator change.
+- Live check against an Ethereal test inbox:
+  1. Create a disposable account (`nodemailer.createTestAccount()` or ethereal.email).
+  2. Put its `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` only in the ignored `apps/api/.env`.
+  3. Run `npm run build --workspace @giu/api`, then from `apps/api` run `node test/live/identity-ethereal-check.mjs`.
+  4. The check uses an isolated in-memory MongoDB and a fresh payload key. It prints only Ethereal preview URLs and step results.
 
 #### Sprint slice
 

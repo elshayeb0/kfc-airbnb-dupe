@@ -6926,6 +6926,12 @@
       },
       "required": [],
       "additionalProperties": false
+    },
+    "PostapiauthresendverificationParams": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -7022,24 +7028,19 @@
         "Guest"
       ],
       "rules": [
-        "Consume single-use verified email token; bonus deferred.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "ACC-02: consume a current EmailVerification token once (24-hour lifetime, superseded by any newer verification token) and set emailVerifiedAt; only the SHA-256 digest is stored. Concurrent redemptions have one winner. Unknown, used, superseded and expired tokens and tokens of deactivated accounts all answer the same 404.",
+        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "token missing or not the 43-character base64url code, or an unknown query field."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The identity bonus is disabled, or the link is unknown, used, superseded, expired or belongs to a deactivated account."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -7055,7 +7056,94 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/resend-verification",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PostapiauthresendverificationParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 202,
+        "schema": {
+          "$ref": "#/$defs/Accepted"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "ACC-02: a new verification email for the signed-in, active, unverified traveller; the new token supersedes the older link. At most one per minute per account (429 otherwise); concurrent resends serialize on the account revision.",
+        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
+      ],
+      "errors": [
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED)."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Not an active RegisteredUser (ROLE_FORBIDDEN) or a temporary-password session (PASSWORD_CHANGE_REQUIRED)."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "The identity bonus is disabled."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "The email is already verified (implemented code EMAIL_ALREADY_VERIFIED)."
+        },
+        {
+          "status": 429,
+          "code": "TOO_MANY_REQUESTS",
+          "when": "Less than a minute since the previous verification email (implemented code RESEND_COOLDOWN)."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        }
+      ],
+      "idempotency": "Authentication exception: no Idempotency-Key; the one-minute cooldown prevents duplicate emails from retries.",
+      "timeBoundary": "Use explicit server UTC now for the cooldown and token expiry; recheck the account state in the transaction.",
+      "id": "POST /api/auth/resend-verification",
+      "source": "supporting",
+      "requirementIds": [
+        "ACC-02"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ziad",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
     },
     {
       "method": "POST",
@@ -7230,24 +7318,19 @@
         "Guest"
       ],
       "rules": [
-        "Always generic accepted response; bonus token/email flow deferred.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "ACC-07: always 202 { accepted: true }, identical for known, unknown, suspended, deactivated and staff emails, after a fixed minimum response time. Only an Active RegisteredUser gets a reset email: a 30-minute single-use token (digest stored) that supersedes older reset tokens, queued in the same transaction; at most one new email per account per minute.",
+        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "email missing or not an email address, or an unknown field."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The identity bonus is disabled."
         },
         {
           "status": 403,
@@ -7255,7 +7338,7 @@
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Authentication exception: no Idempotency-Key (the header shape is empty). Repeats within a minute issue nothing new; a later request supersedes the earlier link.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/auth/forgot-password",
       "source": "pdf",
@@ -7268,7 +7351,12 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
     },
     {
       "method": "POST",
@@ -7297,24 +7385,24 @@
         "Guest"
       ],
       "rules": [
-        "Validate token/password and revoke all sessions; bonus deferred.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "ACC-07: in one transaction consume the current PasswordReset token, replace the password (ACC-01 rules), clear mustChangePassword and the failed-login lock, and revoke every session; one winner on concurrent redemption. Only an Active RegisteredUser may reset; otherwise 409 and the token stays unused.",
+        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "token not the 43-character code, a new password that breaks the ACC-01 rules, or an unknown field."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "The identity bonus is disabled, or the link is unknown, used, superseded or expired."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The account is suspended, deactivated or not a registered traveller (implemented code ACCOUNT_NOT_ELIGIBLE)."
         },
         {
           "status": 403,
@@ -7335,7 +7423,12 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
     },
     {
       "method": "POST",

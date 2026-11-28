@@ -79,6 +79,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/accounts/roles.guard.ts`: checks role/assignment metadata at the HTTP boundary; owning operations must still check business authorization.
 - `modules/accounts/cookies.ts`: creates and clears secure session cookies with the configured development behavior.
 - `modules/accounts/passwords.ts`: password hashing and comparison connector logic.
+- `modules/accounts/identity.service.ts`, `identity.dto.ts`, `persistence/identity-token.schema.ts`: ACC-02/ACC-07 email verification and password recovery behind `BONUS_IDENTITY_ENABLED` (digest-only single-use tokens, cooldowns, atomic reset with session revocation).
 - `modules/accounts/persistence/user.schema.ts`: user, role, assignment, consent, account status, eligibility epoch and uniqueness rules.
 - `modules/accounts/persistence/session.schema.ts`: refresh session, token digest, revocation, idle/absolute expiry fields and indexes.
 
@@ -139,6 +140,8 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/community/persistence/community.schemas.ts`: post/comment/like/report shapes, moderation state, lifetime identities and validators.
 
 #### Payments and shared services
+
+- `modules/shared/email-outbox.writer.ts`, `email-outbox.worker.ts`, `email.module.ts`, `email-transport.ts`, `email-payload-crypto.ts`, `email-templates.ts`, `persistence/email-outbox.schema.ts`: GEN-01-B durable email outbox (transactional enqueue, leased delivery with bounded retries, AES-256-GCM sealed payloads, nodemailer SMTP adapter, escaped templates).
 
 - `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
 - `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
