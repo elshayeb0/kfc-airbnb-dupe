@@ -4708,7 +4708,8 @@
         "docs/api/foundation-contracts.json"
       ],
       "operationIds": [
-        "GET /api/auth/verify-email"
+        "GET /api/auth/verify-email",
+        "POST /api/auth/resend-verification"
       ],
       "backendStatus": "deferred",
       "frontendStatus": "deferred",
@@ -4716,7 +4717,16 @@
       "observableAcceptance": [
         "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/identity.service.ts",
+            "apps/api/test/identity-http.test.mjs"
+          ],
+          "scope": "Backend ACC-02/ACC-07 tokens and endpoints with the durable email outbox, implemented with Ziad's approval (first PR for #24) behind BONUS_IDENTITY_ENABLED: isolated MongoDB HTTP scenarios with a local SMTP capture, plus a live Ethereal inbox check. Awaiting owner review and migration; GEN-01-B notification copies follow in the second PR; status stays deferred as the checker requires."
+        }
+      ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
         "scenario": "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
@@ -4751,7 +4761,16 @@
       "observableAcceptance": [
         "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/accounts/identity.service.ts",
+            "apps/api/test/identity-http.test.mjs"
+          ],
+          "scope": "Backend ACC-02/ACC-07 tokens and endpoints with the durable email outbox, implemented with Ziad's approval (first PR for #24) behind BONUS_IDENTITY_ENABLED: isolated MongoDB HTTP scenarios with a local SMTP capture, plus a live Ethereal inbox check. Awaiting owner review and migration; GEN-01-B notification copies follow in the second PR; status stays deferred as the checker requires."
+        }
+      ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
         "scenario": "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",

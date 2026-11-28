@@ -22,6 +22,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { MediaModule } from './modules/shared/media.module';
 import { NotificationService } from './modules/shared/notification.service';
 import { NotificationModule } from './modules/shared/notification.module';
+import { EmailModule } from './modules/shared/email.module';
 
 @Module({})
 export class AppModule {
@@ -89,6 +90,7 @@ export class AppModule {
         FavouritesModule.register(accounts, hotels, itineraries),
         SharedModule,
         NotificationModule.register(accounts),
+        EmailModule.register(config, accounts),
         MediaModule.register(accounts, itineraries, hotels, community, flights),
         payments,
       ],

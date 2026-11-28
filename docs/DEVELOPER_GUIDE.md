@@ -161,6 +161,8 @@ Exact versions and the lockfile are the source of truth. TypeScript 6.0.3 fits t
 
 ESLint 10 uses JavaScript/TypeScript recommended rules plus direct Next Core Web Vitals and React Hooks plugins. The aggregate `eslint-config-next` preset is removed because bundled React/import/JSX-accessibility plugins do not declare ESLint 10 support. Their former React/JSX-accessibility preset rules are not included in this configuration; this is a coverage difference, not a claim that all previous lint rules were preserved. Review compatible replacements before relying on automated React/accessibility coverage. No peer-forcing flags are required. Scoped overrides pin minimatch 11.0.6 for the TypeScript parser, ESLint and its configuration array. The ESLint overrides cross the upstream minimatch major range to address GHSA-g3hv-75wg-m249; Ziad's supplied verification includes a passing lint run with these overrides. Do not use audit fix --force to downgrade the linter.
 
+`nodemailer` 10.6.1 (with `@types/nodemailer` 8.0.2) is pinned for the optional email identity bonus (ACC-02/ACC-07/GEN-01-B). It has no install scripts and is used only when `BONUS_IDENTITY_ENABLED=true`; the live inbox check is described in [Shared](BACKEND.md#shared).
+
 MongoDB 8.0 is the intended supported application major where the Atlas tier permits selecting it. Disposable tests pin 8.0.38. Atlas-managed patches are not controlled by the test pin; confirm the actual cluster version before claiming parity.
 
 ## Evidence boundary and remaining work

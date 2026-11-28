@@ -1,6 +1,7 @@
 import { ModelDefinition } from '@nestjs/mongoose';
 import { Schema } from 'mongoose';
 import { IntegrationTaskRecord, MediaAssetRecord, MediaFileRecord, NotificationMessage } from '../shared.types';
+import { EmailOutboxSchema } from './email-outbox.schema';
 
 export type { NotificationMessage } from '../shared.types';
 export const maximumMediaBytes: number = 5_000_000;
@@ -97,7 +98,8 @@ integrationTaskSchema.index({ kind: 1, subjectId: 1, sourceRevision: 1 });
 /** GEN-01/07/08/13: private persistence only; byte serving, delivery, audit mutation and task workers remain sprint work. */
 export const sharedDefinitions: ModelDefinition[] = [
     { name: 'MediaAsset', schema: mediaSchema }, { name: 'MediaFile', schema: fileSchema }, { name: 'Notification', schema: notificationSchema },
-    { name: 'AuditRecord', schema: auditSchema }, { name: 'IntegrationTask', schema: integrationTaskSchema }
+    { name: 'AuditRecord', schema: auditSchema }, { name: 'IntegrationTask', schema: integrationTaskSchema },
+    { name: 'EmailOutbox', schema: EmailOutboxSchema },
 ];
 /** GEN-01/08/13: byte integrity, safe outcome notifications and fenced work shapes are database backstops. */
 export const sharedCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {

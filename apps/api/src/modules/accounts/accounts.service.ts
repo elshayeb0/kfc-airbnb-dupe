@@ -24,10 +24,15 @@ import { hashCredential, hashPassword, verifyPassword } from './passwords';
 import { UserRecord } from './persistence/user.schema';
 import { SessionRecord } from './persistence/session.schema';
 import { ModeratorStatusAction, reactivateModerator, suspendModerator } from './moderator-lifecycle';
-type AccountEligibilityRecord = Pick<UserRecord, '_id' | 'role' | 'status' | 'eligibilityEpoch' | 'mustChangePassword'>;
+import { IdentityService } from './identity.service';
+import type { EmailRecipient, EmailRecipientDirectory } from '../shared/email-transport';
+type AccountEligibilityRecord = Pick<UserRecord, '_id' | 'role' | 'status' | 'eligibilityEpoch' | 'mustChangePassword'> & { readonly emailVerifiedAt?: Date | null };
+const eligibilityFields: string = '_id role status eligibilityEpoch mustChangePassword emailVerifiedAt';
 type PublicAuthorRecord = Pick<UserRecord, '_id' | 'name' | 'status'>;
-function eligibilityOf(user: AccountEligibilityRecord): AccountEligibility {
-  return { accountId: user._id.toHexString(), role: user.role, status: user.status, eligibilityEpoch: user.eligibilityEpoch, mustChangePassword: user.mustChangePassword };
+/** ACC-02: with the identity bonus enabled a traveller is email-verified only after verification; otherwise always. */
+function eligibilityOf(user: AccountEligibilityRecord, verificationRequired: boolean): AccountEligibility {
+  const emailVerified: boolean = !verificationRequired || user.role !== 'RegisteredUser' || user.emailVerifiedAt instanceof Date;
+  return { accountId: user._id.toHexString(), role: user.role, status: user.status, eligibilityEpoch: user.eligibilityEpoch, mustChangePassword: user.mustChangePassword, emailVerified };
 }
 export interface TravellerStatusChange {
   readonly profile: UserProfileDto;
@@ -57,8 +62,8 @@ function refreshIdentity(token: string): Types.ObjectId {
   return new Types.ObjectId(id);
 }
 @Injectable()
-export class AccountsService implements AccountReadOperations {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader, private readonly statusAudit: AuditService, private readonly notifications: NotificationService) {}
+export class AccountsService implements AccountReadOperations, EmailRecipientDirectory {
+  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader, private readonly statusAudit: AuditService, private readonly notifications: NotificationService, private readonly identity: IdentityService) {}
 
   /** ACC-15: revoke the moderator's sessions and record the change without modifying the provider. */
   async suspendModerator(input: ModeratorStatusAction): Promise<UserProfileDto> {
@@ -262,10 +267,17 @@ export class AccountsService implements AccountReadOperations {
     const errors = validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true });
     if (errors.length) throw new BadRequestException('Registration violates the required fields or password/consent rules');
     const now: Date = new Date();
-    const user = await this.users.create({ eligibilityEpoch: 0, eligibilityChangedAt: now, name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
-      preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null,
-      registrationConsent: { acceptedAt: now, termsVersion: '2026-11-10', privacyVersion: '2026-11-10' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
-    return actorOf(user);
+    const fields = { eligibilityEpoch: 0, eligibilityChangedAt: now, name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
+      preferredCurrency: 'USD', role: 'RegisteredUser' as const, status: 'Active' as const, moderatorAssignment: null,
+      registrationConsent: { acceptedAt: now, termsVersion: '2026-11-10', privacyVersion: '2026-11-10' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: null, revision: 0 };
+    if (!this.identity.enabled) return actorOf(await this.users.create(fields));
+    // ACC-02: with the bonus enabled the account and its verification email commit together.
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Actor> => {
+      const [user] = await this.users.create([fields], { session: transactionSession(this.connection, scope) });
+      if (user === undefined) throw new Error('Registration did not create the account');
+      await this.identity.issueVerification(user._id, now, scope);
+      return actorOf(user);
+    });
   }
 
   /** ACC-04/05: atomic failure increments cannot be lost under concurrent attempts. */
@@ -373,9 +385,9 @@ export class AccountsService implements AccountReadOperations {
   /** ACC-12/15/16: private credential fields never leave the owning account boundary. */
   async readBookingEligibility(accountId: string, scope?: TransactionScope): Promise<AccountEligibility> {
     if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Account identity must be a valid application ID');
-    const user: AccountEligibilityRecord | null = await this.users.findById(accountId).session(scope ? transactionSession(this.connection, scope) : null).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
+    const user: AccountEligibilityRecord | null = await this.users.findById(accountId).session(scope ? transactionSession(this.connection, scope) : null).select(eligibilityFields).lean<AccountEligibilityRecord>().exec();
     if (!user) throw new ApiException(404, 'ACCOUNT_NOT_FOUND', 'Booking account does not exist');
-    return eligibilityOf(user);
+    return eligibilityOf(user, this.identity.enabled);
   }
   /** GEN-13: the current account status for visibility checks (for example a deactivated author's media); null if absent. */
   async readAccountStatus(accountId: string): Promise<'Active' | 'Suspended' | 'Deactivated' | null> {
@@ -387,9 +399,30 @@ export class AccountsService implements AccountReadOperations {
   /** ACC-12/15/16: confirmation and lifecycle writers serialize through this account revision in the same transaction. */
   async guardBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility> {
     if (!Types.ObjectId.isValid(accountId) || !Number.isSafeInteger(acceptedEpoch) || acceptedEpoch < 0) throw new BadRequestException('Booking eligibility requires a valid account ID and non-negative integer epoch');
-    const user: AccountEligibilityRecord | null = await this.users.findOneAndUpdate({ _id: accountId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, eligibilityEpoch: acceptedEpoch }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select('_id role status eligibilityEpoch mustChangePassword').lean<AccountEligibilityRecord>().exec();
+    const user: AccountEligibilityRecord | null = await this.users.findOneAndUpdate({ _id: accountId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, eligibilityEpoch: acceptedEpoch }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select(eligibilityFields).lean<AccountEligibilityRecord>().exec();
     if (!user) throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'Booking account is no longer an eligible traveller at the accepted epoch');
-    return eligibilityOf(user);
+    return eligibilityOf(user, this.identity.enabled);
+  }
+
+  /**
+   * ACC-02, ACC-12/15/16: the guard a NEW hold takes in its transaction. Same as guardBookingEligibility and, with the
+   * identity bonus enabled, also requires a verified email, so verification cannot be skipped by a racing request.
+   * Confirming an existing hold keeps guardBookingEligibility, so holds made before the bonus was enabled stay payable.
+   */
+  async guardNewBookingEligibility(accountId: string, acceptedEpoch: number, scope: TransactionScope): Promise<AccountEligibility> {
+    if (!Types.ObjectId.isValid(accountId) || !Number.isSafeInteger(acceptedEpoch) || acceptedEpoch < 0) throw new BadRequestException('Booking eligibility requires a valid account ID and non-negative integer epoch');
+    const verified: Record<string, unknown> = this.identity.enabled ? { emailVerifiedAt: { $type: 'date' } } : {};
+    const user: AccountEligibilityRecord | null = await this.users.findOneAndUpdate({ _id: accountId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, eligibilityEpoch: acceptedEpoch, ...verified }, { $inc: { revision: 1 } }, { session: transactionSession(this.connection, scope), returnDocument: 'after', timestamps: false }).select(eligibilityFields).lean<AccountEligibilityRecord>().exec();
+    if (!user) throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'Booking account is no longer an eligible, verified traveller at the accepted epoch');
+    return eligibilityOf(user, this.identity.enabled);
+  }
+
+  /** GEN-01-B: the current address and name for the email outbox; null when the account no longer receives email. */
+  async readEmailRecipient(accountId: string): Promise<EmailRecipient | null> {
+    if (!Types.ObjectId.isValid(accountId)) throw new Error('An email recipient must be an application account id');
+    const user: Pick<UserRecord, 'email' | 'name' | 'status'> | null = await this.users.findById(accountId).select('email name status').lean<Pick<UserRecord, 'email' | 'name' | 'status'>>().exec();
+    if (user === null || user.status === 'Deactivated') return null;
+    return { email: user.email, name: user.name };
   }
 
   /**
