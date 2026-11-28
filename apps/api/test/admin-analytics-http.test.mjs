@@ -243,3 +243,30 @@ test('BON-01: the Payments read returns per-booking cash facts only, with no pay
   const facts = await reader.readBookingCashFacts({ fromInclusive: new Date('2032-03-01T00:00:00Z'), toExclusive: new Date('2032-04-01T00:00:00Z') }, null);
   assert.deepEqual(facts, [{ bookingKind: 'Hotel', bookingId, succeededUsdMinor: 4200, refundedUsdMinor: 200, paymentSucceededInPeriod: true }]);
 });
+
+test('BON-01: a payment counts once, by its successful attempt, even if another attempt also recorded a success', async () => {
+  const hotelId = await hotel('Twice Captured Hotel');
+  const bookingId = await hotelBooking(hotelId);
+  const paymentId = new Types.ObjectId();
+  const { Payment, PaymentIntentAttempt } = connection.models;
+  await PaymentIntentAttempt.create({ paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2032-05-02T00:00:00Z'), cancelledAt: null, revision: 0 });
+  const winner = await PaymentIntentAttempt.create({ paymentId, sequence: 2, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2032-05-03T00:00:00Z'), cancelledAt: null, revision: 0 });
+  await Payment.create({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountUsdMinor: 7000, currency: 'USD', state: 'Succeeded', activeAttemptId: winner._id, successfulAttemptId: winner._id, revision: 0 });
+  const row = rowFor((await analytics('?fromDate=2032-05-01&toDate=2032-05-31')).body, hotelId);
+  assert.deepEqual([row.bookingCount, row.grossRevenueUsdMinor], [1, 7000]);
+});
+
+test('BON-01: defence in depth: records that contradict their own state (bypassing collection validators) never count', async () => {
+  const hotelId = await hotel('Contradictory Hotel');
+  const paid = await payment('Hotel', await hotelBooking(hotelId), 3000, '2032-06-05T00:00:00Z');
+  // A Failed refund carrying a completion instant (the production validator forbids it) is still not refunded money.
+  await connection.collection('refunds').insertOne({ paymentId: paid.paymentId, paymentIntentAttemptId: paid.attemptId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(paid.bookingId), recipientId: new Types.ObjectId(traveller.id), operationKey: randomUUID(), amountUsdMinor: 3000, currency: 'USD', reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 1, remainingDays: 1, refundPercentage: 100, quotedAt: new Date() }, status: 'Failed', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: 'card_declined', completedAt: new Date('2032-06-06T00:00:00Z'), revision: 0 });
+  // A Pending payment that points at a succeeded attempt (also forbidden by the validator) is not revenue.
+  const pendingBooking = await hotelBooking(hotelId);
+  const attemptId = new Types.ObjectId();
+  const paymentId = new Types.ObjectId();
+  await connection.collection('paymentIntentAttempts').insertOne({ _id: attemptId, paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2032-06-07T00:00:00Z'), cancelledAt: null, revision: 0 });
+  await connection.collection('payments').insertOne({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(pendingBooking), payerId: new Types.ObjectId(traveller.id), amountUsdMinor: 9000, currency: 'USD', state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: attemptId, revision: 0 });
+  const row = rowFor((await analytics('?fromDate=2032-06-01&toDate=2032-06-30')).body, hotelId);
+  assert.deepEqual([row.bookingCount, row.grossRevenueUsdMinor, row.refundedUsdMinor, row.revenueUsdMinor], [1, 3000, 0, 3000]);
+});
