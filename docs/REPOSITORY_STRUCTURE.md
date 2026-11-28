@@ -211,8 +211,11 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `src/features/foundation/error-message.tsx`: safe API error text and accessible field-level error rendering.
 - `src/features/foundation/reference-browser.tsx`: paginated browser for supported countries, cities, airports, attractions and currencies.
 - `src/lib/api.ts`: typed same-origin API client, auth/session refresh coordination across tabs and reference pagination calls.
+- `src/app/posts/`, `src/app/tags/`, `src/features/community/`: Community feed, tag search, post detail with authorized images, authoring, own stories, likes, comments and reporting.
+- `src/app/admin/moderation/`, `src/features/moderation/`: administrator report queue, preserved reports after content deletion, owning-domain evidence and confirmed actions for posts, comments, reviews and itineraries.
+- `src/lib/community-api.ts`, `src/lib/moderation-api.ts`: typed clients for the existing Community and moderation operations, including target-filtered reports and session refresh.
 
-The current screen is a foundation example. It is not the complete hotel, flight, itinerary, payment, moderator or community product UI.
+The home screen remains the account/reference foundation with a link to travel stories. The Community/moderation screens are a partial Milestone 2 slice; image management, public author pages, attached-itinerary UI and the hotel, flight, itinerary, payment and other account/provider screens remain separate work.
 
 ## Repository tools
 

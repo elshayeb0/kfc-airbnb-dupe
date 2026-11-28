@@ -3247,7 +3247,7 @@
         "POST /api/posts"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Create explicit Draft/Published plain-text post with required title/body and bounded normalized tags; only published eligible content reaches feed."
@@ -3264,6 +3264,13 @@
             "apps/api/test/community-posts-delete.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3274,7 +3281,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-CONTENT"
+        "BLG-CONTENT",
+        "WEB-01"
       ]
     },
     {
@@ -3295,7 +3303,7 @@
         "GET /api/posts/:id"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Public paged feed/detail filters visibility/status/author before totals; comments/likes/report controls require login and empty feed is friendly."
@@ -3312,6 +3320,13 @@
             "apps/api/test/community-posts-delete.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3322,7 +3337,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-CONTENT"
+        "BLG-CONTENT",
+        "WEB-01"
       ]
     },
     {
@@ -3342,7 +3358,7 @@
         "GET /api/posts/mine"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Own drafts/published/hidden page shows date/status and visible like/comment counts; another author cannot list private drafts."
@@ -3359,6 +3375,13 @@
             "apps/api/test/community-posts-delete.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3369,7 +3392,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-CONTENT"
+        "BLG-CONTENT",
+        "WEB-01"
       ]
     },
     {
@@ -3390,7 +3414,7 @@
         "DELETE /api/posts/:id"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Author edit/delete only; unpublish preserves private interactions and first publication date; hidden edits remain hidden."
@@ -3407,6 +3431,13 @@
             "apps/api/test/community-posts-delete.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3417,7 +3448,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-CONTENT"
+        "BLG-CONTENT",
+        "WEB-01"
       ]
     },
     {
@@ -3438,7 +3470,7 @@
         "GET /api/posts/:id/comments"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Authenticated eligible public-parent comment nonempty<=500; visible comments ordered chronologically page10; private/hidden parent disallows new comments."
@@ -3453,6 +3485,13 @@
             "apps/api/test/community-interaction-races.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3463,7 +3502,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-INTERACT"
+        "BLG-INTERACT",
+        "WEB-01"
       ]
     },
     {
@@ -3484,7 +3524,7 @@
         "DELETE /api/posts/:id/like"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Concurrent same-user likes create one row/count; repeat like/unlike idempotent; hidden/ineligible parent cannot receive new like."
@@ -3499,6 +3539,13 @@
             "apps/api/test/community-interaction-races.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3509,7 +3556,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-INTERACT"
+        "BLG-INTERACT",
+        "WEB-01"
       ]
     },
     {
@@ -3531,7 +3579,7 @@
         "GET /api/comments/:id/mine"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Comment author narrow read/edit/delete works despite inaccessible parent without parent content disclosure; foreign author fails."
@@ -3546,6 +3594,13 @@
             "apps/api/test/community-interaction-races.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3556,7 +3611,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-INTERACT"
+        "BLG-INTERACT",
+        "WEB-01"
       ]
     },
     {
@@ -3577,7 +3633,7 @@
         "GET /api/tags/:tag/posts"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "At most5 unique trimmed lowercase tags each1..30; literal keyword and clickable exact normalized tag preserve visibility/pagination."
@@ -3590,6 +3646,13 @@
             "apps/api/test/community-posts-feed.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3600,7 +3663,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-CONTENT"
+        "BLG-CONTENT",
+        "WEB-01"
       ]
     },
     {
@@ -3620,7 +3684,7 @@
         "GET /api/posts"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Case-insensitive literal substring title/tag/author search ranks visible likes+comments desc then first publication newest/id; hidden comments and inactive-author posts excluded."
@@ -3633,6 +3697,13 @@
             "apps/api/test/community-posts-feed.test.mjs"
           ],
           "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -3643,7 +3714,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-CONTENT"
+        "BLG-CONTENT",
+        "WEB-01"
       ]
     },
     {
@@ -4150,7 +4222,7 @@
         "POST /api/reports"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Active traveler reports visible post/comment/review/itinerary once per target with nonempty reason; duplicate/foreign inaccessible content rejected."
@@ -4164,6 +4236,13 @@
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
           "scope": "Real API and disposable MongoDB checks for typed reporting, owner moderation, authorized evidence, report resolution and audit rollback."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -4174,7 +4253,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-MODERATE"
+        "BLG-MODERATE",
+        "WEB-01"
       ]
     },
     {
@@ -4198,7 +4278,7 @@
         "PATCH /api/admin/content/:type/:id/hide"
       ],
       "backendStatus": "implemented",
-      "frontendStatus": "planned",
+      "frontendStatus": "partial-starter",
       "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
         "Admin report queue resolves dismiss/hide/delete through target owner with durable audit; hidden only author/admin; private itineraries restricted to narrow moderation evidence."
@@ -4212,6 +4292,13 @@
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
           "scope": "Real API and disposable MongoDB checks for typed reporting, owner moderation, authorized evidence, report resolution and audit rollback."
+        },
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "tools/test-browser.mjs"
+          ],
+          "scope": "Milestone 2 partial Community/moderation frontend browser smoke passed on disposable MongoDB: feed/search/tags, authoring, interactions, preserved reports, image display, deletion pagination, all four moderation target kinds, keyboard focus and responsive widths. This slice does not establish complete product UI; image management, author pages, attached-itinerary UI and other domains remain separate."
         }
       ],
       "requiredVerification": {
@@ -4222,7 +4309,8 @@
         ]
       },
       "sprintTaskIds": [
-        "BLG-MODERATE"
+        "BLG-MODERATE",
+        "WEB-01"
       ]
     },
     {

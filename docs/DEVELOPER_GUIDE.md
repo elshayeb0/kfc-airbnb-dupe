@@ -143,7 +143,7 @@ npx playwright install chromium
 MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm run test:browser
 ```
 
-Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow. It is not full mandatory feature acceptance.
+Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow, plus a guest browsing the travel-story feed, keyword search, tag page and post page, an author writing, editing, unpublishing and deleting a story, a reader liking, commenting, managing their own comment and reporting, an administrator working the report queue (seeded with the real seed:admin script on the isolated database), and keyboard-only focus handling plus tablet width for the Community screens. It is not full mandatory feature acceptance.
 
 ## Dependency install-script policy
 
@@ -168,7 +168,7 @@ MongoDB 8.0 is the intended supported application major where the Atlas tier per
 ## Evidence boundary and remaining work
 
 
-The accepted backend at `a1a4b50` has 99 implemented backend-applicable mandatory requirements and ten implemented workbook bonuses. The five frontend-only mandatory records remain separate. FLT-27 flight changes and public deployment acceptance remain outstanding; the web workspace currently provides foundation account/reference screens.
+The accepted backend at `a1a4b50` has 99 implemented backend-applicable mandatory requirements and ten implemented workbook bonuses. The five frontend-only mandatory records remain separate. FLT-27 flight changes and public deployment acceptance remain outstanding. The web workspace provides account/reference foundation screens and a partial Community/moderation slice: feed/search/tags, post authoring, likes/comments/reporting, authorized image display and administrator evidence/actions for posts, comments, reviews and itineraries. Image management, public author pages, attached-itinerary UI and the other product domains remain frontend work.
 
 The 28 November 2026 integration audit passed all **653 API scenarios** on disposable MongoDB with zero failures or skips. Both workspaces passed type checking and lint; API and web production builds passed in the Docker image. The browser smoke covered reference/authentication/session/cookie/origin/mobile behavior. The production-image smoke verified runtime dependencies, Unicode PDF assets, non-root execution, migration and seeding on isolated MongoDB, web-to-API readiness/reference/authentication and shutdown. Local SMTP capture verified identity and notification delivery; this does not establish a configured production SMTP service. Evidence is linked from the requirement coverage matrix and AI_PROMPTS.txt.
 
@@ -402,7 +402,7 @@ Ownership is review accountability; Git history and PRs retain coordinated imple
 
 ### Delivery and evidence
 
-Milestone 1 backend/Swagger acceptance is complete in code; course submission confirmation is separate evidence. Authentication/reference starter flows are regression checks, not unfinished feature assignments. REL-01 acceptance covers the composed backend workflows. Frontend delivery remains separate Milestone 2 work; WEB-01 is retained for frontend requirement traceability without claiming completed product screens.
+Milestone 1 backend/Swagger acceptance is complete in code; course submission confirmation is separate evidence. Authentication/reference starter flows are regression checks, not unfinished feature assignments. REL-01 acceptance covers the composed backend workflows. WEB-01 tracks partial Milestone 2 frontend integration and browser evidence; its delivered Community/moderation slice does not establish full frontend acceptance.
 
 Run `node tools/check-project-plan.mjs` (includes foundation contract checking), then relevant app checks from the task. Structural/source checks prove coverage and references only. Do not replace feature scenarios with model existence or generic unit coverage. Real Stripe/FX/Atlas/browser evidence is recorded separately with exact environment and scope. No test cleanup touches shared development data.
 

@@ -35,6 +35,8 @@ GIU Airbnb brings flight and hotel reservations, trip planning, budget tracking,
 
 See the [requirements coverage matrix](docs/requirements/foundation-coverage.json) for per-requirement verification and evidence.
 
+Milestone 2 has a partial Community frontend: travel-story browsing/search/tags, authoring, likes/comments/reporting, authorized image display and administrator moderation. Its real-browser smoke covers these flows, deleted-content reports, deletion pagination, keyboard focus and responsive widths. Other product screens, image management, public author pages and itinerary attachments remain frontend work.
+
 ## System architecture
 
 The backend is a **modular monolith**: one deployable NestJS API with domain-owned operations and persistence boundaries, rather than separate microservices. Cross-domain booking and payment flows are composed through explicit interfaces; modules do not directly modify each other's private data models.

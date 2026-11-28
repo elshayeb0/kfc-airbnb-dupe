@@ -900,7 +900,7 @@
     {
       "id": "WEB-01",
       "owner": "Ziad",
-      "title": "Out-of-scope frontend tracking",
+      "title": "Milestone 2 frontend integration",
       "requirementIds": [
         "ACC-04",
         "ACC-10",
@@ -913,30 +913,52 @@
         "GEN-14",
         "GEN-15",
         "GEN-16",
-        "GEN-17"
+        "GEN-17",
+        "BLG-01",
+        "BLG-02",
+        "BLG-03",
+        "BLG-04",
+        "BLG-05",
+        "BLG-06",
+        "BLG-07",
+        "BLG-08",
+        "BLG-09",
+        "GEN-09",
+        "GEN-10"
       ],
-      "status": "not-planned",
-      "blockingPredecessors": [],
+      "status": "partial",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
       "contractPrerequisites": [],
-      "integrationDependencies": [],
+      "integrationDependencies": [
+        "BLG-CONTENT",
+        "BLG-INTERACT",
+        "BLG-MODERATE"
+      ],
       "sharedFileCoordination": [
         "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
       ],
       "craft": {
         "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
         "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
-        "ask": "No frontend implementation is planned in the current backend-only scope.",
-        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
-        "thresholds": []
+        "ask": "Integrate feature-based Next.js screens against accepted backend operations. Community feed, authoring, interactions and administration moderation are delivered as a partial slice; complete the remaining product screens and browser acceptance without duplicating business rules in the view.",
+        "format": "Focused typed API client and feature screens, meaningful real browser scenarios, current requirement evidence and AI_PROMPTS contribution; preserve owning-domain rules and persistence boundaries.",
+        "thresholds": [
+          "Keep Community and moderation browser scenarios passing against disposable MongoDB, including deleted-target reports, images and deletion pagination.",
+          "Complete remaining Milestone 2 product screens and end-to-end acceptance before claiming full frontend delivery."
+        ]
       },
       "verificationPlan": {
-        "command": "node tools/check-project-plan.mjs",
+        "command": "npm run test:browser",
         "scenarios": [
-          "This tracking entry has no implementation or acceptance work in the current scope."
+          "Guest browses/searches tagged posts; traveller authors, likes, comments and reports; administrator dismisses, hides and deletes through owning-domain operations.",
+          "Deletion preserves comment/story pagination, deleted-content reports remain dismissible, authorized images render, and Review/Itinerary moderation is available.",
+          "Community screens preserve keyboard focus and fit desktop, tablet and mobile widths. Remaining product workflows require their own frontend acceptance."
         ],
-        "evidenceStatus": "not-applicable"
+        "evidenceStatus": "verified-feature-scenario"
       },
-      "allowedScope": "No implementation; retained only for requirement traceability."
+      "allowedScope": "apps/web/src; tools/test-browser.mjs; relevant coverage/handoff records; coordinate shared API contracts, DTOs and manifests before changing them."
     },
     {
       "id": "BON-IDENTITY",
