@@ -91,7 +91,7 @@ curl -i http://localhost:4000/api/health/ready
 curl -sS http://localhost:4000/api/reference/countries
 ```
 
-Acceptance: readiness 200, countries total 8/page size 10, Swagger at `http://localhost:4000/api/docs`, and the web reference view at `http://localhost:3000` loads. Existing API processes must be stopped/restarted when changing the connection URI so a previous owner connection cannot be mistaken for a runtime check. Teammates run no shared initialization or seed commands; the shared database is already initialized by Ziad.
+Acceptance: readiness 200, countries total 8/page size 10, Swagger at `http://localhost:4000/api/docs`, and the web reference view at `http://localhost:3000` loads. Existing API processes must be stopped/restarted when changing the connection URI so a previous owner connection cannot be mistaken for a runtime check. Teammates run no shared initialization or seed commands. Check [current shared-development readiness](#current-shared-development-readiness) before starting the latest develop against Atlas; earlier initialization does not establish readiness for later schemas.
 
 Record actual machine/setup/results in the onboarding issue. One teammate's successful clean-clone check is the initial handoff gate; each person still follows the same local setup. Test cleanup always stays on isolated local test databases.
 
@@ -109,7 +109,7 @@ npm run db:init
 
 `db:migrate` repeats preflight and refuses unresolved issues. Compatible adoption adds explicit nullable fields and initial eligibility metadata, using conditional transactional writes. It preserves credential hashes/IDs and history; no collection drops, destructive index synchronization or removal of unrelated records. Records needing a transition incompatible with their current validator require separately reviewed repair. After adoption, apply reviewed additive validators/indexes. A rerun is safe; writer conflicts stop visibly rather than silently overwriting changes.
 
-`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The reviewed foundation contains 45 collections, including financial recovery, account, payment and hotel HTTP idempotency records, itinerary, itinerary-day and itinerary-child creation-idempotency records, post, comment and report creation-idempotency records, integration tasks and media files. Current live verification is recorded in the evidence section below.
+`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The current model registry defines 52 collections. [Current shared-development readiness](#current-shared-development-readiness) records the existing-environment transition blocker; fresh-database initialization and legacy-data adoption have different prerequisites.
 
 Reference seed validates the full source snapshot, preserves exact country/city/airport/attraction IDs, and upserts eight each plus seven currencies. It does not delete unrelated records. `db:setup` remains the lower-level reviewed schema/index setup compatibility command; prefer safe migration/init for existing shared data.
 
@@ -166,6 +166,21 @@ ESLint 10 uses JavaScript/TypeScript recommended rules plus direct Next Core Web
 MongoDB 8.0 is the intended supported application major where the Atlas tier permits selecting it. Disposable tests pin 8.0.38. Atlas-managed patches are not controlled by the test pin; confirm the actual cluster version before claiming parity.
 
 ## Evidence boundary and remaining work
+
+
+The accepted backend at `a1a4b50` has 99 implemented backend-applicable mandatory requirements and ten implemented workbook bonuses. The five frontend-only mandatory records remain separate. FLT-27 flight changes and public deployment acceptance remain outstanding; the web workspace currently provides foundation account/reference screens.
+
+The 28 November 2026 integration audit passed all **653 API scenarios** on disposable MongoDB with zero failures or skips. Both workspaces passed type checking and lint; API and web production builds passed in the Docker image. The browser smoke covered reference/authentication/session/cookie/origin/mobile behavior. The production-image smoke verified runtime dependencies, Unicode PDF assets, non-root execution, migration and seeding on isolated MongoDB, web-to-API readiness/reference/authentication and shutdown. Local SMTP capture verified identity and notification delivery; this does not establish a configured production SMTP service. Evidence is linked from the requirement coverage matrix and AI_PROMPTS.txt.
+
+### Current shared-development readiness
+
+Read-only inspection on 28 November 2026 scanned 41 records in `giu_airbnb_dev`, planned/applied zero record updates and performed no mutations. Atlas has 46 of the 52 registered collections. Missing: `identityTokens`, `flightSeatAssignments`, `itineraryBookingLinks`, `favourites`, `favouriteCreationRecords` and `emailOutbox`.
+
+Preflight reports an `incompatible-validator` issue for `users.emailVerifiedAt`: the target record needs an explicit nullable field that the legacy closed validator rejects. `assertSetupReady` therefore fails for `users`. The normal migration refuses this transition; the owner must separately review the schema transition and nullable adoption with writers paused, then apply the remaining reviewed collections/validators/indexes and verify readiness. Existing users must never be assigned invented email-verification evidence. No such repair or migration was performed by the status/cleanup audit.
+
+### Earlier environment evidence
+
+The dated results below establish their original environments and versions; they are not current Atlas readiness or teammate-machine onboarding evidence.
 
 Foundation verification on 11 November 2026 passed `npm run check`: environment/repository/boundary checks, both application type checks/lint/production builds and **28 API scenarios** using isolated MongoDB 8.0.38. Chromium starter smoke passed authentication/session/origin/mobile behavior and inline-error/input retention. These checks establish their stated scenarios, not completed travel workflows.
 
@@ -361,7 +376,7 @@ Release small coherent workflows, not one ticket per PDF route. Finish mandatory
 
 ## Sprint handoff
 
-The foundation supplies domain-owned persistence, shared types and approved operation contracts. **Business workflows still require implementation.** Use the owning source/Swagger for implemented field behavior; use the [API catalog](api/foundation-contracts.json) for approved planned fields, authorization, errors, idempotence and time boundaries. The catalog is a contract, not executable controllers or a claim that routes exist.
+The mandatory backend workflows and ten workbook bonus backends are implemented and accepted in the [coverage matrix](requirements/foundation-coverage.json). Use owning DTO/operation source and Swagger for implemented wire behavior, and the [API catalog](api/foundation-contracts.json) for actor, error, idempotence and time contracts. FLT-27 remains deferred. Keep frontend delivery, shared Atlas rollout and public deployment acceptance separate from code acceptance.
 
 ### Start a bounded slice
 
@@ -369,23 +384,23 @@ Read `AGENTS.md`, the relevant [domain](BACKEND.md#final-responsibility-map), [d
 
 The [coverage matrix](requirements/foundation-coverage.json) has one record for each of the 104 mandatory requirements, all 11 workbook bonuses and the separate PDF deployment bonus. Each record provides accountable owner, source pointer, contract/operation references, backend/frontend status, observable acceptance, evidence scope and task IDs. Original full descriptions remain only in source snapshots. Evidence entries identify the tests used for backend acceptance; frontend requirements retain their separate status.
 
-### Parallel first slices
+### Domain maintenance ownership
 
-| Owner | Start from approved contracts | Follow with |
-| --- | --- | --- |
-| Ziad | ACC-CORE profile/password/moderator admin | ACC-LIFECYCLE integration and REL-01 acceptance |
-| Ahmed Dakroury | FLT-CATALOG provider/catalog/search | FLT-HOLD then FLT-SERVICE |
-| Youssef Koury | HTL-CATALOG rooms/calendar/search | HTL-HOLD then HTL-SERVICE |
-| Ahmed Saadallah | PAY-INTENT provider adapter/acceptance/recovery | PAY-SETTLE after flight/hotel holds |
-| Renad Osama | ITN-EDITOR private editor/budgets | ITN-FX and ITN-PUBLIC/context search |
-| Hana Ahmed | BLG-CONTENT posts/search | BLG-INTERACT and BLG-MODERATE |
-| Yaseen Zaki | SHR-MEDIA, SHR-NOTIFY, SHR-AUDIT | Integrate approved owner capabilities with the feature slices |
+| Owner | Accepted backend area |
+| --- | --- |
+| Ziad | Accounts, administration, lifecycle orchestration and integration acceptance |
+| Ahmed Dakroury | Flights, inventory, holds, lifecycle and seat selection; FLT-27 remains deferred |
+| Youssef Koury | Hotels, availability, reservations, reviews and moderator replies |
+| Ahmed Saadallah | Payments, settlement, refunds and critical financial review |
+| Renad Osama | Itineraries, budgets, FX, discovery, booking links and PDF |
+| Hana Ahmed | Community posts, interaction, moderation and itinerary attachments |
+| Yaseen Zaki | Shared reference, media, notification and audit capabilities |
 
-All roles use the same shared development database with personal credentials. Shared config/manifests/wiring/schema/index edits coordinate with Ziad. The initial slices can proceed from approved public contracts; integration obligations are **not** copied into blocking edges. For example notification/audit integration does not block independent domain implementation, and workbook FLT search/hold cycles do not create issue cycles. The checker rejects cycles in actual blocking predecessors.
+Ownership is review accountability; Git history and PRs retain coordinated implementation contributions. All roles use personal credentials for the shared development database. Shared config/manifests/wiring/schema/index edits coordinate with Ziad. Apply the [readiness boundary](#current-shared-development-readiness) before using current develop there. Functional workbook dependencies are not automatically blocking task edges; the checker verifies the declared blocker graph.
 
 ### Delivery and evidence
 
-Backend/Swagger target 20 November 2026; exact submission times are unconfirmed. The current delivery scope is backend-only. Starter auth/reference flows are regression checks, not new feature assignments. REL-01 requires backend vertical slices and meaningful concurrency, expiry, rollback, visibility, authorization and Stripe test outcomes. WEB-01 is not planned; it is retained only for source-requirement traceability.
+Milestone 1 backend/Swagger acceptance is complete in code; course submission confirmation is separate evidence. Authentication/reference starter flows are regression checks, not unfinished feature assignments. REL-01 acceptance covers the composed backend workflows. Frontend delivery remains separate Milestone 2 work; WEB-01 is retained for frontend requirement traceability without claiming completed product screens.
 
 Run `node tools/check-project-plan.mjs` (includes foundation contract checking), then relevant app checks from the task. Structural/source checks prove coverage and references only. Do not replace feature scenarios with model existence or generic unit coverage. Real Stripe/FX/Atlas/browser evidence is recorded separately with exact environment and scope. No test cleanup touches shared development data.
 
@@ -402,7 +417,7 @@ Run `node tools/check-project-plan.mjs` (includes foundation contract checking),
 | BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries implemented |
 | BON-DEPLOY | Ziad | PDF deployment bonus and its evaluation conditions |
 
-Every bonus depends on accepted mandatory backend first and a focused optional design review. The ten implemented backend bonuses above have completed that review; their validators and indexes must be applied through the owner-only migration before a shared deployment uses them. The combined schema inventory contains 52 collections. Shared Atlas migration for these bonuses has not been run. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
+Every bonus depends on accepted mandatory backend first and a focused optional design review. The ten implemented backend bonuses above have completed that review; their validators and indexes must be applied through the owner-only migration before a shared deployment uses them. The combined schema inventory contains 52 collections. The current Atlas transition is blocked as detailed in [shared-development readiness](#current-shared-development-readiness). Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. GitHub issues track accepted backend outcomes; an open rollout or frontend obligation must retain its own acceptance boundary.
 
 ## Reference and contract files
 

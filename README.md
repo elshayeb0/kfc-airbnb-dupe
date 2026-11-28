@@ -31,7 +31,7 @@ GIU Airbnb brings flight and hotel reservations, trip planning, budget tracking,
 | **Travel Community** | Posts, tags, comments, likes, visibility controls, reporting, and administrative moderation. |
 | **Shared Services** | Reference data, media handling, in-app notifications, audit records, and common API behavior. |
 
-**Acceptance boundary:** The Milestone 1 evidence covers **99 verified mandatory backend requirements**. The requirements matrix separately identifies **5 frontend-only mandatory requirements**; those are not counted as backend-complete. Optional and deferred requirements are not presented as accepted deliverables.
+**Acceptance boundary:** The Milestone 1 evidence covers **99 verified mandatory backend requirements**. The requirements matrix separately identifies **5 frontend-only mandatory requirements**; those are not counted as backend-complete. Ten optional workbook requirements also have accepted backend implementations; FLT-27 flight changes remain deferred. Full frontend delivery and public deployment acceptance remain outstanding.
 
 See the [requirements coverage matrix](docs/requirements/foundation-coverage.json) for per-requirement verification and evidence.
 
@@ -45,10 +45,11 @@ flowchart TB
     Web[Next.js Web App]
     Docs[Swagger UI / API Client]
     Api[NestJS REST API]
-    Domains["Domain modules: Accounts, Flights, Hotels, Payments, Itineraries, Community, Shared Services"]
+    Domains["Domain modules: Accounts, Flights, Hotels, Payments, Itineraries, Community, Favourites, Shared Services"]
     Db[(MongoDB Atlas)]
     Stripe[Stripe Test Mode]
     FX[FXRatesAPI]
+    SMTP[Optional SMTP Delivery]
 
     User --> Web
     User --> Docs
@@ -59,6 +60,7 @@ flowchart TB
     Domains -->|Payment and refund requests| Stripe
     Stripe -->|Signed payment webhooks| Api
     Domains -->|Exchange-rate refresh| FX
+    Domains -->|Opt-in email outbox| SMTP
 ```
 
 **Key engineering decisions:**
@@ -80,7 +82,7 @@ For deeper implementation details, see the [backend architecture and business ru
 | Database | MongoDB Atlas, Mongoose **9** |
 | API contracts | REST, OpenAPI / Swagger, class-validator |
 | Authentication | Signed authentication/session tokens, secure HTTP-only cookies, role-based authorization |
-| External integrations | Stripe **test mode**, FXRatesAPI |
+| External integrations | Stripe **test mode**, FXRatesAPI, opt-in SMTP |
 | Verification | Node.js test runner, isolated MongoDB **8.0.38**, Playwright / Chromium |
 | Engineering workflow | npm workspaces, GitHub Issues and Pull Requests, GitHub Actions |
 
@@ -158,19 +160,11 @@ The source-of-truth course operation inventory is available in [`docs/requiremen
 
 ## Verification and acceptance evidence
 
-The following results were recorded for the **verified Milestone 1 `develop` commit `f1276d4`**, not asserted as fresh results for later commits or an arbitrary developer machine.
+The latest backend integration acceptance is recorded for `a1a4b50` (28 November 2026): **653 passing API scenarios**, both workspace type checks/lint, Docker production builds, browser smoke and isolated production-image smoke. Requirement-level acceptance covers 99 mandatory backend requirements and ten workbook bonuses. The API catalog records 150 implemented operations and the deferred FLT-27 flight-change operation.
 
-| Verification | Recorded result |
-| --- | --- |
-| Isolated API tests | **562 passing API tests** against disposable MongoDB instances |
-| Mandatory backend requirements | **99 verified**; 5 additional mandatory requirements identified as frontend-only |
-| Running Swagger inventory | **110 mandatory course routes + 25 supporting routes** |
-| Stripe integration | Real **test-mode** Flight and Hotel payments confirmed through signed provider events; cancellation refunds and notices verified |
-| Database readiness | Atlas startup, collection validators, indexes, and reference reads checked |
-| Authentication/browser smoke | Swagger login, authenticated session, secure cookie handling, and browser smoke verified |
-| Code quality | Build, typecheck, lint, repository, and architecture-boundary checks included in the verification workflow |
+**Shared Atlas is not ready for this code revision:** read-only preflight found a legacy `users.emailVerifiedAt` validator transition that blocks migration. The [developer guide](docs/DEVELOPER_GUIDE.md#current-shared-development-readiness) owns the exact findings and owner-only rollout prerequisites. Isolated test success does not establish shared-database readiness.
 
-**Evidence:** [Milestone 1 integration and acceptance issue #22](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/22) · [Verification documentation](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) · [Requirement-level coverage](docs/requirements/foundation-coverage.json).
+Recorded Milestone 1 live-provider evidence includes Stripe test-mode Flight/Hotel payments and refunds, live FX refresh and browser authentication. SMTP bonus configuration, the full frontend and public deployment remain separate. See [acceptance issue #22](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/22), the [verification boundary](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) and [requirement-level coverage](docs/requirements/foundation-coverage.json).
 
 To run the repository's automated checks locally from the root:
 
@@ -221,7 +215,7 @@ Responsibilities reflect the project's agreed domain ownership; implementation c
 - [Developer guide](docs/DEVELOPER_GUIDE.md) — local setup, Atlas permissions, commands, and team workflow.
 - [Backend design](docs/BACKEND.md) — architecture, contracts, persistence, and business invariants.
 - [Repository structure](docs/REPOSITORY_STRUCTURE.md) — detailed file and folder descriptions.
-- [Requirements and coverage](docs/requirements/foundation-coverage.json) — mandatory and deferred requirement traceability.
+- [Requirements and coverage](docs/requirements/foundation-coverage.json) — mandatory/bonus implementation and frontend acceptance traceability.
 - [Course API inventory](docs/requirements/api-inventory.json) — required endpoints, grouped by course section.
 - [AI-assistance record](AI_PROMPTS.txt) — course-required development assistance documentation.
 

@@ -157,17 +157,18 @@ Keep financial and booking records, accepted policies, processing receipts neede
 
 ### Recommended document model
 
-Use domain-owned collections for independently queried or potentially growing records. Embed small values that belong to one aggregate and change together. Preserve accepted booking facts as snapshots; derive current views from their owning source. This follows [MongoDB's modeling guidance](https://www.mongodb.com/docs/manual/data-modeling/best-practices/) and the agreed modular monolith.
+Use domain-owned collections for independently queried or potentially growing records. The table highlights storage boundaries; the complete collection inventory is owned by setup/model-registry.ts and each domain schema. Embed small values that belong to one aggregate and change together. Preserve accepted booking facts as snapshots; derive current views from their owning source. This follows [MongoDB's modeling guidance](https://www.mongodb.com/docs/manual/data-modeling/best-practices/) and the agreed modular monolith.
 
-| Domain | Explicit collection names | Embedded values / design reason |
+| Domain | Representative collections | Embedded values / design reason |
 | --- | --- | --- |
 | [Identity](BACKEND.md#accounts) | users, authSessions, accountRequestKeys, identityTokens | Role/provider assignment and registration consent belong to User. Sessions and administrator request keys have independent records. |
-| [Flights](BACKEND.md#flights) | airlines, flights, flightBookings | Flight embeds at most four cabins. Booking embeds one/two segment snapshots and passenger charges; no separate inventory/passenger-profile collection. |
+| [Flights](BACKEND.md#flights) | airlines, flights, flightBookings, flightSeatAssignments | Flight embeds at most four cabins. Booking embeds one/two segment snapshots and passenger charges; no separate inventory/passenger-profile collection. |
 | [Hotels](BACKEND.md#hotels) | hotels, rooms, roomAvailabilityRanges, roomNightInventory, hotelBookings, reviews | Separate physical rooms and sparse room/night claims; reservation embeds its accepted room/guest/price/policy facts. |
 | [Payments](BACKEND.md#payments) | payments, paymentIntentAttempts, refunds, stripeEventReceipts, pendingPaymentActions, paymentRequestKeys | One logical payment per typed booking; provider-intent generations retain identities for safe retries. Safe non-card operational metadata is user-approved under C-03; authoritative course confirmation remains outstanding. |
-| [Itineraries](BACKEND.md#itineraries) | itineraries, activities, budgetEntries, transportCosts, exchangeRateSnapshots, fxRefreshClaims, itineraryCreationRecords, itineraryDayCreationRecords, itineraryChildCreationRecords | Itinerary embeds at most 60 ordered stable-ID days; growing child records and daily rate/refresh coordination and creation-idempotency records stay separate. |
+| [Itineraries](BACKEND.md#itineraries) | itineraries, activities, budgetEntries, transportCosts, exchangeRateSnapshots, fxRefreshClaims, itineraryCreationRecords, itineraryDayCreationRecords, itineraryChildCreationRecords, itineraryBookingLinks | Itinerary embeds at most 60 ordered stable-ID days; growing child records and daily rate/refresh coordination and creation-idempotency records stay separate. |
 | [Community](BACKEND.md#community) | posts, comments, likes, reports | Tags/images are bounded Post arrays. Comments/likes/reports are separate so posts cannot grow without bound. |
 | [Favourites](BACKEND.md#favourites) | favourites, favouriteCreationRecords | One record per owner/kind/target with no stored title; the target owner decides visibility and title on every read. |
+| Favourites | favourites, favouriteCreationRecords | Owner-private references and bounded-lifetime creation idempotency; target facts remain with Hotels/Itineraries. |
 | [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks, emailOutbox | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
 
 The integrated application defines 52 domain-owned collections. The four newest collections are favourites, favouriteCreationRecords, identityTokens and emailOutbox; their validators/indexes and the users.emailVerifiedAt adoption require the reviewed owner migration. Earlier shared-environment verification remains recorded in the developer guide and does not establish that these newer schemas have been applied. This is a collection inventory, not a service-per-collection architecture. Code owns implemented field/index definitions.
@@ -424,16 +425,16 @@ Implemented with Ziad's approval, following his 20 November design on #24, behin
 
 #### Migration notes for the owner (email identity bonus)
 
-Reviewed `db:preflight`/`db:migrate` by Ziad only; nothing was run against shared Atlas:
+Owner-only schema work uses the [current Atlas readiness and transition guidance](DEVELOPER_GUIDE.md#current-shared-development-readiness). The read-only preflight has been run; no transition or migration was applied:
 - **New `identityTokens`:** unique `{digest}`; `{userId, purpose, createdAt: -1}`; no TTL.
 - **New `emailOutbox`:** unique `{deliveryKey}`; `{state, nextAttemptAt, _id}`.
-- **`users` validator gains nullable `emailVerifiedAt`.** Migration adoption writes an explicit `null` for every existing account; it never invents a verification instant.
-- **`migration.test.mjs`** expects 48 collections.
+- **`users` validator gains nullable `emailVerifiedAt`.** After the separately reviewed legacy-validator transition, adoption must write explicit `null` for existing unverified accounts; it never invents a verification instant.
+- **`migration.test.mjs`** expects the combined 52 collections.
 - **Enabling in an environment:** set `BONUS_IDENTITY_ENABLED=true`, the `SMTP_*` values and a fresh 32-byte base64 `EMAIL_PAYLOAD_KEY`. Plan for existing travellers, who must verify before their next booking.
 
 #### Sprint slice
 
-ACC-CORE, ACC-LIFECYCLE; REL-01 backend regression and acceptance. Existing focused foundation evidence is in [accounts.test.mjs](../apps/api/test/accounts.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+ACC-CORE, ACC-LIFECYCLE; REL-01 backend regression and acceptance. Existing focused foundation evidence is in [accounts.test.mjs](../apps/api/test/accounts.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Implemented backend acceptance is recorded in the coverage matrix and linked integration suites; shared-environment rollout and frontend acceptance remain separate.
 
 ### Flights
 
@@ -493,7 +494,7 @@ Hotel/Room/RoomAvailabilityRange/RoomNightInventory/HotelBooking/Review private 
 
 #### Sprint slice
 
-HTL-CATALOG → HTL-HOLD → HTL-SERVICE; integrate PAY-SETTLE/SHR-NOTIFY. Existing focused foundation evidence is in [domain-foundation.test.mjs](../apps/api/test/domain-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+HTL-CATALOG → HTL-HOLD → HTL-SERVICE; integrate PAY-SETTLE/SHR-NOTIFY. Existing focused foundation evidence is in [domain-foundation.test.mjs](../apps/api/test/domain-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Implemented backend acceptance is recorded in the coverage matrix and linked integration suites; shared-environment rollout and frontend acceptance remain separate.
 
 ### Payments
 
@@ -526,7 +527,7 @@ This is the single source for these rules; code docstrings refer here. Stripe fa
 
 #### Sprint slice
 
-PAY-INTENT → PAY-SETTLE (hold slices are integration blockers for settlement). Existing focused foundation evidence is in [financial-foundation.test.mjs](../apps/api/test/financial-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+PAY-INTENT → PAY-SETTLE (hold slices are integration blockers for settlement). Existing focused foundation evidence is in [financial-foundation.test.mjs](../apps/api/test/financial-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Implemented backend acceptance is recorded in the coverage matrix and linked integration suites; shared-environment rollout and frontend acceptance remain separate.
 
 ### Itineraries
 
@@ -544,7 +545,7 @@ Private itinerary/activity/budget/transport/exchangeRateSnapshot/fxRefreshClaim 
 - Activity plain text name/description, optional local time/cost; explicit null clears supported optional fields. Shared media max5 and clone association rules. Reference attraction must agree with day city where used.
 - Retain original nonnegative decimal-string amount and supported currency for budget/activity/transport costs. Sum entries+activity costs+intercity exactly once, with category/day/consecutive-city group breakdown; child paging never truncates aggregate calculation.
 - Convert each entry using exact decimal arithmetic, half-up to target minor unit **then sum**. User preference changes budget display, not booking USD charges.
-- First conversion per UTC day uses shared DB claim/lease; one complete supported-currency snapshot published, never mixed partial rates. If supported currencies change, an incomplete same-day snapshot may be replaced only by a complete response under the same bounded claim and transaction. Provider outage returns last complete cache/date; no cache visibly fails. FXRatesAPI secrets stay server-only; actual provider setup/behavior unverified.
+- First conversion per UTC day uses shared DB claim/lease; one complete supported-currency snapshot published, never mixed partial rates. If supported currencies change, an incomplete same-day snapshot may be replaced only by a complete response under the same bounded claim and transaction. Provider outage returns last complete cache/date; no cache visibly fails. FXRatesAPI secrets stay server-only; recorded live-provider evidence is scoped to its verified environment, and deployment configuration remains separate.
 - Public search/detail requires Public+Visible+eligible author, applied before total/page; case-insensitive literal substring title/country/city and inclusive duration/location filters. Private flip/deactivation/hidden source immediately affects read/clone eligibility.
 - Coherent clone rechecks source under guard, creates private independent parent/day/child IDs and target media associations; retain root original creator and immediate source attribution. Source delete/privacy edit cannot mutate legitimate clone. Deactivated original public name is Deleted user while internal provenance retained.
 - Consecutive city-group hotel search derives checkin first day and checkout day after last; reuse Hotel search. Flights target airports in first-day city with explicit origin; transport normalizes start/last-day defaults then invokes Flights search.
@@ -552,7 +553,7 @@ Private itinerary/activity/budget/transport/exchangeRateSnapshot/fxRefreshClaim 
 
 #### Sprint slice
 
-ITN-EDITOR → ITN-FX / ITN-PUBLIC; integration with catalog/media capabilities. Existing focused foundation evidence is in [domain-foundation.test.mjs](../apps/api/test/domain-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+ITN-EDITOR → ITN-FX / ITN-PUBLIC; integration with catalog/media capabilities. Existing focused foundation evidence is in [domain-foundation.test.mjs](../apps/api/test/domain-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Implemented backend acceptance is recorded in the coverage matrix and linked integration suites; shared-environment rollout and frontend acceptance remain separate.
 
 ### Community
 
@@ -576,7 +577,7 @@ Private Post/Comment/Like/Report definitions and local constraints exist, includ
 
 #### Sprint slice
 
-BLG-CONTENT → BLG-INTERACT / BLG-MODERATE; integrate Shared media/audit. Existing focused foundation evidence is in [domain-foundation.test.mjs](../apps/api/test/domain-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+BLG-CONTENT → BLG-INTERACT / BLG-MODERATE; integrate Shared media/audit. Existing focused foundation evidence is in [domain-foundation.test.mjs](../apps/api/test/domain-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Implemented backend acceptance is recorded in the coverage matrix and linked integration suites; shared-environment rollout and frontend acceptance remain separate.
 
 ### Favourites
 
@@ -649,4 +650,4 @@ Read-only reference API, explicit idempotent seeding and actual typed `airportFa
 
 #### Sprint slice
 
-SHR-MEDIA, SHR-NOTIFY, SHR-AUDIT; integrate feature-owned capability contracts. Existing focused foundation evidence is in [financial-foundation.test.mjs](../apps/api/test/financial-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Full feature acceptance scenarios live in the coverage matrix/task and remain unverified until implementation.
+SHR-MEDIA, SHR-NOTIFY, SHR-AUDIT; integrate feature-owned capability contracts. Existing focused foundation evidence is in [financial-foundation.test.mjs](../apps/api/test/financial-foundation.test.mjs); [persistence tests](../apps/api/test/persistence.test.mjs) and [server-validator tests](../apps/api/test/collection-validator.test.mjs) establish structural backstops only. Implemented backend acceptance is recorded in the coverage matrix and linked integration suites; shared-environment rollout and frontend acceptance remain separate.

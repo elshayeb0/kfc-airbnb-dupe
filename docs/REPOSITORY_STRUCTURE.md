@@ -70,9 +70,9 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 #### Accounts and sessions
 
 - `modules/accounts/accounts.module.ts`: registers User/AuthSession models and wires accounts controller/service.
-- `modules/accounts/accounts.controller.ts`: implemented authentication and starter account HTTP routes.
+- `modules/accounts/accounts.controller.ts`: implemented authentication, account management and opt-in identity HTTP routes.
 - `modules/accounts/accounts.dto.ts`: request validation and safe response types for those routes.
-- `modules/accounts/accounts.service.ts`: registration, password verification, lockout, sessions, refresh/logout, account reads and guarded starter operations.
+- `modules/accounts/accounts.service.ts`: registration, password verification, lockout, sessions, refresh/logout, account reads and guarded account operations.
 - `modules/accounts/contracts.ts`: typed read/guard capabilities other domains may call without importing account models.
 - `modules/accounts/actor.ts`: authenticated actor and role/status vocabularies used by guards and service.
 - `modules/accounts/auth.guard.ts`: extracts and verifies browser authentication for protected routes.
@@ -236,7 +236,7 @@ The current screen is a foundation example. It is not the complete hotel, flight
 - `docs/requirements/foundation-coverage.json`: each requirement's owner, implementation status, acceptance scenario and evidence/task references.
 - `docs/api/foundation-contracts.json`: closed field-level shapes and actor/error/time/idempotency contracts for PDF operations plus supporting routes. Planned entries do not mean controllers exist.
 - `docs/sprint-tasks.json`: machine-readable bounded CRAFT implementation briefs and dependency graph; the human sprint overview is in the developer guide.
-- `docs/DEVELOPER_GUIDE.md#sprint-handoff`: human reading order, owner assignments and deferred bonus list.
+- `docs/DEVELOPER_GUIDE.md#sprint-handoff`: human reading order, domain ownership, accepted backend scope and remaining rollout/frontend work.
 
 ## Deployment preparation (PDF §7.3)
 
