@@ -6,6 +6,20 @@ export interface DatabaseConfig {
   readonly uri: string; readonly name: string; readonly applicationName: string;
   readonly expectedTestName: string | null;
 }
+/** GEN-01-B: SMTP delivery settings; user and pass are both present or both null. Never logged. */
+export interface SmtpConfig {
+  readonly host: string; readonly port: number; readonly secure: boolean;
+  readonly user: string | null; readonly pass: string | null; readonly from: string;
+}
+/**
+ * ACC-02/ACC-07/GEN-01-B: optional email identity features. Disabled (the default) leaves every mandatory flow
+ * unchanged and needs no SMTP; enabled requires SMTP settings and a 32-byte payload-encryption key. Never logged.
+ */
+export interface IdentityConfig {
+  readonly enabled: boolean;
+  readonly smtp: SmtpConfig | null;
+  readonly payloadKey: Buffer | null;
+}
 export interface AppConfig {
   readonly environment: 'development' | 'test' | 'production';
   readonly port: number; readonly apiOrigin: string; readonly webOrigin: string;
@@ -15,6 +29,8 @@ export interface AppConfig {
   readonly stripeSecretKey: string | null;
   /** ITN-18: server-only FXRatesAPI key; null leaves the daily refresh unconfigured (cached rates or 503 only). Never logged. */
   readonly fxRatesApiKey: string | null;
+  /** ACC-02/ACC-07/GEN-01-B: BONUS_IDENTITY_ENABLED with its SMTP and EMAIL_PAYLOAD_KEY settings. */
+  readonly identity: IdentityConfig;
 }
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value: string | undefined = env[key];
@@ -28,6 +44,28 @@ function origin(value: string, key: string, production: boolean): string {
   if (production && parsed.protocol !== 'https:') throw new ConfigurationError(`${key} requires HTTPS in production`);
   if (!production && parsed.protocol === 'http:' && parsed.hostname !== 'localhost') throw new ConfigurationError(`${key}: native HTTP development requires localhost for Secure cookies`);
   return value;
+}
+/** ACC-02/ACC-07/GEN-01-B: validate the optional identity settings; when disabled, SMTP values are ignored. */
+function identityConfig(env: NodeJS.ProcessEnv): IdentityConfig {
+  const flag: string = env['BONUS_IDENTITY_ENABLED']?.trim() ?? '';
+  if (flag !== '' && flag !== 'true' && flag !== 'false') throw new ConfigurationError('BONUS_IDENTITY_ENABLED must be true or false');
+  if (flag !== 'true') return { enabled: false, smtp: null, payloadKey: null };
+  const host: string = required(env, 'SMTP_HOST').trim();
+  if (!/^[A-Za-z0-9.-]{1,253}$/.test(host)) throw new ConfigurationError('SMTP_HOST must be a host name or address');
+  const rawPort: string = required(env, 'SMTP_PORT').trim();
+  const port: number = Number(rawPort);
+  if (!/^\d+$/.test(rawPort) || port < 1 || port > 65535) throw new ConfigurationError('SMTP_PORT must be an integer from 1 to 65535');
+  const secureFlag: string = env['SMTP_SECURE']?.trim() ?? 'false';
+  if (secureFlag !== 'true' && secureFlag !== 'false') throw new ConfigurationError('SMTP_SECURE must be true or false');
+  const user: string | null = env['SMTP_USER']?.trim() ? env['SMTP_USER'].trim() : null;
+  const pass: string | null = env['SMTP_PASS']?.length ? env['SMTP_PASS'] : null;
+  if ((user === null) !== (pass === null)) throw new ConfigurationError('SMTP_USER and SMTP_PASS must be set together or both left empty');
+  const from: string = required(env, 'SMTP_FROM').trim();
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from)) throw new ConfigurationError('SMTP_FROM must be a plain sender email address');
+  const rawKey: string = required(env, 'EMAIL_PAYLOAD_KEY').trim();
+  const payloadKey: Buffer = Buffer.from(rawKey, 'base64');
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(rawKey) || payloadKey.length !== 32) throw new ConfigurationError('EMAIL_PAYLOAD_KEY must be 32 random bytes encoded as base64 (44 characters)');
+  return { enabled: true, smtp: { host, port, secure: secureFlag === 'true', user, pass, from }, payloadKey };
 }
 /** Validate explicit configuration without logging credential values. */
 export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
@@ -62,5 +100,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   if (stripeSecretKey !== null && !/^sk_test_[A-Za-z0-9]+$/.test(stripeSecretKey)) throw new ConfigurationError('STRIPE_SECRET_KEY must be a Stripe test-mode secret key (sk_test_...); live and publishable keys are rejected');
   const fxRatesApiKey: string | null = env['FX_RATES_API_KEY']?.trim() ? env['FX_RATES_API_KEY'].trim() : null;
   if (fxRatesApiKey !== null && !/^[\x21-\x7E]{8,512}$/.test(fxRatesApiKey)) throw new ConfigurationError('FX_RATES_API_KEY must be a single printable token of 8 to 512 characters without spaces');
-  return { environment, port, apiOrigin, webOrigin, database, authSecret, stripeWebhookSecret, stripeSecretKey, fxRatesApiKey };
+  const identity: IdentityConfig = identityConfig(env);
+  if (identity.enabled && database === null) throw new ConfigurationError('BONUS_IDENTITY_ENABLED requires DATABASE_ENABLED=true');
+  return { environment, port, apiOrigin, webOrigin, database, authSecret, stripeWebhookSecret, stripeSecretKey, fxRatesApiKey, identity };
 }
