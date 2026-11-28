@@ -199,7 +199,7 @@ test('PAY-01 out-of-order failure and cancellation events never downgrade a veri
 });
 
 test('PAY-01/03 a success at the original deadline is never confirmed and is refunded in full exactly once with a notification', async () => {
-  await withSettlement(async ({ connection, stripe, paidBooking, deliver, doc, count, bookings, bookingOf, notifications, logged }) => {
+  await withSettlement(async ({ connection, stripe, settlement, paidBooking, deliver, doc, count, bookings, bookingOf, notifications, logged }) => {
     const { booking, paymentId, intentId } = await paidBooking({ totalUsdMinor: 77_777 });
     stripe.setIntent(intentId, { status: 'succeeded' });
     await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
@@ -210,6 +210,14 @@ test('PAY-01/03 a success at the original deadline is never confirmed and is ref
     assert.equal(refund.amountUsdMinor, 77_777);
     assert.equal(refund.policyBasis.refundPercentage, 100);
     assert.equal(refund.status, 'Refunded');
+    const request = { actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId };
+    assert.equal(await runDatabaseTransaction(connection, scope => settlement.readRefundedBookingAmount(request, scope)), 77_777);
+    assert.equal(await runDatabaseTransaction(connection, scope => settlement.readRefundedBookingAmount({ ...request, actorId: new mongoose.Types.ObjectId().toHexString() }, scope)), 0);
+    for (const status of ['Pending', 'Failed']) {
+      await connection.collection('refunds').updateOne({ _id: refund._id }, { $set: { status, completedAt: null } });
+      assert.equal(await runDatabaseTransaction(connection, scope => settlement.readRefundedBookingAmount(request, scope)), 0);
+    }
+    await connection.collection('refunds').updateOne({ _id: refund._id }, { $set: { status: 'Refunded', completedAt: refund.completedAt } });
     assert.ok(refund.completedAt instanceof Date && refund.providerStatusVerifiedAt instanceof Date);
     assert.deepEqual(stripe.calls.createRefund, [`refund:${paymentId}`], 'the refund uses the stored logical idempotency key');
     assert.equal(notifications.entries.length, 1);

@@ -3,7 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
 import { PAYMENT_BOOKING_SOURCE } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
-import { ADMIN_BOOKING_REFUND_READER, REFUND_OPERATIONS } from './payment.contracts';
+import { ADMIN_BOOKING_REFUND_READER, BOOKING_REFUND_READER, REFUND_OPERATIONS } from './payment.contracts';
 import { PaymentsController } from './payments.controller';
 import { PAYMENT_CLOCK, PaymentClock, PaymentsService } from './payments.service';
 import { paymentDefinitions } from './persistence/payments.schemas';
@@ -51,6 +51,7 @@ export class PaymentsModule {
         PaymentRecoveryWorker,
         { provide: REFUND_OPERATIONS, useExisting: PaymentSettlementService },
         { provide: ADMIN_BOOKING_REFUND_READER, useExisting: PaymentSettlementService },
+        { provide: BOOKING_REFUND_READER, useExisting: PaymentSettlementService },
         integration?.bookingSource ?? { provide: PAYMENT_BOOKING_SOURCE, useClass: UnavailablePaymentBookingSource },
         { provide: PAYMENT_NOTIFICATION_WRITER, useExisting: NotificationService },
         { provide: STRIPE_PAYMENT_GATEWAY, useValue: stripeGateway(config) },
@@ -60,7 +61,7 @@ export class PaymentsModule {
         // Recovery needs Stripe to verify anything; without a test key the worker stays off.
         { provide: PAYMENT_RECOVERY_INTERVAL, useValue: config.stripeSecretKey === null ? 0 : recoveryIntervalMilliseconds },
       ],
-      exports: [REFUND_OPERATIONS, ADMIN_BOOKING_REFUND_READER],
+      exports: [REFUND_OPERATIONS, ADMIN_BOOKING_REFUND_READER, BOOKING_REFUND_READER],
     };
   }
 }

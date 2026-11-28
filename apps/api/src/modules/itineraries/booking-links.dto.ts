@@ -29,9 +29,9 @@ export class BookingLinkDto {
   @ApiProperty() bookingId!: string;
   @ApiProperty({ type: String, nullable: true, description: 'FLT-/HTL- reference from the owning domain' }) bookingReference!: string | null;
   @ApiProperty({ enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'], description: 'Current status reported by Flights or Hotels' }) bookingStatus!: LinkedBookingStatus;
-  @ApiProperty({ example: '200.00', description: 'The booking total in USD, exactly as charged' }) amount!: string;
+  @ApiProperty({ example: '200.00', description: 'Current budget cost in USD: total charged, minus successful refunds after cancellation' }) amount!: string;
   @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
-  @ApiProperty({ description: 'True while the booking is Confirmed or Completed; a cancelled booking stays linked but no longer counts' }) countsInBudget!: boolean;
+  @ApiProperty({ description: 'True for Confirmed or Completed bookings, and Cancelled bookings with an outstanding retained cost' }) countsInBudget!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }
 

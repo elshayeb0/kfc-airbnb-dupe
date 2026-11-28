@@ -8,9 +8,8 @@ export type LinkedBookingKind = typeof linkedBookingKinds[number];
 export type LinkedBookingStatus = 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
 
 /**
- * ITN-27: only a paid booking can be linked and counts in the budget: Confirmed, or Completed after the trip. A held
- * (PendingPayment), Expired or Cancelled booking is not linkable; a linked booking that is later cancelled stays linked
- * but stops counting, so the budget always follows the owner's current booking state.
+ * ITN-27: only Confirmed or Completed bookings can be newly linked. Existing links remain after cancellation;
+ * bookingBudgetMinor determines their retained cost using successful refunds from Payments.
  */
 export function bookingCountsInBudget(status: LinkedBookingStatus): boolean {
   return status === 'Confirmed' || status === 'Completed';
@@ -26,4 +25,10 @@ export function usdMinorToDecimal(totalUsdMinor: number): string {
   if (!Number.isSafeInteger(totalUsdMinor) || totalUsdMinor < 0) throw new Error(`Invalid USD minor amount ${totalUsdMinor}`);
   const digits: string = String(totalUsdMinor).padStart(3, '0');
   return `${digits.slice(0, -2)}.${digits.slice(-2)}`;
+}
+
+/** ITN-27: cancelled bookings retain their actual cost until Payments confirms a refund; other unpaid states count zero. */
+export function bookingBudgetMinor(status: LinkedBookingStatus, totalUsdMinor: number, refundedUsdMinor: number): number {
+  if (!Number.isSafeInteger(refundedUsdMinor) || refundedUsdMinor < 0 || refundedUsdMinor > totalUsdMinor) throw new Error('Booking refunds must be whole USD cents within the booking total');
+  return status === 'Cancelled' ? totalUsdMinor - refundedUsdMinor : bookingCountsInBudget(status) ? totalUsdMinor : 0;
 }

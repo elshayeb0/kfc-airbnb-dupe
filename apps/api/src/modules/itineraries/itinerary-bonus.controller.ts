@@ -14,7 +14,7 @@ import type { ChildPage } from './itinerary-access';
 import { ItineraryPdfService } from './itinerary-pdf.service';
 
 /**
- * ITN-27/28 (bonus, proposed; contract status deferred): booking links and the printable itinerary. The guards establish
+ * ITN-27/28 (bonus): booking links and the printable itinerary. The guards establish
  * identity and role only; the owning operations enforce ownership, booking state and every other rule.
  */
 @ApiTags('itineraries')

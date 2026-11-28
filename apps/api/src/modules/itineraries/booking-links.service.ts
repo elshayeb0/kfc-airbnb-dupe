@@ -4,7 +4,7 @@ import { ClientSession, Connection, Model, Types } from 'mongoose';
 import { runDatabaseTransaction, TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
-import { bookingCountsInBudget, linkedBookingCategory, usdMinorToDecimal, type LinkedBookingKind, type LinkedBookingStatus } from './booking-link.rules';
+import { bookingBudgetMinor, bookingCountsInBudget, linkedBookingCategory, usdMinorToDecimal, type LinkedBookingKind, type LinkedBookingStatus } from './booking-link.rules';
 import { ITINERARY_BOOKING_FACTS, type ItineraryBookingFacts, type LinkableBookingFacts } from './booking-links.ports';
 import type { OriginalEntry } from './budget-summary.service';
 import { childCreationFingerprint, decideChildCreation, type ChildCreationDecision } from './child-creation';
@@ -35,11 +35,12 @@ export interface BookingLinkView {
 }
 
 function toView(link: BookingLinkRecord, facts: LinkableBookingFacts): BookingLinkView {
+  const amount: number = bookingBudgetMinor(facts.status, facts.totalUsdMinor, facts.refundedUsdMinor);
   return {
     id: link._id.toHexString(), itineraryId: link.itineraryId.toHexString(), dayId: link.dayId.toHexString(),
     bookingKind: link.bookingKind, bookingId: link.bookingId.toHexString(), bookingReference: facts.bookingReference,
-    bookingStatus: facts.status, amount: usdMinorToDecimal(facts.totalUsdMinor), currency: 'USD',
-    countsInBudget: bookingCountsInBudget(facts.status), createdAt: link.createdAt.toISOString(),
+    bookingStatus: facts.status, amount: usdMinorToDecimal(amount), currency: 'USD',
+    countsInBudget: bookingCountsInBudget(facts.status) || (facts.status === 'Cancelled' && amount > 0), createdAt: link.createdAt.toISOString(),
   };
 }
 
@@ -47,7 +48,7 @@ const bookingNotFound = (): ApiException => new ApiException(404, 'NOT_FOUND', '
 const alreadyLinked = (): ApiException => new ApiException(409, 'BOOKING_ALREADY_LINKED', 'This booking is already linked to this itinerary; unlink it first to move it to another day');
 
 /**
- * ITN-27 (bonus, proposed design): the owner links their own paid Flight or Hotel bookings to itinerary days. Itineraries
+ * ITN-27 (bonus): the owner links their own paid Flight or Hotel bookings to itinerary days. Itineraries
  * stores only the reference; the booking, its status and its USD total stay with Flights and Hotels and are read through
  * their exported operations inside the same transaction. A booking is linked at most once per itinerary, so the budget
  * counts it once; unlinking removes only the link and never changes the booking, and the mandatory budget needs no links.

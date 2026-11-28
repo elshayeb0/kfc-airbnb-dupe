@@ -31,7 +31,7 @@ function bookingLine(link: BookingLinkView): string {
 }
 
 /**
- * ITN-28 (bonus, proposed design): an owner-only printable PDF of one private itinerary. The itinerary, its days,
+ * ITN-28 (bonus): an owner-only printable PDF of one private itinerary. The itinerary, its days,
  * activities, budget entries, transport costs, linked bookings and the converted budget summary are all read in one
  * snapshot transaction, so the document is coherent. Another user's itinerary, public or not, is concealed as 404.
  */

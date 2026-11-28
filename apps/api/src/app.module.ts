@@ -53,6 +53,7 @@ export class AppModule {
       accounts,
       hotels,
       flights,
+      payments,
     );
     const community: DynamicModule = CommunityModule.register(
       accounts,

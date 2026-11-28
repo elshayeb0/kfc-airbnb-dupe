@@ -68,7 +68,7 @@ export class PostsController {
   @UseGuards(AuthGuard, RolesGuard)
   @RequireRoles(['RegisteredUser'])
   @ApiCookieAuth()
-  @ApiOperation({ summary: 'BLG-13 (bonus, proposed): attach one of your own public itineraries to your post, or detach it with null' })
+  @ApiOperation({ summary: 'BLG-13 (bonus): attach one of your own public itineraries to your post, or detach it with null' })
   @ApiOkResponse({ description: 'The post; its itinerary shows only while the itinerary stays public' })
   @ApiBadRequestResponse({ description: 'Missing, unknown or invalid fields' })
   @ApiNotFoundResponse({ description: 'Post not found or not yours, or the itinerary is not one of your current public itineraries (private ones are not revealed)' })

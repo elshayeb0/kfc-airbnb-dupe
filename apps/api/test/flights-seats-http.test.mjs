@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Types } from 'mongoose';
 import { runDatabaseTransaction } from '../dist/database/transaction.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
+import { FlightSeatsService } from '../dist/modules/flights/flight-seats.service.js';
 import { FLIGHT_PAYMENT_BOOKING_SOURCE } from '../dist/modules/flights/settlement-contracts.js';
 import { startTestDatabase } from './helpers.mjs';
 import { createComposedFlightsApp, createRecordingPorts } from './flights-test-app.mjs';
@@ -67,6 +69,21 @@ async function expectCode(response, status, code) {
   assert.equal(JSON.parse(text).code, code);
 }
 const seatsOf = bookingId => connection.collection('flightSeatAssignments').find({ bookingId: new Types.ObjectId(bookingId) }).toArray();
+
+/** Keep a competing parent change uncommitted while the seat request reads its prior snapshot. */
+async function racing(change, request) {
+  const session = await connection.startSession();
+  session.startTransaction({ readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
+  try {
+    await change(session);
+    const pending = request();
+    await delay(400);
+    await session.commitTransaction();
+    return await pending;
+  } finally {
+    await session.endSession();
+  }
+}
 
 before(async () => {
   database = await startTestDatabase();
@@ -229,4 +246,34 @@ test('FLT-28 seats are released when the traveler or the airline cancels, and ke
   const flightCancelled = await call('POST', `/flights/${flight}/cancel`, moderator, { confirmed: true }, { 'Idempotency-Key': randomUUID() });
   assert.equal(flightCancelled.status, 200, await flightCancelled.clone().text());
   assert.deepEqual(await seatsOf(otherBooking), []);
+});
+
+test('FLT-28 seat choice cannot commit against a concurrent cancellation or removed seat layout', async () => {
+  for (const kind of ['Booking', 'Flight', 'Layout']) {
+    const flight = await scheduled('2030-07-11', 6, layout);
+    const owner = await traveler(`seat-parent-race-${kind.toLowerCase()}@example.com`);
+    const bookingId = await confirmed(owner, flight);
+    const response = await racing(async session => {
+      if (kind === 'Booking') {
+        await connection.collection('flightBookings').updateOne({ _id: new Types.ObjectId(bookingId) }, { $set: { status: 'Cancelled' }, $inc: { revision: 1 } }, { session });
+      } else if (kind === 'Flight') {
+        await connection.collection('flights').updateOne({ _id: new Types.ObjectId(flight) }, { $set: { status: 'Cancelled' }, $inc: { revision: 1 } }, { session });
+      } else {
+        await connection.collection('flights').updateOne({ _id: new Types.ObjectId(flight) }, { $set: { 'cabins.0.seatLayout': { firstRow: 10, lastRow: 12, letters: ['A', 'B'] } }, $inc: { revision: 1 } }, { session });
+      }
+    }, () => choose(owner, bookingId, { segmentIndex: 0, passengerIndex: 0, seatNumber: '1A' }));
+    await expectCode(response, kind === 'Layout' ? 400 : 409, kind === 'Booking' ? 'BOOKING_NOT_CONFIRMED' : kind === 'Flight' ? 'SEAT_SELECTION_CLOSED' : 'INVALID_SEAT');
+    assert.deepEqual(await seatsOf(bookingId), [], `${kind}: no stale assignment remains`);
+  }
+});
+
+test('FLT-28 the owning operation rejects ineligible actors without relying on HTTP guards', async () => {
+  const flight = await scheduled('2030-07-12', 6, layout);
+  const owner = await traveler('seat-operation-actor@example.com');
+  const bookingId = await confirmed(owner, flight);
+  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  for (const ineligible of [{ ...actor, role: 'Administrator' }, { ...actor, status: 'Suspended' }, { ...actor, mustChangePassword: true }]) {
+    await assert.rejects(app.get(FlightSeatsService, { strict: false }).chooseSeat(ineligible, bookingId, { segmentIndex: 0, passengerIndex: 0, seatNumber: '1A' }, randomUUID(), new Date()), error => error.getStatus() === 403);
+  }
+  assert.deepEqual(await seatsOf(bookingId), []);
 });

@@ -10912,7 +10912,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus with a proposed implementation (draft PR, pending Ziad/Dakroury approval): the owner chooses or changes one seat per traveler per segment of a Confirmed booking, free of charge, until 1 hour before the flight's current departure.",
+        "Approved bonus: the owner chooses or changes one seat per traveler per segment of a Confirmed booking, free of charge, until 1 hour before the flight's current departure.",
         "The seat must exist in the cabin seat layout set by the airline moderator; a cabin without a layout offers no seat choice. Infants occupy no seat.",
         "A unique (flight, cabin, seat) index makes concurrent picks of one seat commit at most once; one seat per traveler per segment. Seats are released when the booking or the flight is cancelled and kept on a schedule change."
       ],
@@ -10995,13 +10995,18 @@
       "requirementIds": [
         "FLT-28"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-seats-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-seats.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -13142,8 +13147,8 @@
         "HotelModerator"
       ],
       "rules": [
-        "Deferred bonus moderator reply; only assigned hotel and eligible public review.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Assigned hotel moderator replies once to a visible review; conceal foreign, hidden and deleted reviews, preserve rating and review timestamps, and replay idempotent requests safely.",
+        "The hotel has one immutable plain-text reply of 1-1000 trimmed characters; no email or notification is sent. The same Idempotency-Key and input replay, while changed input conflicts."
       ],
       "errors": [
         {
@@ -13184,13 +13189,18 @@
       "requirementIds": [
         "HTL-26"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/hotel-review-reply-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-reviews.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16129,11 +16139,10 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus owner-only linkage and budget deduplication; no mandatory dependency on linking.",
-        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
+        "Approved bonus owner-only linkage and budget deduplication; no mandatory dependency on linking.",
         "Only the itinerary owner may link, and only their own Flight or Hotel booking (read through the owning domain's exported operation in the same transaction); another user's or an unknown booking is 404.",
         "Only a Confirmed or Completed booking is linkable (409 BOOKING_NOT_LINKABLE). One booking is linked at most once per itinerary (unique index; 409 BOOKING_ALREADY_LINKED), so the budget counts it once.",
-        "A linked booking counts in the owner's budget summary at its exact USD total (Hotel as Accommodation, Flight as IntercityTransport), converted like any entry; it stops counting once the owner reports it Cancelled or Expired. Public summaries and clones never include links."
+        "A linked booking counts in the owner's budget summary at its exact USD total (Hotel as Accommodation, Flight as IntercityTransport), converted like any entry; after cancellation its cost is the total minus successful refunds read from Payments in the same snapshot; pending and failed refunds do not reduce cost, and Expired bookings count zero. Public summaries and clones never include links."
       ],
       "errors": [
         {
@@ -16189,13 +16198,19 @@
       "requirementIds": [
         "ITN-27"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-booking-links.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/booking-links.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16224,8 +16239,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
-        "Owner parent only; stable page of ten ordered oldest first by ID, each link with the owning domain's current booking status and USD total; the budget always counts every link independent of page."
+        "Owner parent only; stable page of ten ordered oldest first by ID, each link with the owning domain's current booking status and current USD budget cost; the budget always counts every link independent of page."
       ],
       "errors": [
         {
@@ -16256,13 +16270,19 @@
       "requirementIds": [
         "ITN-27"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-booking-links.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/booking-links.service.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -16291,7 +16311,6 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
         "Owner only, after explicit confirmation, under the parent guard. Removes only the link: the booking is never changed or cancelled, other links stay, and the budget stops counting it. Deleting the day or itinerary also removes its links."
       ],
       "errors": [
@@ -16328,13 +16347,19 @@
       "requirementIds": [
         "ITN-27"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-booking-links.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/booking-links.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -16363,10 +16388,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus owner-authorized print/export from coherent private itinerary snapshot.",
-        "Bonus, proposed design (PR for #27), awaiting Ziad/Renad approval; the operation stays deferred until approved.",
+        "Approved bonus owner-authorized print/export from coherent private itinerary snapshot.",
         "Owner only; another user's itinerary, even a public one, is 404. Itinerary, days, activities, budget entries, transport costs, linked bookings and the converted budget summary are read in one snapshot transaction.",
-        "A4 PDF with standard Helvetica text, several pages as needed; characters outside Latin-1 print as \"?\". Served as an attachment with Cache-Control no-store."
+        "A4 PDF with an embedded licensed Unicode font and shaped Arabic text, several pages as needed; unsupported font characters return 400 PDF_CHARACTER_UNSUPPORTED. Served as an attachment with Cache-Control no-store."
       ],
       "errors": [
         {
@@ -16398,6 +16422,11 @@
           "status": 503,
           "code": "FX_RATES_UNAVAILABLE",
           "when": "No stored exchange rates exist for the budget summary."
+        },
+        {
+          "status": 400,
+          "code": "PDF_CHARACTER_UNSUPPORTED",
+          "when": "Itinerary text contains a character outside the embedded font coverage; edit the reported character before export."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -16407,13 +16436,18 @@
       "requirementIds": [
         "ITN-28"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-pdf.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itinerary-pdf.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -17754,8 +17788,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus author-owned eligible itinerary association; avoid disclosing private source.",
-        "Bonus, proposed design (PR for #28), awaiting Ziad/Hana approval; the operation stays deferred until approved.",
+        "Approved bonus author-owned eligible itinerary association; avoid disclosing private source.",
         "Only the post's author; eligible means one of the author's own itineraries that Itineraries currently lists as Public and Visible (the BLG-12 public-author read). Anything else, including the author's own private itinerary, is 404 without a reason. null detaches; repeating the current state changes nothing; a concurrent post change is 409.",
         "Only the reference is stored. Every post read re-checks the source, so Post.itinerary shows the public summary (id, title, countries, start date, day count) only while the itinerary is public and is null after it becomes private, hidden or deleted, or its author is deactivated. Feed summaries are unchanged."
       ],
@@ -17798,13 +17831,18 @@
       "requirementIds": [
         "BLG-13"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-post-itinerary.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.service.ts"
+      ]
     },
     {
       "method": "POST",

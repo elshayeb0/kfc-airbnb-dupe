@@ -10,7 +10,7 @@ import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResul
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import { mayResendProviderKey } from './payment-rules';
 import type {
-  AuthorizedFinancialRead, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
+  AuthorizedFinancialRead, BookingRefundReader, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
 } from './payment.contracts';
 import type {
   HoldInvalidationCause, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord, RefundRecord, RefundStatus, StripeEventReceiptRecord,
@@ -131,7 +131,7 @@ function sameInstruction(refund: Stored<RefundRecord>, instruction: TrustedRefun
  * - Provider calls never run inside a database transaction and always reuse their stored idempotency key.
  */
 @Injectable()
-export class PaymentSettlementService implements RefundOperations {
+export class PaymentSettlementService implements RefundOperations, BookingRefundReader {
   private readonly logger: Logger = new Logger(PaymentSettlementService.name);
 
   constructor(
@@ -293,6 +293,17 @@ export class PaymentSettlementService implements RefundOperations {
     if (actorId === null || bookingId === null) return null;
     const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ bookingKind: request.bookingKind, bookingId, recipientId: actorId }).lean<Stored<RefundRecord>>().exec();
     return refund === null ? null : toRefundStatusRead(refund);
+  }
+
+  /** ITN-27/PAY-03: verified refunded cents for this payer's booking; pending/failed refunds leave the cost outstanding. */
+  async readRefundedBookingAmount(request: AuthorizedFinancialRead, scope: TransactionScope): Promise<number> {
+    const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
+    const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
+    if (actorId === null || bookingId === null) throw new ApiException(400, 'HTTP_400', 'Refund lookup requires valid payer and booking IDs');
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const refunds: RefundStatusRecord[] = await this.refunds.find({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, status: 'Refunded' })
+      .select('_id bookingKind bookingId amountUsdMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
+    return refunds.reduce((total: number, refund: RefundStatusRecord): number => total + refund.amountUsdMinor, 0);
   }
 
   /** ACC-17/PAY-03: current refund states for the administrator's selected booking page. */

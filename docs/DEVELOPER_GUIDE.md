@@ -387,20 +387,20 @@ Backend/Swagger target 20 November 2026; exact submission times are unconfirmed.
 
 Run `node tools/check-project-plan.mjs` (includes foundation contract checking), then relevant app checks from the task. Structural/source checks prove coverage and references only. Do not replace feature scenarios with model existence or generic unit coverage. Real Stripe/FX/Atlas/browser evidence is recorded separately with exact environment and scope. No test cleanup touches shared development data.
 
-### Deferred optional work
+### Optional work
 
 | Brief | Owner | Scope |
 | --- | --- | --- |
 | BON-IDENTITY | Ziad; Yaseen coordinates delivery | ACC-02 email verification, ACC-07 recovery, GEN-01-B SMTP |
-| BON-FLIGHT | Ahmed Dakroury | FLT-27 changes, FLT-28 seat choice |
-| BON-HOTEL | Youssef Koury | HTL-26 review replies |
-| BON-ITINERARY | Renad Osama | ITN-27 booking-budget links, ITN-28 PDF |
-| BON-COMMUNITY | Hana Ahmed | BLG-13 attached itinerary |
+| BON-FLIGHT | Ahmed Dakroury | FLT-28 seat choice implemented; FLT-27 changes deferred |
+| BON-HOTEL | Youssef Koury | HTL-26 review replies implemented |
+| BON-ITINERARY | Renad Osama | ITN-27 booking-budget links and ITN-28 Unicode PDF implemented |
+| BON-COMMUNITY | Hana Ahmed | BLG-13 attached itinerary implemented |
 | BON-ANALYTICS | Ziad | BON-01 provider bookings/revenue dashboard |
 | BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries |
 | BON-DEPLOY | Ziad | PDF deployment bonus and its evaluation conditions |
 
-Every bonus depends on accepted mandatory backend first and a focused optional design review. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
+Every bonus depends on accepted mandatory backend first and a focused optional design review. The five implemented backend bonuses above have completed that review; their validators and indexes must be applied through the owner-only migration before a shared deployment uses them. The combined schema inventory contains 48 collections. Shared Atlas migration for these bonuses has not been run. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
 
 ## Reference and contract files
 
@@ -428,7 +428,7 @@ The reviewed handoff adds [foundation-coverage.json](requirements/foundation-cov
 
 ### HTTP contract catalog
 
-[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pair and 27 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Optional bonus interfaces remain deferred design.
+[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pair and 27 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Implemented bonus interfaces have owning source and acceptance evidence; other optional interfaces remain deferred design.
 
 Use the [coverage matrix](requirements/foundation-coverage.json) to trace requirement→task→contract→observable scenario and [sprint briefs](sprint-tasks.json) to implement a coherent vertical slice. The full course wording stays in the original sources/derived snapshots. Live Swagger/DTO source owns actual implemented wire behavior; a planned contract does not make a controller exist.
 

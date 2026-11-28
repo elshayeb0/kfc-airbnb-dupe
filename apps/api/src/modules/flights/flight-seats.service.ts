@@ -29,7 +29,7 @@ function isSeatCollision(error: unknown): boolean {
 }
 
 /**
- * FLT-28 seat choice (bonus, proposed design). The booking owner picks or changes one seat per traveler per segment of a
+ * FLT-28 seat choice (bonus). The booking owner picks or changes one seat per traveler per segment of a
  * Confirmed booking, free of charge, until the cut-off before the flight's current departure. Uniqueness is enforced by
  * the seat-assignment indexes inside one transaction, so of two concurrent picks of one seat exactly one commits.
  */
@@ -45,6 +45,7 @@ export class FlightSeatsService {
 
   /** FLT-28: choose or change a seat; the same Idempotency-Key and input replay the current booking, other input is 409. */
   async chooseSeat(actor: Actor, bookingId: string, choice: SeatChoice, requestKey: string, now: Date): Promise<FlightBookingView> {
+    if (actor.role !== 'RegisteredUser' || actor.status !== 'Active' || actor.mustChangePassword) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Only active registered travelers can choose seats');
     if (!Types.ObjectId.isValid(bookingId)) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
     const owned: FlightBookingRecord | null = await this.bookings.findOne({ _id: new Types.ObjectId(bookingId), ownerId: new Types.ObjectId(actor.id) }).lean<FlightBookingRecord>().exec();
     if (!owned) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
@@ -95,6 +96,16 @@ export class FlightSeatsService {
     const cabin: CabinRecord | undefined = flight.cabins.find((candidate: CabinRecord): boolean => candidate.cabinClass === segment.cabinClass);
     if (!cabin?.seatLayout) throw new ApiException(409, 'SEAT_MAP_UNAVAILABLE', 'This cabin does not offer seat choice yet');
     if (!isSeatInLayout(choice.seatNumber, cabin.seatLayout)) throw new ApiException(400, 'INVALID_SEAT', `Seat ${choice.seatNumber} does not exist in this cabin`);
+
+    // Parent writes coordinate first-time choices with cancellation, schedule changes and cabin layout edits.
+    const flightGuard: { readonly matchedCount: number } = await this.flights.updateOne(
+      { _id: flight._id, revision: flight.revision, status: 'Scheduled' }, { $inc: { revision: 1 } }, { session, timestamps: false },
+    ).exec();
+    if (flightGuard.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while choosing a seat; reload and retry');
+    const bookingGuard: { readonly matchedCount: number } = await this.bookings.updateOne(
+      { _id: booking._id, revision: booking.revision, status: 'Confirmed' }, { $inc: { revision: 1 } }, { session, timestamps: false },
+    ).exec();
+    if (bookingGuard.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The booking changed while choosing a seat; reload and retry');
 
     const current: SeatAssignmentRecord | null = await this.seats.findOne({ bookingId, flightId: segment.flightId, passengerId: passenger.passengerId }).session(session).lean<SeatAssignmentRecord>().exec();
     if (current?.seatCode === choice.seatNumber) return;

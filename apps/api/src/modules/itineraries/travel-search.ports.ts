@@ -61,9 +61,9 @@ export interface TravelSearchWiring {
  * ITN-25/26/27: wire the owners' searches and booking-fact reads. `hotels` and `flights` must be the application's single HotelsModule and
  * FlightsModule registrations (Nest identifies dynamic modules by reference), so no second instance is built.
  */
-export function ownerTravelSearch(hotels: DynamicModule, flights: DynamicModule, clock: TravelSearchClock): TravelSearchWiring {
+export function ownerTravelSearch(hotels: DynamicModule, flights: DynamicModule, payments: DynamicModule, clock: TravelSearchClock): TravelSearchWiring {
   return {
-    imports: [hotels, flights],
+    imports: [hotels, flights, payments],
     providers: [
       { provide: TRAVEL_SEARCH_CLOCK, useValue: clock },
       { provide: ITINERARY_HOTEL_SEARCH, useClass: HotelsStaySearch },

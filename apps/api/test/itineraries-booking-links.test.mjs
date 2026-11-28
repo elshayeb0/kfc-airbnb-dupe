@@ -88,7 +88,7 @@ test('ITN-27: only own bookings in a linkable state can be linked, only by the i
   assert.equal((await listLinks(trip.id, owner)).total, 0);
 });
 
-test('ITN-27: a cancelled booking stops counting; unlinking is independent of the booking and of other links', async () => {
+test('ITN-27: a cancelled booking retains its cost until refunded; unlinking is independent of the booking and of other links', async () => {
   const trip = await api.trip(owner, '2026-12-01', [{ cityId: 'cairo' }]);
   const day = trip.dayIds[0];
   const hotelId = facts.put('Hotel', owner.id, 'Confirmed', 5000, 'HTL-EEEE5555');
@@ -99,14 +99,18 @@ test('ITN-27: a cancelled booking stops counting; unlinking is independent of th
   assert.equal((await summary(trip.id, owner)).total, '40.00');
 
   facts.setStatus('Hotel', hotelId, 'Cancelled');
-  assert.equal((await summary(trip.id, owner)).total, '15.00');
+  assert.equal((await summary(trip.id, owner)).total, '40.00');
+  facts.bookings.set(`Hotel:${hotelId}`, { ...facts.bookings.get(`Hotel:${hotelId}`), refundedUsdMinor: 4000 });
+  assert.equal((await summary(trip.id, owner)).total, '20.00');
   const listed = (await listLinks(trip.id, owner)).items.find(item => item.id === hotelLink.id);
-  assert.deepEqual([listed.bookingStatus, listed.countsInBudget], ['Cancelled', false]);
+  assert.deepEqual([listed.bookingStatus, listed.countsInBudget, listed.amount], ['Cancelled', true, '10.00']);
 
   assert.equal((await unlink(trip.id, flightLink.id, {}, owner)).status, 400);
   assert.equal((await unlink(trip.id, flightLink.id, confirmed, other)).status, 404);
   assert.equal((await unlink(trip.id, flightLink.id, confirmed, owner)).status, 204);
   assert.equal((await unlink(trip.id, flightLink.id, confirmed, owner)).status, 404);
+  assert.equal((await summary(trip.id, owner)).total, '5.00');
+  facts.bookings.set(`Hotel:${hotelId}`, { ...facts.bookings.get(`Hotel:${hotelId}`), refundedUsdMinor: 5000 });
   assert.equal((await summary(trip.id, owner)).total, '0.00');
   assert.deepEqual((await listLinks(trip.id, owner)).items.map(item => item.id), [hotelLink.id]);
   // The bookings themselves are untouched (only read), and the deleted link's key is now Gone.

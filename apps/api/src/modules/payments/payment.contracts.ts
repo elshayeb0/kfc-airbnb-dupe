@@ -160,3 +160,9 @@ export interface PaymentOperations {
 }
 /** PAY-03: injection token for the narrow RefundOperations export used by Flights/Hotels cancellation workflows. */
 export const REFUND_OPERATIONS: unique symbol = Symbol('REFUND_OPERATIONS');
+
+/** ITN-27/PAY-03: successful refunds only, scoped to the booking payer and the caller's snapshot. */
+export interface BookingRefundReader {
+    readRefundedBookingAmount(request: AuthorizedFinancialRead, scope: TransactionScope): Promise<number>;
+}
+export const BOOKING_REFUND_READER: unique symbol = Symbol('BOOKING_REFUND_READER');

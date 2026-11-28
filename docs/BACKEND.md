@@ -312,7 +312,7 @@ The PDF's 119 illustrative method/path pairs (110 mandatory, nine optional) are 
 
 - Mandatory backend and Swagger evaluation: **20 November 2026**; frontend and integration: **11 December 2026**. Exact submission times remain unconfirmed.
 - Mandatory itinerary budgeting/FX belongs to backend delivery. Complete mandatory workflows before bonuses.
-- All 11 workbook bonuses and the PDF deployment bonus are reviewed, assigned and **deferred**. This includes BON-01 analytics and BON-02 favourites. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
+- Five workbook bonuses are implemented in the backend: FLT-28 seat selection, HTL-26 hotel replies, ITN-27 booking-budget links, ITN-28 PDF export and BLG-13 post attachments. Other bonuses, including FLT-27 flight changes, BON-01 analytics, BON-02 favourites and deployment, remain deferred. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
 - Docker and AI tools remain optional. Public travel-community presentation must retain required blog pages/search/pagination.
 - DMs, following, recommendations and similar social extensions are separate future work owned by Ziad with no current teammate assignment or delivery date.
 
@@ -384,7 +384,7 @@ ACC-CORE, ACC-LIFECYCLE; REL-01 backend regression and acceptance. Existing focu
 
 ### Flights
 
-Requirement references: FLT-01/02/03/04/05/06/08/09/11/12/15/17/19/21/22/23/25/26/29/30; related PAY-01/02/03/04, ACC-11/15, GEN-01/06/11/12/13. FLT-27/28 deferred bonuses: FLT-28 seat choice has a proposed implementation pending approval (optional cabin `seatLayout`, `PATCH /api/flight-bookings/:id/seat`, private `flightSeatAssignments` with unique seat and one-seat-per-traveler indexes, free, owner of a Confirmed booking until 1 hour before departure, released on booking or flight cancellation); FLT-27 flight change is design-only.
+Requirement references: FLT-01/02/03/04/05/06/08/09/11/12/15/17/19/21/22/23/25/26/29/30; related PAY-01/02/03/04, ACC-11/15, GEN-01/06/11/12/13. FLT-28 seat choice is implemented (optional cabin `seatLayout`, `PATCH /api/flight-bookings/:id/seat`, private `flightSeatAssignments` with unique seat and one-seat-per-traveler indexes, free, owner of a Confirmed booking until 1 hour before departure, released on booking or flight cancellation); FLT-27 flight change is design-only.
 
 #### Current implementation
 
@@ -418,7 +418,7 @@ FLT-CATALOG → FLT-HOLD → FLT-SERVICE; integrate PAY-SETTLE/SHR-NOTIFY. Featu
 
 ### Hotels
 
-Requirement references: HTL-01/02/03/04/05/06/08/09/10/11/12/15/16/17/18/20/21/22/23/24; related PAY-01/02/03/04, ACC-11/15, GEN-01/08/11/13. HTL-26 deferred.
+Requirement references: HTL-01/02/03/04/05/06/08/09/10/11/12/15/16/17/18/20/21/22/23/24; related PAY-01/02/03/04, ACC-11/15, GEN-01/08/11/13. HTL-26 implemented.
 
 #### Current implementation
 
@@ -477,7 +477,7 @@ PAY-INTENT → PAY-SETTLE (hold slices are integration blockers for settlement).
 
 ### Itineraries
 
-Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/21/25/26; related ACC-09/11/12, GEN-08/12/13. ITN-27/28 are deferred bonuses with a proposed implementation under review (#27): owner links from a day to an own Confirmed/Completed Flight or Hotel booking in the private `itineraryBookingLinks` collection (unique per itinerary and booking; booking facts read through the owners' exported `FLIGHT_PAYMENT_BOOKING_SOURCE`/`HOTEL_SETTLEMENT_OPERATIONS` reads in the same transaction; counted once in the owner's budget at the exact USD total while Confirmed/Completed, never in public summaries or clones; confirmed unlink leaves the booking unchanged), and an owner-only, dependency-free multi-page text PDF read from one snapshot (`GET /api/itineraries/:id/pdf`, 503 without rates). Contract status stays deferred until approved; the new collection and the `BookingLink` creation kind need the owner migration.
+Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/21/25/26; related ACC-09/11/12, GEN-08/12/13. ITN-27/28 are implemented backend bonuses: owner-only booking links feed the budget once through Flights/Hotels reads; cancelled links count the charged total minus successful refunds obtained through Payments' narrow snapshot read, while pending/failed refunds do not reduce outstanding cost. Public summaries and clones exclude links; unlinking leaves bookings unchanged. Owner PDF export reads one coherent snapshot and uses an embedded licensed Unicode font with Arabic shaping. Unsupported font characters fail explicitly; missing rates return 503. The new collection and BookingLink creation kind require the owner migration.
 
 #### Current implementation
 
@@ -503,7 +503,7 @@ ITN-EDITOR → ITN-FX / ITN-PUBLIC; integration with catalog/media capabilities.
 
 ### Community
 
-Requirement references: BLG-01/02/03/04/05/06/07/08/09/10/12; GEN-09/10 and related ACC-12/16, GEN-02/04/05/08/13. BLG-13 is a deferred bonus with a proposed implementation under review (#28): `PATCH /api/posts/:id/itinerary` lets the post author attach one of their own currently Public, Visible itineraries (checked through the Itineraries `PUBLIC_AUTHOR_ITINERARIES` read) or detach it with null; posts store only the optional `attachedItineraryId`, and every post read re-checks the source so `Post.itinerary` shows a public summary only while the itinerary stays public. Contract status stays deferred until approved; the `posts` validator gains the optional field.
+Requirement references: BLG-01/02/03/04/05/06/07/08/09/10/12; GEN-09/10 and related ACC-12/16, GEN-02/04/05/08/13. BLG-13 is implemented: the post author attaches one own currently Public, Visible itinerary or detaches it with null. Community uses Itineraries' public read and stores only the optional attachedItineraryId; every full-post read rechecks visibility and returns a public summary only. The posts validator requires the owner migration.
 
 #### Current implementation
 

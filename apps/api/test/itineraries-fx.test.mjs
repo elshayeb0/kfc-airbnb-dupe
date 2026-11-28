@@ -10,6 +10,7 @@ import { readConfig } from '../dist/platform/config.js';
 import { AccountsModule } from '../dist/modules/accounts/accounts.module.js';
 import { FlightsModule } from '../dist/modules/flights/flights.module.js';
 import { HotelsModule } from '../dist/modules/hotels/hotels.module.js';
+import { PaymentsModule } from '../dist/modules/payments/payments.module.js';
 import { ItinerariesModule } from '../dist/modules/itineraries/itineraries.module.js';
 import { ownerTravelSearch } from '../dist/modules/itineraries/travel-search.ports.js';
 import { FxRatesApiProvider } from '../dist/modules/itineraries/fx-rates.provider.js';
@@ -55,7 +56,7 @@ async function startInstance() {
   const itineraries = ItinerariesModule.compose(accounts, {
     provider: new FxRatesApiProvider({ apiKey: fakeKey, baseUrl: provider.url, timeoutMilliseconds: 2_000 }),
     clock, retryPolicy: { maxAttempts: 3, delayMilliseconds: 1, maxDelayMilliseconds: 2_000 },
-  }, ownerTravelSearch(hotels, flights, clock));
+  }, ownerTravelSearch(hotels, flights, PaymentsModule.register(config, accounts), clock));
   class TestRootModule {}
   Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, hotels, flights, itineraries] })(TestRootModule);
   const app = await NestFactory.create(TestRootModule, { logger: ['error'], abortOnError: false, rawBody: true, bodyParser: false });

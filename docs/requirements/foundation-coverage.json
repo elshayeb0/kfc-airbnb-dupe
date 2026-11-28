@@ -38,7 +38,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -89,7 +89,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -141,7 +141,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -192,7 +192,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -234,7 +234,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -276,7 +276,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -318,7 +318,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -490,7 +490,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -532,7 +532,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -712,7 +712,7 @@
             "apps/api/test/flights-airlines-http.test.mjs",
             "apps/api/test/media-routes-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -764,7 +764,7 @@
             "apps/api/test/reference.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -808,7 +808,7 @@
             "apps/api/test/flights-time.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -854,7 +854,7 @@
             "apps/api/test/flights-time.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -897,7 +897,7 @@
           "refs": [
             "apps/api/test/flights-schedule-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -941,7 +941,7 @@
             "apps/api/test/flights-settlement-http.test.mjs",
             "apps/api/test/flights-service-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -986,7 +986,7 @@
             "apps/api/test/flights-holds-http.test.mjs",
             "apps/api/test/flights-service-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1031,7 +1031,7 @@
             "apps/api/test/flights-holds-http.test.mjs",
             "apps/api/test/flights-service-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1074,7 +1074,7 @@
             "apps/api/test/flights-search-http.test.mjs",
             "apps/api/test/flights-holds-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1117,7 +1117,7 @@
             "apps/api/test/flights-search-http.test.mjs",
             "apps/api/test/flights-holds-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1160,7 +1160,7 @@
             "apps/api/test/flights-search-http.test.mjs",
             "apps/api/test/flights-holds-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1203,7 +1203,7 @@
             "apps/api/test/flights-search-http.test.mjs",
             "apps/api/test/flights-holds-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1246,7 +1246,7 @@
             "apps/api/test/flights-holds-http.test.mjs",
             "apps/api/test/flights-settlement-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1289,7 +1289,7 @@
             "apps/api/test/flights-holds-http.test.mjs",
             "apps/api/test/flights-settlement-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1332,7 +1332,7 @@
             "apps/api/test/flights-holds-http.test.mjs",
             "apps/api/test/flights-settlement-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1376,7 +1376,7 @@
             "apps/api/test/flights-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1421,7 +1421,7 @@
             "apps/api/test/flights-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1466,7 +1466,7 @@
             "apps/api/test/flights-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1511,7 +1511,7 @@
             "apps/api/test/flights-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1558,7 +1558,7 @@
             "apps/api/test/media-routes-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1602,7 +1602,7 @@
             "apps/api/test/media-routes-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1646,7 +1646,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1690,7 +1690,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1735,7 +1735,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1780,7 +1780,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1824,7 +1824,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1868,7 +1868,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1912,7 +1912,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1955,7 +1955,7 @@
             "apps/api/test/hotels-http.test.mjs",
             "apps/api/test/hotel-bookings-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -1998,7 +1998,7 @@
             "apps/api/test/hotels-http.test.mjs",
             "apps/api/test/hotel-bookings-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2041,7 +2041,7 @@
             "apps/api/test/hotels-http.test.mjs",
             "apps/api/test/hotel-bookings-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2085,7 +2085,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-settlement-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2127,7 +2127,7 @@
             "apps/api/test/hotel-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2170,7 +2170,7 @@
             "apps/api/test/hotel-bookings-http.test.mjs",
             "apps/api/test/hotel-settlement-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2215,7 +2215,7 @@
             "apps/api/test/hotel-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2260,7 +2260,7 @@
             "apps/api/test/hotel-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2304,7 +2304,7 @@
             "apps/api/test/hotel-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2350,7 +2350,7 @@
             "apps/api/test/hotel-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2394,7 +2394,7 @@
             "apps/api/test/hotel-settlement-http.test.mjs",
             "apps/api/test/account-lifecycle-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2443,7 +2443,7 @@
             "apps/api/test/account-lifecycle-http.test.mjs",
             "apps/api/test/itinerary-fx-privacy.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2493,7 +2493,7 @@
             "apps/api/test/account-lifecycle-http.test.mjs",
             "apps/api/test/itinerary-fx-privacy.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2539,7 +2539,7 @@
             "apps/api/test/account-lifecycle-http.test.mjs",
             "apps/api/test/itinerary-fx-privacy.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2586,7 +2586,7 @@
             "apps/api/test/itineraries-edit-delete.test.mjs",
             "apps/api/test/itineraries-days.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2632,7 +2632,7 @@
             "apps/api/test/itineraries-edit-delete.test.mjs",
             "apps/api/test/itineraries-days.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2678,7 +2678,7 @@
             "apps/api/test/itineraries-edit-delete.test.mjs",
             "apps/api/test/itineraries-days.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2723,7 +2723,7 @@
             "apps/api/test/itineraries-edit-delete.test.mjs",
             "apps/api/test/itineraries-days.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2768,7 +2768,7 @@
             "apps/api/test/itineraries-edit-delete.test.mjs",
             "apps/api/test/itineraries-days.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2809,7 +2809,7 @@
             "apps/api/test/itineraries-budgets.test.mjs",
             "apps/api/test/itineraries-end-to-end.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2854,7 +2854,7 @@
           "refs": [
             "apps/api/test/itineraries-activities.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2945,7 +2945,7 @@
             "apps/api/test/itineraries-budgets.test.mjs",
             "apps/api/test/itineraries-end-to-end.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -2991,7 +2991,7 @@
             "apps/api/test/itineraries-budgets.test.mjs",
             "apps/api/test/itineraries-end-to-end.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3036,7 +3036,7 @@
             "apps/api/test/itineraries-end-to-end.test.mjs",
             "apps/api/test/itinerary-fx-privacy.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3081,7 +3081,7 @@
             "apps/api/test/media-storage-http.test.mjs",
             "apps/api/test/itineraries-edit-delete.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3172,7 +3172,7 @@
             "apps/api/test/hotels-http.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3216,7 +3216,7 @@
             "apps/api/test/hotels-http.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3263,7 +3263,7 @@
             "apps/api/test/community-posts-edit.test.mjs",
             "apps/api/test/community-posts-delete.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3311,7 +3311,7 @@
             "apps/api/test/community-posts-edit.test.mjs",
             "apps/api/test/community-posts-delete.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3358,7 +3358,7 @@
             "apps/api/test/community-posts-edit.test.mjs",
             "apps/api/test/community-posts-delete.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3406,7 +3406,7 @@
             "apps/api/test/community-posts-edit.test.mjs",
             "apps/api/test/community-posts-delete.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3452,7 +3452,7 @@
             "apps/api/test/community-likes.test.mjs",
             "apps/api/test/community-interaction-races.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3498,7 +3498,7 @@
             "apps/api/test/community-likes.test.mjs",
             "apps/api/test/community-interaction-races.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3545,7 +3545,7 @@
             "apps/api/test/community-likes.test.mjs",
             "apps/api/test/community-interaction-races.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3589,7 +3589,7 @@
             "apps/api/test/community-tags-posts.test.mjs",
             "apps/api/test/community-posts-feed.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3632,7 +3632,7 @@
             "apps/api/test/community-tags-posts.test.mjs",
             "apps/api/test/community-posts-feed.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3721,7 +3721,7 @@
             "apps/api/test/community-author-posts.test.mjs",
             "apps/api/test/itineraries-public.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3769,7 +3769,7 @@
             "apps/api/test/account-lifecycle-http.test.mjs",
             "apps/api/test/flights-schedule-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3823,7 +3823,7 @@
             "apps/api/test/itineraries-activities.test.mjs",
             "apps/api/test/community-posts-create.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3869,7 +3869,7 @@
             "apps/api/test/itineraries-edit-delete.test.mjs",
             "apps/api/test/community-posts-delete.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3916,7 +3916,7 @@
             "apps/api/test/itineraries-public.test.mjs",
             "apps/api/test/community-posts-feed.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -3976,7 +3976,7 @@
             "apps/api/test/itineraries-public.test.mjs",
             "apps/api/test/community-posts-feed.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4020,7 +4020,7 @@
             "apps/api/test/flights-flights-http.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4067,7 +4067,7 @@
             "apps/api/test/community-moderation.test.mjs",
             "apps/api/test/hotel-reservations-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4256,7 +4256,7 @@
             "apps/api/test/hotel-reservations-http.test.mjs",
             "apps/api/test/flights-service-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4302,7 +4302,7 @@
             "apps/api/test/flights-time.test.mjs",
             "apps/api/test/flights-search-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4350,7 +4350,7 @@
           "refs": [
             "apps/api/test/accounts.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4394,7 +4394,7 @@
             "apps/api/test/account-lifecycle-http.test.mjs",
             "apps/api/test/itinerary-fx-privacy.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4444,7 +4444,7 @@
           "refs": [
             "apps/api/test/reference.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4498,7 +4498,7 @@
             "apps/api/test/community-moderation.test.mjs",
             "apps/api/test/media-routes-http.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4550,7 +4550,7 @@
             "apps/api/test/accounts.test.mjs",
             "apps/api/test/bootstrap.test.mjs"
           ],
-          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement’s server-side behavior; frontend evidence remains separate."
+          "scope": "Milestone 1 backend acceptance. The linked suites cover this requirement\u2019s server-side behavior; frontend evidence remains separate."
         }
       ],
       "requiredVerification": {
@@ -4831,7 +4831,7 @@
     },
     {
       "id": "FLT-28",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4845,16 +4845,24 @@
       "operationIds": [
         "PATCH /api/flight-bookings/:id/seat"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation."
+        "Owner selects one available seat per seated traveler and segment of a Confirmed booking; reject foreign, duplicate and closed selections, and preserve correctness across cancellation and layout changes."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/flights-seats-http.test.mjs"
+          ],
+          "scope": "Backend bonus acceptance on disposable MongoDB; frontend implementation and shared Atlas migration are separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation.",
+        "status": "verified-full-requirement",
+        "scenario": "Owner selects one available seat per seated traveler and segment of a Confirmed booking; reject foreign, duplicate and closed selections, and preserve correctness across cancellation and layout changes.",
         "taskIds": [
           "BON-FLIGHT"
         ]
@@ -4865,7 +4873,7 @@
     },
     {
       "id": "HTL-26",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4879,16 +4887,24 @@
       "operationIds": [
         "POST /api/reviews/:id/reply"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete."
+        "Assigned hotel moderator replies once to a visible review; conceal foreign, hidden and deleted reviews, preserve rating and review timestamps, and replay idempotent requests safely."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/hotel-review-reply-http.test.mjs"
+          ],
+          "scope": "Backend bonus acceptance on disposable MongoDB; frontend implementation and shared Atlas migration are separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete.",
+        "status": "verified-full-requirement",
+        "scenario": "Assigned hotel moderator replies once to a visible review; conceal foreign, hidden and deleted reviews, preserve rating and review timestamps, and replay idempotent requests safely.",
         "taskIds": [
           "BON-HOTEL"
         ]
@@ -4899,7 +4915,7 @@
     },
     {
       "id": "ITN-27",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4915,16 +4931,25 @@
         "GET /api/itineraries/:id/bookings",
         "DELETE /api/itineraries/:id/bookings/:linkId"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links."
+        "Owner links own paid bookings once per itinerary day association; exact currency conversion feeds the budget, cancelled bookings retain costs minus successful refunds, and unlinking never changes bookings. Public views and clones exclude links."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-booking-links.test.mjs",
+            "apps/api/test/payment-settlement.test.mjs"
+          ],
+          "scope": "Backend bonus acceptance on disposable MongoDB; frontend implementation and shared Atlas migration are separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links.",
+        "status": "verified-full-requirement",
+        "scenario": "Owner links own paid bookings once per itinerary day association; exact currency conversion feeds the budget, cancelled bookings retain costs minus successful refunds, and unlinking never changes bookings. Public views and clones exclude links.",
         "taskIds": [
           "BON-ITINERARY"
         ]
@@ -4935,7 +4960,7 @@
     },
     {
       "id": "ITN-28",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4949,16 +4974,24 @@
       "operationIds": [
         "GET /api/itineraries/:id/pdf"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak."
+        "Owner exports a coherent multi-page PDF with readable Unicode day, activity and budget content; foreign itineraries remain concealed and unsupported font characters fail explicitly."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/itineraries-pdf.test.mjs"
+          ],
+          "scope": "Backend bonus acceptance on disposable MongoDB; frontend implementation and shared Atlas migration are separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak.",
+        "status": "verified-full-requirement",
+        "scenario": "Owner exports a coherent multi-page PDF with readable Unicode day, activity and budget content; foreign itineraries remain concealed and unsupported font characters fail explicitly.",
         "taskIds": [
           "BON-ITINERARY"
         ]
@@ -4969,7 +5002,7 @@
     },
     {
       "id": "BLG-13",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4983,16 +5016,24 @@
       "operationIds": [
         "PATCH /api/posts/:id/itinerary"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected."
+        "Post author attaches or detaches one own public itinerary; every read respects current source visibility and exposes only a public summary, while mandatory post flows remain independent."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "requirement-acceptance-passed",
+          "refs": [
+            "apps/api/test/community-post-itinerary.test.mjs"
+          ],
+          "scope": "Backend bonus acceptance on disposable MongoDB; frontend implementation and shared Atlas migration are separate."
+        }
+      ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected.",
+        "status": "verified-full-requirement",
+        "scenario": "Post author attaches or detaches one own public itinerary; every read respects current source visibility and exposes only a public summary, while mandatory post flows remain independent.",
         "taskIds": [
           "BON-COMMUNITY"
         ]

@@ -318,7 +318,7 @@ export class PostsService {
   }
 
   /**
-   * BLG-13 (bonus, proposed design): attach one of the author's own currently Public, Visible itineraries to their own
+   * BLG-13 (bonus): attach one of the author's own currently Public, Visible itineraries to their own
    * post, or detach it with null. Another user's or a missing post is 404; an itinerary that is not currently one of the
    * author's public itineraries is 404 without saying why, so a private itinerary is never revealed. Repeating the current
    * state changes nothing. Only the reference is stored; every read re-checks that the itinerary is still public.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { after, before, test } from 'node:test';
 import { createBookingFacts, seedRates, startBonusApp } from './itineraries-bonus-app.mjs';
 
@@ -7,9 +8,21 @@ const facts = createBookingFacts();
 let app, api, owner, other, admin;
 const key = () => `pdf-${randomUUID()}`;
 const pdfOf = (tripId, user) => api.call('GET', `/itineraries/${tripId}/pdf`, undefined, user);
-/** The uncompressed content streams as Latin-1 text, so each printed line is visible as a "(text) Tj" operator. */
-const textOf = async response => Buffer.from(await response.arrayBuffer()).toString('latin1');
-const printed = (text, line) => text.includes(`(${line}) Tj`);
+/** Read the actual PDF text layer; embedded Unicode font streams are not plain-text PDF operators. */
+const readPdf = async response => {
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const document = await getDocument({ data: bytes.slice(), useSystemFonts: false }).promise;
+  try {
+    const pages = [];
+    for (let index = 1; index <= document.numPages; index += 1) {
+      const page = await document.getPage(index);
+      const content = await page.getTextContent();
+      pages.push(content.items.filter(item => 'str' in item).map(item => item.str).join(' '));
+    }
+    return { text: pages.join(' ').normalize('NFKC').replace(/\s+/gu, ' ').trim(), pages: document.numPages, bytes };
+  } finally { await document.destroy(); }
+};
+const printed = (text, line) => text.includes(line.normalize('NFKC').replace(/\s+/gu, ' ').trim());
 
 before(async () => {
   app = await startBonusApp(facts);
@@ -38,12 +51,12 @@ test('ITN-28: the owner downloads a readable PDF with every day, activity, cost,
   assert.equal(response.headers.get('content-type'), 'application/pdf');
   assert.match(response.headers.get('content-disposition'), new RegExp(`attachment; filename="itinerary-${trip.id}.pdf"`));
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  const text = await textOf(response);
-  assert.ok(text.startsWith('%PDF-1.4') && text.trimEnd().endsWith('%%EOF'));
+  const { text, bytes } = await readPdf(response);
+  assert.ok(Buffer.from(bytes).subarray(0, 5).equals(Buffer.from('%PDF-')));
   for (const line of [
     title, 'Countries: Egypt, France', 'Start date: 2026-12-30', 'Days: 2',
-    'Day 1 - 2026-12-30 - Cairo', 'Notes: Arrive \\(early\\) and rest', '  09:30 Pyramids - 100 EGP', '    Guided tour', '  Café Riche ????', '    Dinner',
-    '  Budget: Food 10 EUR - Snacks', '  Booking: Hotel HTL-PDF00001 \\(Confirmed\\) 200.00 USD',
+    'Day 1 - 2026-12-30 - Cairo', 'Notes: Arrive (early) and rest', '  09:30 Pyramids - 100 EGP', '    Guided tour', '  Café Riche مطعم', '    Dinner',
+    '  Budget: Food 10 EUR - Snacks', '  Booking: Hotel HTL-PDF00001 (Confirmed) 200.00 USD',
     'Day 2 - 2026-12-31 - Paris', '  Transport: Flight from Cairo to Paris 30 USD',
     'Budget summary in EUR', '  Food: 10.00', '  Accommodation: 100.00', '  Activities: 1.00', '  IntercityTransport: 15.00', '  Total: 126.00 EUR',
   ]) assert.ok(printed(text, line), `missing line: ${line}`);
@@ -54,11 +67,16 @@ test('ITN-28: a long itinerary continues on further pages without losing lines',
   for (let index = 1; index <= 40; index += 1) {
     assert.equal((await api.call('POST', `/itineraries/${trip.id}/days/${trip.dayIds[0]}/activities`, { name: `Stop ${index}`, description: 'x'.repeat(150) }, owner, key())).status, 201);
   }
-  const text = await textOf(await pdfOf(trip.id, owner));
-  const pages = Number(/\/Type \/Pages \/Kids \[[^\]]*\] \/Count (\d+)/.exec(text)[1]);
+  const { text, pages } = await readPdf(await pdfOf(trip.id, owner));
   assert.ok(pages >= 2, `expected several pages, got ${pages}`);
   for (let index = 1; index <= 40; index += 1) assert.ok(printed(text, `  Stop ${index}`), `missing Stop ${index}`);
-  assert.ok(printed(text, `    ${'x'.repeat(88)}`) && printed(text, `    ${'x'.repeat(62)}`), 'long descriptions wrap onto further lines');
+  assert.equal(text.replace(/\s/gu, '').split('x'.repeat(150)).length - 1, 40, 'every wrapped description is preserved');
+});
+
+test('ITN-28: unsupported font glyphs fail explicitly rather than losing itinerary text', async () => {
+  const trip = await api.trip(owner, '2026-12-01', [{ cityId: 'cairo', notes: '東京' }]);
+  const response = await pdfOf(trip.id, owner);
+  assert.deepEqual([response.status, (await response.json()).code], [400, 'PDF_CHARACTER_UNSUPPORTED']);
 });
 
 test('ITN-28: only the owner can print; a public itinerary does not open its PDF to others', async () => {

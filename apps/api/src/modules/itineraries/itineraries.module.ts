@@ -57,8 +57,8 @@ function fxDependencies(config: AppConfig): FxDependencies {
 @Module({})
 export class ItinerariesModule {
   /** ITN-18/25/26/27: reuse the application's Accounts, Hotels and Flights registrations. */
-  static register(config: AppConfig, accounts: DynamicModule, hotels: DynamicModule, flights: DynamicModule): DynamicModule {
-    return ItinerariesModule.compose(accounts, fxDependencies(config), ownerTravelSearch(hotels, flights, systemClock));
+  static register(config: AppConfig, accounts: DynamicModule, hotels: DynamicModule, flights: DynamicModule, payments: DynamicModule): DynamicModule {
+    return ItinerariesModule.compose(accounts, fxDependencies(config), ownerTravelSearch(hotels, flights, payments, systemClock));
   }
 
   /** Compose the module with explicit FX and travel-search dependencies. */

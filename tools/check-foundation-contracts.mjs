@@ -89,7 +89,7 @@ for (const operation of catalog.operations) {
     assert.ok(operation.implementationRefs?.length && operation.evidenceRefs.length, `Implemented operation lacks owning source/test ${operation.id}`);
     for (const file of [...operation.implementationRefs, ...operation.evidenceRefs]) await local(file);
   } else assert.equal(operation.evidenceRefs.length, 0, `Planned operation cannot imply passing feature evidence ${operation.id}`);
-  if (operation.requirementIds.every(id => bonuses.has(id))) assert.equal(operation.status, 'deferred', `Bonus must remain deferred ${operation.id}`);
+  if (operation.requirementIds.every(id => bonuses.has(id))) assert.ok(['deferred', 'implemented'].includes(operation.status), `Bonus needs deferred or evidenced implemented status ${operation.id}`);
 }
 for (const row of coverage.records) {
   assert.ok(owners.has(row.owner));
@@ -107,7 +107,10 @@ for (const row of coverage.records) {
     assert.ok(row.evidence.some(item => item.kind === 'requirement-acceptance-passed' && item.refs.length > 0), `Full requirement lacks acceptance evidence reference ${row.id}`);
   }
   if (bonuses.has(row.id) || row.id === 'PDF-7.3-DEPLOYMENT') {
-    assert.equal(row.scope, 'bonus-deferred'); assert.equal(row.backendStatus, 'deferred'); assert.equal(row.frontendStatus, 'deferred');
+    assert.ok(['bonus', 'bonus-deferred'].includes(row.scope), `Invalid bonus scope ${row.id}`);
+    if (row.scope === 'bonus-deferred') {
+      assert.equal(row.backendStatus, 'deferred'); assert.equal(row.frontendStatus, 'deferred');
+    } else assert.ok(row.backendStatus === 'implemented' || row.frontendStatus === 'implemented', `Active bonus lacks implemented evidence ${row.id}`);
   }
   for (const evidence of row.evidence) { meaningful(evidence.scope, `evidence scope ${row.id}`); for (const reference of evidence.refs) await local(reference); }
 }

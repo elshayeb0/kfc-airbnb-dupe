@@ -42,6 +42,7 @@
     "eslint": "10.14.0",
     "globals": "17.14.0",
     "mongodb-memory-server": "11.3.0",
+    "pdfjs-dist": "5.5.207",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2"
   },
