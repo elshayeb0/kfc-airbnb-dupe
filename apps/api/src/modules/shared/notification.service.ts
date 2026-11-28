@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 import { ApiException } from '../../platform/http';
@@ -13,7 +13,10 @@ import {
     RequiredNotification,
 } from './shared.contracts';
 import { NotificationRecord } from './shared.types';
-import { toNotificationView } from './notification-view';
+import { notificationText, toNotificationView } from './notification-view';
+import { EMAIL_FEATURE, notificationEmailSubjects, type EmailFeature } from './email-feature';
+import { EmailOutboxWriter } from './email-outbox.writer';
+import { openEmailPayloadRecord } from './email-payload-crypto';
 
 const notificationPageSize = 10 as const;
 
@@ -22,9 +25,15 @@ export class NotificationService implements NotificationOperations, Notification
     constructor(
         @InjectConnection() private readonly connection: Connection,
         @InjectModel('Notification') private readonly notificationModel: Model<NotificationRecord>,
+        private readonly emails: EmailOutboxWriter,
+        @Optional() @Inject(EMAIL_FEATURE) private readonly emailFeature: EmailFeature | null,
     ) {}
 
-    /** GEN-01: append once per (recipient, source event) inside the caller's transaction; a replay returns the existing id. */
+    /**
+     * GEN-01: append once per (recipient, source event) inside the caller's transaction; a replay returns the existing id.
+     * GEN-01-B: with the identity bonus enabled, the same transaction queues one email copy (delivery key
+     * `Notification:<notificationId>`) carrying the same plain sentence; a replay queues nothing new.
+     */
     async append(request: RequiredNotification, scope: TransactionScope): Promise<string> {
         const session = transactionSession(this.connection, scope);
         const recipientId = this.toObjectId(request.recipientId);
@@ -54,6 +63,14 @@ export class NotificationService implements NotificationOperations, Notification
         );
         if (!created) {
             throw new Error('Notification creation returned no record');
+        }
+        if (this.emailFeature?.notificationCopies === true) {
+            const stored: NotificationRecord = created.toObject<NotificationRecord>();
+            await this.emails.enqueue({
+                deliveryKey: `Notification:${created._id.toHexString()}`, recipientId: recipientId.toHexString(), template: 'Notification',
+                payload: openEmailPayloadRecord({ subject: notificationEmailSubjects[stored.messageData.kind], message: notificationText(stored.messageData) }),
+                payloadExpiresAt: null, now: new Date(),
+            }, scope);
         }
         return created._id.toString();
     }

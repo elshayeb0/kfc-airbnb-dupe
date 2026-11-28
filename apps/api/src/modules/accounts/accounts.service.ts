@@ -173,6 +173,8 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
         await user.validate();
         await this.users.collection.insertOne(user.toObject(), { session });
         await this.audit.append({ actorId, targetId: user._id.toHexString(), action: 'AccountCreated', occurredAt: now, correlationId }, scope);
+        // GEN-01-B: the invitation never carries the temporary password; the administrator sends it separately.
+        if (this.identity.enabled) await this.identity.inviteModerator(user._id, candidate.role, now, scope);
         const response: AccountProfileDto = profileOf(user);
         const request = new this.requests({ ...identity, fingerprint, passwordVerifier: passwordHash, response, createdAt: now, updatedAt: now });
         await request.validate();

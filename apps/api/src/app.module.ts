@@ -22,6 +22,7 @@ import { MediaModule } from './modules/shared/media.module';
 import { NotificationService } from './modules/shared/notification.service';
 import { NotificationModule } from './modules/shared/notification.module';
 import { EmailModule } from './modules/shared/email.module';
+import { EmailFeatureModule } from './modules/shared/email-feature';
 
 @Module({})
 export class AppModule {
@@ -64,6 +65,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [
+        EmailFeatureModule.register(config.identity.enabled),
         MongooseModule.forRoot(config.database.uri, {
           dbName: config.database.name,
           autoIndex: false,
