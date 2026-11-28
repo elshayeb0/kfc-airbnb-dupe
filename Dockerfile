@@ -11,7 +11,7 @@ COPY apps/web/package.json apps/web/package.json
 RUN npm ci
 COPY . .
 # Next.js bakes the /api rewrite destination at build time; the API listens on localhost inside the same container.
-ENV API_INTERNAL_URL=http://localhost:4000
+ENV API_INTERNAL_URL=http://127.0.0.1:4000
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build --workspace @giu/api && npm run build --workspace @giu/web
 
@@ -19,7 +19,7 @@ FROM node:24.22.2-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
-ENV API_INTERNAL_URL=http://localhost:4000
+ENV API_INTERNAL_URL=http://127.0.0.1:4000
 ENV API_PORT=4000
 RUN npm install --global npm@11.21.2
 COPY package.json package-lock.json .nvmrc ./
@@ -27,6 +27,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/apps/api/dist apps/api/dist
+COPY --from=build /app/apps/api/assets apps/api/assets
 COPY --from=build /app/apps/web/.next apps/web/.next
 COPY --from=build /app/apps/web/next.config.ts apps/web/next.config.ts
 COPY deploy/start-production.mjs deploy/start-production.mjs

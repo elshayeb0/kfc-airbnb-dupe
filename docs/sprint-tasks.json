@@ -947,12 +947,12 @@
         "ACC-07",
         "GEN-01-B"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and focused bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -964,19 +964,19 @@
         "ask": "Optional verification/password-reset/email invitations",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
-          "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
-          "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+          "Registration queues a verification link through SMTP; expiring, superseded and single-use tokens cannot be reused, and verification is enforced by the booking owner and transactional eligibility guard when enabled.",
+          "Forgot-password returns a generic response; the latest reset token expires after 30 minutes, redeems once, replaces the password and revokes every session without bypassing account status.",
+          "Every GEN-01 notification and moderator invitation queues one email in the source transaction; local SMTP delivery verifies content, rollback, deduplication, bounded retries and disabled-mode behavior."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
-          "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
-          "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+          "Registration queues a verification link through SMTP; expiring, superseded and single-use tokens cannot be reused, and verification is enforced by the booking owner and transactional eligibility guard when enabled.",
+          "Forgot-password returns a generic response; the latest reset token expires after 30 minutes, redeems once, replaces the password and revokes every session without bypassing account status.",
+          "Every GEN-01 notification and moderator invitation queues one email in the source transaction; local SMTP delivery verifies content, rollback, deduplication, bounded retries and disabled-mode behavior."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
@@ -1137,12 +1137,12 @@
       "requirementIds": [
         "BON-01"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and focused bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1154,15 +1154,15 @@
         "ask": "Optional admin provider analytics",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+          "Active administrators read paged provider bookings and cash-basis gross, refunded and signed net USD cents over inclusive UTC calendar days; authorization and all owner reads share a snapshot."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+          "Active administrators read paged provider bookings and cash-basis gross, refunded and signed net USD cents over inclusive UTC calendar days; authorization and all owner reads share a snapshot."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
@@ -1173,12 +1173,12 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and focused bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1190,15 +1190,15 @@
         "ask": "Optional saved hotel/public itinerary favourites",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+          "An active traveler saves public hotels and itineraries once per owner and target; idempotent saves, confirmed deletion, current visibility before totals/paging and private target concealment are enforced."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+          "An active traveler saves public hotels and itineraries once per owner and target; idempotent saves, confirmed deletion, current visibility before totals/paging and private target concealment are enforced."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },

@@ -14,7 +14,7 @@ Browser ──HTTPS──▶ platform TLS ──▶ one container
 
 - The browser only ever talks to the web origin. Next.js proxies `/api/*` to the API through the server-only `API_INTERNAL_URL`, as in development ([authentication transport](DEVELOPER_GUIDE.md#authentication-transport-and-limits)).
 - This keeps the `__Host-` cookie, `SameSite=Strict` and exact-`Origin` design unchanged: there are no cross-site requests, no CORS and no second public hostname.
-- The API keeps its existing private bind (`localhost`). It is never exposed directly, and no application code changes.
+- The API keeps its private localhost bind. The start script selects IPv4-first DNS for that process, so it listens on 127.0.0.1 and matches the explicit internal rewrite target. It is never exposed directly.
 - [`deploy/start-production.mjs`](../deploy/start-production.mjs) starts both built processes and stops the container if either exits, so the platform restarts it.
 - The API must run as an **always-on process**. The hotel maintenance worker, the Stripe recovery worker and (with #24) the email outbox worker are in-process timers. Serverless functions or sleeping free instances would stop them.
 
@@ -23,18 +23,18 @@ Browser ──HTTPS──▶ platform TLS ──▶ one container
 | Need | Why Render fits |
 | --- | --- |
 | HTTPS | Managed TLS certificates for `*.onrender.com` and custom domains |
-| One long-running container | Docker web service, always-on on a paid instance (`starter`); the free tier sleeps, which pauses the workers and makes the first request slow |
+| One long-running container | Docker web service, always-on on a paid instance (`0.5c-512mb`); the free tier sleeps, which pauses the workers and makes the first request slow |
 | Health-gated deploys and rollback | `healthCheckPath` gates traffic on `/api/health/ready`; any earlier successful deploy can be redeployed in one click |
 | Secrets | Dashboard environment variables (`sync: false` in [`render.yaml`](../render.yaml)), never in git |
-| Atlas network rules | Paid instances can use static outbound IP addresses for the Atlas access list |
-| GitHub | Deploys from the repository; `autoDeploy: false` keeps deploys deliberate |
+| Atlas network rules | Allowlist the service’s outbound CIDR ranges from the Render dashboard; dedicated static outbound IPs are a separate option |
+| GitHub | Deploys from the repository; `autoDeployTrigger: off` keeps deploys deliberate |
 
 Alternatives with the same image: Railway or Fly.io. Vercel suits only the Next.js half; the API would then need a separate public host with cross-site cookies, which conflicts with the current cookie design.
 
 Prepared files:
 - [`Dockerfile`](../Dockerfile): pinned Node 24.22.2 and npm 11.21.2, `npm ci`, builds both apps, prod-only runtime dependencies, runs as the `node` user.
 - [`.dockerignore`](../.dockerignore): keeps `.env*`, dependencies, builds, tests and course material out of the build context.
-- [`render.yaml`](../render.yaml): the Render blueprint.
+- [`render.yaml`](../render.yaml): the Render blueprint, using the [current Blueprint fields](https://render.com/docs/blueprint-spec).
 - [`deploy/start-production.mjs`](../deploy/start-production.mjs): starts and supervises both processes.
 
 ## 3. Production environment variables (names only)
@@ -59,7 +59,7 @@ Web:
 
 | Name | Note |
 | --- | --- |
-| `API_INTERNAL_URL` | `http://localhost:4000`. Needed **at build time** (Next.js bakes the rewrite target into the build) and at runtime; set in the Dockerfile. |
+| `API_INTERNAL_URL` | `http://127.0.0.1:4000`. Needed **at build time** (Next.js bakes the rewrite target into the build) and at runtime; set in the Dockerfile. |
 | `PORT` | Assigned by the platform; the public listener |
 
 Never set `ADMIN_EMAIL` / `ADMIN_PASSWORD` on the running service. They are only for the one-time owner seed in §7.
@@ -86,7 +86,7 @@ Never set `ADMIN_EMAIL` / `ADMIN_PASSWORD` on the running service. They are only
 
 - Use a **dedicated production database** (`giu_airbnb_prod`), preferably on its own cluster or project, so a deployment can never touch shared development data.
 - Network access:
-  - Add the service's static outbound IPs (Render paid instances) to the Atlas IP access list.
+  - Add every outbound CIDR range shown for the service in Render’s Connect → Outbound panel to the Atlas access list ([Render outbound IPs](https://render.com/docs/outbound-ip-addresses)). The ranges are shared across services in the region; dedicated static IPs are a separate option.
   - Avoid `0.0.0.0/0` for production. If the plan has no static IPs, document the risk and rely on strong, unique credentials.
 - Create a **separate production runtime database user**, distinct from every development login:
   - Use the same least-privilege role as development runtime logins (`find`, `insert`, `update`, `remove`, `listCollections`, `listIndexes` on the production database only; see [Atlas privileges](DEVELOPER_GUIDE.md#atlas-privileges-and-ownership)).
@@ -124,7 +124,7 @@ Bonus PRs add collections (#71 favourites; #73 identity tokens and the email out
 - [ ] Traveller: search, preview, hold, accept the policy, pay with a Stripe test card. The webhook confirms the booking within the hold, and a notification appears.
 - [ ] Cancel a confirmed booking and see the verified refund status; FX rates (`GET /api/fx/rates`) answer, from the provider or the cache.
 - [ ] Frontend (Milestone 2): every page loads over HTTPS without mixed-content or console errors, and the main flows work end to end.
-- [ ] Logs show `api_started` and no `startup_failed`.
+- [ ] Readiness remains healthy and logs contain no `startup_failed` errors.
 
 ## 9. Rollback
 
@@ -135,8 +135,8 @@ Bonus PRs add collections (#71 favourites; #73 identity tokens and the email out
 - **Data:** never delete booking, payment or refund history. Restore from an Atlas backup only as an explicit owner decision.
 - **Secrets:** rotating `AUTH_SECRET` signs every user out. Rotating `STRIPE_WEBHOOK_SECRET` must happen together with the Stripe endpoint.
 
-## 10. Not verified in this preparation
+## 10. Verification boundary
 
-- No deployment, platform account or production database was created.
-- The Docker image was **not** built locally (Docker is not installed on the preparing machine). Build it on the platform or a Docker host first.
-- What was verified: the start script ran locally against the built apps. Next.js listened on `0.0.0.0`, the API stayed on `localhost`, and `/api/health/live` answered through the Next.js rewrite.
+Locally verified against the production Docker image: both application builds, runtime-only dependencies, bundled Unicode PDF generation, non-root execution, migration and reference seeding on a disposable MongoDB replica set, the public web page, proxied readiness/reference/authentication, secure-cookie flags and shutdown. The API uses IPv4 localhost consistently with the image's rewrite target.
+
+No public service, hosting account or Atlas production database was provisioned. Public HTTPS, the deployed Stripe webhook, production SMTP delivery and the completed Milestone 2 frontend still require deployment acceptance. Local smoke results do not complete PDF §7.3.

@@ -8,10 +8,11 @@ import { resolve } from 'node:path';
 const root = resolve(process.env.APP_ROOT ?? process.cwd());
 const publicPort = process.env.PORT ?? '3000';
 if (!/^\d{1,5}$/.test(publicPort)) throw new Error('PORT must be the platform-assigned TCP port');
-if (!process.env.API_INTERNAL_URL) throw new Error('API_INTERNAL_URL is required (for example http://localhost:4000)');
+// Resolve the API's existing localhost bind to IPv4 so it matches the image's explicit 127.0.0.1 rewrite.
+if (!process.env.API_INTERNAL_URL) throw new Error('API_INTERNAL_URL is required (for example http://127.0.0.1:4000)');
 
 const children = [
-  { name: 'api', command: process.execPath, args: [resolve(root, 'apps/api/dist/main.js')], cwd: resolve(root, 'apps/api') },
+  { name: 'api', command: process.execPath, args: ['--dns-result-order=ipv4first', resolve(root, 'apps/api/dist/main.js')], cwd: resolve(root, 'apps/api') },
   { name: 'web', command: process.execPath, args: [resolve(root, 'node_modules/next/dist/bin/next'), 'start', resolve(root, 'apps/web'), '--hostname', '0.0.0.0', '--port', publicPort], cwd: root },
 ].map(definition => {
   const child = spawn(definition.command, definition.args, { cwd: definition.cwd, env: process.env, stdio: 'inherit' });

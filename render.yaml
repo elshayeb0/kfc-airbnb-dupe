@@ -6,9 +6,9 @@ services:
     name: giu-airbnb
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: 0.5c-512mb
     region: frankfurt
-    autoDeploy: false
+    autoDeployTrigger: 'off'
     healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_ENV
@@ -16,7 +16,7 @@ services:
       - key: API_PORT
         value: "4000"
       - key: API_INTERNAL_URL
-        value: http://localhost:4000
+        value: http://127.0.0.1:4000
       - key: DATABASE_ENABLED
         value: "true"
       - key: DATABASE_NAME

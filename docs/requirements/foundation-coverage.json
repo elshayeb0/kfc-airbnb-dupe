@@ -4696,7 +4696,7 @@
     },
     {
       "id": "ACC-02",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4711,25 +4711,24 @@
         "GET /api/auth/verify-email",
         "POST /api/auth/resend-verification"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence."
+        "Registration queues a verification link through SMTP; expiring, superseded and single-use tokens cannot be reused, and verification is enforced by the booking owner and transactional eligibility guard when enabled."
       ],
       "evidence": [
         {
-          "kind": "existing-source-and-test",
+          "kind": "requirement-acceptance-passed",
           "refs": [
-            "apps/api/src/modules/accounts/identity.service.ts",
             "apps/api/test/identity-http.test.mjs"
           ],
-          "scope": "Backend ACC-02/ACC-07 tokens and endpoints with the durable email outbox, implemented with Ziad's approval (first PR for #24) behind BONUS_IDENTITY_ENABLED: isolated MongoDB HTTP scenarios with a local SMTP capture, plus a live Ethereal inbox check. Awaiting owner review and migration; GEN-01-B notification copies follow in the second PR; status stays deferred as the checker requires."
+          "scope": "Backend acceptance with disposable MongoDB and local SMTP capture where applicable. Identity/email are opt-in; production SMTP configuration, shared Atlas migration and frontend acceptance are separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
+        "status": "verified-full-requirement",
+        "scenario": "Registration queues a verification link through SMTP; expiring, superseded and single-use tokens cannot be reused, and verification is enforced by the booking owner and transactional eligibility guard when enabled.",
         "taskIds": [
           "BON-IDENTITY"
         ]
@@ -4740,7 +4739,7 @@
     },
     {
       "id": "ACC-07",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4755,25 +4754,24 @@
         "POST /api/auth/forgot-password",
         "POST /api/auth/reset-password"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance."
+        "Forgot-password returns a generic response; the latest reset token expires after 30 minutes, redeems once, replaces the password and revokes every session without bypassing account status."
       ],
       "evidence": [
         {
-          "kind": "existing-source-and-test",
+          "kind": "requirement-acceptance-passed",
           "refs": [
-            "apps/api/src/modules/accounts/identity.service.ts",
             "apps/api/test/identity-http.test.mjs"
           ],
-          "scope": "Backend ACC-02/ACC-07 tokens and endpoints with the durable email outbox, implemented with Ziad's approval (first PR for #24) behind BONUS_IDENTITY_ENABLED: isolated MongoDB HTTP scenarios with a local SMTP capture, plus a live Ethereal inbox check. Awaiting owner review and migration; GEN-01-B notification copies follow in the second PR; status stays deferred as the checker requires."
+          "scope": "Backend acceptance with disposable MongoDB and local SMTP capture where applicable. Identity/email are opt-in; production SMTP configuration, shared Atlas migration and frontend acceptance are separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
+        "status": "verified-full-requirement",
+        "scenario": "Forgot-password returns a generic response; the latest reset token expires after 30 minutes, redeems once, replaces the password and revokes every session without bypassing account status.",
         "taskIds": [
           "BON-IDENTITY"
         ]
@@ -4784,7 +4782,7 @@
     },
     {
       "id": "GEN-01-B",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -4796,27 +4794,25 @@
         "docs/DEVELOPER_GUIDE.md"
       ],
       "operationIds": [],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+        "Every GEN-01 notification and moderator invitation queues one email in the source transaction; local SMTP delivery verifies content, rollback, deduplication, bounded retries and disabled-mode behavior."
       ],
       "evidence": [
         {
-          "kind": "existing-source-and-test",
+          "kind": "requirement-acceptance-passed",
           "refs": [
-            "apps/api/src/modules/shared/notification.service.ts",
-            "apps/api/src/modules/shared/email-outbox.worker.ts",
             "apps/api/test/notification-email-http.test.mjs",
             "apps/api/test/identity-http.test.mjs"
           ],
-          "scope": "Backend GEN-01-B implemented with Ziad's approval (#24, PR 2 of 2) behind BONUS_IDENTITY_ENABLED: one email copy per GEN-01 notification kind and moderator invitations without passwords, through the durable outbox, verified with a local SMTP capture; delivery core and live Ethereal check in PR 1. Awaiting owner review and migration; status stays deferred as the checker requires."
+          "scope": "Backend acceptance with disposable MongoDB and local SMTP capture where applicable. Identity/email are opt-in; production SMTP configuration, shared Atlas migration and frontend acceptance are separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency.",
+        "status": "verified-full-requirement",
+        "scenario": "Every GEN-01 notification and moderator invitation queues one email in the source transaction; local SMTP delivery verifies content, rollback, deduplication, bounded retries and disabled-mode behavior.",
         "taskIds": [
           "BON-IDENTITY"
         ]
@@ -5074,7 +5070,7 @@
     },
     {
       "id": "BON-01",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -5088,25 +5084,24 @@
       "operationIds": [
         "GET /api/admin/analytics"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+        "Active administrators read paged provider bookings and cash-basis gross, refunded and signed net USD cents over inclusive UTC calendar days; authorization and all owner reads share a snapshot."
       ],
       "evidence": [
         {
-          "kind": "existing-source-and-test",
+          "kind": "requirement-acceptance-passed",
           "refs": [
-            "apps/api/src/modules/accounts/admin-analytics.workflow.ts",
             "apps/api/test/admin-analytics-http.test.mjs"
           ],
-          "scope": "Backend BON-01 implemented with Ziad's approval (PR for #29): cash-basis provider analytics over inclusive UTC dates with isolated MongoDB HTTP scenarios for mixed providers, partial/full and cross-period refunds, boundaries, ordering, paging and authorization. Awaiting owner review of the proposed contract change; no frontend; status stays deferred as the checker requires."
+          "scope": "Backend acceptance with disposable MongoDB and local SMTP capture where applicable. Identity/email are opt-in; production SMTP configuration, shared Atlas migration and frontend acceptance are separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation.",
+        "status": "verified-full-requirement",
+        "scenario": "Active administrators read paged provider bookings and cash-basis gross, refunded and signed net USD cents over inclusive UTC calendar days; authorization and all owner reads share a snapshot.",
         "taskIds": [
           "BON-ANALYTICS"
         ]
@@ -5117,7 +5112,7 @@
     },
     {
       "id": "BON-02",
-      "scope": "bonus-deferred",
+      "scope": "bonus",
       "source": {
         "file": "docs/requirements/requirements.json",
         "sheet": "Bonus",
@@ -5133,25 +5128,24 @@
         "POST /api/favourites",
         "DELETE /api/favourites/:id"
       ],
-      "backendStatus": "deferred",
+      "backendStatus": "implemented",
       "frontendStatus": "deferred",
-      "foundationStatus": "not-implemented",
+      "foundationStatus": "structural-persistence-and-contracts-only",
       "observableAcceptance": [
-        "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+        "An active traveler saves public hotels and itineraries once per owner and target; idempotent saves, confirmed deletion, current visibility before totals/paging and private target concealment are enforced."
       ],
       "evidence": [
         {
-          "kind": "existing-source-and-test",
+          "kind": "requirement-acceptance-passed",
           "refs": [
-            "apps/api/src/modules/favourites/favourites.service.ts",
             "apps/api/test/favourites-http.test.mjs"
           ],
-          "scope": "Backend BON-02 implemented with Ziad's approval (PR for #30): isolated MongoDB HTTP scenarios for owner uniqueness, concealed targets, visibility rechecked on every read, idempotency and authorization. Awaiting owner review and migration; no frontend; status stays deferred as the checker requires."
+          "scope": "Backend acceptance with disposable MongoDB and local SMTP capture where applicable. Identity/email are opt-in; production SMTP configuration, shared Atlas migration and frontend acceptance are separate."
         }
       ],
       "requiredVerification": {
-        "status": "not-run-full-requirement",
-        "scenario": "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list.",
+        "status": "verified-full-requirement",
+        "scenario": "An active traveler saves public hotels and itineraries once per owner and target; idempotent saves, confirmed deletion, current visibility before totals/paging and private target concealment are enforced.",
         "taskIds": [
           "BON-FAVOURITES"
         ]

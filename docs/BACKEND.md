@@ -161,16 +161,16 @@ Use domain-owned collections for independently queried or potentially growing re
 
 | Domain | Explicit collection names | Embedded values / design reason |
 | --- | --- | --- |
-| [Identity](BACKEND.md#accounts) | users, authSessions, accountRequestKeys | Role/provider assignment and registration consent belong to User. Sessions and administrator request keys have independent records. |
+| [Identity](BACKEND.md#accounts) | users, authSessions, accountRequestKeys, identityTokens | Role/provider assignment and registration consent belong to User. Sessions and administrator request keys have independent records. |
 | [Flights](BACKEND.md#flights) | airlines, flights, flightBookings | Flight embeds at most four cabins. Booking embeds one/two segment snapshots and passenger charges; no separate inventory/passenger-profile collection. |
 | [Hotels](BACKEND.md#hotels) | hotels, rooms, roomAvailabilityRanges, roomNightInventory, hotelBookings, reviews | Separate physical rooms and sparse room/night claims; reservation embeds its accepted room/guest/price/policy facts. |
 | [Payments](BACKEND.md#payments) | payments, paymentIntentAttempts, refunds, stripeEventReceipts, pendingPaymentActions, paymentRequestKeys | One logical payment per typed booking; provider-intent generations retain identities for safe retries. Safe non-card operational metadata is user-approved under C-03; authoritative course confirmation remains outstanding. |
 | [Itineraries](BACKEND.md#itineraries) | itineraries, activities, budgetEntries, transportCosts, exchangeRateSnapshots, fxRefreshClaims, itineraryCreationRecords, itineraryDayCreationRecords, itineraryChildCreationRecords | Itinerary embeds at most 60 ordered stable-ID days; growing child records and daily rate/refresh coordination and creation-idempotency records stay separate. |
 | [Community](BACKEND.md#community) | posts, comments, likes, reports | Tags/images are bounded Post arrays. Comments/likes/reports are separate so posts cannot grow without bound. |
 | [Favourites](BACKEND.md#favourites) | favourites, favouriteCreationRecords | One record per owner/kind/target with no stored title; the target owner decides visibility and title on every read. |
-| [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
+| [Shared capabilities](BACKEND.md#shared) | countries, cities, airports, attractions, supportedCurrencies, mediaAssets, mediaFiles, notifications, auditRecords, integrationTasks, emailOutbox | Exact source identifiers; independent target asset associations and immutable bounded MongoDB files, recipient notifications, append-only audit and typed durable fan-out work. |
 
-The integrated foundation contains 44 domain-owned collection definitions, including the account request-key collection. Owner setup previously verified the account request-key validator and index, and the subsequent itinerary setup verified the 40 registered collections while leaving that extra collection untouched. Read-only readiness verification of the combined runtime metadata is recorded in the developer guide. `postCreationRecords` (BLG-01), `commentCreationRecords` (BLG-05) and `reportCreationRecords` (GEN-09) are defined in code and await the owner-only migration; `favourites` and `favouriteCreationRecords` (BON-02) likewise await the owner-only migration. This is a collection inventory, not a service-per-collection architecture or a separate issue per collection. Code owns implemented field/index definitions; domain references preserve business invariants and unimplemented design proposals.
+The integrated application defines 52 domain-owned collections. The four newest collections are favourites, favouriteCreationRecords, identityTokens and emailOutbox; their validators/indexes and the users.emailVerifiedAt adoption require the reviewed owner migration. Earlier shared-environment verification remains recorded in the developer guide and does not establish that these newer schemas have been applied. This is a collection inventory, not a service-per-collection architecture. Code owns implemented field/index definitions.
 
 ### Why these choices
 
@@ -313,7 +313,7 @@ The PDF's 119 illustrative method/path pairs (110 mandatory, nine optional) are 
 
 - Mandatory backend and Swagger evaluation: **20 November 2026**; frontend and integration: **11 December 2026**. Exact submission times remain unconfirmed.
 - Mandatory itinerary budgeting/FX belongs to backend delivery. Complete mandatory workflows before bonuses.
-- Five workbook bonuses are implemented in the backend: FLT-28 seat selection, HTL-26 hotel replies, ITN-27 booking-budget links, ITN-28 PDF export and BLG-13 post attachments. Other bonuses, including FLT-27 flight changes, BON-01 analytics, BON-02 favourites and deployment, remain deferred. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
+- Ten workbook bonuses are implemented in the backend, including opt-in email identity/notifications, analytics and favourites. FLT-27 flight changes remain design-only; the deployment bonus has preparation but no deployed acceptance. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
 - Docker and AI tools remain optional. Public travel-community presentation must retain required blog pages/search/pagination.
 - DMs, following, recommendations and similar social extensions are separate future work owned by Ziad with no current teammate assignment or delivery date.
 
@@ -361,7 +361,7 @@ Update this owning register, domain contracts and affected task when course clar
 
 ### Accounts
 
-Requirement references: ACC-01/04/05/06/07a/08/09/10/11/12/13/14/15/16/17/18/19, BON-01; related GEN-07/10/13. ACC-02/07 deferred.
+Requirement references: ACC-01/04/05/06/07a/08/09/10/11/12/13/14/15/16/17/18/19, BON-01, ACC-02/07; related GEN-07/10/13, GEN-01-B.
 
 #### Current implementation
 
@@ -386,7 +386,7 @@ Registration/login/me/refresh/logout, own profile read/update, administrator acc
 - Accounting (cash basis):
   - `grossRevenueUsdMinor` = payments whose successful provider attempt's verified `succeededAt` is in the period.
   - `refundedUsdMinor` = refunds with status `Refunded` whose `completedAt` is in the period.
-  - `revenueUsdMinor` = gross − refunded. It is **negative** when the period holds only refunds of earlier payments, so the field is a signed integer (proposed contract change).
+  - `revenueUsdMinor` = gross − refunded. It is **negative** when the period holds only refunds of earlier payments, so the field is a signed integer (approved contract).
   - `bookingCount` = bookings whose payment succeeded in the period.
   - Pending/Failed refunds, unpaid payments and other attempts never count. A late-success payment that was compensated counts in both gross and refunded. All values are USD safe-integer cents.
 - Providers: a provider appears when it has any counted payment or refund in the period, deactivated ones included, with its current name. A flight booking belongs to its outbound (first-segment) airline, as in the admin booking list and the outbound cancellation tiers; a hotel booking belongs to its hotel. Order: net descending, then `providerId`, then kind; ten per page with `total`.
@@ -394,7 +394,8 @@ Registration/login/me/refresh/logout, own profile read/update, administrator acc
   - Payments `PAYMENT_REVENUE_READER.readBookingCashFacts(period, scope)`: per-booking cents, no payer/attempt/refund/Stripe identities.
   - Flights and Hotels `readBookingProviders(bookingIds, scope)` on their lifecycle services: provider id and current name.
 - Index note for the owner (not added): the period filters scan `paymentIntentAttempts.succeededAt` and `refunds.status + completedAt`. Recommended after an explain plan: `paymentIntentAttempts {succeededAt: 1}` (partial: `succeededAt` is a date) and `refunds {status: 1, completedAt: 1}`. No collection, validator or index changes in this slice.
-#### Email identity bonus (ACC-02, ACC-07; first PR for #24)
+
+#### Email identity bonus (ACC-02, ACC-07)
 
 Implemented with Ziad's approval, following his 20 November design on #24, behind `BONUS_IDENTITY_ENABLED` (default `false`). While disabled, registration, login, booking and every mandatory flow are unchanged: no email is queued, the identity routes answer 404 and SMTP is never needed. ACC-07a administrator temporary-password reset stays separate.
 
@@ -583,7 +584,7 @@ Requirement references: BON-02; related HTL-02/11, ITN-21, GEN-02/13. Owner: Zia
 
 #### Current implementation
 
-Implemented with Ziad's approval (PR for #30) and awaiting his review and the owner migration. `GET/POST/DELETE /api/favourites` live in a small [favourites module](../apps/api/src/modules/favourites) that imports the application's single Accounts (guards), Hotels and Itineraries registrations; nothing imports it, so the module graph stays acyclic. Accounts was not used as the owner because Hotels and Itineraries already import Accounts. The module stores only `favourites` (`ownerId`, `kind`, `targetId`, `createdAt`; unique `ownerId+kind+targetId`; list index `ownerId, createdAt desc, _id desc`) and `favouriteCreationRecords` (owner/Idempotency-Key, fingerprint, favourite id, 30-day expiry with a housekeeping TTL index; the service compares the expiry itself). It reads target visibility and titles only through `PUBLIC_HOTEL_SUMMARIES` (Hotels) and `PUBLIC_ITINERARY_TITLES` (Itineraries); it never imports their persistence. Evidence: [favourites-http.test.mjs](../apps/api/test/favourites-http.test.mjs).
+Reviewed backend implementation; owner schema/index migration remains pending. `GET/POST/DELETE /api/favourites` live in a small [favourites module](../apps/api/src/modules/favourites) that imports the application's single Accounts (guards), Hotels and Itineraries registrations; nothing imports it, so the module graph stays acyclic. Accounts was not used as the owner because Hotels and Itineraries already import Accounts. The module stores only `favourites` (`ownerId`, `kind`, `targetId`, `createdAt`; unique `ownerId+kind+targetId`; list index `ownerId, createdAt desc, _id desc`) and `favouriteCreationRecords` (owner/Idempotency-Key, fingerprint, favourite id, 30-day expiry with a housekeeping TTL index; the service compares the expiry itself). It reads target visibility and titles only through `PUBLIC_HOTEL_SUMMARIES` (Hotels) and `PUBLIC_ITINERARY_TITLES` (Itineraries); it never imports their persistence. Evidence: [favourites-http.test.mjs](../apps/api/test/favourites-http.test.mjs).
 
 #### Business rules
 
@@ -595,7 +596,7 @@ Implemented with Ziad's approval (PR for #30) and awaiting his review and the ow
 
 #### Migration notes for the owner
 
-Two new collections with validators and indexes, applied only by Ziad's reviewed `db:preflight`/`db:migrate`: `favourites` (unique `{ownerId, kind, targetId}`, query index `{ownerId, createdAt: -1, _id: -1}`) and `favouriteCreationRecords` (unique `{ownerId, idempotencyKey}`, TTL `{expiresAt}` with `expireAfterSeconds: 0`). No existing collection, validator or record changes; preflight has nothing to adopt. `migration.test.mjs` expects 48 collections.
+Two new collections with validators and indexes, applied only by Ziad's reviewed `db:preflight`/`db:migrate`: `favourites` (unique `{ownerId, kind, targetId}`, query index `{ownerId, createdAt: -1, _id: -1}`) and `favouriteCreationRecords` (unique `{ownerId, idempotencyKey}`, TTL `{expiresAt}` with `expireAfterSeconds: 0`). No existing collection, validator or record changes; preflight has nothing to adopt. The combined schema inventory contains 52 collections.
 
 ### Shared
 
@@ -617,13 +618,13 @@ Read-only reference API, explicit idempotent seeding and actual typed `airportFa
 - IntegrationTask source change is committed with immutable typed bounded payload, stable operation key, cursor, lease fencing, attempt/deadline/error state. Immediate source visibility/eligibility is authoritative; per-booking effects use owning operations and checkpoint only committed work. Do not mark completed before every required effect durable.
 - Per-leg Flight revision membership and provider/account eligibility epochs supply source-time eligibility without unbounded recipient arrays. Multiple local processes coordinate through MongoDB, not in-memory locks. Financial receipt/action ownership stays Payments; Shared is not a generic workflow engine.
 
-#### Email outbox (GEN-01-B delivery core; first PR for #24)
+#### Email outbox (GEN-01-B)
 
 - `emailOutbox` records each email with a unique `deliveryKey` per source event (for example `PasswordReset:<tokenId>`).
 - Rows are written by `EmailOutboxWriter.enqueue` inside the owning transaction. The write is an upsert on `deliveryKey`, so a replayed event never aborts the caller and never queues a second message.
 - Token-bearing payloads are sealed with AES-256-GCM using the server-only `EMAIL_PAYLOAD_KEY`; non-secret payloads are plain JSON of minimal facts.
 - `EmailOutboxWorker`, in `EmailModule`, composed by the application with its Accounts registration:
-  - Leases a due Pending row (owner + 60-second deadline) and sends it after commit through nodemailer, with bounded connection, greeting and socket timeouts.
+  - Leases each due Pending row with its current claim time and a 60-second deadline, checks payload expiry immediately before SMTP, and records outcomes using the current completion time. Sends occur after commit through nodemailer with bounded connection, greeting and socket timeouts.
   - Fences every final write on its lease. A crashed worker's expired lease is recovered.
   - Retries transient failures after 30 s, 2 min, 10 min and 30 min, failing for good after five attempts. 5xx replies fail at once.
   - Expired content (`PAYLOAD_EXPIRED`), deactivated recipients (`RECIPIENT_UNAVAILABLE`) and tampered payloads (`PAYLOAD_INTEGRITY`) fail without sending.
@@ -632,7 +633,7 @@ Read-only reference API, explicit idempotent seeding and actual typed `airportFa
 - Recipient addresses come from `AccountsService.readEmailRecipient` (the `EMAIL_RECIPIENT_DIRECTORY` port), so Shared never reads `users`.
 - Every message keeps one stable Message-ID across retries.
 - **Delivery limitation:** the database guarantees one queued message per source event, but ordinary SMTP cannot guarantee exactly-once inbox delivery. If a send succeeds but the reply or the final write is lost (timeout or crash), the row is retried, so the recipient may get a duplicate with the same Message-ID.
-- GEN-01 notification copies (second PR for #24): with the bonus enabled, `NotificationService.append` queues one email in the same transaction as the in-app notification.
+- GEN-01 notification copies: with the bonus enabled, `NotificationService.append` queues one email in the same transaction as the in-app notification.
   - Delivery key `Notification:<notificationId>`, so a replayed event queues nothing.
   - Open payload: a per-kind subject and the same plain sentence the in-app notice shows.
   - Covers every GEN-01 kind: booking confirmation/cancellation, refund outcome, flight schedule change, account status and provider status. A rolled-back source change leaves neither the notification nor its email.

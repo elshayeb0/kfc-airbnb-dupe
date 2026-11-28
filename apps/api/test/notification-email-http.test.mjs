@@ -91,7 +91,7 @@ test('GEN-01-B: every GEN-01 notification kind gets one email copy with its subj
   const queued = await outboxOf(connection, user.id);
   assert.equal(queued.length, cases.length, 'one copy per source event, replays included');
   assert.ok(queued.every(row => row.template === 'Notification' && row.payload.protection === 'Open' && row.deliveryKey.startsWith('Notification:')));
-  await worker.runOnce(new Date(), 50);
+  await worker.runOnce(() => new Date(), 50);
   const sent = messagesTo(user.email);
   assert.equal(sent.length, cases.length);
   const page = (await call(base, 'GET', '/notifications?page=1', { cookie: await login(base, user.email) })).body;
@@ -136,7 +136,7 @@ test('GEN-01-B (ACC-13): a moderator invitation is queued with the account and n
   const queued = await outboxOf(connection, created.body.id);
   assert.deepEqual(queued.map(row => [row.template, row.deliveryKey]), [['ModeratorInvitation', `ModeratorInvitation:${created.body.id}`]]);
   assert.ok(!JSON.stringify(queued).includes(temporaryPassword));
-  await worker.runOnce(new Date(), 50);
+  await worker.runOnce(() => new Date(), 50);
   const [message] = messagesTo(email);
   assert.ok(message, 'invitation delivered');
   assert.match(message.raw, /Subject: Your GIU Airbnb moderator account/);

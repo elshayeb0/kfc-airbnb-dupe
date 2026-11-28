@@ -7,7 +7,8 @@ import { createApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsService } from '../dist/modules/accounts/accounts.service.js';
 import { hashPassword } from '../dist/modules/accounts/passwords.js';
-import { EmailOutboxWorker } from '../dist/modules/shared/email-outbox.worker.js';
+import { EMAIL_WORKER_SETTINGS, EmailOutboxWorker } from '../dist/modules/shared/email-outbox.worker.js';
+import { EMAIL_RECIPIENT_DIRECTORY, EMAIL_TRANSPORT } from '../dist/modules/shared/email-transport.js';
 import { EmailOutboxWriter } from '../dist/modules/shared/email-outbox.writer.js';
 import { openEmailPayloadRecord } from '../dist/modules/shared/email-payload-crypto.js';
 import { runDatabaseTransaction } from '../dist/database/transaction.js';
@@ -52,7 +53,7 @@ async function register(target = base) {
 const users = () => connection.collection('users');
 const outbox = () => connection.collection('emailOutbox');
 const tokens = () => connection.collection('identityTokens');
-const deliver = () => worker.runOnce(new Date(), 50);
+const deliver = () => worker.runOnce(() => new Date(), 50);
 function lastMessageTo(email) {
   const found = [...smtp.messages].reverse().find(message => message.to.some(address => address.includes(email)));
   assert.ok(found, `no captured email to ${email}`);
@@ -307,20 +308,56 @@ test('GEN-01-B: replaying a source event queues one message; transient failures 
   assert.equal(await outbox().countDocuments({ deliveryKey: key }), 1);
   smtp.failNext(['451', '451']);
   const start = Date.now();
-  assert.deepEqual(await worker.runOnce(new Date(start), 50), { sent: 0, retried: 1, failed: 0 });
+  assert.deepEqual(await worker.runOnce(() => new Date(start), 50), { sent: 0, retried: 1, failed: 0 });
   let row = await outbox().findOne({ deliveryKey: key });
   assert.deepEqual([row.state, row.attempts, row.lastErrorCode, row.leaseOwner], ['Pending', 1, 'SMTP_451', null]);
   assert.equal(row.nextAttemptAt.getTime() - start, 30_000);
-  assert.deepEqual(await worker.runOnce(new Date(start + 1_000), 50), { sent: 0, retried: 0, failed: 0 }, 'not due before the backoff');
-  assert.deepEqual(await worker.runOnce(new Date(start + 30_000), 50), { sent: 0, retried: 1, failed: 0 });
+  assert.deepEqual(await worker.runOnce(() => new Date(start + 1_000), 50), { sent: 0, retried: 0, failed: 0 }, 'not due before the backoff');
+  assert.deepEqual(await worker.runOnce(() => new Date(start + 30_000), 50), { sent: 0, retried: 1, failed: 0 });
   row = await outbox().findOne({ deliveryKey: key });
   assert.equal(row.nextAttemptAt.getTime() - (start + 30_000), 120_000);
-  assert.deepEqual(await worker.runOnce(new Date(start + 150_000), 50), { sent: 1, retried: 0, failed: 0 });
+  assert.deepEqual(await worker.runOnce(() => new Date(start + 150_000), 50), { sent: 1, retried: 0, failed: 0 });
   row = await outbox().findOne({ deliveryKey: key });
   assert.deepEqual([row.state, row.attempts, row.payload], ['Sent', 3, null]);
   assert.equal(smtp.messages.length, 1);
   assert.ok(smtp.messages[0].raw.replace(/\r\n[ \t]+/g, ' ').includes(`Message-ID: ${row.messageId}`), 'the stored Message-ID is the one sent (headers unfolded)');
   assert.match(smtp.messages[0].text, /&lt;FLT-1&gt;/);
+});
+
+test('GEN-01-B: a slow batch refreshes leases, expiry checks and outcome timestamps for each email', async () => {
+  const user = await register();
+  await deliver();
+  smtp.clear();
+  const start = Date.now();
+  let current = start;
+  const writer = app.get(EmailOutboxWriter);
+  const keys = ['slow-first', 'slow-second', 'expires-during-batch'].map(name => `${name}:${randomUUID()}`);
+  for (const [index, deliveryKey] of keys.entries()) {
+    await runDatabaseTransaction(connection, scope => writer.enqueue({
+      deliveryKey, recipientId: user.id, template: 'Notification',
+      payload: openEmailPayloadRecord({ subject: 'Batch delivery', message: deliveryKey }),
+      payloadExpiresAt: index === 2 ? new Date(start + 30_000) : null, now: new Date(start),
+    }, scope));
+  }
+  const claimedLeases = [];
+  const transport = app.get(EMAIL_TRANSPORT);
+  const slowTransport = {
+    async send(email) {
+      const row = await outbox().findOne({ messageId: email.messageId });
+      claimedLeases.push(row.leaseUntil.getTime());
+      const response = await transport.send(email);
+      current = start + 61_000;
+      return response;
+    },
+  };
+  const slowWorker = new EmailOutboxWorker(connection.model('EmailOutbox'), slowTransport, app.get(EMAIL_RECIPIENT_DIRECTORY), app.get(EMAIL_WORKER_SETTINGS));
+  assert.deepEqual(await slowWorker.runOnce(() => new Date(current), 3), { sent: 2, retried: 0, failed: 1 });
+  assert.deepEqual(claimedLeases, [start + 60_000, current + 60_000], 'the second message receives a full live lease');
+  const first = await outbox().findOne({ deliveryKey: keys[0] });
+  assert.equal(first.sentAt.getTime(), current, 'completion records the actual send time');
+  const expired = await outbox().findOne({ deliveryKey: keys[2] });
+  assert.deepEqual([expired.state, expired.lastErrorCode, expired.payload], ['Failed', 'PAYLOAD_EXPIRED', null]);
+  assert.equal(smtp.messages.length, 2, 'a link that expires during the earlier sends is not delivered');
 });
 
 test('GEN-01-B: permanent failures and the last attempt fail with a sanitized code; stale links are scrubbed without sending', async () => {
@@ -331,18 +368,18 @@ test('GEN-01-B: permanent failures and the last attempt fail with a sanitized co
   const enqueue = (key, payloadExpiresAt) => runDatabaseTransaction(connection, scope => writer.enqueue({ deliveryKey: key, recipientId: user.id, template: 'Notification', payload: openEmailPayloadRecord({ subject: 'S', message: 'M' }), payloadExpiresAt, now: new Date('2026-01-01T00:00:00Z') }, scope));
   await enqueue('perm-1', null);
   smtp.failNext(['550']);
-  assert.deepEqual(await worker.runOnce(new Date(), 50), { sent: 0, retried: 0, failed: 1 });
+  assert.deepEqual(await worker.runOnce(() => new Date(), 50), { sent: 0, retried: 0, failed: 1 });
   const permanent = await outbox().findOne({ deliveryKey: 'perm-1' });
   assert.deepEqual([permanent.state, permanent.lastErrorCode, permanent.payload], ['Failed', 'SMTP_550', null]);
 
   await enqueue('last-1', null);
   await outbox().updateOne({ deliveryKey: 'last-1' }, { $set: { attempts: 4 } });
   smtp.failNext(['451']);
-  assert.deepEqual(await worker.runOnce(new Date(), 50), { sent: 0, retried: 0, failed: 1 });
+  assert.deepEqual(await worker.runOnce(() => new Date(), 50), { sent: 0, retried: 0, failed: 1 });
   assert.deepEqual([(await outbox().findOne({ deliveryKey: 'last-1' })).state, (await outbox().findOne({ deliveryKey: 'last-1' })).attempts], ['Failed', 5]);
 
   await enqueue('stale-1', new Date(Date.now() - 1));
-  assert.deepEqual(await worker.runOnce(new Date(), 50), { sent: 0, retried: 0, failed: 1 });
+  assert.deepEqual(await worker.runOnce(() => new Date(), 50), { sent: 0, retried: 0, failed: 1 });
   const stale = await outbox().findOne({ deliveryKey: 'stale-1' });
   assert.deepEqual([stale.state, stale.lastErrorCode, stale.payload], ['Failed', 'PAYLOAD_EXPIRED', null]);
   assert.equal(smtp.messages.length, 0);
@@ -357,8 +394,8 @@ test('GEN-01-B: a row leased by a crashed worker is recovered after the lease ex
   await runDatabaseTransaction(connection, scope => writer.enqueue({ deliveryKey: 'crash-1', recipientId: user.id, template: 'Notification', payload: openEmailPayloadRecord({ subject: 'S', message: 'Recovered' }), payloadExpiresAt: null, now: new Date() }, scope));
   const now = Date.now();
   await outbox().updateOne({ deliveryKey: 'crash-1' }, { $set: { leaseOwner: 'worker-crashed', leaseUntil: new Date(now + 60_000), attempts: 1 } });
-  assert.deepEqual(await worker.runOnce(new Date(now), 50), { sent: 0, retried: 0, failed: 0 }, 'a live lease is not stolen');
-  assert.deepEqual(await worker.runOnce(new Date(now + 61_000), 50), { sent: 1, retried: 0, failed: 0 });
+  assert.deepEqual(await worker.runOnce(() => new Date(now), 50), { sent: 0, retried: 0, failed: 0 }, 'a live lease is not stolen');
+  assert.deepEqual(await worker.runOnce(() => new Date(now + 61_000), 50), { sent: 1, retried: 0, failed: 0 });
   const row = await outbox().findOne({ deliveryKey: 'crash-1' });
   assert.deepEqual([row.state, row.attempts, row.leaseOwner], ['Sent', 2, null]);
   assert.equal(smtp.messages.length, 1);
@@ -369,11 +406,11 @@ test('GEN-01-B: a deactivated recipient is not emailed; a tampered sealed payloa
   const gone = await register();
   await users().updateOne({ _id: new Types.ObjectId(gone.id) }, { $set: { status: 'Deactivated' } });
   smtp.clear();
-  assert.equal((await worker.runOnce(new Date(), 50)).failed, 1);
+  assert.equal((await worker.runOnce(() => new Date(), 50)).failed, 1);
   assert.equal((await outbox().findOne({ recipientId: new Types.ObjectId(gone.id) })).lastErrorCode, 'RECIPIENT_UNAVAILABLE');
   const tampered = await register();
   await outbox().updateOne({ recipientId: new Types.ObjectId(tampered.id) }, { $set: { 'payload.data': Buffer.from('forged').toString('base64') } });
-  assert.equal((await worker.runOnce(new Date(), 50)).failed, 1);
+  assert.equal((await worker.runOnce(() => new Date(), 50)).failed, 1);
   assert.equal((await outbox().findOne({ recipientId: new Types.ObjectId(tampered.id) })).lastErrorCode, 'PAYLOAD_INTEGRITY');
   assert.equal(smtp.messages.length, 0);
 });
@@ -406,7 +443,7 @@ test('ACC-02/ACC-07: disabled mode keeps registration, login and booking unchang
     await request(disabledBase, 'POST', '/auth/reset-password', { body: { token: 'a'.repeat(43), newPassword: 'NewPass123' } }),
     await request(disabledBase, 'POST', '/auth/resend-verification', { cookie, body: {} }),
   ]) assertCode(response, 404, 'NOT_FOUND');
-  assert.deepEqual(await disabledApp.get(EmailOutboxWorker).runOnce(new Date(), 10), { sent: 0, retried: 0, failed: 0 });
+  assert.deepEqual(await disabledApp.get(EmailOutboxWorker).runOnce(() => new Date(), 10), { sent: 0, retried: 0, failed: 0 });
 });
 
 test('ACC-02/ACC-07/GEN-01-B: configuration requires complete SMTP settings and a 32-byte key only when enabled', () => {

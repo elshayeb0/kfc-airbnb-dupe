@@ -34,6 +34,8 @@ export interface EmailWorkerPass {
 }
 
 type Outcome = 'sent' | 'retried' | 'failed';
+/** GEN-01-B: sample the server clock at each claim, before sending and after provider completion. */
+export type EmailClock = () => Date;
 
 /**
  * GEN-01-B: delivers queued emails after their source transaction committed. Each row is leased (owner + deadline) and
@@ -66,14 +68,14 @@ export class EmailOutboxWorker implements OnModuleInit, OnModuleDestroy {
     this.timer = null;
   }
 
-  /** GEN-01-B: deliver up to `limit` due rows with the given server time. */
-  async runOnce(now: Date, limit: number): Promise<EmailWorkerPass> {
+  /** GEN-01-B: deliver up to `limit` due rows; each lease and delivery uses the current server time. */
+  async runOnce(clock: EmailClock, limit: number): Promise<EmailWorkerPass> {
     if (!this.settings.enabled) return { sent: 0, retried: 0, failed: 0 };
     const counts: Record<Outcome, number> = { sent: 0, retried: 0, failed: 0 };
     for (let index = 0; index < limit; index += 1) {
-      const row: EmailOutboxRecord | null = await this.claim(now);
+      const row: EmailOutboxRecord | null = await this.claim(clock());
       if (row === null) break;
-      counts[await this.deliver(row, now)] += 1;
+      counts[await this.deliver(row, clock)] += 1;
     }
     return counts;
   }
@@ -82,7 +84,7 @@ export class EmailOutboxWorker implements OnModuleInit, OnModuleDestroy {
     if (this.running) return;
     this.running = true;
     try {
-      await this.runOnce(new Date(), 20);
+      await this.runOnce((): Date => new Date(), 20);
     } catch (error: unknown) {
       this.logger.warn(JSON.stringify({ event: 'email_outbox_pass_failed', error: error instanceof Error ? error.name : 'unknown' }));
     } finally {
@@ -98,28 +100,30 @@ export class EmailOutboxWorker implements OnModuleInit, OnModuleDestroy {
     ).lean<EmailOutboxRecord>().exec();
   }
 
-  private async deliver(row: EmailOutboxRecord, now: Date): Promise<Outcome> {
-    if (row.payload === null) return this.fail(row, now, 'PAYLOAD_MISSING');
-    if (row.payloadExpiresAt !== null && row.payloadExpiresAt.getTime() <= now.getTime()) return this.fail(row, now, 'PAYLOAD_EXPIRED');
+  private async deliver(row: EmailOutboxRecord, clock: EmailClock): Promise<Outcome> {
+    if (row.payload === null) return this.fail(row, clock(), 'PAYLOAD_MISSING');
     const recipient: EmailRecipient | null = await this.recipients.readEmailRecipient(row.recipientId.toHexString());
-    if (recipient === null) return this.fail(row, now, 'RECIPIENT_UNAVAILABLE');
+    if (recipient === null) return this.fail(row, clock(), 'RECIPIENT_UNAVAILABLE');
     let rendered: RenderedEmail;
     try {
       rendered = renderEmail(row.template, recipient.name, readEmailPayload(this.settings.payloadKey, row.payload));
     } catch (error: unknown) {
-      if (error instanceof EmailPayloadIntegrityError) return this.fail(row, now, 'PAYLOAD_INTEGRITY');
-      if (error instanceof EmailTemplateDataError) return this.fail(row, now, 'TEMPLATE_DATA');
+      if (error instanceof EmailPayloadIntegrityError) return this.fail(row, clock(), 'PAYLOAD_INTEGRITY');
+      if (error instanceof EmailTemplateDataError) return this.fail(row, clock(), 'TEMPLATE_DATA');
       throw error;
     }
+    const attemptedAt: Date = clock();
+    if (row.payloadExpiresAt !== null && row.payloadExpiresAt.getTime() <= attemptedAt.getTime()) return this.fail(row, attemptedAt, 'PAYLOAD_EXPIRED');
     let providerResponse: string;
     try {
       providerResponse = await this.transport.send({ from: this.settings.from, to: recipient.email, subject: rendered.subject, text: rendered.text, html: rendered.html, messageId: row.messageId });
     } catch (error: unknown) {
       if (!(error instanceof EmailSendError)) throw error;
-      if (error.permanent || row.attempts >= this.settings.maxAttempts) return this.fail(row, now, error.code);
-      return this.retry(row, now, error.code);
+      if (error.permanent || row.attempts >= this.settings.maxAttempts) return this.fail(row, clock(), error.code);
+      return this.retry(row, clock(), error.code);
     }
-    await this.finish(row, { state: 'Sent', sentAt: now, payload: null, payloadExpiresAt: null, lastErrorCode: null, providerResponse }, now);
+    const completedAt: Date = clock();
+    await this.finish(row, { state: 'Sent', sentAt: completedAt, payload: null, payloadExpiresAt: null, lastErrorCode: null, providerResponse }, completedAt);
     return 'sent';
   }
 

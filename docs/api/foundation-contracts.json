@@ -7363,8 +7363,7 @@
         "Guest"
       ],
       "rules": [
-        "ACC-02: consume a current EmailVerification token once (24-hour lifetime, superseded by any newer verification token) and set emailVerifiedAt; only the SHA-256 digest is stored. Concurrent redemptions have one winner. Unknown, used, superseded and expired tokens and tokens of deactivated accounts all answer the same 404.",
-        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
+        "ACC-02: consume a current EmailVerification token once (24-hour lifetime, superseded by any newer verification token) and set emailVerifiedAt; only the SHA-256 digest is stored. Concurrent redemptions have one winner. Unknown, used, superseded and expired tokens and tokens of deactivated accounts all answer the same 404."
       ],
       "errors": [
         {
@@ -7385,10 +7384,12 @@
       "requirementIds": [
         "ACC-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -7425,8 +7426,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "ACC-02: a new verification email for the signed-in, active, unverified traveller; the new token supersedes the older link. At most one per minute per account (429 otherwise); concurrent resends serialize on the account revision.",
-        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
+        "ACC-02: a new verification email for the signed-in, active, unverified traveller; the new token supersedes the older link. At most one per minute per account (429 otherwise); concurrent resends serialize on the account revision."
       ],
       "errors": [
         {
@@ -7467,10 +7467,12 @@
       "requirementIds": [
         "ACC-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -7653,8 +7655,7 @@
         "Guest"
       ],
       "rules": [
-        "ACC-07: always 202 { accepted: true }, identical for known, unknown, suspended, deactivated and staff emails, after a fixed minimum response time. Only an Active RegisteredUser gets a reset email: a 30-minute single-use token (digest stored) that supersedes older reset tokens, queued in the same transaction; at most one new email per account per minute.",
-        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
+        "ACC-07: always 202 { accepted: true }, identical for known, unknown, suspended, deactivated and staff emails, after a fixed minimum response time. Only an Active RegisteredUser gets a reset email: a 30-minute single-use token (digest stored) that supersedes older reset tokens, queued in the same transaction; at most one new email per account per minute."
       ],
       "errors": [
         {
@@ -7680,10 +7681,12 @@
       "requirementIds": [
         "ACC-07"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -7720,8 +7723,7 @@
         "Guest"
       ],
       "rules": [
-        "ACC-07: in one transaction consume the current PasswordReset token, replace the password (ACC-01 rules), clear mustChangePassword and the failed-login lock, and revoke every session; one winner on concurrent redemption. Only an Active RegisteredUser may reset; otherwise 409 and the token stays unused.",
-        "Implemented with Ziad's approval (first PR for #24, behind BONUS_IDENTITY_ENABLED, default off); status stays deferred because the contract checker keeps every bonus operation deferred."
+        "ACC-07: in one transaction consume the current PasswordReset token, replace the password (ACC-01 rules), clear mustChangePassword and the failed-login lock, and revoke every session; one winner on concurrent redemption. Only an Active RegisteredUser may reset; otherwise 409 and the token stays unused."
       ],
       "errors": [
         {
@@ -7752,10 +7754,12 @@
       "requirementIds": [
         "ACC-07"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -20061,8 +20065,7 @@
       "rules": [
         "BON-01: Administrator only (active, no temporary password), rechecked in the read transaction. fromDate and toDate are required real YYYY-MM-DD dates, fromDate <= toDate, inclusive UTC calendar days, at most 366 days; page defaults to 1.",
         "BON-01 cash basis: grossRevenueUsdMinor = payments whose successful provider attempt succeeded inside the period; refundedUsdMinor = refunds with status Refunded whose completedAt is inside the period; revenueUsdMinor = gross - refunded (negative when the period only holds refunds of earlier payments); bookingCount = bookings whose payment succeeded in the period. Pending and Failed refunds never count. USD safe-integer cents.",
-        "BON-01: a provider appears when it has any counted payment or refund in the period, deactivated providers included, with its current name. A flight booking belongs to its outbound (first segment) airline. Order: revenueUsdMinor descending, then providerId ascending, then kind; ten per page with total.",
-        "Implemented with Ziad's approval (PR for #29); proposed contract change: providerName, grossRevenueUsdMinor and refundedUsdMinor added, revenueUsdMinor signed (SignedMoney). Status stays deferred because the contract checker keeps every bonus operation deferred."
+        "BON-01: a provider appears when it has any counted payment or refund in the period, deactivated providers included, with its current name. A flight booking belongs to its outbound (first segment) airline. Order: revenueUsdMinor descending, then providerId ascending, then kind; ten per page with total."
       ],
       "errors": [
         {
@@ -20088,10 +20091,12 @@
       "requirementIds": [
         "BON-01"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/admin-analytics-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -20129,8 +20134,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "BON-02: the owner's favourites only, newest createdAt first with the id descending as the final tie-breaker. Every read asks Hotels (Active hotels) and Itineraries (Public, Visible, author not deactivated) which targets are public now; a concealed target is left out of items and total before the page of ten is taken, and returns when it becomes public again. title is the current hotel name or itinerary title, never a stored copy.",
-        "Implemented with Ziad's approval (PR for #30) and awaiting his review and owner migration; status stays deferred because the contract checker keeps every bonus operation deferred."
+        "BON-02: the owner's favourites only, newest createdAt first with the id descending as the final tie-breaker. Every read asks Hotels (Active hotels) and Itineraries (Public, Visible, author not deactivated) which targets are public now; a concealed target is left out of items and total before the page of ten is taken, and returns when it becomes public again. title is the current hotel name or itinerary title, never a stored copy."
       ],
       "errors": [
         {
@@ -20156,10 +20160,12 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/favourites-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -20197,8 +20203,7 @@
       ],
       "rules": [
         "BON-02: save an Active hotel or a Public, Visible itinerary of an author who is not deactivated (own private itineraries included in the refusal). Unknown, deactivated, private, hidden, deleted, deactivated-author or wrong-kind targets get one identical 404 with no reason. One favourite per owner, kind and target (unique index); a duplicate with another key is 409.",
-        "BON-02: the Idempotency-Key is decided before the target: other input with a used key is 409 whatever the target; the same key and input replay the stored favourite only while its target is still public (otherwise 404); a key whose favourite was removed is 409, so a removal is never silently undone. Key records last 30 days.",
-        "Implemented with Ziad's approval (PR for #30) and awaiting his review and owner migration; status stays deferred because the contract checker keeps every bonus operation deferred."
+        "BON-02: the Idempotency-Key is decided before the target: other input with a used key is 409 whatever the target; the same key and input replay the stored favourite only while its target is still public (otherwise 404); a key whose favourite was removed is 409, so a removal is never silently undone. Key records last 30 days."
       ],
       "errors": [
         {
@@ -20239,10 +20244,12 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/favourites-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },
@@ -20279,8 +20286,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "BON-02: remove one of the owner's favourites after { \"confirmed\": true }, whatever the target's current visibility. Another owner's or a missing favourite is 404; a repeated removal is 404 and changes nothing.",
-        "Implemented with Ziad's approval (PR for #30) and awaiting his review and owner migration; status stays deferred because the contract checker keeps every bonus operation deferred."
+        "BON-02: remove one of the owner's favourites after { \"confirmed\": true }, whatever the target's current visibility. Another owner's or a missing favourite is 404; a repeated removal is 404 and changes nothing."
       ],
       "errors": [
         {
@@ -20316,10 +20322,12 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/favourites-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       },

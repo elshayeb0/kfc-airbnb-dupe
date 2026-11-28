@@ -48,7 +48,7 @@ async function sendNext(template) {
   const row = await outbox.findOne({ template, state: 'Pending' });
   assert.ok(row, `a queued ${template} email`);
   const link = queuedLink(row);
-  const pass = await worker.runOnce(new Date(), 10);
+  const pass = await worker.runOnce(() => new Date(), 10);
   assert.equal(pass.sent, 1, `${template} email sent through SMTP`);
   const sent = await outbox.findOne({ _id: row._id });
   assert.equal(sent.payload, null, 'payload scrubbed after sending');

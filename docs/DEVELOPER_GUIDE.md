@@ -393,16 +393,16 @@ Run `node tools/check-project-plan.mjs` (includes foundation contract checking),
 
 | Brief | Owner | Scope |
 | --- | --- | --- |
-| BON-IDENTITY | Ziad; Yaseen coordinates delivery | ACC-02 email verification, ACC-07 recovery, GEN-01-B SMTP |
+| BON-IDENTITY | Ziad; Yaseen coordinates delivery | ACC-02 verification, ACC-07 recovery and GEN-01-B SMTP implemented; opt-in configuration |
 | BON-FLIGHT | Ahmed Dakroury | FLT-28 seat choice implemented; FLT-27 changes deferred |
 | BON-HOTEL | Youssef Koury | HTL-26 review replies implemented |
 | BON-ITINERARY | Renad Osama | ITN-27 booking-budget links and ITN-28 Unicode PDF implemented |
 | BON-COMMUNITY | Hana Ahmed | BLG-13 attached itinerary implemented |
-| BON-ANALYTICS | Ziad | BON-01 provider bookings/revenue dashboard |
-| BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries |
+| BON-ANALYTICS | Ziad | BON-01 provider bookings/revenue backend implemented |
+| BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries implemented |
 | BON-DEPLOY | Ziad | PDF deployment bonus and its evaluation conditions |
 
-Every bonus depends on accepted mandatory backend first and a focused optional design review. The five implemented backend bonuses above have completed that review; their validators and indexes must be applied through the owner-only migration before a shared deployment uses them. The combined schema inventory contains 48 collections. Shared Atlas migration for these bonuses has not been run. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
+Every bonus depends on accepted mandatory backend first and a focused optional design review. The ten implemented backend bonuses above have completed that review; their validators and indexes must be applied through the owner-only migration before a shared deployment uses them. The combined schema inventory contains 52 collections. Shared Atlas migration for these bonuses has not been run. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
 
 ## Reference and contract files
 
