@@ -1,0 +1,17 @@
+# Never send local secrets, dependencies or build output into the image build context.
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/test-results
+**/playwright-report
+.git
+docs/private
+docs/archive
+docs/course-material
+apps/api/test
+tools/test-browser.mjs
+*.log

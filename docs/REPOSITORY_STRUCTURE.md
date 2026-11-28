@@ -238,6 +238,13 @@ The current screen is a foundation example. It is not the complete hotel, flight
 - `docs/sprint-tasks.json`: machine-readable bounded CRAFT implementation briefs and dependency graph; the human sprint overview is in the developer guide.
 - `docs/DEVELOPER_GUIDE.md#sprint-handoff`: human reading order, owner assignments and deferred bonus list.
 
+## Deployment preparation (PDF §7.3)
+
+- `docs/DEPLOYMENT.md`: the HTTPS deployment plan (hosting choice, environment names, origins and cookies, Stripe webhook, Atlas access, migration runbook, smoke checklist, rollback). Prepared only; deploy after Milestone 2.
+- `Dockerfile`, `.dockerignore`: one image that builds both apps with the pinned toolchain and runs them without secrets baked in.
+- `render.yaml`: Render blueprint; every secret is `sync: false`.
+- `deploy/start-production.mjs`: starts the private API and the public Next.js server in one container and stops both if either exits.
+
 ## Project documentation
 
 - `docs/DEVELOPER_GUIDE.md`: setup, Atlas, team workflow, verification evidence and sprint handoff.
