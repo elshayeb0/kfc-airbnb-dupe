@@ -150,6 +150,29 @@ export interface AdminBookingRefundReader {
 
 export const ADMIN_BOOKING_REFUND_READER: unique symbol = Symbol('ADMIN_BOOKING_REFUND_READER');
 
+/** BON-01: a half-open UTC instant range [fromInclusive, toExclusive) chosen by the caller. */
+export interface RevenuePeriod {
+    readonly fromInclusive: Date;
+    readonly toExclusive: Date;
+}
+/**
+ * BON-01: cash facts of one booking inside a period. `succeededUsdMinor` is the payment amount when its successful
+ * provider attempt succeeded inside the period (else 0); `refundedUsdMinor` sums its Refunded refunds whose
+ * `completedAt` is inside the period. No payer, attempt, refund or Stripe identity leaves Payments.
+ */
+export interface BookingCashFact {
+    readonly bookingKind: BookingKind;
+    readonly bookingId: string;
+    readonly succeededUsdMinor: number;
+    readonly refundedUsdMinor: number;
+    readonly paymentSucceededInPeriod: boolean;
+}
+/** BON-01: the only Payments read the administrator analytics composition uses. Read-only; null scope reads outside a transaction. */
+export interface PaymentRevenueReader {
+    readBookingCashFacts(period: RevenuePeriod, scope: TransactionScope | null): Promise<readonly BookingCashFact[]>;
+}
+export const PAYMENT_REVENUE_READER: unique symbol = Symbol('PAYMENT_REVENUE_READER');
+
 /** PAY-01/02/04: payment creation, retry, owner reads and policy acceptance (PAY-INTENT). */
 export interface PaymentOperations {
     readBookingPolicies(request: BookingPoliciesRequest): Promise<BookingPoliciesRead | null>;
