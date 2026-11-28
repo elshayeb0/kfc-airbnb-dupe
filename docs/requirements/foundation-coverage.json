@@ -4802,7 +4802,18 @@
       "observableAcceptance": [
         "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/shared/notification.service.ts",
+            "apps/api/src/modules/shared/email-outbox.worker.ts",
+            "apps/api/test/notification-email-http.test.mjs",
+            "apps/api/test/identity-http.test.mjs"
+          ],
+          "scope": "Backend GEN-01-B implemented with Ziad's approval (#24, PR 2 of 2) behind BONUS_IDENTITY_ENABLED: one email copy per GEN-01 notification kind and moderator invitations without passwords, through the durable outbox, verified with a local SMTP capture; delivery core and live Ethereal check in PR 1. Awaiting owner review and migration; status stays deferred as the checker requires."
+        }
+      ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
         "scenario": "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency.",

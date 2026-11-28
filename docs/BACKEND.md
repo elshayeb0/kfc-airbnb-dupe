@@ -563,7 +563,7 @@ BLG-CONTENT → BLG-INTERACT / BLG-MODERATE; integrate Shared media/audit. Exist
 
 ### Shared
 
-Requirement references: GEN-01/07/08/12; cross-domain GEN-02/05/09/10/13, FLT-02, ITN-12, BLG-10. GEN-01-B: delivery core implemented (see the email outbox below); notification copies follow.
+Requirement references: GEN-01/07/08/12, GEN-01-B (email copies behind the identity bonus, see the email outbox below); cross-domain GEN-02/05/09/10/13, FLT-02, ITN-12, BLG-10.
 
 #### Current implementation
 
@@ -596,7 +596,14 @@ Read-only reference API, explicit idempotent seeding and actual typed `airportFa
 - Recipient addresses come from `AccountsService.readEmailRecipient` (the `EMAIL_RECIPIENT_DIRECTORY` port), so Shared never reads `users`.
 - Every message keeps one stable Message-ID across retries.
 - **Delivery limitation:** the database guarantees one queued message per source event, but ordinary SMTP cannot guarantee exactly-once inbox delivery. If a send succeeds but the reply or the final write is lost (timeout or crash), the row is retried, so the recipient may get a duplicate with the same Message-ID.
-- GEN-01 notification copies and moderator invitations are queued by the second PR for #24. The template enum already includes `Notification` and `ModeratorInvitation`, so that PR needs no further validator change.
+- GEN-01 notification copies (second PR for #24): with the bonus enabled, `NotificationService.append` queues one email in the same transaction as the in-app notification.
+  - Delivery key `Notification:<notificationId>`, so a replayed event queues nothing.
+  - Open payload: a per-kind subject and the same plain sentence the in-app notice shows.
+  - Covers every GEN-01 kind: booking confirmation/cancellation, refund outcome, flight schedule change, account status and provider status. A rolled-back source change leaves neither the notification nor its email.
+  - The on/off flag reaches Shared's static module through the global `EmailFeatureModule` (`EMAIL_FEATURE`). Isolated fixtures without it keep copies off.
+- Moderator invitations (ACC-13): `createModerator` queues `ModeratorInvitation:<userId>` in the account-creation transaction.
+  - It names the role and links to `WEB_ORIGIN/login`.
+  - It never contains the temporary password; the administrator transmits that separately.
 - Live check against an Ethereal test inbox:
   1. Create a disposable account (`nodemailer.createTestAccount()` or ethereal.email).
   2. Put its `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM` only in the ignored `apps/api/.env`.
