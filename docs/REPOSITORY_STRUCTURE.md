@@ -108,7 +108,8 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/hotels/hotel-reservations.service.ts`, `hotel-reviews.service.ts`, `hotel-booking.presenter.ts`, `reservation-rules.ts`: HTL-SERVICE reservation groups/reads, cancellation quote, completion, reviews and their pure lifecycle/refund rules.
 - `modules/hotels/settlement-contracts.ts`, `hotel-settlement.service.ts`, `unavailable-integration-ports.ts`: HTL-17/18/21 settlement operations offered to Payments and the fail-closed notification and refund ports.
 - `modules/hotels/hotel-maintenance.worker.ts`: bounded periodic hold expiry and stay completion (HTL-18/23).
-- `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules and the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25).
+- `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules, the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25) and the `PUBLIC_HOTEL_SUMMARIES` read contract (BON-02).
+- `modules/hotels/public-hotel-summaries.service.ts`: the id and current name of requested Active hotels, the only hotel read Favourites uses (BON-02).
 - `modules/hotels/persistence/hotels.schemas.ts`: hotels, rooms, availability ranges, per-room-night inventory, reviews and hotel booking snapshots.
 
 #### Itineraries and budgets
@@ -126,6 +127,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/expenses.controller.ts`, `expenses.service.ts`, `expenses.dto.ts`: budget entry (ITN-14) and intercity transport cost (ITN-16) routes, owning operations sharing one composed child store, and request validation.
 - `modules/itineraries/budget-summary.ts`, `budget-summary.service.ts`: pure category/day/city-group totals and the summary operation that converts each entry with the newest complete stored rate snapshot (ITN-09/14).
 - `modules/itineraries/fx-rates.provider.ts`, `fx-refresh.ts`, `fx-rates.service.ts`, `fx.controller.ts`: FXRatesAPI client (Bearer key, no key in URLs), pure daily-claim rules, the shared once-per-UTC-day refresh with lease fencing and cached fallback, and `GET /api/fx/rates` (ITN-18).
+- `modules/itineraries/public-itinerary-titles.ts`: `PUBLIC_ITINERARY_TITLES`, the id and current title of requested Public, Visible itineraries of authors who are not deactivated, the only itinerary read Favourites uses (BON-02).
 - `modules/itineraries/public-itineraries.controller.ts`, `public-itineraries.service.ts`, `public-itineraries.dto.ts`: guest-readable public search, public view, public activities and budget, and the authenticated clone operation and clone history (ITN-20/21).
 - `modules/itineraries/author-directory.ts`, `optional-actor.ts`: author names and deactivation status through Accounts' readPublicAuthors, and an optional session read so public routes can use a signed-in viewer's currency.
 - `modules/itineraries/travel-search.ports.ts`, `travel-search.rules.ts`, `travel-search.service.ts`, `travel-search.dto.ts`: the Hotels/Flights search adapters wired to the owners' exported searches, pure city-group stay and trip-date rules, and the owner-only hotel and flight search routes (ITN-25/26).
@@ -137,6 +139,14 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/community/community.module.ts`: registers posts, comments, likes and report collections; full community endpoints remain sprint work.
 - `modules/community/contracts.ts`: narrow public visibility, author attribution and moderation capabilities.
 - `modules/community/persistence/community.schemas.ts`: post/comment/like/report shapes, moderation state, lifetime identities and validators.
+
+#### Favourites
+
+- `modules/favourites/favourites.module.ts`: BON-02 slice composed from the application's Accounts, Hotels and Itineraries registrations; nothing imports it.
+- `modules/favourites/favourites.controller.ts`, `favourites.dto.ts`: GET/POST/DELETE `/api/favourites` with Swagger and field validation.
+- `modules/favourites/favourites.service.ts`: owning operations: traveller checks, concealed 404s, idempotent saves, owner-only removal and the visibility-rechecked page of ten.
+- `modules/favourites/favourite-rules.ts`: pure fingerprint, key-replay decision, expiry and paging rules.
+- `modules/favourites/persistence/favourites.schemas.ts`: `favourites` and `favouriteCreationRecords` shapes and indexes.
 
 #### Payments and shared services
 

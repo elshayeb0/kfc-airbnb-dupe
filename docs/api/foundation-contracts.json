@@ -20021,34 +20021,24 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred BON-02: own favourites, currently accessible hotels/public itineraries only.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-02: the owner's favourites only, newest createdAt first with the id descending as the final tie-breaker. Every read asks Hotels (Active hotels) and Itineraries (Public, Visible, author not deactivated) which targets are public now; a concealed target is left out of items and total before the page of ten is taken, and returns when it becomes public again. title is the current hotel name or itinerary title, never a stored copy.",
+        "Implemented with Ziad's approval (PR for #30) and awaiting his review and owner migration; status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "page is not a whole number from 1 to 9007199254740991, or an unknown query field."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED); a suspension revokes every session."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Not a RegisteredUser (ROLE_FORBIDDEN), or a temporary-password session (PASSWORD_CHANGE_REQUIRED); a suspended account cannot sign in (ACCOUNT_SUSPENDED)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -20064,7 +20054,12 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/favourites/favourites.controller.ts",
+        "apps/api/src/modules/favourites/favourites.service.ts",
+        "apps/api/src/modules/favourites/favourite-rules.ts"
+      ]
     },
     {
       "method": "POST",
@@ -20093,34 +20088,35 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred BON-02: owner-target uniqueness and current public eligibility; never grants private access.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-02: save an Active hotel or a Public, Visible itinerary of an author who is not deactivated (own private itineraries included in the refusal). Unknown, deactivated, private, hidden, deleted, deactivated-author or wrong-kind targets get one identical 404 with no reason. One favourite per owner, kind and target (unique index); a duplicate with another key is 409.",
+        "BON-02: the Idempotency-Key is decided before the target: other input with a used key is 409 whatever the target; the same key and input replay the stored favourite only while its target is still public (otherwise 404); a key whose favourite was removed is 409, so a removal is never silently undone. Key records last 30 days.",
+        "Implemented with Ziad's approval (PR for #30) and awaiting his review and owner migration; status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "Missing Idempotency-Key, a key of more than 128 characters after trimming, kind not Hotel or Itinerary, targetId not a 24-character hexadecimal id, or an unknown field; fieldErrors names the field."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED); a suspension revokes every session."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
+          "when": "Not a RegisteredUser (ROLE_FORBIDDEN), or a temporary-password session (PASSWORD_CHANGE_REQUIRED); a suspended account cannot sign in (ACCOUNT_SUSPENDED)."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "The target does not exist or is not public now; the same answer for every reason."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The target is already saved, the key was used with other input, or the favourite saved with this key was removed."
         },
         {
           "status": 403,
@@ -20141,7 +20137,12 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/favourites/favourites.controller.ts",
+        "apps/api/src/modules/favourites/favourites.service.ts",
+        "apps/api/src/modules/favourites/favourite-rules.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -20170,34 +20171,29 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred BON-02: remove own favourite only.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-02: remove one of the owner's favourites after { \"confirmed\": true }, whatever the target's current visibility. Another owner's or a missing favourite is 404; a repeated removal is 404 and changes nothing.",
+        "Implemented with Ziad's approval (PR for #30) and awaiting his review and owner migration; status stays deferred because the contract checker keeps every bonus operation deferred."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "The body is not exactly { \"confirmed\": true } or the id is not a 24-character hexadecimal id."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED); a suspension revokes every session."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
+          "when": "Not a RegisteredUser (ROLE_FORBIDDEN), or a temporary-password session (PASSWORD_CHANGE_REQUIRED); a suspended account cannot sign in (ACCOUNT_SUSPENDED)."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "No favourite with this id belongs to the actor."
         },
         {
           "status": 403,
@@ -20218,7 +20214,12 @@
       "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/favourites/favourites.controller.ts",
+        "apps/api/src/modules/favourites/favourites.service.ts",
+        "apps/api/src/modules/favourites/favourite-rules.ts"
+      ]
     },
     {
       "method": "GET",

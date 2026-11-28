@@ -20,6 +20,7 @@ import { ItineraryPdfService } from './itinerary-pdf.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
 import { ItineraryMediaProvider } from './itinerary-media.provider';
 import { PUBLIC_AUTHOR_ITINERARIES } from './public-author-itineraries';
+import { PUBLIC_ITINERARY_TITLES, PublicItineraryTitlesService } from './public-itinerary-titles';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { PublicItinerariesService } from './public-itineraries.service';
 import { ownerTravelSearch, type TravelSearchWiring } from './travel-search.ports';
@@ -90,6 +91,7 @@ export class ItinerariesModule {
         FxRatesService,
         ItineraryMediaProvider,
         PublicItinerariesService,
+        PublicItineraryTitlesService,
         TravelSearchService,
         BookingLinksService,
         ItineraryPdfService,
@@ -98,10 +100,11 @@ export class ItinerariesModule {
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },
         { provide: PUBLIC_AUTHOR_ITINERARIES, useExisting: PublicItinerariesService },
+        { provide: PUBLIC_ITINERARY_TITLES, useExisting: PublicItineraryTitlesService },
         { provide: ITINERARY_MODERATION_TARGET, useExisting: ItinerariesService },
       ],
-      // Export both the media authorization provider and the narrow public-author operation.
-      exports: [ItineraryMediaProvider, PUBLIC_AUTHOR_ITINERARIES, ITINERARY_MODERATION_TARGET],
+      // Export the media authorization provider and the narrow public-author and public-title reads.
+      exports: [ItineraryMediaProvider, PUBLIC_AUTHOR_ITINERARIES, PUBLIC_ITINERARY_TITLES, ITINERARY_MODERATION_TARGET],
     };
   }
 }

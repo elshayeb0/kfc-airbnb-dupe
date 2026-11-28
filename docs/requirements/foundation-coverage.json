@@ -5100,7 +5100,16 @@
       "observableAcceptance": [
         "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "existing-source-and-test",
+          "refs": [
+            "apps/api/src/modules/favourites/favourites.service.ts",
+            "apps/api/test/favourites-http.test.mjs"
+          ],
+          "scope": "Backend BON-02 implemented with Ziad's approval (PR for #30): isolated MongoDB HTTP scenarios for owner uniqueness, concealed targets, visibility rechecked on every read, idempotency and authorization. Awaiting owner review and migration; no frontend; status stays deferred as the checker requires."
+        }
+      ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
         "scenario": "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list.",
