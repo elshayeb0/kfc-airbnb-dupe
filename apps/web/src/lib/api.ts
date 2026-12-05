@@ -64,6 +64,11 @@ function sessionLocks(): LockManager {
   return navigator.locks;
 }
 
+/** ACC-08/12: serialize operations that clear the session with concurrent sign-in and refresh. */
+export function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+  return sessionLocks().request(SESSION_LOCK, operation);
+}
+
 /** Shared by the feature clients: JSON API errors become ApiError; anything else names the likely setup problem. */
 export async function readResponse(response: Response): Promise<unknown> {
   if (!response.ok) {

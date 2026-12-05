@@ -7,6 +7,7 @@ import { ApiError, type Actor } from '../../lib/api';
 import { createPost, getPost, updatePost, type PostChanges, type PostDetail, type PostInput } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { PostForm } from './post-form';
+import { StoryAssets } from './story-assets';
 
 function isConflict(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
@@ -99,5 +100,6 @@ export function EditPost({ id, actor }: { id: string; actor: Actor }): ReactElem
     {post.summary.moderationState === 'Hidden' && <p className="notice">Hidden by moderation: editing does not make it visible again.</p>}
     <p className="muted">Currently {post.summary.publicationStatus === 'Draft' ? 'a draft' : 'published'}. Saving as a draft keeps its likes and comments.</p>
     <PostForm key={post.summary.updatedAt} initial={{ title: post.summary.title, body: post.body, tags: post.summary.tags.join(', ') }} save={save} explain={explain} />
+    <StoryAssets key={post.summary.id} post={post} />
   </section>;
 }

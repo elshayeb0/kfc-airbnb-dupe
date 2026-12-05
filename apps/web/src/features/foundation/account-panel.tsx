@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { ApiError, currentActor, register, signIn, signOut, type Actor, type ApiFieldError } from '../../lib/api';
 import { ErrorMessage, FieldErrorMessage, errorMessage, fieldErrors, fieldMessage } from './error-message';
@@ -8,7 +9,7 @@ interface SignInFormProps {
   onSignedIn: (actor: Actor) => void;
 }
 
-function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
+export function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [errors, setErrors] = useState<readonly ApiFieldError[]>([]);
@@ -46,7 +47,7 @@ function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
   </form>;
 }
 
-function RegistrationForm(): ReactElement {
+export function RegistrationForm(): ReactElement {
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [message, setMessage] = useState<string>('');
@@ -139,8 +140,9 @@ export function AccountPanel(): ReactElement {
     {checking ? <p role="status">Checking your session…</p> : actor ? <div className="account-summary">
       <p className="session-indicator" role="status">Signed in as <strong>{actor.name}</strong></p>
       <dl><div><dt>Role</dt><dd>{actor.role}</dd></div><div><dt>Status</dt><dd>{actor.status}</dd></div><div><dt>Preferred currency</dt><dd>{actor.preferredCurrency}</dd></div></dl>
-      {actor.mustChangePassword && <p className="notice">Your account requires a password change. That workflow is not part of this starter.</p>}
+      {actor.mustChangePassword && <p className="notice">Change your temporary password to continue.</p>}
+      <p><Link href="/account">Open your account</Link></p>
       <button onClick={logout} disabled={pending}>{pending ? 'Signing out…' : 'Sign out'}</button>
-    </div> : <><p className="session-indicator" role="status">Not signed in</p><SignInForm onSignedIn={acceptActor} /><RegistrationForm /></>}
+    </div> : <><p className="session-indicator" role="status">Not signed in</p><SignInForm onSignedIn={acceptActor} /><Link href="/account/forgot-password">Forgot your password?</Link><RegistrationForm /></>}
   </section>;
 }

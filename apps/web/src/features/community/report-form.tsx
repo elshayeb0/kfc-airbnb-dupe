@@ -17,7 +17,7 @@ export function ReportForm({ targetKind, targetId }: { targetKind: ReportTargetK
   const [outcome, setOutcome] = useState<'none' | 'reported' | 'already'>('none');
   const [error, setError] = useState<unknown>(null);
   const [idempotencyKey, setIdempotencyKey] = useState<string>((): string => crypto.randomUUID());
-  const label: string = targetKind === 'Post' ? 'Report story' : 'Report comment';
+  const label: string = ({Post: 'Report story', Comment: 'Report comment', Review: 'Report review', Itinerary: 'Report itinerary'})[targetKind];
   const [triggerRef, requestTrigger] = useReturnFocus<HTMLButtonElement>(open);
   const outcomeRef = useRef<HTMLParagraphElement | null>(null);
   // WEB-01: the form disappears after sending, so focus moves to the confirmation that replaces it.

@@ -46,6 +46,7 @@ export interface PostDetail {
   summary: PostSummary;
   body: string;
   images: MediaImage[];
+  itinerary: { id: string; title: string; countryCodes: string[]; startDate: string; dayCount: number } | null;
   comments: CommentPage;
   likedByMe: boolean;
 }
@@ -151,7 +152,7 @@ export interface LikeResult {
   likeCount: number;
 }
 
-export type ReportTargetKind = 'Post' | 'Comment';
+export type ReportTargetKind = 'Post' | 'Comment' | 'Review' | 'Itinerary';
 
 /** BLG-06: liking twice keeps one like; the key is required by the contract but a repeat is harmless either way. */
 export async function likePost(id: string): Promise<LikeResult> {

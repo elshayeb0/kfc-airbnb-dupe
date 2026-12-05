@@ -1,12 +1,17 @@
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
+import { SiteFooter, SiteHeader } from '../components/site-shell';
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource/instrument-serif/latin-400.css';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Travel / Foundation',
-  description: 'The travel platform foundation: explore reference destinations and manage your session.',
+  title: { default: 'aero | Travel discovery and booking', template: '%s | aero' },
+  description: 'Discover destinations, search flights and hotels, plan your itinerary, and read stories from travelers.',
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>): ReactElement {
-  return <html lang="en"><body><a className="skip-link" href="#main">Skip to content</a>{children}</body></html>;
+  return <html lang="en"><body><a className="skip-link" href="#main">Skip to content</a>
+    <SiteHeader />{children}<SiteFooter />
+  </body></html>;
 }

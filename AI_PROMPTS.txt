@@ -1464,3 +1464,109 @@ Prompt summary: Integrate and audit the existing Community/moderation frontend s
 Output and review: Reused the clean main checkout on a temporary codex integration branch and preserved all 21 unmerged source-stack commits. Resolved only the AI-log conflict by retaining both contributions; kept the accepted backend schemas, bonus DTO fields and current Atlas readiness. A focused independent review found four concrete user-flow defects plus obsolete moderation assumptions. Existing uploaded images now render through typed, same-origin browser-authorized URLs in post and evidence views; deleting a comment reloads offset paging, deleting the last story on a page returns to a valid page, and reports remain dismissible after their author deletes the target. Removed the obsolete Review/Itinerary moderation gate and replaced whole-queue scans with the existing target filters. Kept all business mutations in owning API operations. The only backend changes are the source stack's friendly DTO field-validation messages. No new dependencies, schemas, generalized infrastructure or shared Atlas changes. Updated WEB-01 and requirement evidence as a partial frontend slice; image management, public author pages, attached-itinerary UI and other product domains remain separate work. The first reviewer attempt hit a usage limit; retried at the user's request, and the final focused re-review reported no additional important findings.
 Verification: The original browser smoke passed. All five added real-browser regressions failed before the repairs and passed afterward against disposable MongoDB: comment deletion paging, own-story last-page deletion, deleted-target dismissal, authorized image display, and Itinerary/Review moderation. Both application type checks/lint, API and Next production builds, planning/contracts, boundaries, repository hygiene and whitespace checks passed. The complete API suite passed all 653 scenarios with zero failures/skips. Tests never target shared Atlas.
 ================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop; exact model identifier not recorded
+Related task: Foundational aero web design specification
+Entry type: Documentation-only design foundation
+
+Prompt summary:
+Create apps/web/DESIGN.md from the supplied product identity, approved brand
+gradients, provisional colors, signature experience, motion, immersive,
+accessibility, performance, and reference requirements. Inspect repository
+guidance and existing frontend architecture first. Preserve application
+behavior. Do not implement UI, install dependencies, initialize Impeccable,
+create governance files, commit, push, or merge. Run the project-plan check.
+
+How output was used:
+Recorded the supplied visual foundations as project guidance, distinguished
+provisional colors and unresolved design decisions, and scoped immersive and
+motion technology as intended but not installed or validated. The existing
+Next.js foundation and community/moderation behavior remain implementation
+constraints. No components, styles, or dependencies were changed.
+
+Verification:
+node tools/check-project-plan.mjs passed: exact requirement/API coverage,
+source identifiers, local Markdown links, and CRAFT blockers. No application
+behavior, visual contrast, accessibility conformance, Core Web Vitals, or frame
+rate was tested.
+============================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: WEB-02 aero frontend engineering governance
+Entry type: Documentation-only frontend instructions
+
+Prompt summary:
+Create scoped instructions in apps/web/AGENTS.md after reviewing existing
+architecture, contracts, manifests, frontend tests and CI. Record proposed
+tools separately from the current stack and keep external skills advisory.
+
+How output was used and review decisions:
+Documented the existing App Router, feature and API client boundaries,
+including same-origin session handling. Kept visual authority in DESIGN.md
+and business authority in the accepted backend contracts. Left dependency
+adoption, directory changes and rendering choices for implementation review.
+Recorded the skill exclusions and source inspection requirements from the brief.
+
+Verification:
+node tools/check-project-plan.mjs and git diff --check passed. Application
+builds and browser tests were outside this documentation check.
+================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: WEB-02 aero Design OS orchestration skill
+Entry type: Project-local skill authoring
+
+Prompt summary:
+Create .agents/skills/aero-design-os/SKILL.md to guide aero frontend work and
+route selectively to installed specialists. Preserve project authority and
+skill exclusions. Inspect external instructions as reference material and
+validate the new skill without running external workflows.
+
+How output was used and review decisions:
+Wrote one skill entrypoint with routes for all 44 installed specialists.
+Preserved explicit invocation for review-animations, prototype and learn-taste.
+Referenced existing project authorities and retained authorization boundaries for
+scripts, dependencies and Git actions. Kept the existing lockfile as recorded.
+
+Verification:
+YAML frontmatter and directory name matched. Verified 44 specialist entries,
+five authority links, 45 active project skill directories, both excluded skills
+absent and clean whitespace in the new file. node tools/check-project-plan.mjs
+and git diff --check passed. External workflows and runtime invocation were
+outside this structural verification.
+================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop with installed impeccable and aero-design-os skills
+Related task: WEB-02 aero Impeccable design-context initialization
+
+Prompt summary:
+Initialize Impeccable from approved product and visual decisions. Keep
+apps/web/DESIGN.md authoritative and preserve governance, provisional
+values, and open decisions. Inspect bundled code before execution and
+leave dependency, hook, and telemetry settings alone.
+
+How output was used and review decisions:
+Inspected the installed init reference and launcher, then used the
+checksum-matched cached engine 0.1.36 to resolve apps/web context. Wrote
+schema 1 apps/web/PRODUCT.md from confirmed facts and linked the existing
+authorities. Ziad selected leaving buildPath unset. Live mode and the design
+hook were outside this context setup. Engine output suggested compacting
+DESIGN.md and reported gaps in canonical section coverage. Preserved the
+existing specification and its layout.
+
+Verification:
+The targeted read-only Impeccable doctor report resolved apps/web/PRODUCT.md
+and apps/web/DESIGN.md with platform web. The new untracked file passed direct
+schema, link, and whitespace checks. Authority and local configuration hashes
+matched the starting state. Quarantined skills remained absent.
+node tools/check-project-plan.mjs and git diff --check passed. Live mode,
+rendered UI, and application behavior were outside verification.
+================================================

@@ -84,6 +84,7 @@ export function PostView({ id }: { id: string }): ReactElement {
     <TagLinks tags={post.summary.tags} />
     <div className="post-body">{paragraphs(post.body).map((part: string, index: number): ReactElement => <p key={index}>{part}</p>)}</div>
     <ImageGallery images={post.images} label={post.summary.title} />
+    {post.itinerary && <p><Link href={`/itineraries/public/${post.itinerary.id}`}>View itinerary: {post.itinerary.title}</Link></p>}
     {access.kind === 'interactive' && <div className="interaction-row">
       <LikeButton postId={post.summary.id} liked={post.likedByMe} onChange={(result: LikeResult): void => update({ likeCount: result.likeCount }, result.liked)} />
       <ReportForm targetKind="Post" targetId={post.summary.id} />

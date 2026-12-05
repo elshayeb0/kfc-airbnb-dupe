@@ -1,0 +1,20 @@
+.planner-workspace { overflow-wrap: anywhere; }
+.planner-title { padding-block: clamp(1rem,4vw,3rem) 1rem; }
+.planner-title h1 { margin-bottom: .6rem; }
+.planner-columns { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(17rem, 1fr); gap: 1.5rem; align-items: start; }
+.planner-rows { list-style: none; margin: 1.25rem 0; padding: 0; }
+.planner-rows > li { border-block-start: 1px solid var(--line); padding-block: 1rem; min-width: 0; }
+.planner-rows li h3 { margin-block: 0 .35rem; }
+.planner-rows li > p { margin-block: .25rem; }
+.planner-fold { border-block-start: 1px solid var(--line); padding-block: .75rem; }
+.planner-fold > summary { cursor: pointer; padding-block: .35rem; font-weight: 650; }
+.planner-form { margin-block: .5rem 1rem; }
+.planner-form fieldset > button { width: auto; margin-block: .75rem 0; }
+.planner-check { display: flex; gap: .7rem; align-items: center; }
+.planner-check input { width: 1.2rem; min-height: 1.2rem; }
+.planner-workspace label textarea { width: 100%; }
+.planner-workspace select[multiple] { height: auto; }
+.planner-ledger { margin: 1rem 0; }
+.planner-ledger > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding-block: .65rem; border-block-end: 1px solid var(--line); }
+.planner-ledger dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media(max-width: 720px) { .planner-columns { grid-template-columns: minmax(0,1fr); } }
