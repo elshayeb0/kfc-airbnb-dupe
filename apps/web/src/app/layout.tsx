@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactElement, ReactNode } from 'react';
 import { SiteFooter, SiteHeader } from '../components/site-shell';
+import { AeroCursor } from '../components/aero-cursor';
 import '@fontsource-variable/manrope/wght.css';
 import '@fontsource/instrument-serif/latin-400.css';
 import './globals.css';
@@ -13,5 +14,6 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return <html lang="en"><body><a className="skip-link" href="#main">Skip to content</a>
     <SiteHeader />{children}<SiteFooter />
+    <AeroCursor />
   </body></html>;
 }
