@@ -1,4 +1,67 @@
 :root {
+
+  /* aero — cinematic design foundation */
+
+  /* Theme-independent immersive scene */
+  --aero-scene-canvas: #090d16;
+  --aero-scene-surface: #131a27;
+  --aero-scene-ink: #f4f6fa;
+  --aero-scene-muted: #bbc8dc;
+
+  /* Atmospheric color roles */
+  --aero-atmosphere-deep: var(--aero-afterglow-1);
+  --aero-atmosphere-mid: var(--aero-afterglow-2);
+  --aero-atmosphere-haze: var(--aero-afterglow-3);
+  --aero-atmosphere-sun: var(--aero-afterglow-4);
+  --aero-atmosphere-rim: var(--aero-horizon-4);
+  --aero-atmosphere-bloom: #ffffff;
+
+  --aero-scene-arrival: var(--afterglow);
+  --aero-scene-discovery: var(--horizon);
+  --aero-editorial-emphasis: var(--opal);
+
+  /* Material hierarchy */
+  --aero-material-solid: var(--surface);
+
+  --aero-material-atmospheric:
+    color-mix(in srgb, var(--aero-scene-canvas) 82%, transparent);
+
+  --aero-material-optical:
+    color-mix(in srgb, var(--aero-scene-ink) 10%, transparent);
+
+  --aero-material-edge:
+    color-mix(in srgb, var(--aero-scene-ink) 26%, transparent);
+
+  --aero-material-specular:
+    color-mix(in srgb, var(--aero-atmosphere-bloom) 72%, transparent);
+
+  --aero-material-blur: 20px;
+  --aero-material-saturation: 135%;
+
+  /* Product workspaces — theme-aware atmospheric material, not a second palette. */
+  --aero-product-surface: color-mix(in srgb, var(--surface) 93%, var(--primary));
+  --aero-product-selection: color-mix(in srgb, var(--surface) 82%, var(--primary));
+  --aero-product-edge: color-mix(in srgb, var(--line) 55%, var(--primary));
+
+  /* Cinematic typography */
+  --aero-display-family: var(--font-editorial);
+  --aero-display-leading: .95;
+  --aero-display-tracking: -.035em;
+
+  /* Cinematic interaction */
+  --aero-scene-focus: var(--aero-horizon-4);
+  --aero-scene-action: var(--aero-horizon-4);
+  --aero-scene-action-ink: var(--aero-scene-canvas);
+
+  /* Motion vocabulary */
+  --aero-motion-press: 110ms;
+  --aero-motion-hover: 220ms;
+  --aero-motion-settle: 480ms;
+  --aero-motion-editorial: 850ms;
+
+  --aero-ease-expressive: cubic-bezier(.22, 1, .36, 1);
+  --aero-ease-tactile: cubic-bezier(.2, .85, .3, 1.15);
+
   color-scheme: light;
   --font-ui: "Manrope Variable", system-ui, sans-serif;
   --font-editorial: "Instrument Serif", Georgia, serif;
@@ -37,9 +100,230 @@
   --overlay-z: 8;
   --duration-fast: 160ms;
   --ease-out: cubic-bezier(.2,.7,.2,1);
-  --horizon: linear-gradient(140deg,#d9d9d9 0%,#ef8a6c 37%,#1e92ff 67%,#b8dcfe 100%);
-  --opal: linear-gradient(140deg,#ff9b9a 0%,#f6c46b 37%,#b88deb 52%,#8cb2f8 100%);
-  --afterglow: linear-gradient(145deg,#1653b8 0%,#4a70c1 30%,#7289c6 57%,#e26c29 100%);
+  --aero-horizon-1: #d9d9d9;
+  --aero-horizon-2: #ef8a6c;
+  --aero-horizon-3: #1e92ff;
+  --aero-horizon-4: #b8dcfe;
+  --horizon: linear-gradient(140deg, var(--aero-horizon-1) 0%, var(--aero-horizon-2) 37%, var(--aero-horizon-3) 67%, var(--aero-horizon-4) 100%);
+  --aero-opal-1: #ff9b9a;
+  --aero-opal-2: #f6c46b;
+  --aero-opal-3: #b88deb;
+  --aero-opal-4: #8cb2f8;
+  --opal: linear-gradient(140deg, var(--aero-opal-1) 0%, var(--aero-opal-2) 37%, var(--aero-opal-3) 52%, var(--aero-opal-4) 100%);
+  --aero-afterglow-1: #1653b8;
+  --aero-afterglow-2: #4a70c1;
+  --aero-afterglow-3: #7289c6;
+  --aero-afterglow-4: #e26c29;
+  --afterglow: linear-gradient(145deg, var(--aero-afterglow-1) 0%, var(--aero-afterglow-2) 30%, var(--aero-afterglow-3) 57%, var(--aero-afterglow-4) 100%);
+  --aero-acrylic-radius: clamp(1.25rem, 2.4vi, 2.25rem);
+  --aero-acrylic-inset: calc(var(--aero-acrylic-radius) * .55);
+  --aero-acrylic-tint: color-mix(in srgb, var(--aero-scene-surface) 64%, transparent);
+  --aero-acrylic-rim: color-mix(in srgb, var(--aero-horizon-4) 52%, transparent);
+  --aero-acrylic-glint: color-mix(in srgb, var(--aero-atmosphere-bloom) 76%, transparent);
+
+  /* Shared cinematic optical shell */
+  --aero-acrylic-shell-background:     radial-gradient(
+      ellipse 38% 150% at 0% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 30%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 28% 125% at 100% 8%,
+      color-mix(in srgb, var(--aero-horizon-2) 18%, transparent),
+      transparent 78%
+    ),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--aero-atmosphere-bloom) 3%, transparent),
+      transparent 48%
+    ),
+    color-mix(in srgb, var(--aero-acrylic-tint) 72%, transparent);
+
+  --aero-acrylic-shell-edge: color-mix(in srgb, var(--aero-acrylic-rim) 50%, transparent);
+
+  --aero-acrylic-shell-shadow:     inset 0 1px 1px
+      color-mix(in srgb, var(--aero-acrylic-glint) 22%, transparent),
+    inset 1px 0 2px
+      color-mix(in srgb, var(--aero-acrylic-rim) 28%, transparent),
+    inset 0 -1px 1px
+      color-mix(in srgb, var(--aero-horizon-4) 9%, transparent),
+    inset 0 0 1.25rem
+      color-mix(in srgb, var(--aero-horizon-4) 5%, transparent),
+    0 1rem 3rem
+      color-mix(in srgb, var(--aero-scene-canvas) 25%, transparent);
+
+  --aero-acrylic-shell-saturation: 165%;
+
+  /* Shared optical control variants */
+  --aero-acrylic-pill-radius: 100vmax;
+
+  --aero-acrylic-quiet-background:     radial-gradient(
+      ellipse at 15% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 20%, transparent),
+      transparent 72%
+    ),
+    color-mix(in srgb, var(--aero-scene-surface) 22%, transparent);
+
+  --aero-acrylic-quiet-edge:
+    var(--aero-acrylic-shell-edge);
+
+  --aero-acrylic-quiet-shadow:     inset 0 1px 1px
+      color-mix(in srgb, var(--aero-acrylic-glint) 22%, transparent),
+    inset 0 -1px 2px
+      color-mix(in srgb, var(--aero-horizon-4) 8%, transparent),
+    0 2px 8px
+      color-mix(in srgb, var(--aero-scene-canvas) 16%, transparent);
+
+  --aero-acrylic-selected-background:     radial-gradient(
+      ellipse at 18% 100%,
+      color-mix(in srgb, var(--aero-horizon-3) 30%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse at 85% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 24%, transparent),
+      transparent 80%
+    ),
+    color-mix(in srgb, var(--aero-scene-surface) 18%, transparent);
+
+  --aero-acrylic-selected-shadow:     inset 0 1px 2px
+      color-mix(in srgb, var(--aero-acrylic-glint) 28%, transparent),
+    inset 0 -2px 7px
+      color-mix(in srgb, var(--aero-horizon-4) 18%, transparent),
+    0 2px 10px
+      color-mix(in srgb, var(--aero-horizon-3) 14%, transparent);
+
+  --aero-acrylic-action-background:
+    linear-gradient(
+      165deg,
+      var(--aero-atmosphere-bloom),
+      var(--aero-horizon-4) 38%,
+      var(--aero-opal-4) 100%
+    );
+
+  --aero-acrylic-action-shadow:
+    inset 0 1px 3px
+      color-mix(in srgb, var(--aero-atmosphere-bloom) 80%, transparent),
+    inset 0 -2px 7px
+      color-mix(in srgb, var(--aero-atmosphere-bloom) 27%, transparent),
+    0 0 1rem
+      color-mix(in srgb, var(--aero-horizon-3) 15%, transparent);
+
+  --aero-acrylic-hover-shadow:
+    var(--aero-acrylic-quiet-shadow),
+    0 0 .8rem
+      color-mix(in srgb, var(--aero-horizon-3) 20%, transparent);
+
+
+  --aero-acrylic-shell-filter:
+    blur(var(--aero-material-blur))
+    saturate(var(--aero-acrylic-shell-saturation));
+
+
+  /* Canonical product typography and control geometry */
+
+
+  --aero-type-editorial-section: 2.5rem;
+
+
+  --aero-type-page: 2rem;
+
+
+  --aero-type-section: 1.125rem;
+
+
+  --aero-type-item: 1rem;
+
+
+  --aero-type-body: .875rem;
+
+
+  --aero-type-control: var(--aero-type-body);
+
+
+  --aero-type-meta: .75rem;
+
+
+  --aero-weight-regular: 400;
+
+
+  --aero-weight-strong: 700;
+
+
+  --aero-weight-heading: 750;
+
+
+  --aero-leading-heading: 1.2;
+
+
+  --aero-leading-body: 1.5;
+
+
+  --aero-leading-control: 1.25;
+
+
+  --aero-control-compact: 2.25rem;
+
+
+  --aero-control-standard: 2.75rem;
+
+
+  --aero-control-large: 3rem;
+
+
+  --aero-control-prominent: 3.5rem;
+
+
+  --aero-icon-standard: 1rem;
+
+
+  --aero-icon-large: 1.25rem;
+
+
+  --aero-icon-stroke: 1.75;
+
+
+  --aero-radius-pill: var(--aero-acrylic-pill-radius);
+
+
+  --aero-space-1: .25rem;
+
+
+  --aero-space-2: .5rem;
+
+
+  --aero-space-3: .75rem;
+
+
+  --aero-space-4: 1rem;
+
+
+  --aero-space-5: 1.5rem;
+
+
+  --aero-space-6: 2rem;
+
+
+  --aero-space-7: 3rem;
+
+
+  --aero-space-8: 4rem;
+
+
+  --aero-radius-card: 1rem;
+
+
+  --aero-radius-dock: 2rem;
+
+
+  --aero-control-gap: var(--aero-space-2);
+
+
+  --aero-control-padding-inline: var(--aero-space-4);
+
+
+  --aero-control-padding-block: var(--aero-space-2);
+
 }
 
 @media (prefers-color-scheme: dark) {
