@@ -2448,3 +2448,154 @@ checkout, confirmation and cancellation dismissal, plus story field
 validation, publishing, and deletion-dialog focus return. Hotel settlement
 used the owning domain operation in the fixture without a Stripe charge.
 --- end aero remaining journeys desktop design ---
+
+--- begin aero release governance and regression alignment ---
+
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: ChatGPT, Codex and Playwright Chromium
+Task: WEB-01, Milestone 2 release preparation
+
+Prompt summary
+
+Review the integrated frontend implementation, preserve the approved
+Aero design direction, establish a recoverable baseline, organize the
+changes into coherent commits and verify the release without disrupting
+parallel functional acceptance work.
+
+Material assistance
+
+ChatGPT assisted with staged Git review, commit boundaries, recovery
+verification, repository hygiene and documentation. Ziad executed and
+reviewed the local commands and retained control of commits and merges.
+
+The browser regression harness was aligned with the current dedicated
+account route and Community navigation. Existing behavioral assertions
+were preserved rather than bypassed. Generated files, unreviewed local
+tooling and private configuration were excluded from release commits.
+
+Verification
+
+The reviewed baseline passed repository and architectural checks,
+workspace typechecks, lint, production builds and 653 backend tests.
+The updated browser suite passed authentication, session rotation,
+Community interactions, moderation, keyboard and responsive checks.
+
+Relevant checkpoints:
+e8a4545 - product and engineering README
+460f7a8 - browser regression alignment
+
+--- end aero release governance and regression alignment ---
+
+
+--- begin aero dependency security remediation ---
+
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: ChatGPT, npm and local verification tools
+Task: WEB-01, dependency security and release integrity
+
+Prompt summary
+
+Investigate reported dependency vulnerabilities without introducing
+unnecessary production dependency changes or breaking existing behavior.
+Validate each proposed change before integration.
+
+Material assistance
+
+Identified 13 reported findings affecting development dependencies.
+Evaluated patched versions and prepared a detached verification
+worktree. Updated cross-spawn and minimatch overrides and upgraded
+mongodb-memory-server from 11.3.0 to 12.0.0.
+
+Compared complete production dependency lockfile entries and verified
+that all changed dependency entries were development-only.
+Preserved the application source and production dependency versions.
+
+Verification
+
+Clean installation, isolated MongoDB 8.0.38 replica-set initialization,
+transaction checks, typechecks, lint and both production builds passed.
+
+The full backend suite passed 653 of 653 tests with zero failures,
+cancellations, skips or todos.
+
+An initial browser run timed out while waiting for visible reference
+data. The original-dependency control run passed, and the unchanged
+security candidate subsequently passed the complete browser suite.
+The initial intermittent failure was not conclusively diagnosed.
+
+Both full and production-only npm audits reported zero vulnerabilities.
+Only the verified package manifest and lockfile were transferred.
+Committed source equivalence was checked against the tested candidate.
+
+Relevant checkpoint:
+280be07 - development dependency security remediation
+
+The results establish local regression acceptance, not a guarantee
+against all vulnerabilities or untested cross-platform behavior.
+
+--- end aero dependency security remediation ---
+
+
+--- begin aero functional acceptance and controlled demonstration data ---
+
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: Codex, ChatGPT, Playwright Chromium, Stripe test mode
+Task: WEB-01, integrated product acceptance and demonstration readiness
+
+Prompt summary
+
+Exercise real integrated travel workflows, distinguish genuine provider
+settlement from simulated tests, and prepare a realistic demonstration
+dataset without damaging existing shared Atlas records.
+
+Material assistance
+
+Codex exercised isolated production-build workflows. ChatGPT reviewed
+reported evidence, population manifests, financial reconciliation,
+execution safeguards and acceptance boundaries.
+
+The owner approved staged population gates, deterministic fixture
+identities, scoped provider operations, durable checkpoints and
+verification-only replay. Existing records were to be preserved.
+Shared database writes required separate owner authorization.
+
+Verification
+
+Isolated UAT recorded genuine browser-originated Stripe test-mode
+Flight and Hotel payments, signed settlement events, cancellation
+refunds and inventory restoration. Flight evidence included PDF
+e-ticket generation and a partial refund. Hotel evidence included
+a full refund. Live FX refresh and itinerary conversion were observed.
+
+Additional targeted API and browser checks covered traveler, provider
+and administrator workflows. Overlapping test totals are not counted
+as distinct acceptance scenarios.
+
+The representative shared Atlas batch created 12 travelers, one
+additional administrator, two assigned moderators, one airline,
+one flight with two cabins, one hotel, one room and an availability
+range. The owner explicitly approved retaining the additional
+administrator while preserving the original administrator.
+
+Browser catalog search and moderator access were verified in the
+reported evidence. Verification-only replay showed unchanged record
+counts and storage. No booking, payment, refund, itinerary or media
+records were created by this batch.
+
+Full catalog expansion remains ongoing. Subsequent itinerary,
+Community and financial population gates require separate approval.
+
+Final representative payment replay against the exact committed
+release, populated analytics, remaining role-based browser workflows
+and broader accessibility acceptance remain outstanding. SMTP
+delivery and public deployment are not claimed.
+
+No credentials or private execution logs are included in this record.
+
+Relevant documentation checkpoint:
+ca060cc - Milestone 2 verification and security evidence
+
+--- end aero functional acceptance and controlled demonstration data ---
