@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
-import { ApiError, listReference, type ReferenceItem, type ReferenceKind } from '../../lib/api';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
+import { ApiError, listReference, type ApiFieldError, type ReferenceItem, type ReferenceKind } from '../../lib/api';
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/form-controls';
 import { getJson, withSession } from '../../lib/community-api';
 
-export function explain(error: unknown): string {
-  if (error instanceof ApiError) return [error.message, ...error.fieldErrors.map(item => item.field + ' — ' + item.message), ...error.details, error.requestId && 'Request ' + error.requestId].filter(Boolean).join(' ');
+export function explain(error: unknown, inlineFields: readonly string[] = []): string {
+  if (error instanceof ApiError) return [error.message, ...error.fieldErrors.filter(item => !inlineFields.includes(item.field)).map(item => item.field + ' — ' + item.message), ...error.details, error.requestId && 'Request ' + error.requestId].filter(Boolean).join(' ');
   return error instanceof Error ? error.message : 'The request failed. Try again.';
 }
 type Resource<T> = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; data: T };
@@ -34,13 +34,19 @@ export function Pager({ page, total, size, change }: { page: number; total: numb
 }
 export function formText(data: FormData, name: string): string { return String(data.get(name) ?? '').trim(); }
 /** Keep the key for an unchanged request after a dropped response, and issue a new one after an edit. */
-export function ActionForm({ children, submit, label, busyLabel, tone, onPendingChange }: {
+interface FieldFeedback {
+  names: readonly string[];
+  render: (errors: readonly ApiFieldError[]) => ReactNode;
+}
+export function ActionForm({ children, submit, label, busyLabel, tone, onPendingChange, fieldFeedback }: {
   children?: ReactNode; submit: (data: FormData, key: string) => Promise<string | void>; label: string; busyLabel?: string;
   tone?: 'primary' | 'secondary' | 'quiet' | 'danger'; onPendingChange?: (pending: boolean) => void;
+  fieldFeedback?: FieldFeedback;
 }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState<readonly ApiFieldError[]>([]);
   const pending = useRef(false);
   const requestKey = useRef<string | null>(null);
   async function attempt(e: FormEvent<HTMLFormElement>): Promise<void> {
@@ -48,18 +54,25 @@ export function ActionForm({ children, submit, label, busyLabel, tone, onPending
     if (pending.current) return;
     const data = new FormData(e.currentTarget);
     pending.current = true;
-    setBusy(true); onPendingChange?.(true); setMessage(''); setError('');
+    setBusy(true); onPendingChange?.(true); setMessage(''); setError(''); setErrors([]);
     requestKey.current ??= crypto.randomUUID();
     try { const result = await submit(data, requestKey.current); requestKey.current = null; setMessage(result ?? ''); }
-    catch (cause: unknown) { setError(explain(cause)); }
+    catch (cause: unknown) {
+      setErrors(cause instanceof ApiError ? cause.fieldErrors : []);
+      setError(explain(cause, fieldFeedback?.names));
+    }
     finally { pending.current = false; setBusy(false); onPendingChange?.(false); }
   }
-  return <form onSubmit={attempt} onChange={() => { requestKey.current = null; setMessage(''); setError(''); }}>
-    <fieldset disabled={busy}>{children}<Button appearance="product" tone={tone} type="submit" loading={busy}>{busy ? busyLabel ?? 'Working…' : label}</Button></fieldset>
+  return <form onSubmit={attempt} onChange={() => { requestKey.current = null; setMessage(''); setError(''); setErrors([]); }}>
+    <fieldset disabled={busy}>{fieldFeedback?.render(errors)}{children}<Button appearance="product" tone={tone} type="submit" loading={busy}>{busy ? busyLabel ?? 'Working…' : label}</Button></fieldset>
     {message && <p className="notice success" role="status">{message}</p>}{error && <p className="notice error" role="alert">{error}</p>}
   </form>;
 }
-export function ReferenceSelect({ kind, label, name, initial, required }: {kind: ReferenceKind; label: string; name: string; initial: string; required: boolean}): ReactElement {
+export function ReferenceSelect({ kind, label, name, initial, required, validationMessage }: {
+  kind: ReferenceKind; label: string; name: string; initial: string;
+  required: boolean; validationMessage?: string;
+}): ReactElement {
+  const validationId = useId();
   const [items, setItems] = useState<ReferenceItem[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -78,7 +91,9 @@ export function ReferenceSelect({ kind, label, name, initial, required }: {kind:
     void load().catch((cause: unknown) => { if (!controller.signal.aborted) setError(explain(cause)); });
     return () => controller.abort();
   }, [kind]);
-  return <label>{label}<Select appearance="product" key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}>
+  return <label>{label}<Select appearance="product" key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}
+    aria-invalid={Boolean(validationMessage) || undefined}
+    aria-describedby={validationMessage ? validationId : undefined}>
     <option value="">Select {label.toLowerCase()}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.id}</option>)}
-  </Select>{error && <span role="alert" className="notice error">{error}</span>}</label>;
+  </Select>{validationMessage && <span id={validationId} role="alert" className="notice error">{validationMessage}</span>}{error && <span role="alert" className="notice error">{error}</span>}</label>;
 }

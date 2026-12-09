@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { signOut, type Actor } from '../../lib/api';
 import { changePassword, deactivate, removeFavourite, resendVerification, updateProfile, type Favourite, type Profile } from '../../lib/accounts-api';
 import type { Page } from '../../lib/hotels-api';
 import { RegistrationForm, SignInForm } from '../foundation/account-panel';
+import { FieldErrorMessage, fieldMessage } from '../foundation/error-message';
 import { useActor } from '../community/use-actor';
 import { ActionForm, Loading, Pager, ReferenceSelect, formText, useProductRead } from './product-data';
 import { Input, Checkbox } from '../../components/ui/form-controls';
@@ -15,6 +16,7 @@ export function NewPassword(): ReactElement {
     <span className="hint">At least 8 characters, including a letter and a number.</span></label>;
 }
 function ProfileForm({ onSaved }: { onSaved: (name: string) => void }): ReactElement {
+  const validationId = useId();
   const [revision, refresh] = useState(0);
   const [updated, setUpdated] = useState<Profile | null>(null);
   const state = useProductRead<Profile>('/users/me', revision);
@@ -28,11 +30,21 @@ function ProfileForm({ onSaved }: { onSaved: (name: string) => void }): ReactEle
       setUpdated(saved);
       onSaved(saved.name);
       return 'Profile saved.';
-    }}>
-      <label>Name<Input appearance="product" name="name" defaultValue={profile.name} maxLength={100} autoComplete="name" required /></label>
-      <label>Phone number<Input appearance="product" type="tel" name="phone" defaultValue={profile.phone ?? ''} autoComplete="tel" maxLength={30} /></label>
-      <ReferenceSelect label="Preferred currency" name="currency" initial={profile.preferredCurrency} kind="currencies" required />
-    </ActionForm></section>;
+    }} fieldFeedback={{
+      names: ['name', 'phone', 'preferredCurrency'],
+      render: errors => <>
+        <label>Name<Input appearance="product" name="name" defaultValue={profile.name} maxLength={100} autoComplete="name" required
+          aria-invalid={Boolean(fieldMessage(errors, 'name')) || undefined}
+          aria-describedby={fieldMessage(errors, 'name') ? validationId + '-name' : undefined} /></label>
+        <FieldErrorMessage id={validationId + '-name'} errors={errors} field="name" />
+        <label>Phone number<Input appearance="product" type="tel" name="phone" defaultValue={profile.phone ?? ''} autoComplete="tel" maxLength={30}
+          aria-invalid={Boolean(fieldMessage(errors, 'phone')) || undefined}
+          aria-describedby={fieldMessage(errors, 'phone') ? validationId + '-phone' : undefined} /></label>
+        <FieldErrorMessage id={validationId + '-phone'} errors={errors} field="phone" />
+        <ReferenceSelect label="Preferred currency" name="currency" initial={profile.preferredCurrency} kind="currencies" required
+          validationMessage={fieldMessage(errors, 'preferredCurrency')} />
+      </>
+    }} /></section>;
 }
 function Favourites(): ReactElement {
   const [page, change] = useState(1);

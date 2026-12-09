@@ -82,6 +82,119 @@ try {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('heading', { level: 1, name: 'Browser Traveller', exact: true }).waitFor();
   console.log('Browser smoke: sign-in passed');
+
+  // ACC-09 / GEN-02: real backend validation, inline feedback and recovery.
+  const profilePanel = page.locator('.aero-account-profile');
+  const profileName = profilePanel.locator('input[name="name"]');
+  const profilePhone = profilePanel.locator('input[name="phone"]');
+  const profileCurrency = profilePanel.locator('select[name="currency"]');
+  const saveProfile = profilePanel.getByRole('button', {
+    name: 'Save profile', exact: true
+  });
+
+  await profileName.waitFor();
+  await profileCurrency.locator('option[value="EUR"]').waitFor({
+    state: 'attached'
+  });
+
+  const profileBeforeResponse = await context.request.get(
+    `${webOrigin}/api/users/me`
+  );
+  assert.equal(profileBeforeResponse.status(), 200);
+  const profileBefore = await profileBeforeResponse.json();
+
+  const alternateCurrency =
+    profileBefore.preferredCurrency === 'EUR' ? 'USD' : 'EUR';
+
+  await profileName.fill('Retained Profile Name');
+  await profilePhone.fill('invalid-phone');
+  await profileCurrency.selectOption(alternateCurrency);
+
+  const [invalidProfile] = await Promise.all([
+    page.waitForResponse(response =>
+      response.url() === `${webOrigin}/api/users/me` &&
+      response.request().method() === 'PATCH'
+    ),
+    saveProfile.click()
+  ]);
+
+  assert.equal(invalidProfile.status(), 400);
+
+  const rejection = await invalidProfile.json();
+  const phoneError = rejection.fieldErrors.find(
+    error => error.field === 'phone'
+  );
+  assert.ok(phoneError?.message);
+
+  await profilePanel.locator(
+    'input[name="phone"][aria-invalid="true"]'
+  ).waitFor();
+
+  const associatedError = await profilePhone.evaluate(input => {
+    const ids = (input.getAttribute('aria-describedby') || '')
+      .split(/\s+/).filter(Boolean);
+
+    return ids.map(id => document.getElementById(id))
+      .filter(Boolean)
+      .map(element => ({
+        text: element.textContent,
+        role: element.getAttribute('role')
+      }));
+  });
+
+  assert.ok(associatedError.some(error =>
+    error.text.includes(phoneError.message) &&
+    error.role === 'alert'
+  ));
+
+  assert.equal(await profileName.inputValue(), 'Retained Profile Name');
+  assert.equal(await profilePhone.inputValue(), 'invalid-phone');
+  assert.equal(await profileCurrency.inputValue(), alternateCurrency);
+
+  const unchanged = await (
+    await context.request.get(`${webOrigin}/api/users/me`)
+  ).json();
+
+  for (const key of ['name', 'phone', 'preferredCurrency']) {
+    assert.equal(unchanged[key], profileBefore[key]);
+  }
+
+  await profilePhone.fill('+201000000000');
+  assert.notEqual(await profilePhone.getAttribute('aria-invalid'), 'true');
+
+  await profileName.fill(profileBefore.name);
+  await profileCurrency.selectOption(profileBefore.preferredCurrency);
+
+  const [validProfile] = await Promise.all([
+    page.waitForResponse(response =>
+      response.url() === `${webOrigin}/api/users/me` &&
+      response.request().method() === 'PATCH'
+    ),
+    saveProfile.click()
+  ]);
+
+  assert.equal(validProfile.status(), 200);
+  await profilePanel.getByText('Profile saved.', {
+    exact: true
+  }).waitFor();
+
+  const persistedProfile = await (
+    await context.request.get(`${webOrigin}/api/users/me`)
+  ).json();
+
+  assert.equal(persistedProfile.phone, '+201000000000');
+  assert.equal(persistedProfile.name, profileBefore.name);
+  assert.equal(
+    persistedProfile.preferredCurrency,
+    profileBefore.preferredCurrency
+  );
+
+  console.log(
+    'GEN-02 profile validation passed: backend rejection, ' +
+    'inline association, retained values, unchanged rejected state ' +
+    'and successful recovery'
+  );
+
   const credentials = (await context.cookies()).filter(cookie => cookie.name.startsWith('__Host-travel_'));
   assert.equal(credentials.length, 2);
   assert.ok(credentials.every(cookie => cookie.expires - Date.now() / 1000 > 3500));
