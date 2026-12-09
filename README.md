@@ -30,7 +30,7 @@ German International University · Software Project I · Winter 2026
 
 Developed for Software Project I at the German International University, the project combines a modular **NestJS** backend with a cinematic **Next.js** frontend. The experience is designed around the traveler's journey — from discovering a destination to managing a reservation, planning each day and sharing the story afterward.
 
-Milestone 1 established the backend and API acceptance baseline. Milestone 2 introduces the Aero frontend and integrates the product's user-facing workflows. Final Milestone 2 regression testing and acceptance remain in progress.
+Milestone 1 established the backend and API acceptance baseline. Milestone 2 introduces the Aero frontend and integrates the product's user-facing workflows. Milestone 2 automated regression verification has passed; final populated-environment acceptance remains in progress.
 
 ## The experience
 
@@ -228,19 +228,35 @@ These results describe the recorded Milestone 1 baseline, not a new test run aga
 
 ### Milestone 2 — Frontend release candidate
 
-| Area | Status |
+Automated release verification was completed on 9 December 2026 against the reviewed source checkpoint `280be07`.
+
+| Area | Recorded result |
 | --- | --- |
 | Aero homepage, navigation and shared design system | Implemented |
 | Core traveler, provider and administrative screen families | Implemented |
-| Repository plan, documentation and hygiene checks | Passed during release preparation |
-| Browser regression updates | Committed; final suite execution pending |
-| Hotel payment and refund acceptance | Partial production-build UAT evidence recorded; browser-created payment confirmed through Stripe test API, with signed webhook and refund/inventory verification |
-| FX integration | Live refresh and itinerary conversion observed in isolated UAT |
-| Full browser-only Stripe checkout, remaining flight and failure/recovery scenarios | Final acceptance pending |
-| Shared demonstration data, responsive and accessibility acceptance, modern-auth integration | Pending final review |
+| Environment, repository, documentation and architectural checks | Passed |
+| TypeScript, ESLint and production builds | Both application workspaces passed |
+| Backend regression suite | **653/653 tests passed**; zero failures, cancellations or skips |
+| Browser regression suite | Passed on rerun, including authentication, Community, moderation, keyboard interaction and responsive regression checks |
+| Dependency security | **0 reported vulnerabilities** in full and production-only npm audits |
+| Production dependency integrity | Existing production dependency lockfile entries preserved during development dependency remediation |
+| Flight payment and refund | Isolated production-build browser checkout, signed Stripe settlement, PDF e-ticket, partial refund and inventory restoration verified |
+| Hotel payment and refund | Isolated production-build browser checkout, signed Stripe settlement, full refund and inventory restoration verified |
+| FX integration | Live exchange-rate refresh and itinerary currency conversion observed in isolated UAT |
+| Shared demonstration data | Representative accounts and catalog batch verified; broader population and acceptance ongoing |
 | Public deployment | Not claimed |
 
-The partial UAT evidence is distinct from complete acceptance. Browser card confirmation encountered a provider challenge; the observed settlement used the test API rather than a fully completed browser-only payment. All final claims should be tied to the exact reviewed release candidate and test environment.
+#### Verification boundaries
+
+- The security remediation reduced reported development dependency findings from 13 to zero without changing existing production dependency lockfile entries.
+- An initial browser regression run encountered a reference-data visibility timeout. The original-dependency control run and updated-dependency rerun passed. The underlying intermittent failure has not been conclusively diagnosed.
+- Genuine Stripe test-mode payment and refund workflows were verified on an isolated production-build snapshot. Final representative replay against the exact committed release remains outstanding.
+- Automated test counts represent their respective suites; overlapping targeted tests are not added together as unique acceptance scenarios.
+- Final populated provider analytics, remaining role-based browser workflows, Journey Studio cloning and export, and broader accessibility acceptance remain in progress.
+- Real email delivery depends on approved configuration. The current demonstration configuration does not establish SMTP delivery acceptance.
+- Cross-platform verification beyond the recorded local environment remains subject to CI and further testing.
+
+These results establish the automated release baseline, not unconditional acceptance of every product requirement or a claim of production deployment.
 
 ### Run the checks
 
