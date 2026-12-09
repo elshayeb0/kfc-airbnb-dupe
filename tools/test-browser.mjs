@@ -54,6 +54,8 @@ try {
   await page.goto(webOrigin);
   await page.getByText('Egypt', { exact: true }).waitFor();
   console.log('Browser smoke: reference data loaded');
+  await page.goto(`${webOrigin}/account`);
+  await page.locator('details.aero-account-register > summary').click();
   await page.locator('#register-name').fill('Browser Traveller');
   await page.locator('#register-email').fill('browser@example.com');
   await page.locator('#register-password').fill('Browser12345');
@@ -78,7 +80,7 @@ try {
   await page.locator('#login-email').fill('browser@example.com');
   await page.locator('#login-password').fill('Browser12345');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByText('Signed in as', { exact: false }).waitFor();
+  await page.getByRole('heading', { level: 1, name: 'Browser Traveller', exact: true }).waitFor();
   console.log('Browser smoke: sign-in passed');
   const credentials = (await context.cookies()).filter(cookie => cookie.name.startsWith('__Host-travel_'));
   assert.equal(credentials.length, 2);
@@ -92,19 +94,21 @@ try {
   const expired = await jwt.signAsync({ sub: storedSession.userId.toString(), sid: storedSession._id.toString() }, { algorithm: 'HS256', expiresIn: -1, issuer: 'giu-airbnb', audience: 'giu-airbnb-web' });
   const accessCookie = credentials.find(cookie => cookie.name === '__Host-travel_access'); assert.ok(accessCookie);
   await context.addCookies([{ ...accessCookie, value: expired }]);
-  await page.reload(); await page.getByText('Signed in as', { exact: false }).waitFor();
+  await page.reload(); await page.getByRole('heading', { level: 1, name: 'Browser Traveller', exact: true }).waitFor();
   console.log('Browser smoke: expired-access refresh passed under StrictMode');
   const hostile = await fetch(`${apiOrigin}/api/auth/logout`, { method: 'POST', headers: { Origin: 'https://hostile.example', 'Content-Type': 'application/json' }, body: '{}' }); assert.equal(hostile.status, 403);
-  const second = await context.newPage(); await second.goto(webOrigin); await second.getByText('Signed in as', { exact: false }).waitFor();
+  const second = await context.newPage(); await second.goto(`${webOrigin}/account`); await second.getByRole('heading', { level: 1, name: 'Browser Traveller', exact: true }).waitFor();
   const activeCookies = await context.cookies();
   const activeAccess = activeCookies.find(cookie => cookie.name === '__Host-travel_access'); assert.ok(activeAccess);
   await context.addCookies([{ ...activeAccess, value: expired }]);
   await Promise.all([page.reload(), second.getByRole('button', { name: 'Sign out', exact: true }).click()]);
-  await second.getByText('Not signed in', { exact: true }).waitFor();
+  await second.getByText('You have signed out.', { exact: true }).waitFor();
   assert.equal((await context.request.get(`${webOrigin}/api/auth/me`)).status(), 401);
-  await page.reload(); await page.getByText('Not signed in', { exact: true }).waitFor();
+  await page.reload(); await page.locator('#login-email').waitFor();
   console.log('Browser smoke: concurrent refresh/logout passed');
   // A stale signed-out tab can sign in as another user while the current tab refreshes.
+  await second.reload();
+  await second.locator('details.aero-account-register > summary').click();
   await second.locator('#register-name').fill('Second Traveller');
   await second.locator('#register-email').fill('second@example.com');
   await second.locator('#register-password').fill('Second12345');
@@ -113,18 +117,18 @@ try {
   await second.getByText('Account created for Second Traveller.', { exact: false }).waitFor();
   await second.locator('#login-email').fill('second@example.com'); await second.locator('#login-password').fill('Second12345');
   await page.locator('#login-email').fill('browser@example.com'); await page.locator('#login-password').fill('Browser12345');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click(); await page.getByText('Signed in as', { exact: false }).waitFor();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click(); await page.getByRole('heading', { level: 1, name: 'Browser Traveller', exact: true }).waitFor();
   const latest = await context.cookies(); const currentAccess = latest.find(cookie => cookie.name === '__Host-travel_access'); assert.ok(currentAccess);
   const latestSession = await connection.collection('authSessions').findOne({ userId: storedSession.userId, revokedAt: null }); assert.ok(latestSession);
   const expiredCurrent = await jwt.signAsync({ sub: latestSession.userId.toString(), sid: latestSession._id.toString() }, { algorithm: 'HS256', expiresIn: -1, issuer: 'giu-airbnb', audience: 'giu-airbnb-web' });
   await context.addCookies([{ ...currentAccess, value: expiredCurrent }]);
   await Promise.all([page.reload(), second.getByRole('button', { name: 'Sign in', exact: true }).click()]);
-  await second.getByText('Signed in as', { exact: false }).waitFor();
+  await second.getByRole('heading', { level: 1, name: 'Second Traveller', exact: true }).waitFor();
   assert.equal((await (await context.request.get(`${webOrigin}/api/auth/me`)).json()).name, 'Second Traveller');
-  await page.reload(); await page.getByText('Second Traveller', { exact: true }).waitFor();
+  await page.reload(); await page.getByRole('heading', { level: 1, name: 'Second Traveller', exact: true }).waitFor();
   await second.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await second.getByText('Not signed in', { exact: true }).waitFor();
-  await page.reload(); await page.getByText('Not signed in', { exact: true }).waitFor();
+  await second.getByText('You have signed out.', { exact: true }).waitFor();
+  await page.reload(); await page.locator('#login-email').waitFor();
   console.log('Browser smoke: concurrent refresh/sign-in passed');
   // BLG-02/08/09: a guest browses travel stories created through the real API.
   const apiHeaders = { 'Content-Type': 'application/json', Origin: webOrigin };
@@ -146,7 +150,7 @@ try {
   const draftId = await createStory('Secret plans', ['egypt'], 'Draft');
   const guest = await (await browser.newContext()).newPage();
   await guest.goto(webOrigin);
-  await guest.getByRole('link', { name: 'Travel stories', exact: false }).click();
+  await guest.getByRole('navigation', { name: 'Explore aero' }).getByRole('link', { name: 'Community', exact: true }).click();
   await guest.waitForURL(`${webOrigin}/posts`);
   await guest.getByRole('heading', { name: 'Travel stories', exact: true }).waitFor();
   await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).waitFor();
@@ -185,11 +189,11 @@ try {
   await guest.goto(`${webOrigin}/posts/mine`);
   await guest.getByText('Sign in to manage your stories', { exact: false }).waitFor();
   const author = await (await browser.newContext()).newPage();
-  await author.goto(webOrigin);
+  await author.goto(`${webOrigin}/account`);
   await author.locator('#login-email').fill('story@example.com');
   await author.locator('#login-password').fill('Story12345');
   await author.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await author.getByText('Signed in as', { exact: false }).waitFor();
+  await author.getByRole('heading', { level: 1, name: 'Story Author', exact: true }).waitFor();
   await author.goto(`${webOrigin}/posts`);
   await author.getByRole('link', { name: 'Write a story', exact: true }).click();
   await author.waitForURL(`${webOrigin}/posts/new`);
@@ -263,11 +267,11 @@ try {
     assert.equal(created.status, 201);
   }
   const reader = await (await browser.newContext()).newPage();
-  await reader.goto(webOrigin);
+  await reader.goto(`${webOrigin}/account`);
   await reader.locator('#login-email').fill('reader@example.com');
   await reader.locator('#login-password').fill('Reader12345');
   await reader.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await reader.getByText('Signed in as', { exact: false }).waitFor();
+  await reader.getByRole('heading', { level: 1, name: 'Reader Rana', exact: true }).waitFor();
   await reader.goto(`${webOrigin}/posts/${nileId}`);
   const likeButton = reader.getByRole('button', { name: 'Like', exact: true });
   await likeButton.click();
@@ -310,11 +314,11 @@ try {
   await reader.getByText('Thread comment 12', { exact: true }).waitFor();
   assert.equal(await reader.getByRole('button', { name: 'Load more comments', exact: true }).count(), 0);
   const othersComment = await (await browser.newContext()).newPage();
-  await othersComment.goto(webOrigin);
+  await othersComment.goto(`${webOrigin}/account`);
   await othersComment.locator('#login-email').fill('story@example.com');
   await othersComment.locator('#login-password').fill('Story12345');
   await othersComment.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await othersComment.getByText('Signed in as', { exact: false }).waitFor();
+  await othersComment.getByRole('heading', { level: 1, name: 'Story Author', exact: true }).waitFor();
   await othersComment.goto(`${webOrigin}/posts/${busyId}`);
   const firstThread = othersComment.locator('li', { hasText: 'Thread comment 01' });
   assert.equal(await firstThread.getByRole('button', { name: 'Edit comment', exact: true }).count(), 0);
@@ -338,11 +342,14 @@ try {
   });
   assert.equal(secondReport.status, 201);
   const moderator = await (await browser.newContext()).newPage();
-  await moderator.goto(webOrigin);
+  await moderator.goto(`${webOrigin}/account`);
   await moderator.locator('#login-email').fill('admin@example.com');
   await moderator.locator('#login-password').fill('Admin12345');
   await moderator.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await moderator.getByText('Signed in as', { exact: false }).waitFor();
+  await moderator.waitForURL(`${webOrigin}/admin`);
+  const adminMe = await moderator.request.get(`${webOrigin}/api/auth/me`);
+  assert.equal(adminMe.status(), 200);
+  assert.equal((await adminMe.json()).role, 'Administrator');
   await moderator.goto(`${webOrigin}/admin/moderation`);
   await moderator.getByRole('heading', { name: 'Moderation', exact: true }).waitFor();
   const queue = moderator.locator('.report-queue li');
@@ -509,10 +516,10 @@ try {
       assert.equal(response.status, 201);
     }
     const paging = await (await browser.newContext()).newPage();
-    await paging.goto(webOrigin);
+    await paging.goto(`${webOrigin}/account`);
     await paging.locator('#login-email').fill(account.email); await paging.locator('#login-password').fill(account.password);
     await paging.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await paging.getByText('Signed in as', { exact: false }).waitFor();
+    await paging.getByRole('heading', { level: 1, name: 'Paging Author', exact: true }).waitFor();
     await paging.goto(`${webOrigin}/posts/mine`);
     await paging.getByRole('button', { name: 'Next', exact: true }).click();
     await paging.getByText('11 stories · Page 2 of 2', { exact: true }).waitFor();
@@ -585,6 +592,9 @@ try {
   if (regressions.length > 0) throw new AggregateError(regressions, 'Community integration regressions failed');
 
   await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.goto(webOrigin);
+  await page.getByText('Egypt', { exact: true }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
 } catch (error) {
