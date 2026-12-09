@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { listReports, type ModerationReport, type ReportPage, type ReportStatus } from '../../lib/moderation-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { formatDate } from '../community/post-parts';
+import styles from '../booking-browse.module.css';
 import { clearNotice, readNotice } from './moderation-notice';
+import { DirectModerationLookup } from './direct-moderation-lookup';
 
 function ReportRow({ report }: { report: ModerationReport }): ReactElement {
   return <li>
@@ -52,9 +54,12 @@ export function ReportQueue(): ReactElement {
   }, [status, page, attempt]);
 
   const pages: number = data === null ? 1 : Math.max(1, Math.ceil(data.total / data.pageSize));
-  return <section className="panel" aria-labelledby="moderation-title">
-    <p className="eyebrow">Administration</p>
-    <h1 id="moderation-title" className="page-title">Moderation</h1>
+  return <section className={`panel ${styles.reportQueue}`} aria-labelledby="moderation-title">
+    <header className={styles.header}>
+      <h1 id="moderation-title" className="page-title">Moderation</h1>
+      <Link className="button-link" href="/admin">Administration</Link>
+    </header>
+    <DirectModerationLookup />
     {notice && <p className="notice success" role="status">{notice}</p>}
     <div className="action-row" role="group" aria-label="Report status">
       {(['Open', 'Resolved'] as const).map((tab: ReportStatus): ReactElement =>

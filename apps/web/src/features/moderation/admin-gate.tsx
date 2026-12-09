@@ -20,6 +20,6 @@ export function AdminGate({ children }: { children: ReactNode }): ReactElement {
   return <section className="panel" aria-labelledby="admin-only-title">
     <h1 id="admin-only-title" className="page-title">Administrators only</h1>
     <p className="muted">Moderation is available to administrator accounts.</p>
-    {state.kind === 'signedOut' && <Link className="hero-link" href="/">Sign in</Link>}
+    {state.kind === 'signedOut' && <Link className="hero-link" href={'/account?' + new URLSearchParams({ returnTo: window.location.pathname + window.location.search })}>Sign in</Link>}
   </section>;
 }
