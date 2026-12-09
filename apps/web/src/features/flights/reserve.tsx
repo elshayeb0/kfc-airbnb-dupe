@@ -2,40 +2,80 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent, type ReactElement } from 'react';
-import { changeTravel, readable, usd, type Booking, type Passenger, type Preview, type QuotedSegment, type SegmentChoice } from '../../lib/flight-api';
-import { FlightTimes, ReadNotice, Tiers, TravelFrame, TravelGate, useTravelAction } from './travel-ui';
+import { ArrowLeft, ArrowRight, Clock, Luggage, Minus, Plane, Plus, ShieldCheck, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { changeTravel, readable, usd, type Booking, type Flight, type Passenger, type Preview, type QuotedSegment, type SegmentChoice } from '../../lib/flight-api';
+import styles from '../booking-browse.module.css';
+import { FlightTimes, ReadNotice, Tiers, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/form-controls';
+import { BookingStages } from '../checkout/booking-stages';
+import reservation from './flight-reservation.module.css';
 
 export function SegmentBreakdown({ segments, passengers }: {segments: QuotedSegment[]; passengers: Passenger[]}): ReactElement {
   return <>{segments.map(s => <section key={s.flight.id}><h3>{s.flight.airline.name} · {s.flight.flightNumber} · {readable(s.cabinClass)}</h3><FlightTimes flight={s.flight}/>
     <dl>{s.charges.map(c=><div key={c.passengerIndex}><dt>{passengers[c.passengerIndex]?.fullName} · {c.category}</dt><dd>{usd(c.fareUsdMinor)} fare + {usd(c.baggageUsdMinor)} baggage ({passengers[c.passengerIndex]?.extraBags} extra bags, {passengers[c.passengerIndex]?.bagWeightKg} kg each)</dd></div>)}<div><dt>Segment total</dt><dd>{usd(s.totalUsdMinor)}</dd></div></dl></section>)}</>;
 }
-function PassengerForm({ initial, index, count, save, back, busy }: { initial: Passenger | undefined; index: number; count: number; save: (p: Passenger) => void; back: () => void; busy: boolean }): ReactElement {
+function PassengerForm({ initial, index, count, save, back, busy, maxBags }: { initial: Passenger | undefined; index: number; count: number; save: (p: Passenger) => void; back: () => void; busy: boolean; maxBags: number | undefined }): ReactElement {
+  const [bags, setBags] = useState(initial?.extraBags ?? 0);
+  const [weight, setWeight] = useState(String(initial?.bagWeightKg ?? 0));
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const d = new FormData(event.currentTarget);
     save({ fullName: String(d.get('name')).trim(), birthDate: String(d.get('birth')), documentNumber:String(d.get('document')).trim(), extraBags:Number(d.get('bags')), bagWeightKg:Number(d.get('weight')) });
   }
-  return <form className="panel" onSubmit={submit}><fieldset disabled={busy}><legend>Passenger {index+1} of {count}</legend><div className="domain-grid">
-    <label>Full name as on travel document<input name="name" required maxLength={120} defaultValue={initial?.fullName} autoComplete="off"/></label>
-    <label>Date of birth<input name="birth" type="date" required defaultValue={initial?.birthDate}/></label>
-    <label>Passport or ID number<input name="document" required maxLength={40} defaultValue={initial?.documentNumber} autoComplete="off"/></label>
-    <label>Extra bags<input name="bags" type="number" required min="0" step="1" defaultValue={initial?.extraBags ?? 0}/></label>
-    <label>Weight per extra bag (kg)<input name="weight" type="number" required min="0" step="any" defaultValue={initial?.bagWeightKg ?? 0}/></label>
-  </div><p className="muted">Enter zero weight when traveling without extra bags. Each booking needs an adult aged 12 or older.</p>
-    <div className="action-row">{index>0 && <button type="button" className="secondary" onClick={back}>Previous passenger</button>}<button>{index+1===count?'Review booking':'Next passenger'}</button></div></fieldset></form>;
+  return <form className={reservation.form} onSubmit={submit}>
+    <fieldset disabled={busy} className={reservation.fields}>
+      <legend className="sr-only">Passenger {index+1} of {count}</legend>
+      <div className={reservation.sectionHeading}><span className={reservation.marker}><UserRound size={20} aria-hidden="true"/></span><div><h2>Traveller {index+1} of {count}</h2><p>Use the details exactly as shown on the travel document.</p></div></div>
+      <div className={reservation.identity}>
+        <label>Full name as on travel document<Input appearance="product" name="name" required maxLength={120} defaultValue={initial?.fullName} autoComplete="off"/></label>
+        <label>Date of birth<Input appearance="product" name="birth" type="date" required defaultValue={initial?.birthDate}/></label>
+        <label>Passport or ID number<Input appearance="product" name="document" required maxLength={40} defaultValue={initial?.documentNumber} autoComplete="off"/></label>
+      </div>
+      <p className={reservation.note}>Each booking needs an adult aged 12 or older.</p>
+      <section className={reservation.baggage} aria-label="Extra baggage">
+        <div className={reservation.sectionHeading}><span className={reservation.marker}><Luggage size={20} aria-hidden="true"/></span><div><h2>Extra baggage</h2><p>Your included allowance is shown in the journey summary.</p></div></div>
+        <div className={reservation.bagRow}><div><strong>Extra bags</strong><p>{maxBags === undefined ? 'Add bags if needed. Airline limits apply.' : `Up to ${maxBags} per traveller.`}</p></div><div className={reservation.counter}><button type="button" className="secondary" aria-label="Remove an extra bag" disabled={bags === 0} onClick={()=>setBags(n=>Math.max(0,n-1))}><Minus size={16} aria-hidden="true"/></button><output aria-live="polite" aria-label="Extra bag count">{bags}</output><button type="button" className="secondary" aria-label="Add an extra bag" disabled={maxBags !== undefined && bags >= maxBags} onClick={()=>setBags(n=>n+1)}><Plus size={16} aria-hidden="true"/></button><input type="hidden" name="bags" value={bags}/></div></div>
+        {bags > 0 ? <label className={reservation.weight}>Weight per extra bag (kg)<Input appearance="product" name="weight" type="number" required min="0" step="any" value={weight} onChange={event=>setWeight(event.target.value)}/></label> : <input type="hidden" name="weight" value="0"/>}
+      </section>
+      <div className={reservation.actions}>{index>0 && <button type="button" className="secondary" onClick={back}><ArrowLeft size={16} aria-hidden="true"/> Previous passenger</button>}<Button appearance="product" tone="primary" type="submit">{index+1===count?'Review booking':'Next passenger'} <ArrowRight size={17} aria-hidden="true"/></Button></div>
+    </fieldset>
+  </form>;
 }
+
+function SummarySegment({ flight, choice, index }: { flight: Flight; choice: SegmentChoice; index: number }): ReactElement {
+  const cabin = flight.cabins.find(c=>c.cabinClass===choice.cabinClass);
+  return <section className={reservation.segment} aria-label={`Flight ${index+1}`}>
+    <p className={reservation.carrier}><Plane size={15} aria-hidden="true"/> {flight.airline.name} · {flight.flightNumber}</p>
+    <div className={reservation.route}><div><strong>{flight.departureAirport.id}</strong><time>{flight.departureLocal.time}</time></div><svg viewBox="0 0 100 34" aria-hidden="true"><path d="M5 28 Q50 -18 95 28" fill="none" stroke="currentColor" strokeDasharray="3 4"/><circle cx="5" cy="28" r="3" fill="var(--aero-horizon-4)"/><circle cx="95" cy="28" r="3" fill="var(--aero-horizon-2)"/><path d="M43 8 L59 5 L50 17 L48 11 Z" fill="var(--aero-horizon-3)"/></svg><div><strong>{flight.arrivalAirport.id}</strong><time>{flight.arrivalLocal.time}</time></div></div>
+    <p className={reservation.note}>{flight.departureLocal.date} · {readable(choice.cabinClass)} · Local times</p>
+    {flight.arrivalLocal.date !== flight.departureLocal.date && <p className={reservation.note}>Arrival: {flight.arrivalLocal.date}</p>}
+    {cabin && <p className={reservation.allowance}><Luggage size={15} aria-hidden="true"/> {cabin.freeBagCount} included bags · {cabin.maxBagWeightKg} kg each</p>}
+    {cabin && <div className={reservation.line}><span>Listed adult fare</span><strong>{usd(cabin.fareUsdMinor)}</strong></div>}
+    {flight.airline.baggagePolicy && <p className={reservation.note}>Extra bag: {usd(flight.airline.baggagePolicy.extraBagUnitPriceUsdMinor)} · Max {flight.airline.baggagePolicy.maxExtraBagCount} per traveller</p>}
+  </section>;
+}
+
 function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}): ReactElement {
   const router = useRouter();
   const [passengers,setPassengers] = useState<Passenger[]>([]);
   const [index,setIndex] = useState(0);
   const [preview,setPreview] = useState<Preview | null>(null);
   const action = useTravelAction();
+  const outbound = useTravelRead<Flight>(segments[0] ? '/flights/'+encodeURIComponent(segments[0].flightId) : null,0);
+  const inbound = useTravelRead<Flight>(segments[1] ? '/flights/'+encodeURIComponent(segments[1].flightId) : null,0);
+  const reads = [outbound, inbound];
+  const maxValues = segments.map((_,i)=>reads[i]?.data?.airline.baggagePolicy?.maxExtraBagCount);
+  const maxBags = maxValues.length && maxValues.every((v): v is number=>typeof v==='number') ? Math.min(...maxValues) : undefined;
+  const stageHeading = useRef<HTMLHeadingElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(()=>{if(moveFocus.current){moveFocus.current=false;stageHeading.current?.focus();}},[index,preview]);
   function save(passenger: Passenger): void {
     const next = [...passengers.slice(0,index), passenger, ...passengers.slice(index+1)];
     setPassengers(next);
-    if (index+1<count) { setIndex(index+1); return; }
-    void action.run('preview', async () => { setPreview(await changeTravel<Preview>('POST','/flight-bookings',{segments,passengers:next},null)); });
+    if (index+1<count) { moveFocus.current=true; setIndex(index+1); return; }
+    void action.run('preview', async () => { const quote=await changeTravel<Preview>('POST','/flight-bookings',{segments,passengers:next},null); moveFocus.current=true; setPreview(quote); });
   }
   async function hold(): Promise<void> {
     if (!preview) return;
@@ -44,13 +84,36 @@ function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}
       router.push('/checkout/Flight/'+booking.summary.id);
     });
   }
-  return <>{preview ? <section className="panel"><h2>Review your booking</h2><SegmentBreakdown segments={preview.segments} passengers={preview.selection.passengers}/><h3>Cancellation terms</h3><Tiers tiers={preview.cancellationPolicy.tiers}/>
-    <p><strong>Booking total · {usd(preview.totalUsdMinor)}</strong></p><p>Continue to hold these seats for 10 minutes while you pay.</p>
-    <div className="action-row"><button disabled={action.busy} type="button" onClick={()=>void hold()}>Hold seats and continue</button><button disabled={action.busy} className="secondary" onClick={()=>{setPreview(null);setIndex(0);}}>Edit passengers or refresh quote</button></div></section> :
-    <PassengerForm key={index} initial={passengers[index]} index={index} count={count} save={save} back={()=>setIndex(index-1)} busy={action.busy}/>}
-    <ReadNotice pending={action.busy} error={action.error}/><Link href="/flights/bookings">Check existing flight bookings</Link></>;
+  return <>
+    <BookingStages current={preview?'review':'details'}/>
+    <div className={reservation.columns}>
+      <div className={reservation.mainColumn}>
+        <div className={reservation.intro}><h2 ref={stageHeading} tabIndex={-1}>{preview?'Review your booking':'Who’s flying?'}</h2><p>{preview?'Check your journey, charges and cancellation terms before reserving.':'Enter the details for each traveller, then review your booking.'}</p></div>
+        {preview ? <section className={reservation.review} aria-label="Booking quotation">
+          <div className={reservation.breakdown}><SegmentBreakdown segments={preview.segments} passengers={preview.selection.passengers}/></div>
+          <section className={reservation.terms}><h3><ShieldCheck size={18} aria-hidden="true"/> Cancellation terms</h3><Tiers tiers={preview.cancellationPolicy.tiers}/></section>
+          <p className={reservation.hold}><Clock size={18} aria-hidden="true"/> Continue to hold these seats for 10 minutes while you pay.</p>
+          <div className={reservation.actions}><button disabled={action.busy} type="button" className="secondary" onClick={()=>{moveFocus.current=true;setPreview(null);setIndex(0);}}>Edit passengers or refresh quote</button><Button appearance="product" tone="primary" loading={action.busy} onClick={()=>void hold()}>Hold seats and continue <ArrowRight size={17} aria-hidden="true"/></Button></div>
+        </section> : <PassengerForm key={index} initial={passengers[index]} index={index} count={count} save={save} back={()=>{moveFocus.current=true;setIndex(index-1);}} busy={action.busy} maxBags={maxBags}/>}
+        <ReadNotice pending={action.busy} error={action.error}/>
+      </div>
+      <aside className={reservation.summary} aria-label="Journey summary">
+        <h2>Your journey</h2><p className={reservation.note}>{count} {count===1?'traveller':'travellers'} · {segments.length===1?'One way':'Round trip'}</p>
+        {segments.map((choice,i)=>{
+          const state=reads[i]; const flight=preview?.segments.find(s=>s.flight.id===choice.flightId)?.flight ?? state?.data;
+          return flight ? <SummarySegment key={choice.flightId} flight={flight} choice={choice} index={i}/> : <ReadNotice key={choice.flightId} pending={state?.pending ?? false} error={state?.error ?? ''}/>;
+        })}
+        {preview ? <div className={reservation.total}><span>Booking total</span><strong>{usd(preview.totalUsdMinor)}</strong></div> : <p className={reservation.note}>Listed fares are per adult. Your final quote includes traveller-specific fares and extra baggage.</p>}
+      </aside>
+    </div>
+    <Link className={reservation.back} href="/flights/bookings">Check existing flight bookings <ArrowRight size={15} aria-hidden="true"/></Link>
+  </>;
 }
+
 export function Reservation({ segments, count }: {segments: SegmentChoice[]; count: number}): ReactElement {
-  return <TravelFrame title="Passenger details"><Link href="/flights">Back to flight search</Link>
-    <TravelGate roles={['RegisteredUser']}>{()=><Reserve segments={segments} count={count}/>}</TravelGate></TravelFrame>;
+  return <main id="main" tabIndex={-1} data-aero-flight-journey="" className={`community-main ${styles.page} ${reservation.page}`}>
+    <Link className={reservation.back} href="/flights"><ArrowLeft size={16} aria-hidden="true"/> Back to flight search</Link>
+    <header className={reservation.header}><p><Plane size={15} aria-hidden="true"/> Flight reservation</p><h1>Your <em>reservation.</em></h1></header>
+    <TravelGate roles={['RegisteredUser']}>{()=><Reserve segments={segments} count={count}/>}</TravelGate>
+  </main>;
 }

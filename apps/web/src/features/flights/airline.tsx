@@ -7,6 +7,8 @@ import { readResponse } from '../../lib/api';
 import { withSession } from '../../lib/community-api';
 import { changeTravel, setAirlinePolicy, usd, type Airline, type Tier } from '../../lib/flight-api';
 import { ReadNotice, Tiers, TravelFrame, useTravelAction, useTravelRead } from './travel-ui';
+import { Input } from '../../components/ui/form-controls';
+import { Button } from '../../components/ui/button';
 
 export function AirlineProfile({ airline }: {airline:Airline}):ReactElement{
   return <section className="panel">{airline.logo && <Image src={airline.logo.url} alt={airline.name+' logo'} width={120} height={80} style={{objectFit:'contain'}} unoptimized/>}
@@ -19,7 +21,7 @@ export function PublicAirline({id}:{id:string}):ReactElement{
   return <TravelFrame title="Airline profile"><Link href="/flights">Find a flight</Link><ReadNotice {...result}/>{result.data && <AirlineProfile airline={result.data}/>}</TravelFrame>;
 }
 function ProfileFields({airline}:{airline:Airline|null}):ReactElement{
-  return <div className="domain-grid"><label>Airline name<input name="name" required maxLength={100} defaultValue={airline?.name}/></label><label>Airline code<input name="code" required maxLength={10} defaultValue={airline?.code}/></label></div>;
+  return <div className="domain-grid"><label>Airline name<Input appearance="product" name="name" required maxLength={100} defaultValue={airline?.name}/></label><label>Airline code<Input appearance="product" name="code" required maxLength={10} defaultValue={airline?.code}/></label></div>;
 }
 export function CreateAirline():ReactElement{
   const [created,setCreated]=useState<Airline|null>(null);
@@ -29,7 +31,7 @@ export function CreateAirline():ReactElement{
     const body={name:String(data.get('name')).trim(),code:String(data.get('code')).trim()};
     void action.run(JSON.stringify(body),async key=>setCreated(await changeTravel<Airline>('POST','/airlines',body,key)));
   }
-  return <><form className="panel" onSubmit={create}><h2>Create airline</h2><ProfileFields airline={null}/><button disabled={action.busy}>Create airline profile</button><ReadNotice pending={false} error={action.error}/></form>{created && <p className="notice success" role="status">{created.name} created · Provider ID {created.id}</p>}</>;
+  return <><form className="panel" onSubmit={create}><h2>Create airline</h2><ProfileFields airline={null}/><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Create airline profile</Button><ReadNotice pending={false} error={action.error}/></form>{created && <p className="notice success" role="status">{created.name} created · Provider ID {created.id}</p>}</>;
 }
 function CancellationEditor({airline,change}:{airline:Airline;change:()=>void}):ReactElement{
   const [rows,setRows]=useState(()=> (airline.cancellationPolicy?.tiers || []).map((tier,i)=>({key:i,tier})));
@@ -41,11 +43,11 @@ function CancellationEditor({airline,change}:{airline:Airline;change:()=>void}):
     void action.run('tiers',async()=>{await setAirlinePolicy('/airlines/'+airline.id+'/cancellation-policy',{tiers});change();});
   }
   return <form className="panel" onSubmit={submit}><h2>Cancellation tiers</h2>{rows.map((r,i)=><fieldset key={r.key}><legend>Tier {i+1}</legend><div className="domain-grid">
-    <label>Days before departure<input name={'days'+r.key} type="number" min="0" step="1" required defaultValue={r.tier?.daysBefore}/></label>
-    <label>Refund percentage<input name={'percent'+r.key} type="number" min="0" max="100" step=".01" required defaultValue={r.tier?.refundPercentage}/></label>
+    <label>Days before departure<Input appearance="product" name={'days'+r.key} type="number" min="0" step="1" required defaultValue={r.tier?.daysBefore}/></label>
+    <label>Refund percentage<Input appearance="product" name={'percent'+r.key} type="number" min="0" max="100" step=".01" required defaultValue={r.tier?.refundPercentage}/></label>
   </div><button type="button" className="secondary" onClick={()=>setRows(old=>old.filter(item=>item.key!==r.key))}>Remove tier {i+1}</button></fieldset>)}
     <div className="action-row"><button type="button" className="secondary" onClick={()=>{const key=next.current++;setRows(old=>[...old,{key,tier:{daysBefore:0,refundPercentage:0}}]);}}>Add tier</button>
-    <button disabled={action.busy}>Save cancellation tiers</button></div><ReadNotice pending={false} error={action.error}/></form>;
+    <Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Save cancellation tiers</Button></div><ReadNotice pending={false} error={action.error}/></form>;
 }
 export function AirlineEditor({airline,change}:{airline:Airline;change:()=>void}):ReactElement{
   const action=useTravelAction();
@@ -64,11 +66,11 @@ export function AirlineEditor({airline,change}:{airline:Airline;change:()=>void}
     void action.run('logo',async()=>{await withSession(async()=>readResponse(await fetch('/api/airlines/'+airline.id+'/images',{method:'POST',credentials:'same-origin',body:form})));change();});
   }
   return <><AirlineProfile airline={airline}/><details className="panel"><summary>Edit profile and policies</summary>
-    <form onSubmit={profile}><ProfileFields airline={airline}/><button disabled={action.busy}>Save profile</button></form>
-    <form onSubmit={baggage}><h3>Extra baggage</h3><div className="domain-grid"><label>Price per extra bag (USD)<input type="number" name="price" min=".01" step=".01" required defaultValue={airline.baggagePolicy?airline.baggagePolicy.extraBagUnitPriceUsdMinor/100:''}/></label>
-    <label>Maximum extra bags per traveler<input name="count" type="number" min="0" step="1" required defaultValue={airline.baggagePolicy?.maxExtraBagCount}/></label></div><button disabled={action.busy}>Save baggage terms</button></form>
+    <form onSubmit={profile}><ProfileFields airline={airline}/><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Save profile</Button></form>
+    <form onSubmit={baggage}><h3>Extra baggage</h3><div className="domain-grid"><label>Price per extra bag (USD)<Input appearance="product" type="number" name="price" min=".01" step=".01" required defaultValue={airline.baggagePolicy?airline.baggagePolicy.extraBagUnitPriceUsdMinor/100:''}/></label>
+    <label>Maximum extra bags per traveler<Input appearance="product" name="count" type="number" min="0" step="1" required defaultValue={airline.baggagePolicy?.maxExtraBagCount}/></label></div><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Save baggage terms</Button></form>
     <CancellationEditor airline={airline} change={change}/>
-    <form onSubmit={upload}><label>Airline logo · JPEG or PNG, up to 5 MB<input type="file" name="file" required accept="image/jpeg,image/png"/></label><button disabled={action.busy}>Upload logo</button></form>
+    <form onSubmit={upload}><label>Airline logo · JPEG or PNG, up to 5 MB<input type="file" name="file" required accept="image/jpeg,image/png"/></label><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Upload logo</Button></form>
     {airline.logo && <div className="action-row">{confirmRemove?<><button className="danger" disabled={action.busy} onClick={()=>void action.run('remove-logo',async()=>{await changeTravel('DELETE','/airlines/'+airline.id+'/images/'+airline.logo!.id,{confirmed:true},null);change();})}>Confirm remove logo</button><button className="secondary" onClick={()=>setConfirmRemove(false)}>Keep logo</button></>:<button className="secondary" onClick={()=>setConfirmRemove(true)}>Remove logo</button>}</div>}
     <ReadNotice pending={false} error={action.error}/></details></>;
 }
