@@ -6,6 +6,8 @@ import type { ApiFieldError } from '../../lib/api';
 import { createComment, listComments, type CommentPage, type PostComment } from '../../lib/community-api';
 import { ErrorMessage, errorMessage, fieldErrors } from '../foundation/error-message';
 import { CommentItem, maximumCommentLength } from './comment-item';
+import { Textarea } from '../../components/ui/form-controls';
+import { Button } from '../../components/ui/button';
 
 export type CommentAccess =
   | { readonly kind: 'interactive'; readonly viewerId: string }
@@ -108,14 +110,14 @@ export function CommentSection({ postId, firstPage, access, onTotal }: CommentSe
       <fieldset disabled={posting}>
         <legend className="sr-only">Add a comment</legend>
         <label htmlFor="comment-body">Your comment</label>
-        <textarea id="comment-body" rows={3} maxLength={maximumCommentLength} value={text} aria-invalid={bodyErrors !== ''}
+        <Textarea appearance="product" id="comment-body" rows={3} maxLength={maximumCommentLength} value={text} aria-invalid={bodyErrors !== ''}
           aria-describedby={bodyErrors ? 'comment-body-error' : 'comment-body-count'} onChange={(event): void => setText(event.target.value)} />
         <p id="comment-body-count" className="hint">{text.length} / {maximumCommentLength}</p>
         {bodyErrors && <p id="comment-body-error" className="notice error" role="alert">{bodyErrors}</p>}
         {postError !== null && bodyErrors === '' && <ErrorMessage message={errorMessage(postError)} />}
-        <button type="submit">{posting ? 'Posting…' : 'Post comment'}</button>
+        <Button appearance="product" tone="primary" type="submit">{posting ? 'Posting…' : 'Post comment'}</Button>
       </fieldset>
     </form>}
-    {access.kind === 'signInPrompt' && <p className="muted"><Link href="/">Sign in</Link> to like, comment or report.</p>}
+    {access.kind === 'signInPrompt' && <p className="muted"><Link href={'/account?returnTo=' + encodeURIComponent(`/posts/${postId}`)}>Sign in</Link> to like, comment or report.</p>}
   </section>;
 }

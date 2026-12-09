@@ -29,9 +29,8 @@ export function NewPost(): ReactElement {
       : null;
   }
 
-  return <section className="panel form-panel" aria-labelledby="new-title">
-    <p className="eyebrow">Share a journey</p>
-    <h1 id="new-title" className="page-title">Write a story</h1>
+  return <section className="form-panel community-editor" aria-labelledby="new-title">
+    <header className="community-section-heading"><h1 id="new-title" className="page-title">Write a story</h1></header>
     <PostForm initial={{ title: '', body: '', tags: '' }} save={save} explain={explain} />
   </section>;
 }
@@ -94,9 +93,11 @@ export function EditPost({ id, actor }: { id: string; actor: Actor }): ReactElem
       : null;
   }
 
-  return <section className="panel form-panel" aria-labelledby="edit-title">
-    <Link className="back-link" href={`/posts/${id}`}>← Back to the story</Link>
-    <h1 id="edit-title" className="page-title">Edit story</h1>
+  return <section className="form-panel community-editor" aria-labelledby="edit-title">
+    <header className="community-section-heading">
+      <Link className="back-link" href={`/posts/${id}`}>← Back to the story</Link>
+      <h1 id="edit-title" className="page-title">Edit story</h1>
+    </header>
     {post.summary.moderationState === 'Hidden' && <p className="notice">Hidden by moderation: editing does not make it visible again.</p>}
     <p className="muted">Currently {post.summary.publicationStatus === 'Draft' ? 'a draft' : 'published'}. Saving as a draft keeps its likes and comments.</p>
     <PostForm key={post.summary.updatedAt} initial={{ title: post.summary.title, body: post.body, tags: post.summary.tags.join(', ') }} save={save} explain={explain} />

@@ -79,7 +79,7 @@ export function StoryAssets({ post }: { post: PostDetail }): ReactElement {
     finally { setPending(false); }
   }
 
-  return <section aria-labelledby="story-assets-title">
+  return <section className="community-assets" aria-labelledby="story-assets-title">
     <h2 id="story-assets-title">Photos and itinerary</h2>
     <ImageGallery images={images} label={post.summary.title} />
     {images.length > 0 && <ol aria-label="Story images">

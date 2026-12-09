@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { PostPage, PostSummary } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { PostCard } from './post-parts';
@@ -11,14 +11,16 @@ interface PostResultsProps {
   page: number;
   onPage: (page: number) => void;
   emptyMessage: string;
+  renderLead?: (post: PostSummary) => ReactElement;
 }
 
 /** BLG-02/08/09: one page of post cards with loading, empty, error and paging states. */
-export function PostResults({ load, page, onPage, emptyMessage }: PostResultsProps): ReactElement {
+export function PostResults({ load, page, onPage, emptyMessage, renderLead }: PostResultsProps): ReactElement {
   const [data, setData] = useState<PostPage | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const [attempt, setAttempt] = useState<number>(0);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect((): (() => void) => {
     const controller: AbortController = new AbortController();
@@ -42,7 +44,13 @@ export function PostResults({ load, page, onPage, emptyMessage }: PostResultsPro
   }, [load, page, attempt]);
 
   const pages: number = data === null ? 1 : Math.max(1, Math.ceil(data.total / data.pageSize));
+  function goToPage(nextPage: number): void {
+    resultsHeading.current?.focus();
+    onPage(nextPage);
+  }
+
   return <div className="post-results" aria-busy={loading}>
+    <h2 className="community-results-heading" ref={resultsHeading} tabIndex={-1}>Story results</h2>
     {loading && <p role="status" className="muted">Loading stories…</p>}
     <ErrorMessage message={error} />
     {error && <button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button>}
@@ -50,11 +58,12 @@ export function PostResults({ load, page, onPage, emptyMessage }: PostResultsPro
       <p className="result-count" role="status">{data.total} {data.total === 1 ? 'story' : 'stories'} · Page {data.page} of {pages}</p>
       {data.items.length === 0
         ? <p className="empty-state">{emptyMessage}</p>
-        : <div className="post-grid">{data.items.map((post: PostSummary): ReactElement => <PostCard key={post.id} post={post} />)}</div>}
+        : <div className="post-grid">{data.items.map((post: PostSummary, index: number): ReactElement =>
+          index === 0 && renderLead ? renderLead(post) : <PostCard key={post.id} post={post} />)}</div>}
       {data.total > data.pageSize && <nav className="pagination" aria-label="Story pages">
-        <button className="secondary" disabled={page <= 1} onClick={(): void => onPage(page - 1)}>Previous</button>
+        <button type="button" className="secondary" disabled={page <= 1} onClick={(): void => goToPage(page - 1)}>Previous</button>
         <span>Page {data.page} of {pages}</span>
-        <button className="secondary" disabled={page >= pages} onClick={(): void => onPage(page + 1)}>Next</button>
+        <button type="button" className="secondary" disabled={page >= pages} onClick={(): void => goToPage(page + 1)}>Next</button>
       </nav>}
     </>}
   </div>;

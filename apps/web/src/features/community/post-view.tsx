@@ -9,9 +9,9 @@ import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { CommentSection, type CommentAccess } from './comment-section';
 import { DeletePostButton } from './delete-post-button';
 import { LikeButton } from './like-button';
-import { ImageGallery } from './image-gallery';
 import { PostMeta, TagLinks } from './post-parts';
 import { ReportForm } from './report-form';
+import { StoryPhotoGallery } from './story-photo-gallery';
 import { canWriteStories, useActor, type ActorState } from './use-actor';
 
 type LoadState =
@@ -71,7 +71,8 @@ export function PostView({ id }: { id: string }): ReactElement {
   // Functional updates, so a like and a comment finishing close together never overwrite each other's count.
   const update = (summary: Partial<PostDetail['summary']>, likedByMe: boolean | null): void => setState((previous: LoadState): LoadState => previous.kind !== 'ready' ? previous
     : { kind: 'ready', post: { ...previous.post, likedByMe: likedByMe ?? previous.post.likedByMe, summary: { ...previous.post.summary, ...summary } } });
-  return <article className="panel post-detail" aria-labelledby="post-title">
+  const body: string[] = paragraphs(post.body);
+  return <article className="post-detail community-story" aria-labelledby="post-title">
     <Link className="back-link" href="/posts">← All stories</Link>
     {isAuthor && <div className="action-row author-actions">
       <Link className="button-link" href={`/posts/${post.summary.id}/edit`}>Edit</Link>
@@ -79,12 +80,14 @@ export function PostView({ id }: { id: string }): ReactElement {
     </div>}
     {post.summary.moderationState === 'Hidden' && <p className="notice">Hidden by moderation: only you and administrators can see this story.</p>}
     {post.summary.publicationStatus === 'Draft' && <p className="notice">Draft: only you can see this story.</p>}
-    <h1 id="post-title" className="page-title">{post.summary.title}</h1>
-    <PostMeta post={post.summary} />
-    <TagLinks tags={post.summary.tags} />
-    <div className="post-body">{paragraphs(post.body).map((part: string, index: number): ReactElement => <p key={index}>{part}</p>)}</div>
-    <ImageGallery images={post.images} label={post.summary.title} />
-    {post.itinerary && <p><Link href={`/itineraries/public/${post.itinerary.id}`}>View itinerary: {post.itinerary.title}</Link></p>}
+    <header className="community-story-header">
+      <h1 id="post-title" className="page-title">{post.summary.title}</h1>
+      <PostMeta post={post.summary} />
+      <TagLinks tags={post.summary.tags} />
+    </header>
+    <StoryPhotoGallery key={post.summary.id} images={post.images} title={post.summary.title} />
+    <div className="post-body">{body.map((part: string, index: number): ReactElement => <p key={index}>{part}</p>)}</div>
+    {post.itinerary && <p className="community-related"><Link href={`/itineraries/public/${post.itinerary.id}`}>View itinerary: {post.itinerary.title}</Link></p>}
     {access.kind === 'interactive' && <div className="interaction-row">
       <LikeButton postId={post.summary.id} liked={post.likedByMe} onChange={(result: LikeResult): void => update({ likeCount: result.likeCount }, result.liked)} />
       <ReportForm targetKind="Post" targetId={post.summary.id} />

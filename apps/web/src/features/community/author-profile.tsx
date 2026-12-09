@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { getJson, type PostPage } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { formatDate, PostCard } from './post-parts';
@@ -14,12 +14,12 @@ interface Profile {
   itineraries: { items: PublicItinerarySummary[]; total: number; page: number; pageSize: number };
 }
 
-function Pages({ page, pageSize, total, label, change }: { page: number; pageSize: number; total: number; label: string; change: (page: number) => void }): ReactElement | null {
+function Pages({ page, pageSize, total, label, pending, change }: { page: number; pageSize: number; total: number; label: string; pending: boolean; change: (page: number) => void }): ReactElement | null {
   if (total <= pageSize) return null;
   return <nav className="pagination" aria-label={label}>
-    <button type="button" className="secondary" disabled={page <= 1} onClick={(): void => change(page - 1)}>Previous</button>
-    <span>Page {page} of {Math.ceil(total / pageSize)}</span>
-    <button type="button" className="secondary" disabled={page * pageSize >= total} onClick={(): void => change(page + 1)}>Next</button>
+    <button type="button" className="secondary" disabled={pending || page <= 1} onClick={(): void => change(page - 1)}>Previous</button>
+    <span role="status">{pending ? 'Loading…' : `Page ${page} of ${Math.ceil(total / pageSize)}`}</span>
+    <button type="button" className="secondary" disabled={pending || page * pageSize >= total} onClick={(): void => change(page + 1)}>Next</button>
   </nav>;
 }
 
@@ -29,6 +29,8 @@ export function AuthorProfile({ id }: { id: string }): ReactElement {
   const [itinerariesPage, setItinerariesPage] = useState<number>(1);
   const [result, setResult] = useState<{ profile?: Profile; error?: string } | null>(null);
   const [attempt, setAttempt] = useState<number>(0);
+  const storiesHeading = useRef<HTMLHeadingElement>(null);
+  const itinerariesHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect((): (() => void) => {
     const controller = new AbortController();
@@ -42,18 +44,23 @@ export function AuthorProfile({ id }: { id: string }): ReactElement {
   const { profile, error } = result;
   if (!profile) return <section className="panel"><h1>Author unavailable</h1><ErrorMessage message={error ?? 'Profile could not be loaded.'} />
     <button className="secondary" onClick={(): void => { setResult(null); setAttempt(attempt + 1); }}>Retry</button></section>;
-  return <section className="domain-stack">
-    <h1>{profile.author.name}</h1><p className="muted">Joined {formatDate(profile.joinedAt)}</p>
-    <div className="domain-grid">
-      <section className="panel"><h2>Published stories</h2>
-        {profile.posts.items.length === 0 ? <p>No public stories yet.</p> : profile.posts.items.map((post): ReactElement => <PostCard post={post} key={post.id} />)}
-        <Pages {...profile.posts} label="Story pages" change={(page): void => { setResult(null); setPostsPage(page); }} />
+  const storiesPending: boolean = profile.posts.page !== postsPage;
+  const itinerariesPending: boolean = profile.itineraries.page !== itinerariesPage;
+  return <section className="community-author">
+    <header className="community-section-heading">
+      <h1 className="page-title">{profile.author.name}</h1>
+      <p className="muted">Joined <time dateTime={profile.joinedAt}>{formatDate(profile.joinedAt)}</time></p>
+    </header>
+    <div className="community-author-content">
+      <section><h2 ref={storiesHeading} tabIndex={-1}>Published stories</h2>
+        {profile.posts.items.length === 0 ? <p className="empty-state">No public stories yet.</p> : profile.posts.items.map((post): ReactElement => <PostCard post={post} key={post.id} />)}
+        <Pages {...profile.posts} label="Story pages" pending={storiesPending} change={(page): void => { storiesHeading.current?.focus(); setPostsPage(page); }} />
       </section>
-      <section className="panel"><h2>Public itineraries</h2>
+      <section className="community-itineraries"><h2 ref={itinerariesHeading} tabIndex={-1}>Public itineraries</h2>
         {profile.itineraries.items.length === 0 ? <p>No public itineraries yet.</p> : <ul className="reference-list">
           {profile.itineraries.items.map((trip): ReactElement => <li key={trip.id}><Link href={`/itineraries/public/${trip.id}`}>{trip.title}</Link><span>{trip.countryCodes.join(', ')}</span></li>)}
         </ul>}
-        <Pages {...profile.itineraries} label="Itinerary pages" change={(page): void => { setResult(null); setItinerariesPage(page); }} />
+        <Pages {...profile.itineraries} label="Itinerary pages" pending={itinerariesPending} change={(page): void => { itinerariesHeading.current?.focus(); setItinerariesPage(page); }} />
       </section>
     </div>
   </section>;

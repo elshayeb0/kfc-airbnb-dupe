@@ -7,6 +7,8 @@ import { ErrorMessage, errorMessage, fieldErrors } from '../foundation/error-mes
 import { formatDate } from './post-parts';
 import { useReturnFocus } from './focus';
 import { ReportForm } from './report-form';
+import { Textarea } from '../../components/ui/form-controls';
+import { Button } from '../../components/ui/button';
 
 export const maximumCommentLength: number = 500;
 
@@ -61,19 +63,19 @@ export function CommentItem({ comment, viewerId, onChanged, onDeleted }: Comment
   }
 
   return <li className="comment">
-    <p className="post-meta"><strong>{comment.author.name}</strong><span>{formatDate(comment.createdAt)}</span></p>
+    <p className="post-meta"><strong>{comment.author.name}</strong><time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time></p>
     {mode === 'edit'
       ? <form className="inline-form" noValidate onSubmit={(event): void => { void save(event); }}>
         <fieldset disabled={pending}>
           <legend className="sr-only">Edit comment</legend>
           <label htmlFor={editId}>Edit your comment</label>
-          <textarea id={editId} autoFocus rows={3} maxLength={maximumCommentLength} value={draft} aria-invalid={editErrors !== ''}
+          <Textarea appearance="product" id={editId} autoFocus rows={3} maxLength={maximumCommentLength} value={draft} aria-invalid={editErrors !== ''}
             aria-describedby={editErrors ? `${editId}-error` : undefined} onChange={(event): void => setDraft(event.target.value)} />
           <p className="hint">{draft.length} / {maximumCommentLength}</p>
           {editErrors && <p id={`${editId}-error`} className="notice error" role="alert">{editErrors}</p>}
           {error !== null && editErrors === '' && <ErrorMessage message={errorMessage(error)} />}
           <div className="action-row">
-            <button type="submit">{pending ? 'Saving…' : 'Save comment'}</button>
+            <Button appearance="product" tone="primary" type="submit">{pending ? 'Saving…' : 'Save comment'}</Button>
             <button type="button" className="secondary" onClick={(): void => { requestEditTrigger(); setMode('view'); setDraft(comment.body); setError(null); }}>Cancel</button>
           </div>
         </fieldset>

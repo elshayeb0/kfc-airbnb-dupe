@@ -1,0 +1,403 @@
+.aero-community {
+  max-width: var(--container);
+  padding: var(--space-2) var(--gutter) var(--space-5);
+}
+
+.aero-community .community-nav {
+  gap: .25rem clamp(.55rem, 2vw, 1.75rem);
+  padding-block: 0 var(--space-1);
+  margin-bottom: clamp(1.5rem, 5vw, 3rem);
+}
+
+.aero-community .community-nav a {
+  flex-shrink: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+}
+
+.aero-community .community-nav a[aria-current="page"] {
+  border-bottom-color: var(--primary);
+  color: var(--ink);
+}
+
+.aero-community .community-nav a:hover,
+.aero-community a.back-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.aero-community :is(.community-section-heading, .community-story-header) {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: clamp(1.25rem, 3vw, 2rem);
+}
+
+.aero-community :is(.community-section-heading, .community-story-header) .page-title {
+  font-size: clamp(2.9rem, 7vw, 5.5rem);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.aero-community :is(.community-section-heading, .community-story-header) > :last-child {
+  margin-bottom: 0;
+}
+
+.aero-community .community-section-heading > .back-link {
+  margin-bottom: .75rem;
+}
+
+.aero-community .community-feed-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  grid-template-areas: "photograph introduction";
+  overflow: hidden;
+  border-radius: var(--radius-surface);
+  background: var(--aero-material-solid);
+}
+
+.aero-community .community-feed-intro {
+  grid-area: introduction;
+  align-self: center;
+  padding: clamp(1.35rem, 4vw, 4.5rem);
+}
+
+.aero-community .community-feed-intro .page-title {
+  font-size: clamp(3.15rem, 7.3vw, 7.1rem);
+  line-height: .9;
+  letter-spacing: -.035em;
+  margin-bottom: clamp(1.35rem, 4vw, 2.75rem);
+}
+
+.aero-community .community-feed-intro em {
+  display: block;
+  color: var(--primary);
+}
+
+.aero-community .community-feed-intro .search-form {
+  margin: 0;
+}
+
+.aero-community .search-row > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  color: var(--primary-text);
+}
+
+.aero-community .search-row input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.aero-community .community-feed-photo {
+  grid-area: photograph;
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(15rem, 34vw, 28rem);
+  margin: 0;
+  display: grid;
+  align-items: end;
+  background: var(--aero-scene-surface);
+}
+
+.aero-community .community-feed-photo img {
+  object-fit: cover;
+  object-position: 56% center;
+}
+
+.aero-community .community-feed-photo figcaption {
+  position: relative;
+  margin: 0;
+  padding: .65rem 1rem;
+  color: var(--aero-scene-ink);
+  background: var(--aero-material-atmospheric);
+  font-size: .74rem;
+  line-height: 1.55;
+}
+
+.aero-community .community-feed-photo a:focus-visible {
+  outline-color: var(--aero-scene-focus);
+}
+
+.aero-community :is(.community-feed, .community-tag, .community-mine) > .post-results {
+  margin-top: clamp(1.5rem, 4vw, 3rem);
+}
+
+.aero-community .post-results > .result-count {
+  font-size: .82rem;
+  margin-bottom: .75rem;
+}
+
+.aero-community .community-results-heading {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  margin-bottom: .35rem;
+}
+
+.aero-community h2[tabindex="-1"]:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.aero-community .post-card {
+  min-width: 0;
+  padding: clamp(1.25rem, 3vw, 2rem) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.aero-community .post-card h3 {
+  font: 400 clamp(1.9rem, 3vw, 2.7rem)/1.08 var(--font-editorial);
+  margin-bottom: .55rem;
+}
+
+.aero-community .post-card h3 a:hover {
+  color: var(--primary);
+  text-underline-offset: .14em;
+  text-decoration-thickness: .05em;
+}
+
+@media (min-width: 64rem) {
+  .aero-community .community-lead {
+    grid-column: 1 / -1;
+    display: grid;
+    background: var(--aero-material-solid);
+    border-block: 1px solid var(--line);
+  }
+
+  .aero-community .community-lead-with-photo {
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  }
+
+  .aero-community .community-lead-photo {
+    position: relative;
+    min-height: 19rem;
+    overflow: hidden;
+  }
+
+  .aero-community .community-lead-photo img {
+    object-fit: cover;
+  }
+
+  .aero-community .community-lead-copy {
+    align-self: center;
+    min-width: 0;
+    padding: clamp(1.75rem, 4vi, 3.75rem);
+  }
+
+  .aero-community .community-lead h3 {
+    max-width: 24ch;
+    margin: 0;
+    font: 400 clamp(2.65rem, 4vi, 4.4rem)/1.04 var(--font-editorial);
+    letter-spacing: -.035em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .aero-community .community-lead h3 a {
+    text-decoration: none;
+  }
+
+  .aero-community .community-lead h3 a:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-thickness: .04em;
+    text-underline-offset: .14em;
+  }
+
+  .aero-community .community-lead h3 svg {
+    width: .5em;
+    height: .5em;
+    margin-inline-start: .35em;
+    color: var(--primary);
+  }
+
+  .aero-community .community-lead .post-excerpt {
+    max-width: 64ch;
+  }
+}
+
+.aero-community .post-excerpt {
+  max-width: 68ch;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.aero-community .post-meta {
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.aero-community .tag-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  border: 1px solid var(--line);
+}
+
+.aero-community .community-story {
+  max-width: var(--reading);
+}
+
+.aero-community .community-story-header {
+  margin-top: .75rem;
+}
+
+.aero-community .post-body {
+  margin-block: clamp(1.5rem, 5vw, 2.75rem);
+  font: 400 clamp(1.15rem, 2.3vw, 1.4rem)/1.8 var(--font-ui);
+}
+
+.aero-community .post-body p {
+  margin-bottom: 1.2em;
+}
+
+.aero-community .community-story .story-images {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.aero-community .community-story .story-images img:only-child {
+  grid-column: 1 / -1;
+}
+
+.aero-community .community-related {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--aero-material-solid);
+  overflow-wrap: anywhere;
+}
+
+.aero-community :is(.comments, .community-assets) {
+  padding-top: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.aero-community .comments h2 {
+  font: 400 clamp(2rem, 4vw, 3rem)/1.08 var(--font-editorial);
+  margin-bottom: 1.2rem;
+}
+
+.aero-community .comment-actions .link-button,
+.aero-community .interaction-row > .link-button {
+  min-height: 44px;
+}
+
+.aero-community .comment-body {
+  line-height: 1.7;
+}
+
+.aero-community .community-editor,
+.aero-community .community-gate {
+  max-width: var(--reading);
+  margin-inline: auto;
+}
+
+.aero-community .community-editor > .muted {
+  margin-top: var(--space-3);
+}
+
+.aero-community .post-form,
+.aero-community .community-assets {
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--aero-material-solid);
+}
+
+.aero-community .post-form {
+  margin-top: var(--space-3);
+}
+
+.aero-community .community-field + .community-field {
+  margin-top: var(--space-3);
+}
+
+.aero-community .community-field label {
+  margin-top: 0;
+}
+
+.aero-community .community-field-body textarea {
+  min-height: 16rem;
+  line-height: 1.7;
+}
+
+.aero-community .community-editor-actions {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+}
+
+.aero-community .post-form .action-row {
+  margin-top: var(--space-4);
+}
+
+.aero-community .community-assets :is(.action-row, .story-images, form, fieldset) {
+  margin-bottom: var(--space-3);
+}
+
+.aero-community .community-author-content {
+  display: grid;
+  gap: clamp(1.25rem, 4vw, 3.5rem);
+  margin-top: var(--space-4);
+}
+
+.aero-community .community-author-content > * {
+  min-width: 0;
+}
+
+.aero-community .community-itineraries {
+  align-self: start;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--aero-material-solid);
+}
+
+.aero-community .community-itineraries .reference-list li {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: .3rem;
+  overflow-wrap: anywhere;
+}
+
+.aero-community .community-itineraries .reference-list li span {
+  font-size: .85rem;
+  color: var(--muted);
+}
+
+@media (min-width: 721px) {
+  .aero-community .community-feed .post-grid,
+  .aero-community .community-tag .post-grid,
+  .aero-community .community-mine .post-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1.25rem, 5vw, 4rem);
+  }
+
+  .aero-community .community-feed .post-card:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .aero-community .community-feed .post-card:first-child h3 {
+    font-size: clamp(2.5rem, 5vw, 4.2rem);
+  }
+
+  .aero-community .community-author-content {
+    grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .aero-community .community-feed-header,
+  .aero-community .community-story .story-images {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aero-community .community-feed-header {
+    grid-template-areas: "photograph" "introduction";
+  }
+}
