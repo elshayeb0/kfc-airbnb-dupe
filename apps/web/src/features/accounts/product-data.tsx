@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
 import { ApiError, listReference, type ReferenceItem, type ReferenceKind } from '../../lib/api';
+import { Button } from '../../components/ui/button';
+import { Select } from '../../components/ui/form-controls';
 import { getJson, withSession } from '../../lib/community-api';
 
 export function explain(error: unknown): string {
@@ -27,13 +29,14 @@ export function Loading({ state }: { state: Exclude<Resource<never>, { phase: 'r
 export function Pager({ page, total, size, change }: { page: number; total: number; size: number; change: (page: number) => void }): ReactElement | null {
   const count = Math.max(1, Math.ceil(total / size));
   if (count === 1 && page === 1) return null;
-  return <div className="pagination"><button className="secondary" type="button" disabled={page < 2} onClick={() => change(page - 1)}>Previous</button>
-    <span>Page {page} of {count}</span><button className="secondary" type="button" disabled={page >= count} onClick={() => change(page + 1)}>Next</button></div>;
+  return <div className="pagination"><Button appearance="product" tone="secondary" disabled={page < 2} onClick={() => change(page - 1)}>Previous</Button>
+    <span>Page {page} of {count}</span><Button appearance="product" tone="secondary" disabled={page >= count} onClick={() => change(page + 1)}>Next</Button></div>;
 }
 export function formText(data: FormData, name: string): string { return String(data.get(name) ?? '').trim(); }
 /** Keep the key for an unchanged request after a dropped response, and issue a new one after an edit. */
-export function ActionForm({ children, submit, label, busyLabel }: {
+export function ActionForm({ children, submit, label, busyLabel, tone, onPendingChange }: {
   children?: ReactNode; submit: (data: FormData, key: string) => Promise<string | void>; label: string; busyLabel?: string;
+  tone?: 'primary' | 'secondary' | 'quiet' | 'danger'; onPendingChange?: (pending: boolean) => void;
 }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -45,14 +48,14 @@ export function ActionForm({ children, submit, label, busyLabel }: {
     if (pending.current) return;
     const data = new FormData(e.currentTarget);
     pending.current = true;
-    setBusy(true); setMessage(''); setError('');
+    setBusy(true); onPendingChange?.(true); setMessage(''); setError('');
     requestKey.current ??= crypto.randomUUID();
     try { const result = await submit(data, requestKey.current); requestKey.current = null; setMessage(result ?? ''); }
     catch (cause: unknown) { setError(explain(cause)); }
-    finally { pending.current = false; setBusy(false); }
+    finally { pending.current = false; setBusy(false); onPendingChange?.(false); }
   }
   return <form onSubmit={attempt} onChange={() => { requestKey.current = null; setMessage(''); setError(''); }}>
-    <fieldset disabled={busy}>{children}<button type="submit">{busy ? busyLabel ?? 'Working…' : label}</button></fieldset>
+    <fieldset disabled={busy}>{children}<Button appearance="product" tone={tone} type="submit" loading={busy}>{busy ? busyLabel ?? 'Working…' : label}</Button></fieldset>
     {message && <p className="notice success" role="status">{message}</p>}{error && <p className="notice error" role="alert">{error}</p>}
   </form>;
 }
@@ -75,7 +78,7 @@ export function ReferenceSelect({ kind, label, name, initial, required }: {kind:
     void load().catch((cause: unknown) => { if (!controller.signal.aborted) setError(explain(cause)); });
     return () => controller.abort();
   }, [kind]);
-  return <label>{label}<select key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}>
+  return <label>{label}<Select appearance="product" key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}>
     <option value="">Select {label.toLowerCase()}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.id}</option>)}
-  </select>{error && <span role="alert" className="notice error">{error}</span>}</label>;
+  </Select>{error && <span role="alert" className="notice error">{error}</span>}</label>;
 }

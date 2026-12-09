@@ -3,11 +3,12 @@
 import { useState, type ReactElement } from 'react';
 import { hotelAction, propertyPath, type Availability, type CalendarCell, type DateRange, type Page, type Room, type RoomFields } from '../../lib/hotels-api';
 import { ActionForm, formText, Loading, Pager, useProductRead } from '../accounts/product-data';
+import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 
 function RoomInputs({required}: {required: boolean}): ReactElement {
-  return <div className="domain-grid"><label>Room name or number<input name="roomNumber" required={required} /></label><label>Room type<input name="type" required={required} /></label>
-    <label>Bed count<input type="number" name="bedCount" min={1} required={required} /></label><label>Maximum occupancy<input type="number" name="maxOccupancy" min={1} required={required} /></label>
-    <label>Nightly price (USD)<input type="number" step=".01" min=".01" name="price" required={required} /></label></div>;
+  return <div className="domain-grid"><label>Room name or number<Input appearance="product" name="roomNumber" required={required} /></label><label>Room type<Input appearance="product" name="type" required={required} /></label>
+    <label>Bed count<Input appearance="product" type="number" name="bedCount" min={1} required={required} /></label><label>Maximum occupancy<Input appearance="product" type="number" name="maxOccupancy" min={1} required={required} /></label>
+    <label>Nightly price (USD)<Input appearance="product" type="number" step=".01" min=".01" name="price" required={required} /></label></div>;
 }
 function roomFields(data: FormData): Partial<RoomFields> {
   const patch: Partial<RoomFields> = {};
@@ -19,7 +20,7 @@ function roomFields(data: FormData): Partial<RoomFields> {
 function RangeInputs({items,change,label}: {items: DateRange[];change: (rows:DateRange[]) => void;label:string}): ReactElement {
   return <fieldset><legend>{label}</legend>{items.map((range,i) => <div key={i} className="domain-grid">
     {(['startDate','endDate'] as const).map(field => <label key={field}>{field === 'startDate' ? 'From' : 'Until (exclusive)'}
-      <input type="date" value={range[field]} required onChange={e => change(items.map((r,j) => i === j ? {...r,[field]:e.target.value} : r))} /></label>)}
+      <Input appearance="product" type="date" value={range[field]} required onChange={e => change(items.map((r,j) => i === j ? {...r,[field]:e.target.value} : r))} /></label>)}
     <button className="secondary" type="button" onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</button></div>)}
     <button type="button" className="secondary" onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</button></fieldset>;
 }
@@ -36,18 +37,18 @@ function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:str
       const patch = roomFields(data); const status = formText(data,'status');
       if (!Object.keys(patch).length && !status) throw new Error('Enter at least one change.');
       const room = await hotelAction<Room>('PATCH',path,{...patch,...(status ? {status} : {})},null); updated(); return 'Updated room ' + room.roomNumber + '.';
-    }}><RoomInputs required={false} /><label>Status<select name="status"><option value="">Keep current status</option><option>Active</option><option>Deactivated</option></select></label></ActionForm></details>
+    }}><RoomInputs required={false} /><label>Status<Select appearance="product" name="status"><option value="">Keep current status</option><option>Active</option><option>Deactivated</option></Select></label></ActionForm></details>
     <details><summary>Add bookable dates</summary><ActionForm label="Add bookable dates" submit={async (data,key) => {
       received(await hotelAction<Availability>('POST',path + '/availability',{ranges:[{startDate:formText(data,'start'),endDate:formText(data,'end')}]},key)); return 'Bookable range added.';
-    }}><div className="domain-grid"><label>From<input type="date" name="start" required /></label><label>Until (exclusive)<input type="date" name="end" required /></label></div></ActionForm></details>
+    }}><div className="domain-grid"><label>From<Input appearance="product" type="date" name="start" required /></label><label>Until (exclusive)<Input appearance="product" type="date" name="end" required /></label></div></ActionForm></details>
     <details><summary>Replace availability and blocks</summary><p>This replaces the room’s entire calendar. Include every bookable and blocked range you want to keep.</p>
       {known && <p className="muted">Showing ranges from your latest calendar update.</p>}
       <ActionForm label="Replace all ranges" submit={async () => {
         received(await hotelAction<Availability>('PATCH',path + '/availability',{bookableRanges:bookable,blockedRanges:blocked},null)); return 'Calendar updated.';
       }}><RangeInputs label="Bookable" items={bookable} change={setBookable} /><RangeInputs label="Blocked" items={blocked} change={setBlocked} />
-        <label className="consent"><input required type="checkbox" />Replace all existing ranges for this room.</label></ActionForm></details>
+        <label className="consent"><Checkbox appearance="product" required />Replace all existing ranges for this room.</label></ActionForm></details>
     <details><summary>Delete room</summary><ActionForm label="Delete room" submit={async () => {await hotelAction('DELETE',path,{confirmed:true},null); removed();}}>
-      <label className="consent"><input required type="checkbox" />Permanently delete this room.</label></ActionForm></details></div>;
+      <label className="consent"><Checkbox appearance="product" required />Permanently delete this room.</label></ActionForm></details></div>;
 }
 function Calendar({id,range,revision,select}: {id:string;range:DateRange;revision:number;select: (id:string) => void}): ReactElement {
   const [page,setPage] = useState(1);
@@ -63,12 +64,12 @@ export function ProviderRooms({id}: {id:string}): ReactElement {
   const [selected,select] = useState('');
   const [range,setRange] = useState<DateRange | null>(null);
   const [revision,refresh] = useState(0);
-  return <section className="panel"><h2>Rooms &amp; availability</h2><details><summary>Add a room</summary>
+  return <section id="room-inventory" tabIndex={-1} className="panel"><h2>Rooms &amp; availability</h2><details><summary>Add a room</summary>
     <ActionForm label="Create room" submit={async (data,key) => {
       const room = await hotelAction<Room>('POST',propertyPath(id) + '/rooms',roomFields(data),key); select(room.id); refresh(x => x + 1); return 'Created room ' + room.roomNumber + '.';
     }}><RoomInputs required /></ActionForm></details>
     <h3>Room calendar</h3><ActionForm label="View room calendar" submit={async data => {setRange({startDate:formText(data,'start'),endDate:formText(data,'end')}); refresh(x => x + 1);}}>
-      <div className="domain-grid"><label>Start date<input type="date" name="start" required /></label><label>End date (exclusive)<input name="end" type="date" required /></label></div>
+      <div className="domain-grid"><label>Start date<Input appearance="product" type="date" name="start" required /></label><label>End date (exclusive)<Input appearance="product" name="end" type="date" required /></label></div>
     </ActionForm>{range && <Calendar key={range.startDate + range.endDate} id={id} range={range} revision={revision} select={select} />}
     {selected && <RoomEditor key={selected} hotelId={id} roomId={selected} updated={() => refresh(x => x + 1)} removed={() => {select(''); refresh(x => x + 1);}} />}</section>;
 }

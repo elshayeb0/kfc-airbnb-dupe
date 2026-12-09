@@ -1,15 +1,20 @@
 'use client';
 
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Check, MapPin, ShieldCheck, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import { displayUsd, hotelAction, propertyPath, type Booking, type Hotel, type HotelPolicies, type Page, type Preview, type Room, type RoomGuests, type RoomQuote, type Stay } from '../../lib/hotels-api';
 import { saveFavourite } from '../../lib/accounts-api';
 import { useActor } from '../community/use-actor';
-import { ImageGallery } from '../community/image-gallery';
 import { ActionForm, Loading, Pager, useProductRead } from '../accounts/product-data';
-import { readStay, StayFields } from './hotel-search';
+import discovery from '../catalog-discovery.module.css';
+import workspace from './hotel-detail-workspace.module.css';
+import { PropertyRating, readStay, StayFields } from './hotel-search';
+import { PropertyGallery } from './property-gallery';
 import { Reviews } from './reviews';
+import { Button, ButtonLink } from '../../components/ui/button';
+import { Input } from '../../components/ui/form-controls';
 
 export function Policies({policies}: {policies: HotelPolicies}): ReactElement {
   return <div><p>Check-in {policies.checkInTime} · Check-out {policies.checkOutTime} ({policies.timeZone})</p>
@@ -21,13 +26,13 @@ export function QuotedRooms({rooms}: {rooms: RoomQuote[]}): ReactElement {
 }
 function ReservationPreview({preview}: {preview: Preview}): ReactElement {
   const router = useRouter();
-  return <section className="panel"><h2>Review your reservation</h2><p>{preview.selection.checkInDate} to {preview.selection.checkOutDate}</p><QuotedRooms rooms={preview.rooms} />
-    <Policies policies={preview.policies} /><p><strong>Total {displayUsd(preview.totalUsdMinor)}</strong></p>
-    <p>Continuing holds all selected rooms together for ten minutes while you pay.</p>
-    <ActionForm label="Hold rooms and continue to payment" submit={async (_data, key) => {
+  return <section className={workspace.quote}><h2>Review your reservation</h2><p>{preview.selection.checkInDate} to {preview.selection.checkOutDate}</p><QuotedRooms rooms={preview.rooms} />
+    <div className={workspace.policy}><Policies policies={preview.policies} /></div><p className={workspace.quoteTotal}><span>Booking total</span><strong>{displayUsd(preview.totalUsdMinor)}</strong></p>
+    <p className={workspace.hold}><ShieldCheck size={18} aria-hidden="true" /> Continuing holds all selected rooms together for ten minutes while you pay.</p>
+    <div className={workspace.primaryForm}><ActionForm label="Hold rooms and continue to payment" submit={async (_data, key) => {
       const booking = await hotelAction<Booking>('POST','/hotel-bookings',{selection:preview.selection,expectedPreviewFingerprint:preview.fingerprint},key);
       router.push('/checkout/Hotel/' + booking.summary.id);
-    }} /><Link href="/hotels/bookings">Check existing reservations</Link></section>;
+    }} /></div><Link className={workspace.textAction} href="/hotels/bookings">Check existing reservations</Link></section>;
 }
 interface Assignment { room: Room; adults: string; ages: string }
 function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
@@ -41,16 +46,31 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
   function update(id: string, values: Partial<Pick<Assignment,'adults'|'ages'>>): void { change(chosen.map(s => s.room.id === id ? {...s, ...values} : s)); }
   const canBook = actor.kind === 'signedIn' && actor.actor.role === 'RegisteredUser' && !actor.actor.mustChangePassword;
   const selected = new Set(chosen.map(a => a.room.id));
-  return <section className="domain-stack"><h2>Available rooms</h2>{list.phase !== 'ready' ? <Loading state={list} /> : <>
+  const capacity = chosen.reduce((sum, a) => sum + a.room.maxOccupancy, 0);
+  const requestedGuests = Number(stay.guests);
+  const requestedRooms = Number(stay.rooms);
+  const estimate = chosen.length > 0 && chosen.every(a => a.room.stayTotalUsdMinor !== undefined)
+    ? chosen.reduce((sum, a) => sum + (a.room.stayTotalUsdMinor ?? 0), 0) : null;
+  return <section className={workspace.roomWorkspace} aria-labelledby="available-rooms-heading">
+    <header className={workspace.sectionHeading}><div><h2 id="available-rooms-heading">Choose your room.</h2><p className={workspace.muted}>{stay.checkInDate} to {stay.checkOutDate} · {stay.guests} {stay.guests === '1' ? 'guest' : 'guests'} · {stay.rooms} {stay.rooms === '1' ? 'room' : 'rooms'}</p></div>{list.phase === 'ready' && <span className={workspace.muted}>{list.data.total} available</span>}</header>
+    <div className={workspace.columns}><div className={workspace.roomMain}>
+    {list.phase !== 'ready' ? <Loading state={list} /> : <>
     {list.data.total === 0 && <p className="empty-state">No rooms are available for the full stay.</p>}
-    {list.data.items.map(room => <article key={room.id} className="panel"><h3>{room.type} · {room.roomNumber}</h3>
-      <p>{room.bedCount} beds · Sleeps {room.maxOccupancy}</p><p>{displayUsd(room.nightlyPriceUsdMinor)} per night{room.stayTotalUsdMinor !== undefined && ' · ' + displayUsd(room.stayTotalUsdMinor) + ' for your stay'}</p>
-      {canBook && <button type="button" className="secondary" aria-pressed={selected.has(room.id)} onClick={() => change(selected.has(room.id) ? chosen.filter(a => a.room.id !== room.id) : [...chosen,{room, adults:'1',ages:''}])}>{selected.has(room.id) ? 'Remove room ' : 'Select room '}{room.roomNumber}</button>}</article>)}
-    <Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>}
+    <div className={workspace.roomGrid}>{list.data.items.map(room => {
+      const active = selected.has(room.id);
+      const insufficient = requestedRooms === 1 && room.maxOccupancy < requestedGuests;
+      return <article key={room.id} className={workspace.roomCard} data-selected={active}>
+      <div className={workspace.roomTop}><span className={workspace.marker}><BedDouble size={23} aria-hidden="true" /></span><div><h3>{room.type}</h3><p className={workspace.muted}>Room {room.roomNumber}</p></div>{active && <Check className={workspace.check} size={19} aria-hidden="true" />}</div>
+      <p className={discovery.roomFacts}><span><BedDouble size={16} aria-hidden="true" />{room.bedCount} {room.bedCount === 1 ? 'bed' : 'beds'}</span><span><UserRound size={16} aria-hidden="true" /> Sleeps {room.maxOccupancy}</span></p>
+      {insufficient && <p className={workspace.capacityNote}>This room alone cannot accommodate {requestedGuests} guests.</p>}
+      <div className={workspace.roomFare}><strong>{displayUsd(room.nightlyPriceUsdMinor)}</strong><span>per room, per night</span>{room.stayTotalUsdMinor !== undefined && <p>{displayUsd(room.stayTotalUsdMinor)} for your stay</p>}</div>
+      {canBook && <Button appearance="product" tone="secondary" className={workspace.roomSelect} aria-pressed={active} onClick={() => change(active ? chosen.filter(a => a.room.id !== room.id) : [...chosen,{room, adults:'1',ages:''}])}><span>{active ? 'Remove room ' : 'Select room '}{room.roomNumber}</span>{active ? <Check size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</Button>}
+      </article>;
+    })}</div><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>}
     {actor.kind === 'signedOut' && <Link className="hero-link" href={'/account?returnTo=' + encodeURIComponent(propertyPath(id) + '?' + new URLSearchParams({...stay}) + '#rooms')}>Sign in to reserve rooms</Link>}
     {actor.kind === 'failed' && <p className="notice error" role="alert">{actor.message}</p>}
     {actor.kind === 'signedIn' && actor.actor.mustChangePassword && <Link href="/account">Change your temporary password to continue</Link>}
-    {canBook && chosen.length > 0 && <section className="panel"><h2>Guests in each room</h2><ActionForm label="Preview reservation" submit={async () => {
+    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm label="Preview reservation" submit={async () => {
       const rooms: RoomGuests[] = chosen.map(a => {
         const parts = a.ages.trim() === '' ? [] : a.ages.split(',').map(x => x.trim());
         if (parts.some(x => !/^(?:[0-9]|1[0-7])$/.test(x))) throw new Error('Enter each child’s age from 0 to 17, separated by commas.');
@@ -58,9 +78,16 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
       });
       setPreview(await hotelAction<Preview>('POST','/hotel-bookings/preview',{hotelId:id, checkInDate:stay.checkInDate,checkOutDate:stay.checkOutDate,rooms},null));
     }}>{chosen.map(a => <fieldset key={a.room.id}><legend>{a.room.type} · {a.room.roomNumber}</legend><div className="domain-grid">
-      <label>Adults<input type="number" min={0} max={a.room.maxOccupancy} value={a.adults} onChange={e => update(a.room.id,{adults:e.target.value})} required /></label>
-      <label>Children’s ages, separated by commas<input value={a.ages} onChange={e => update(a.room.id,{ages:e.target.value})} placeholder="e.g. 4, 12" /></label></div></fieldset>)}</ActionForm></section>}
-    {preview && <ReservationPreview key={preview.fingerprint} preview={preview} />}</section>;
+      <label>Adults<Input appearance="product" type="number" min={0} max={a.room.maxOccupancy} value={a.adults} onChange={e => update(a.room.id,{adults:e.target.value})} required /></label>
+      <label>Children’s ages, separated by commas<Input appearance="product" value={a.ages} onChange={e => update(a.room.id,{ages:e.target.value})} placeholder="e.g. 4, 12" /></label></div></fieldset>)}</ActionForm></div></section>}
+    {preview && <ReservationPreview key={preview.fingerprint} preview={preview} />}</div>
+    <aside className={workspace.rail} aria-label="Stay selection summary"><h2>Your selection</h2><p className={workspace.stayDates}><CalendarDays size={18} aria-hidden="true" /> {stay.checkInDate} — {stay.checkOutDate}</p>
+      <dl className={workspace.facts}><div><dt>Requested</dt><dd>{stay.guests} guests · {stay.rooms} {requestedRooms === 1 ? 'room' : 'rooms'}</dd></div><div><dt>Selected rooms</dt><dd>{chosen.length}</dd></div><div><dt>Selected capacity</dt><dd>{capacity} guests</dd></div></dl>
+      {chosen.length > 0 && <ul className={workspace.selectedList}>{chosen.map(a => <li key={a.room.id}><span>{a.room.type} · {a.room.roomNumber}</span><strong>{displayUsd(a.room.nightlyPriceUsdMinor)} / night</strong></li>)}</ul>}
+      <div className={workspace.total} aria-live="polite"><span>{preview ? 'Booking total' : 'Estimated room charges'}</span><strong>{preview ? displayUsd(preview.totalUsdMinor) : estimate !== null ? displayUsd(estimate) : '—'}</strong></div>
+      {chosen.length === 0 ? <p className={workspace.muted}>Select a room to start building your stay.</p> : <>{(capacity < requestedGuests || chosen.length !== requestedRooms) && <p className={workspace.capacityNote}>Check that your room selection matches your requested guests and rooms.</p>}{!preview && <a className={workspace.textAction} href="#room-guests">Assign guests <ArrowRight size={16} aria-hidden="true" /></a>}</>}
+      {!preview && <p className={workspace.muted}>Final charges are calculated by the booking service when you preview your reservation.</p>}
+    </aside></div></section>;
 }
 export function HotelDetail({id,query}: {id: string; query: string}): ReactElement {
   const stay = readStay(new URLSearchParams(query));
@@ -69,12 +96,17 @@ export function HotelDetail({id,query}: {id: string; query: string}): ReactEleme
   const actor = useActor();
   if (state.phase !== 'ready') return <Loading state={state} />;
   const hotel = state.data;
-  return <div className="domain-stack"><header><Link className="back-link" href="/hotels">Hotel search</Link><p className="eyebrow">{hotel.starClass}-star hotel · {hotel.countryCode}</p>
-    <h1>{hotel.name}</h1><p>{hotel.address}</p><p>{hotel.ratingCount ? hotel.averageRating + ' / 5 · ' + hotel.ratingCount + ' ratings' : 'No ratings yet'}</p></header>
-    <ImageGallery images={hotel.photos} label={hotel.name} />
-    <section className="panel"><h2>About the property</h2>{hotel.description && <p>{hotel.description}</p>}{hotel.amenities.length > 0 && <p>{hotel.amenities.join(' · ')}</p>}
-      {hotel.policies ? <Policies policies={hotel.policies} /> : <p>Stay policies have not been configured.</p>}
-      {actor.kind === 'signedIn' && actor.actor.role === 'RegisteredUser' && !actor.actor.mustChangePassword && <ActionForm label="Save to favourites" submit={async (_d,key) => {await saveFavourite('Hotel',id,key); return 'Hotel saved to your favourites.';}} />}
-    </section><section id="rooms" className="panel"><h2>Your stay</h2><form action={propertyPath(id) + '#rooms'} method="get"><StayFields stay={stay} /><button>Check availability</button></form></section>
+  const backQuery = new URLSearchParams({cityId: hotel.cityId, ...stay});
+  return <div className={workspace.page}>
+    <Link className={workspace.back} href={'/hotels?' + backQuery}><ArrowLeft size={16} aria-hidden="true"/> Hotel search</Link>
+    <header className={workspace.heading}><div><p className={workspace.kicker}><Building2 size={16} aria-hidden="true" /> Hotels · Property details</p><h1>{hotel.name}</h1><p className={workspace.address}><MapPin size={17} aria-hidden="true" /> {hotel.address}</p></div><div className={workspace.classification}><span>{hotel.starClass}-star hotel · {hotel.countryCode}</span><PropertyRating hotel={hotel} /></div></header>
+    <div className={workspace.overview}><div className={workspace.galleryArea}><PropertyGallery key={hotel.id} images={hotel.photos} name={hotel.name} />{hotel.photos.length === 0 && <div className={workspace.noPhoto}><Building2 size={34} aria-hidden="true" /><p>No property photos available.</p></div>}</div>
+    <section className={workspace.about}><h2>About the property</h2>{hotel.description && <p className={workspace.description}>{hotel.description}</p>}{hotel.amenities.length > 0 && <ul className={discovery.amenities} aria-label="Amenities">{hotel.amenities.map((amenity, index) => <li key={amenity + index}>{amenity}</li>)}</ul>}
+      <details className={workspace.policy}><summary>Stay and cancellation policies</summary>{hotel.policies ? <Policies policies={hotel.policies} /> : <p>Stay policies have not been configured.</p>}</details>
+      <ButtonLink tone="primary" href="#rooms">Explore available rooms <ArrowRight size={17} aria-hidden="true" /></ButtonLink>
+      {actor.kind === 'signedIn' && actor.actor.role === 'RegisteredUser' && !actor.actor.mustChangePassword && <div className={workspace.favourite}><ActionForm label="Save to favourites" submit={async (_d,key) => {await saveFavourite('Hotel',id,key); return 'Hotel saved to your favourites.';}} /></div>}
+    </section></div>
+    <section id="rooms" tabIndex={-1} className={workspace.stayPanel}><header className={workspace.sectionHeading}><div><p className={workspace.kicker}><CalendarDays size={16} aria-hidden="true" /> Your stay</p><h2>Dates and guests</h2></div><p className={workspace.muted}>Choose dates and occupancy to see available rooms.</p></header>
+      <form key={query} action={propertyPath(id) + '#rooms'} method="get" className={workspace.stayForm}><StayFields stay={stay} /><Button appearance="product" tone="primary" type="submit">Check availability <ArrowRight size={16} aria-hidden="true" /></Button></form></section>
     {dated && <Availability key={query} id={id} stay={stay} />}<Reviews id={id} actor={actor} /></div>;
 }

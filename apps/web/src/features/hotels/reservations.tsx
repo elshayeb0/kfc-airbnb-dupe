@@ -1,41 +1,73 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactElement } from 'react';
+import { ButtonLink } from '../../components/ui/button';
+import { ProductDialog } from '../../components/ui/product-dialog';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { bookedGroups, bookingPath, displayUsd, hotelAction, readHotelResource, type Booking, type CancellationQuote, type HotelReview, type Page } from '../../lib/hotels-api';
 import type { Actor } from '../../lib/api';
+import { readable } from '../../lib/flight-api';
+import styles from '../booking-browse.module.css';
+import history from '../booking-history.module.css';
 import { ActionForm, Loading, Pager, formText, useProductRead } from '../accounts/product-data';
 import { RoleAccess } from '../accounts/role-access';
 import { Policies, QuotedRooms } from './hotel-detail';
 import { ReviewFields } from './reviews';
+import { Select, Checkbox } from '../../components/ui/form-controls';
 
 export function ReservationList({path}: {path:string}): ReactElement {
   const [group, setGroup] = useState('');
   const [page, setPage] = useState(1);
   const state = useProductRead<Page<Booking>>(path + '?page=' + page + (group ? '&group=' + group : ''), 0);
-  return <section className="domain-stack"><label>Reservation group<select value={group} onChange={e => {setGroup(e.target.value); setPage(1);}}>
-    <option value="">All reservations</option>{bookedGroups.map(g => <option value={g} key={g}>{g === 'PendingPayment' ? 'Pending payment' : g}</option>)}</select></label>
+  return <section className={history.history} aria-label="Hotel reservation history"><label className={history.filter}>Reservation group<Select appearance="product" value={group} onChange={e => {setGroup(e.target.value); setPage(1);}}>
+    <option value="">All reservations</option>{bookedGroups.map(g => <option value={g} key={g}>{g === 'PendingPayment' ? 'Pending payment' : g}</option>)}</Select></label>
     {state.phase !== 'ready' ? <Loading state={state} /> : <>{!state.data.items.length && <p className="empty-state">No reservations in this group.</p>}
-      {state.data.items.map(b => <article className="panel" key={b.summary.id}><p className="eyebrow">{b.summary.status}</p>
-        <h3><Link href={'/hotels/bookings/' + b.summary.id}>{b.summary.providerName}</Link></h3><p>{b.checkInDate} – {b.checkOutDate} · {b.summary.owner.name}</p>
-        <p>{b.rooms.map(q => q.room.roomNumber).join(', ')} · {b.rooms.reduce((n,q) => n + q.adultCount + q.childrenAges.length,0)} guests · {displayUsd(b.summary.totalUsdMinor)}</p>
-        {b.summary.reference && <p>Reference {b.summary.reference}</p>}<Link href={'/hotels/bookings/' + b.summary.id}>Reservation details</Link>
-      </article>)}<Pager page={page} size={state.data.pageSize} total={state.data.total} change={setPage} /></>}</section>;
+      {state.data.items.length > 0 && <ul className={history.list}>{state.data.items.map(booking => {
+        const guests: number = booking.rooms.reduce((count, room) => count + room.adultCount + room.childrenAges.length, 0);
+        return <li className={history.record} key={booking.summary.id}><div>
+          <h3><Link href={`/hotels/bookings/${booking.summary.id}`}>{booking.summary.providerName}</Link></h3>
+          <p className={history.recordData}><time dateTime={booking.checkInDate}>{booking.checkInDate}</time> – <time dateTime={booking.checkOutDate}>{booking.checkOutDate}</time> · {booking.summary.owner.name}</p>
+          <p className={history.recordData}>Rooms {booking.rooms.map(item => item.room.roomNumber).join(', ')} · {guests} {guests === 1 ? 'guest' : 'guests'}</p>
+          {booking.summary.reference && <p className={history.recordData}>Reference {booking.summary.reference}</p>}
+        </div><div className={history.recordTotal}><span className={styles.bookingStatus} data-confirmed={booking.summary.status === 'Confirmed'}>{readable(booking.summary.status)}</span>
+          <strong>{displayUsd(booking.summary.totalUsdMinor)}</strong></div></li>;
+      })}</ul>}<Pager page={page} size={state.data.pageSize} total={state.data.total} change={setPage} /></>}</section>;
 }
 export function MyReservations(): ReactElement {
   return <RoleAccess roles={['RegisteredUser']} path="/hotels/bookings">{() => <div className="domain-stack"><header><Link className="back-link" href="/account">Your account</Link><h1>Hotel reservations</h1></header>
     <ReservationList path="/hotel-bookings" /></div>}</RoleAccess>;
 }
 function Cancellation({id,refresh}: {id:string;refresh: () => void}): ReactElement {
-  const [quote,setQuote] = useState<CancellationQuote | null>(null);
-  return <section className="panel"><h2>Cancel reservation</h2><p>Check the current refund amount before confirming cancellation.</p>
-    <ActionForm label={quote ? 'Refresh cancellation quote' : 'Get cancellation quote'} submit={async () => {
-      setQuote(null); setQuote(await readHotelResource<CancellationQuote>(bookingPath(id) + '/cancellation-quote', new AbortController().signal));
-    }}/>
-    {quote && <div><h3>Quoted refund {displayUsd(quote.refundUsdMinor)}</h3><p>Policy version {quote.policyVersion} · Eligible until {new Date(quote.eligibleUntil).toLocaleString()}</p>
-      <ActionForm key={quote.fingerprint} label="Confirm cancellation" submit={async (_data,key) => { await hotelAction('POST',bookingPath(id) + '/cancel',{confirmed:true,quoteFingerprint:quote.fingerprint},key); refresh(); }}>
-        <label className="consent"><input type="checkbox" required />Cancel all rooms in this reservation.</label></ActionForm></div>}</section>;
+  const [quote, setQuote] = useState<CancellationQuote | null>(null);
+  const [pending, setPending] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const triggerRegion = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (quote && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [quote]);
+
+  return <section className="panel">
+    <h2>Cancel reservation</h2>
+    <div ref={triggerRegion}><ActionForm tone="quiet" label="Review cancellation" submit={async () => {
+      setQuote(await readHotelResource<CancellationQuote>(bookingPath(id) + '/cancellation-quote', new AbortController().signal));
+    }} /></div>
+    {quote && <ProductDialog dialogRef={dialog} title="Cancel the entire reservation?" pending={pending}
+      onClose={() => { setQuote(null); triggerRegion.current?.querySelector('button')?.focus(); }}>
+      <p>Quoted refund <strong>{displayUsd(quote.refundUsdMinor)}</strong></p>
+      <p>Eligible until {new Date(quote.eligibleUntil).toLocaleString()} · Policy version {quote.policyVersion}</p>
+      <ActionForm key={quote.fingerprint} tone="danger" label="Confirm cancellation" onPendingChange={setPending}
+        submit={async (_data, key) => {
+          await hotelAction('POST', bookingPath(id) + '/cancel', { confirmed: true, quoteFingerprint: quote.fingerprint }, key);
+          dialog.current?.close();
+          refresh();
+        }}>
+        <label className="consent"><Checkbox appearance="product" required />Cancel all rooms in this reservation.</label>
+      </ActionForm>
+    </ProductDialog>}
+  </section>;
 }
+
 function Reservation({id,actor}: {id:string;actor:Actor}): ReactElement {
   const [revision,refresh] = useState(0);
   const [review,setReview] = useState<HotelReview | null>(null);
@@ -44,16 +76,16 @@ function Reservation({id,actor}: {id:string;actor:Actor}): ReactElement {
   const b = state.data;
   const own = actor.role === 'RegisteredUser' && b.summary.owner.id === actor.id;
   return <div className="domain-stack"><header><Link className="back-link" href={own ? '/hotels/bookings' : actor.role === 'HotelModerator' ? '/hotels/manage' : '/admin'}>Back to reservations</Link>
-    <p className="eyebrow">Hotel reservation · {b.summary.status}</p><h1>{b.hotel.name}</h1><p>{b.checkInDate} – {b.checkOutDate} · {b.summary.owner.name}</p>
+    <p className={styles.bookingStatus} data-confirmed={b.summary.status === 'Confirmed'}>Hotel reservation · {readable(b.summary.status)}</p><h1>{b.hotel.name}</h1><p>{b.checkInDate} – {b.checkOutDate} · {b.summary.owner.name}</p>
     {b.summary.reference && <p>Booking reference <strong>{b.summary.reference}</strong></p>}</header>
-    <section className="panel"><h2>Reservation details</h2><QuotedRooms rooms={b.rooms} /><Policies policies={b.policies} />
+    <section className={`panel ${history.bookingDetail}`}><h2>Reservation details</h2><QuotedRooms rooms={b.rooms} /><Policies policies={b.policies} />
       <p>Total <strong>{displayUsd(b.summary.totalUsdMinor)}</strong></p>
       {b.summary.holdExpiresAt && <p>Payment deadline {new Date(b.summary.holdExpiresAt).toLocaleString()}</p>}
       {b.summary.invalidationReason && <p role="status">{b.summary.invalidationReason}</p>}
       {b.policyAcceptedAt && <p>Policies accepted {new Date(b.policyAcceptedAt).toLocaleString()}</p>}
       {b.cancellation && <p>Cancelled {new Date(b.cancellation.occurredAt).toLocaleString()} · Refund amount {displayUsd(b.cancellation.refundUsdMinor)}</p>}
       {b.summary.refund && <p>Refund {b.summary.refund.status} · {displayUsd(b.summary.refund.amountUsdMinor)}</p>}
-      {own && b.summary.status === 'PendingPayment' && !b.summary.invalidationReason && <Link className="hero-link" href={'/checkout/Hotel/' + id}>Continue payment</Link>}
+      {own && b.summary.status === 'PendingPayment' && !b.summary.invalidationReason && <ButtonLink tone="primary" href={'/checkout/Hotel/' + id}>Continue payment</ButtonLink>}
       <button type="button" className="secondary" onClick={() => refresh(x => x + 1)}>Refresh reservation status</button></section>
     {own && b.summary.status === 'Confirmed' && <Cancellation id={id} refresh={() => refresh(x => x + 1)} />}
     {own && b.summary.status === 'Completed' && <section className="panel"><h2>Review your stay</h2>{review ? <p role="status">Your review was published.</p> : <ActionForm label="Publish review" submit={async (data,key) => {

@@ -1,2 +1,3 @@
+import styles from '../../../features/booking-browse.module.css';
 import { HotelManagement } from '../../../features/hotels/provider';
-export default function ManageHotelPage() { return <main id="main" className="community-main" tabIndex={-1}><HotelManagement /></main>; }
+export default function ManageHotelPage() { return <main id="main" data-aero-product-journey="" className={`community-main ${styles.page} ${styles.workspace}`} tabIndex={-1}><HotelManagement /></main>; }

@@ -8,12 +8,13 @@ import { RoleAccess } from '../accounts/role-access';
 import { ImageGallery } from '../community/image-gallery';
 import { ReservationList } from './reservations';
 import { ProviderRooms } from './provider-rooms';
+import { Input, Select, Textarea, Checkbox } from '../../components/ui/form-controls';
 
 function PropertyFields({hotel}: {hotel:Hotel | null}): ReactElement {
-  return <><div className="domain-grid"><label>Hotel name<input name="name" defaultValue={hotel?.name} required /></label><label>Address<input name="address" defaultValue={hotel?.address} required /></label>
+  return <><div className="domain-grid"><label>Hotel name<Input appearance="product" name="name" defaultValue={hotel?.name} required /></label><label>Address<Input appearance="product" name="address" defaultValue={hotel?.address} required /></label>
     <ReferenceSelect kind="cities" name="cityId" label="City" initial={hotel?.cityId ?? ''} required /><ReferenceSelect kind="countries" name="countryCode" label="Country" initial={hotel?.countryCode ?? ''} required />
-    <label>Star classification<select name="stars" required defaultValue={hotel?.starClass ?? ''}><option value="">Select classification</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</select></label></div>
-    <label>Description<textarea name="description" defaultValue={hotel?.description} /></label><label>Amenities, one per line<textarea name="amenities" defaultValue={hotel?.amenities.join('\n')} /></label></>;
+    <label>Star classification<Select appearance="product" name="stars" required defaultValue={hotel?.starClass ?? ''}><option value="">Select classification</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</Select></label></div>
+    <label>Description<Textarea appearance="product" name="description" defaultValue={hotel?.description} /></label><label>Amenities, one per line<Textarea appearance="product" name="amenities" defaultValue={hotel?.amenities.join('\n')} /></label></>;
 }
 function profile(data: FormData): HotelProfile {
   return {name:formText(data,'name'),address:formText(data,'address'),cityId:formText(data,'cityId'),countryCode:formText(data,'countryCode'),starClass:Number(data.get('stars')),description:formText(data,'description'),amenities:formText(data,'amenities').split('\n').map(s => s.trim()).filter(Boolean)};
@@ -31,9 +32,9 @@ function PolicyForm({id,policies}: {id:string;policies: HotelPolicies | null}): 
     const submitted: PolicyTier[] = tiers.map(t => ({daysBefore:Number(t.days),refundPercentage:Number(t.percentage)}));
     const hotel = await setPolicies(id,{checkInTime:formText(data,'checkInTime'),checkOutTime:formText(data,'checkOutTime'),tiers:submitted});
     return 'Saved policy version ' + hotel.policies?.version + '.';
-  }}><div className="domain-grid"><label>Check-in time<input name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<input name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>
-    <h3>Cancellation tiers</h3>{tiers.map((tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<input type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
-      <label>Refund percentage<input type="number" step=".01" min={0} max={100} value={tier.percentage} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,percentage:e.target.value} : t))} required /></label>
+  }}><div className="domain-grid"><label>Check-in time<Input appearance="product" name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<Input appearance="product" name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>
+    <h3>Cancellation tiers</h3>{tiers.map((tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<Input appearance="product" type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
+      <label>Refund percentage<Input appearance="product" type="number" step=".01" min={0} max={100} value={tier.percentage} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,percentage:e.target.value} : t))} required /></label>
       <button className="secondary" type="button" onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</button></div>)}
     <button type="button" className="secondary" onClick={() => setTiers([...tiers,{days:'',percentage:''}])}>Add tier</button>
   </ActionForm>;
@@ -44,20 +45,25 @@ function ManageHotel({id}: {id:string}): ReactElement {
   if (state.phase !== 'ready') return <Loading state={state} />;
   const hotel = state.data;
   return <div className="domain-stack"><header><p className="eyebrow">Hotel workspace · {hotel.status}</p><h1>{hotel.name}</h1><Link href={'/hotels/' + id}>View property &amp; guest reviews</Link></header>
-    <section className="panel"><h2>Property profile</h2><details><summary>Edit property</summary><ActionForm label="Save property" submit={async data => {
+    <nav className="action-row" aria-label="Hotel workspace sections">
+      <a href="#property-profile">Property profile</a>
+      <a href="#room-inventory">Rooms &amp; availability</a>
+      <a href="#property-reservations">Reservations</a>
+    </nav>
+    <section id="property-profile" tabIndex={-1} className="panel"><h2>Property profile</h2><details><summary>Edit property</summary><ActionForm label="Save property" submit={async data => {
       await hotelAction('PATCH',propertyPath(id),profile(data),null); refresh(x => x + 1);
     }}><PropertyFields hotel={hotel} /></ActionForm></details>
     <details><summary>Property photography ({hotel.photos.length}/5)</summary>
       {hotel.photos.map((photo,i) => <div key={photo.id}><ImageGallery images={[photo]} label={hotel.name} /><ActionForm label={'Remove photo ' + (i + 1)} submit={async () => {
         await hotelAction('DELETE',propertyPath(id) + '/images/' + encodeURIComponent(photo.id),{confirmed:true},null); refresh(x => x + 1);
-      }}><label className="consent"><input type="checkbox" required />Confirm photo removal</label></ActionForm></div>)}
+      }}><label className="consent"><Checkbox appearance="product" required />Confirm photo removal</label></ActionForm></div>)}
       {hotel.photos.length < 5 && <ActionForm label="Upload photo" submit={async data => {
         const file = data.get('file');
         if (!(file instanceof File) || file.size < 1 || file.size > 5_000_000) throw new Error('Select a JPEG or PNG up to 5 MB.');
         await uploadHotelPhoto(id,file); refresh(x => x + 1);
       }}><label>Property photograph (JPEG or PNG, up to 5 MB)<input type="file" name="file" accept="image/png,image/jpeg" required /></label></ActionForm>}</details>
     <details><summary>Stay policies</summary><PolicyForm id={id} policies={hotel.policies} /></details></section>
-    <ProviderRooms id={id} /><section><h2>Property reservations</h2><ReservationList path={propertyPath(id) + '/reservations'} /></section></div>;
+    <ProviderRooms id={id} /><section id="property-reservations" tabIndex={-1}><h2>Property reservations</h2><ReservationList path={propertyPath(id) + '/reservations'} /></section></div>;
 }
 export function HotelManagement(): ReactElement {
   return <RoleAccess roles={['HotelModerator']} path="/hotels/manage">{actor => actor.moderatorAssignment?.kind === 'Hotel' ? <ManageHotel id={actor.moderatorAssignment.providerId} /> : <p role="alert">Your account needs an assigned hotel.</p>}</RoleAccess>;
