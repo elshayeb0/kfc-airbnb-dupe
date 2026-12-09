@@ -69,12 +69,15 @@ export function withSessionLock<T>(operation: () => Promise<T>): Promise<T> {
   return sessionLocks().request(SESSION_LOCK, operation);
 }
 
-/** Shared by the feature clients: JSON API errors become ApiError; anything else names the likely setup problem. */
+/** Preserve structured API failures and keep proxy details out of traveler-facing copy. */
 export async function readResponse(response: Response): Promise<unknown> {
   if (!response.ok) {
     const contentType: string | null = response.headers.get('content-type');
     if (!contentType?.includes('application/json')) {
-      throw new Error(`API request failed (HTTP ${response.status}). Check that the API is running and API_INTERNAL_URL is configured.`);
+      if (process.env.NODE_ENV === 'development') {
+        console.warn('Unexpected response from aero API', { status: response.status, contentType });
+      }
+      throw new Error('This service is temporarily unavailable. Please try again.');
     }
     const body: ApiErrorBody = await response.json() as ApiErrorBody;
     throw new ApiError(response.status, body);
