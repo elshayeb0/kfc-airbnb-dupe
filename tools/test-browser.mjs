@@ -242,6 +242,7 @@ try {
   await guest.setViewportSize({ width: 1280, height: 900 });
   await guest.goto(`${webOrigin}/posts/${nileId}`);
   await guest.getByText('Sign in to like, comment or report', { exact: false }).waitFor();
+  assert.equal(await guest.getByText('Sign in to like, comment or report', { exact: false }).getByRole('link', { name: 'Sign in', exact: true }).getAttribute('href'), '/account?returnTo=' + encodeURIComponent(`/posts/${nileId}`));
   assert.equal(await guest.getByRole('button', { name: 'Like', exact: true }).count(), 0);
   assert.equal(await guest.getByRole('button', { name: 'Post comment', exact: true }).count(), 0);
   await author.setViewportSize({ width: 1280, height: 900 });
@@ -454,8 +455,8 @@ try {
   const keyboardCard = othersComment.locator('article', { has: othersComment.getByRole('link', { name: 'Keyboard trip', exact: true }) });
   await keyboardCard.getByRole('button', { name: 'Delete story', exact: true }).focus();
   await othersComment.keyboard.press('Enter');
-  assert.ok(await isFocused(keyboardCard.getByRole('button', { name: 'Delete permanently', exact: true })), 'the story confirmation button receives focus');
-  await othersComment.keyboard.press('Tab');
+  const deleteDialog = keyboardCard.getByRole('dialog', { name: 'Delete story?' });
+  assert.ok(await isFocused(deleteDialog.getByRole('button', { name: 'Cancel', exact: true })), 'the safer cancellation control receives focus');
   await othersComment.keyboard.press('Enter');
   assert.ok(await isFocused(keyboardCard.getByRole('button', { name: 'Delete story', exact: true })), 'focus returns to Delete story after cancelling');
   await moderator.setViewportSize({ width: 1280, height: 900 });
@@ -568,9 +569,14 @@ try {
     const authorRecord = await connection.collection('users').findOne({ emailNormalized: 'story@example.com' });
     const reviewId = new mongoose.Types.ObjectId(); const now = new Date();
     await connection.collection('reviews').insertOne({ _id: reviewId, hotelBookingId: new mongoose.Types.ObjectId(), hotelId: new mongoose.Types.ObjectId(), authorId: authorRecord._id, rating: 4, body: 'Review moderation fixture', moderationState: 'Visible', deletedAt: null, reply: null, createdAt: now, updatedAt: now });
-    await moderator.goto(`${webOrigin}/admin/moderation/Review/${reviewId}`);
+    await moderator.goto(`${webOrigin}/admin/moderation`);
+    await moderator.getByText('Open content by ID', { exact: true }).click();
+    await moderator.getByLabel('Content type', { exact: true }).selectOption('Review');
+    await moderator.getByLabel('Content ID', { exact: true }).fill(reviewId.toHexString());
+    await moderator.getByRole('button', { name: 'Open evidence', exact: true }).click();
     await moderator.getByRole('heading', { name: 'Review evidence', exact: true }).waitFor();
     await moderator.getByText('Review moderation fixture', { exact: true }).waitFor();
+    await moderator.getByText('No reports. You can still moderate this content directly.', { exact: true }).waitFor();
     await moderator.locator('.content-actions').getByLabel('Reason', { exact: true }).fill('Hide review fixture');
     await moderator.locator('.content-actions').getByRole('button', { name: 'Hide', exact: true }).click();
     await moderator.getByRole('button', { name: 'Yes, hide', exact: true }).click();
