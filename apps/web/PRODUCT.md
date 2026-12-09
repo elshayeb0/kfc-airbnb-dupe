@@ -20,7 +20,7 @@ The Next.js web workspace uses the NestJS API for domain workflows. The [product
 
 ## Capabilities and Constraints
 
-The current web app includes an account and reference foundation and partial Community and moderation workflows. The [delivery evidence](../../docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) describes current coverage and outstanding frontend work.
+The current web app includes travel discovery, flight and hotel search and booking screens, checkout, itinerary planning, community and moderation, accounts, notifications, and provider and administration tools. Route availability does not establish end-to-end acceptance. The [delivery evidence](../../docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) describes verified coverage and outstanding work.
 
 ## Brand Commitments
 

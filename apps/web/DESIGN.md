@@ -23,7 +23,7 @@ Public discovery and storytelling may use expressive imagery, editorial composit
 - Keep hierarchy purposeful and legible at every viewport. Use display type selectively; operational and dense information stays in the functional face.
 - Responsive type must preserve readable line lengths, clear grouping, and usable control labels.
 
-Font sourcing, loading, and fallback details remain unresolved. Do not imply that either font is already bundled or loaded.
+The web app bundles Manrope Variable and Instrument Serif in regular and italic through Fontsource. Manrope supplies the operational typography and Instrument Serif serves editorial display.
 
 ## Approved brand gradients
 
@@ -57,17 +57,34 @@ Validate text, controls, focus, disabled, hover, selected, and status combinatio
 
 ## Signature experience
 
-The signature direction may combine an interactive atmospheric globe, sunrise-inspired lighting, cinematic scroll-driven camera transitions, editorial typography reveals, optical glass materials, restrained spatial depth, and meaningful micro-interactions.
+Orbital Passage × Atmospheric Descent is the homepage's signature experience. “Beyond the horizon” sits above a twilight Earth, an original [sky plate](public/art/aero-welcome-sky-credit.md), and an acrylic search console. A shared scene carries the Earth from arrival into Discovery as native scroll advances the orbit. The compact mobile header opens the same navigation and account links through a keyboard-operable menu. The quick flight search stays in normal document flow, with real links to hotel search and itineraries.
+
+The sky crops separately on desktop and mobile. Journey, community and the travel tools lead into the homepage's dark editorial footer, with solid surfaces for the directory and account forms.
+
+The Living Atlas replaces the homepage sample planner with a three-day Cairo journey. Its synchronized map markers and timeline select the same editorial day, photographic illustration and schematic connection. The approved photographic alpha masks preserve natural aspect ratios, and the shared atmospheric handoff responds to both the Discovery destination and Atlas day. The sample is not a saved itinerary or a navigable road route; map attribution and generated-illustration disclosure remain visible. The full itinerary routes and their authentication behavior remain unchanged. Clean-browser, responsive and accessibility acceptance is pending.
 
 Use these effects selectively where they strengthen place discovery, storytelling, or a clear transition. Keep content hierarchy and essential controls visible. Reserve optical glass for material accents and immersive treatments for meaningful moments.
 
-Three.js and React Three Fiber are the intended foundation for immersive work, subject to implementation validation. Provide lightweight alternatives for constrained devices, unsupported WebGL, and reduced-motion preferences. Semantic HTML must carry all essential information and actions; shaders, canvas, and spatial controls are supplementary.
+The Three.js scene uses demand-based rendering and caps its drawing buffer using viewport area, device density, and GPU limits. A static [twilight poster](public/art/earth-twilight-credit.md) uses a frame from that scene for reduced motion, unavailable WebGL, and devices that report a major performance caveat or an identifiable software renderer. The poster scrolls in document flow. Its header and search console use tinted surfaces without live backdrop blur. With hardware WebGL, the sunrise fades through opacity on its own layers. The gallery uses native scroll snap with arrow controls, keyboard navigation, and touch scrolling.
+
+## Product screens
+
+The approved application-side extension is **Atmospheric Product Futurism**: preserve the existing brand, but design product workflows around decisions rather than exposed endpoint forms. Use compact discovery consoles, contextual filtering, meaningful selection cards and progressive transaction workspaces. Use restrained, theme-aware optical accents to communicate selected state and hierarchy; dense operational surfaces remain solid. These are design targets, not a declaration that all routes have been redesigned or accepted.
+
+- Community browsing, public author profiles, and public itineraries use editorial typography and imagery where it supports discovery. Public itineraries open the first day's activities and let readers reveal later days as needed. Story editors keep draft and publish actions together on a solid surface.
+- The owner Journey Studio uses **Atmospheric Cartography**. The filmstrip is the primary day navigator, with compact day indices where space or trip length calls for them. The activity stream and contextual editor keep their existing API behavior. The budget leads with recorded spending and keeps zero totals, daily totals, city stays and FX details available on demand.
+- The Studio uses the shared atmospheric and acrylic roles, with Dusk and Daybreak palettes, sourced [imagery and geography](public/art/journey-assets-credit.md), and the approved [reference contract](../../.impeccable/reference/aero/journey-studio/direction-contract.md). A local geographical overview follows persisted cities and groups repeated days at one position. The interactive map loads external tiles only after the traveler opens it. Connections are schematic. Locations without verified precision stay textual.
+- On desktop, the Studio uses Aero Optics for tinted materials, directional reflections and selected states. The budget and filmstrip use translucent materials with a solid treatment for the inspector fields. The planner keeps a clear reading area over the atmosphere. The embedded Atlas fades above the Cairo photographs and remains visible while the full map initializes. The full map uses distinct road hierarchies at regional, city and street scales in both themes.
+- The product shell carries the homepage palette into a violet, blue, and warm atmospheric canvas. The bearing footer belongs to the homepage. The flight journey uses the shared acrylic search surface, solid transaction panels, a tinted booking ledger, and common action and field styles from search to confirmation.
+- Flights and hotels use the same travel calendar and filter actions. Booking history, provider management, and checkout use solid surfaces, semantic status colors, readable prices, and responsive control groups. Flight and hotel history place the booking status and total next to the journey or stay. Checkout places policy and payment beside the invoice when space allows.
+- Accounts, notifications, administration, and moderation share the type, spacing, focus, and surface tokens. Status and permissions retain their existing meanings.
+- Search, directory and account errors explain what the traveler can do next. Desktop and mobile preserve access to flight search even when airport suggestions are unavailable.
 
 ## Motion
 
 Every animation must communicate hierarchy, continuity, feedback, or atmosphere. Avoid motion that delays an essential action. Use purposeful entrances and exits, natural easing, coherent choreography, interruption-safe interactions, and reduced-motion alternatives.
 
-GSAP is intended for cinematic timelines and scroll-driven choreography. Motion is intended for appropriate interface transitions. Do not animate the same element property with competing engines. Dependency installation and implementation validation remain open.
+GSAP owns homepage typography entrances and reversible scroll timelines, including the Living Atlas entrance. The orbital gallery owns its own frame motion and selection; CSS owns the Atlas photographic crossfade, chromatic transitions and small hover, focus, and press transitions. Reduced motion uses the static scene and immediate controls.
 
 ## Accessibility and performance
 
@@ -95,4 +112,4 @@ Use these references for principles, technique, and inspiration; do not reproduc
 
 **Approved foundations:** brand name and lowercase presentation; product scope; creative direction; typeface roles; three named gradient palettes and stops; provisional neutral and functional colors; signature experience principles; intended immersive and motion technologies; accessibility and performance targets.
 
-**Unresolved:** final logo and brand assets; font licensing, sourcing, and loading; validated neutral and functional tokens and theme behavior; where each gradient is applied; which surfaces receive immersive treatments; supported-device thresholds and the implementation choice for each fallback; final motion details. Resolve these through product and implementation review. Do not treat proposals or targets as final decisions or measured results.
+**Unresolved:** final brand identity beyond the current wordmark and favicon, a complete contrast and theme audit, and measured Core Web Vitals and frame pacing on real devices.
