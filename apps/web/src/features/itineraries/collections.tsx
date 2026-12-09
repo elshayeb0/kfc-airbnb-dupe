@@ -1,16 +1,42 @@
 'use client';
 
 import Link from 'next/link';
+import { Input, type ControlAppearance } from '../../components/ui/form-controls';
+import { ArrowRight, ArrowUpRight, CalendarDays, Globe, Lock, MapPin, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type FormEvent, type ReactElement } from 'react';
+import type { ApiFieldError } from '../../lib/api';
 import { field, filterQuery, save, type Itinerary } from '../../lib/planner-api';
-import { RefSelect, usePlaceName } from './references';
+import { FieldErrorMessage, fieldMessage } from '../foundation/error-message';
+import { DestinationPicker, RefSelect, usePlaceName } from './references';
 import { ActionForm, Paged, TravelerGate } from './workflow';
+import { Button } from '../../components/ui/button';
 
-export function ItineraryFields({ trip }: { trip?: Itinerary }): ReactElement {
-  return <><label>Itinerary title<input name="title" defaultValue={trip?.title} maxLength={100} required /></label>
-    <label>Start date<input type="date" name="startDate" defaultValue={trip?.startDate} required /></label>
-    <RefSelect kind="countries" label="Destination countries (choose one or more)" name="countryCodes" initial={trip?.countryCodes} multiple required />
+export const itineraryFieldNames: readonly string[] = ['title', 'startDate', 'countryCodes'];
+
+/** GEN-02: country-code entries share a single control, including indexed errors from the API. */
+export function ItineraryFields({
+  trip, errors, appearance = 'legacy'
+}: {
+  trip?: Itinerary;
+  errors: readonly ApiFieldError[];
+  appearance?: ControlAppearance;
+}): ReactElement {
+  const id: string = useId();
+  const normalized: ApiFieldError[] = errors.map((error): ApiFieldError =>
+    error.field.startsWith('countryCodes.') ? { ...error, field: 'countryCodes' } : error);
+  const titleErrorId: string = `${id}-title-error`;
+  const dateErrorId: string = `${id}-date-error`;
+  const countriesErrorId: string = `${id}-countries-error`;
+  const badTitle: boolean = Boolean(fieldMessage(normalized, 'title'));
+  const badDate: boolean = Boolean(fieldMessage(normalized, 'startDate'));
+  const badCountries: boolean = Boolean(fieldMessage(normalized, 'countryCodes'));
+  return <><label>Itinerary title<Input appearance={appearance} name="title" defaultValue={trip?.title} maxLength={100} required aria-invalid={badTitle || undefined} aria-describedby={badTitle ? titleErrorId : undefined} /></label>
+    <FieldErrorMessage id={titleErrorId} errors={normalized} field="title" />
+    <label>Start date<Input appearance={appearance} type="date" name="startDate" defaultValue={trip?.startDate} required aria-invalid={badDate || undefined} aria-describedby={badDate ? dateErrorId : undefined} /></label>
+    <FieldErrorMessage id={dateErrorId} errors={normalized} field="startDate" />
+    <DestinationPicker appearance={appearance} name="countryCodes" initial={trip?.countryCodes} errorId={badCountries ? countriesErrorId : undefined} />
+    <FieldErrorMessage id={countriesErrorId} errors={normalized} field="countryCodes" />
   </>;
 }
 export function itineraryInput(data: FormData): { title: string; startDate: string; countryCodes: string[] } {
@@ -19,31 +45,88 @@ export function itineraryInput(data: FormData): { title: string; startDate: stri
 
 function TripList({ path, owner }: { path: string; owner: boolean }): ReactElement {
   const name = usePlaceName('countries');
-  return <Paged<Itinerary> key={path} path={path} revision={0} name="Itineraries" empty={owner ? 'Your itineraries will appear here once you create a trip.' : 'No public itineraries match this search.'}>{trip => <li key={trip.id}>
-    <p className="eyebrow">{trip.countryCodes.map(name).join(' · ')}</p><h3><Link href={`/itineraries/${owner ? '' : 'public/'}${trip.id}`}>{trip.title}</Link></h3>
-    <p>{trip.startDate} · {trip.days.length} {trip.days.length === 1 ? 'day' : 'days'} · {owner ? trip.visibility : trip.owner.name}</p>
+  return <Paged<Itinerary> key={path} path={path} revision={0} name="Itineraries" empty={owner ? 'Create a private itinerary to start planning.' : 'No public itineraries match this search.'}>{trip => owner ? <li className="aero-journey-tile" key={trip.id}>
+    <Link className="aero-journey-tile-link" href={`/itineraries/${trip.id}`} aria-labelledby={`itinerary-title-${trip.id}`} aria-describedby={`itinerary-meta-${trip.id}`}>
+      <div className="aero-journey-tile-top"><span><MapPin size={17} aria-hidden="true" />{trip.countryCodes.map(name).join(' · ')}</span>
+        <span>{trip.visibility === 'Private' ? <Lock size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}{trip.visibility}</span></div>
+      <h2 id={`itinerary-title-${trip.id}`}>{trip.title}</h2>
+      <div className="aero-journey-tile-meta" id={`itinerary-meta-${trip.id}`}><div><CalendarDays size={17} aria-hidden="true" /><time dateTime={trip.startDate}>{trip.startDate}</time></div>
+        <div><strong>{trip.days.length}</strong> {trip.days.length === 1 ? 'day' : 'days'}</div><div><strong>{new Set(trip.days.map(day => day.cityId)).size}</strong> {new Set(trip.days.map(day => day.cityId)).size === 1 ? 'city' : 'cities'}</div><ArrowUpRight size={21} aria-hidden="true" /></div>
+      {trip.moderationState === 'Hidden' && <p className="notice">Hidden by moderation</p>}
+    </Link>
+  </li> : <li className="aero-itinerary-result" key={trip.id}>
+    <Link className="aero-itinerary-result-link" href={`/itineraries/${owner ? '' : 'public/'}${trip.id}`} aria-labelledby={`itinerary-title-${trip.id}`} aria-describedby={`itinerary-meta-${trip.id}`}>
+      <div><p className="aero-itinerary-location">{trip.countryCodes.map(name).join(' · ')}</p><h3 id={`itinerary-title-${trip.id}`}>{trip.title}</h3></div>
+      <div id={`itinerary-meta-${trip.id}`} className="aero-itinerary-result-meta"><span><time dateTime={trip.startDate}>{trip.startDate}</time> · {trip.days.length} {trip.days.length === 1 ? 'day' : 'days'}</span>
+        <span>{owner ? trip.visibility : trip.owner.name}</span></div>
+      <span className="aero-itinerary-result-arrow" aria-hidden="true">→</span>
+    </Link>
   </li>}</Paged>;
 }
 
 export function PublicCollection(): ReactElement {
   const [query, setQuery] = useState('');
-  return <><header className="planner-title"><h1>Itineraries</h1><Link href="/itineraries/mine">My itinerary studio →</Link></header>
-    <section className="panel"><h2>Explore public trips</h2><form onSubmit={event => { event.preventDefault(); setQuery(filterQuery(new FormData(event.currentTarget))); }}>
-      <label>Search itineraries<input name="keyword" type="search" placeholder="Title, country or city" maxLength={100} /></label>
-      <details className="planner-fold"><summary>Filter by place and duration</summary><div className="domain-grid">
-        <RefSelect kind="countries" name="countryCode" label="Country" /><RefSelect kind="cities" name="cityId" label="City" />
-        <label>Minimum days<input type="number" min="0" max="60" name="minDays" /></label><label>Maximum days<input type="number" min="0" max="60" name="maxDays" /></label>
-      </div></details><button>Search public trips</button></form>
+  const [durationError, setDurationError] = useState('');
+  const durationErrorId: string = useId();
+
+  function search(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const form: HTMLFormElement = event.currentTarget;
+    const fields: FormData = new FormData(form);
+    const minDays: string = field(fields, 'minDays');
+    const maxDays: string = field(fields, 'maxDays');
+    if (minDays && maxDays && Number(minDays) > Number(maxDays)) {
+      setDurationError('Minimum days must be no greater than maximum days.');
+      const minimum: Element | RadioNodeList | null = form.elements.namedItem('minDays');
+      if (minimum instanceof HTMLInputElement) {
+        const filters: HTMLDetailsElement | null = minimum.closest('details');
+        if (filters) filters.open = true;
+        minimum.focus();
+      }
+      return;
+    }
+    setDurationError('');
+    setQuery(filterQuery(fields));
+  }
+
+  return <><header className="planner-title aero-itinerary-masthead aero-itinerary-editorial"><h1>Itineraries</h1>
+    <p>Explore plans shared by other travelers or start a trip in your studio.</p>
+    <Link className="aero-itinerary-header-link" href="/itineraries/mine">My itinerary studio <span aria-hidden="true">→</span></Link>
+    <p className="aero-itinerary-photo-credit">
+      <a href="https://commons.wikimedia.org/wiki/File:Lago_di_Braies_in_the_Dolomites.jpg">Photo by David Stewart / Homegets</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · Cropped
+    </p>
+  </header>
+    <section className="aero-itinerary-search" aria-labelledby="public-trips-heading"><h2 id="public-trips-heading">Explore public trips</h2><form role="search" aria-label="Public itineraries" onSubmit={search}>
+      <div className="aero-itinerary-search-row">
+        <label>Search itineraries<Input appearance="product" name="keyword" type="search" placeholder="Title, country or city" maxLength={100} /></label>
+        <Button appearance="product" tone="primary" type="submit">Search public trips</Button>
+      </div>
+      <details className="planner-fold"><summary>Filter by place and duration</summary><div className="aero-itinerary-filter-grid">
+        <RefSelect kind="countries" name="countryCode" label="Country" />
+        <RefSelect kind="cities" name="cityId" label="City" />
+        <label>Minimum days<Input appearance="product" type="number" min="0" max="60" name="minDays" aria-invalid={durationError ? true : undefined} aria-describedby={durationError ? durationErrorId : undefined} onChange={() => setDurationError('')} /></label>
+        <label>Maximum days<Input appearance="product" type="number" min="0" max="60" name="maxDays" onChange={() => setDurationError('')} /></label>
+      </div>{durationError && <p id={durationErrorId} role="alert" className="notice error">{durationError}</p>}</details></form>
       <TripList path={`/itineraries/public/search?${query}`} owner={false} />
     </section></>;
 }
 
 export function OwnCollection(): ReactElement {
   const router = useRouter();
-  return <><header className="planner-title"><h1>Itinerary studio</h1><Link href="/itineraries">Explore public trips →</Link></header><TravelerGate><div className="planner-columns">
-    <section className="panel"><h2>My itineraries</h2><TripList path="/itineraries" owner /></section>
-    <section className="panel"><h2>Start a private itinerary</h2><ActionForm label="Create itinerary" action={async (data, key) => {
-      const trip = await save('POST', '/itineraries', itineraryInput(data), key) as Itinerary; router.push(`/itineraries/${trip.id}`);
-    }}><ItineraryFields /></ActionForm></section>
-  </div></TravelerGate></>;
+  return <section className="aero-itinerary-library-content" aria-labelledby="my-itineraries-heading">
+    <header className="planner-title aero-itinerary-masthead aero-itinerary-library">
+      <h1 id="my-itineraries-heading">My itineraries</h1>
+      <Link className="aero-itinerary-header-link" href="/itineraries">Explore public trips <ArrowRight size={17} aria-hidden="true" /></Link>
+    </header>
+    <TravelerGate>
+      <details className="aero-itinerary-create">
+        <summary><Plus size={18} aria-hidden="true" />New itinerary</summary>
+        <ActionForm appearance="product" label="Create itinerary" fieldFeedback={{ names: itineraryFieldNames, render: errors => <ItineraryFields appearance="product" errors={errors} /> }} action={async (data, key) => {
+          const trip = await save('POST', '/itineraries', itineraryInput(data), key) as Itinerary;
+          router.push(`/itineraries/${trip.id}`);
+        }} />
+      </details>
+      <TripList path="/itineraries" owner />
+    </TravelerGate>
+  </section>;
 }
