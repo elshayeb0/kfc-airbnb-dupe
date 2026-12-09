@@ -2,7 +2,9 @@
 
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
+import type { Appearance } from '@stripe/stripe-js';
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { Button } from '../../components/ui/button';
 import { usd } from '../../lib/flight-api';
 import type { PaymentSession } from '../../lib/payment-api';
 
@@ -32,9 +34,25 @@ function PaymentForm({ session, onOutcome }: {session: PaymentSession; onOutcome
     finally {lock.current=false;setWorking(false);}
   }
   return <form onSubmit={e=>void submit(e)}><PaymentElement onReady={()=>setReady(true)} onLoadError={()=>{setReady(false);setError('Stripe payment fields could not load. Check your connection and reload checkout.');}}/>
-    {error && <p className="notice error" role="alert">{error}</p>}<button disabled={!ready || !stripe || !elements || working}>{working?'Submitting payment…':'Pay '+usd(session.payment.amountUsdMinor)}</button></form>;
+    {error && <p className="notice error" role="alert">{error}</p>}<Button appearance="product" tone="primary" type="submit" disabled={!ready || !stripe || !elements} loading={working}>{working?'Submitting payment…':'Pay '+usd(session.payment.amountUsdMinor)}</Button></form>;
+}
+function paymentAppearance(): Appearance {
+  const colors: CSSStyleDeclaration = getComputedStyle(document.body);
+  return {
+    theme: 'stripe',
+    variables: {
+      colorPrimary: colors.getPropertyValue('--primary').trim(),
+      colorBackground: colors.getPropertyValue('--surface').trim(),
+      colorText: colors.getPropertyValue('--ink').trim(),
+      colorTextSecondary: colors.getPropertyValue('--muted').trim(),
+      colorDanger: colors.getPropertyValue('--danger').trim(),
+      borderRadius: colors.getPropertyValue('--radius-control').trim(),
+      fontSizeBase: '16px'
+    }
+  };
 }
 export function CardForm({ session, publishableKey, onOutcome }: {session:PaymentSession;publishableKey:string;onOutcome:ResultHandler}): ReactElement {
   const [stripe] = useState(()=>loadStripe(publishableKey));
-  return <Elements stripe={stripe} options={{clientSecret:session.clientSecret}}><PaymentForm session={session} onOutcome={onOutcome}/></Elements>;
+  const [appearance] = useState(paymentAppearance);
+  return <Elements stripe={stripe} options={{clientSecret:session.clientSecret, appearance}}><PaymentForm session={session} onOutcome={onOutcome}/></Elements>;
 }

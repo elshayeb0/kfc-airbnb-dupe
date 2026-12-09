@@ -1,0 +1,528 @@
+.page {
+  max-width: var(--container);
+  padding: var(--space-4) var(--gutter) var(--space-5);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.header h1 {
+  margin: 0;
+  font: 750 2rem/1.13 var(--font-ui);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.header p {
+  margin-block: .25rem 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  justify-self: start;
+  min-height: 44px;
+  color: var(--primary);
+  font-size: .875rem;
+  font-weight: 700;
+  text-underline-offset: .2em;
+}
+
+.form,
+.detailPanel,
+.result {
+  background: var(--aero-material-solid);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: var(--space-3);
+  min-width: 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+}
+
+.fields label {
+  margin: 0;
+  min-width: 0;
+}
+
+.fields :is(input, select) {
+  display: block;
+  margin-block-start: .35rem;
+  min-width: 0;
+}
+
+.fields :global(.notice) {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.filters {
+  border-block-start: 1px solid var(--line);
+}
+
+.filters summary {
+  min-height: 44px;
+  padding-block: .65rem;
+  color: var(--primary);
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filters[open] > div {
+  margin-block-start: var(--space-1);
+}
+
+.page :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.page:not(:where([data-aero-flight-search])) button:not(:global(.secondary), [data-aero-button], [aria-pressed]),
+.page .primaryAction {
+  background: var(--primary);
+  color: var(--primary-text);
+  border-color: var(--primary);
+}
+
+.page:not(:where([data-aero-flight-search])) button:not(:global(.secondary), [data-aero-button], [aria-pressed]):hover,
+.page .primaryAction:hover {
+  background: var(--primary-hover);
+}
+
+.form button {
+  justify-self: start;
+  width: auto;
+  margin: 0;
+}
+
+.resultSection {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.resultSection h2 {
+  margin: 0;
+}
+
+.resultSection > p {
+  margin: 0;
+}
+
+.result {
+  overflow-wrap: anywhere;
+}
+
+.result h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.result h3 a {
+  text-decoration-color: var(--control-border);
+  text-underline-offset: .2em;
+}
+
+.result h3 a:hover {
+  color: var(--primary);
+  text-decoration-color: currentColor;
+}
+
+.flightTimes p {
+  margin-block: .45rem 0;
+}
+
+.flightTimes dl {
+  margin-block: var(--space-1) 0;
+}
+
+.flightTimes dl > div {
+  flex-wrap: wrap;
+  gap: .2rem var(--space-2);
+}
+
+.selectionDetails {
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.selectionDetails dd {
+  font-weight: 700;
+}
+
+.cabinList {
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.cabinList label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  min-height: 44px;
+  padding: .55rem .75rem;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-size: .875rem;
+  cursor: pointer;
+}
+
+.cabinList label:hover {
+  background: var(--quiet);
+}
+
+.cabinList label:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.resultAction button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.cabinList input {
+  flex: none;
+  width: 1rem;
+  min-height: 1rem;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.hotelResult {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.hotelResult p {
+  margin-block: .4rem 0;
+}
+
+.hotelMeta {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.hotelImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 9px;
+}
+
+.resultAction {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultAction p {
+  margin: 0;
+}
+
+.gallery :global(.story-images) {
+  margin: 0;
+  gap: var(--space-2);
+}
+
+.gallery img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  max-height: min(29rem, 62svh);
+  object-fit: cover;
+  border-radius: 14px;
+}
+
+@media (min-width: 44rem) {
+  .header h1 {
+    font-size: 2.65rem;
+  }
+
+  .form,
+  .detailPanel,
+  .result {
+    padding: var(--space-4);
+  }
+
+  .flightResult {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .hotelResult {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+  }
+
+  .hotelResult:has(> img) {
+    grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 15rem);
+    align-items: center;
+  }
+
+  .resultAction {
+    justify-items: end;
+    text-align: end;
+  }
+
+  .gallery :global(.story-images):has(img:nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 25rem) {
+  .form button {
+    width: 100%;
+  }
+}
+
+.workspace {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace h1 {
+  margin: 0;
+  font: 750 2rem/1.13 var(--font-ui);
+  letter-spacing: -.035em;
+}
+
+.workspace h2 {
+  font-size: 1.35rem;
+  font-weight: 730;
+  letter-spacing: -.025em;
+}
+
+.workspace h3 {
+  font-size: 1.05rem;
+  font-weight: 730;
+}
+
+.workspace :global(.domain-stack) {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+}
+
+.workspace :global(.domain-stack) > header {
+  padding-block-end: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.workspace :global(.domain-stack) > header h1 + p {
+  margin-block: var(--space-1);
+}
+
+.workspace :global(.domain-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: start;
+}
+
+.workspace :global(.panel) {
+  padding: var(--space-3);
+  border-radius: 14px;
+  background: var(--aero-material-solid);
+}
+
+.workspace :global(.panel) :global(.panel) {
+  margin-block-start: var(--space-3);
+  background: var(--paper);
+}
+
+.workspace :global(.panel) > details:not(:global(.planner-fold)) {
+  margin-block-start: var(--space-2);
+  padding-block: var(--space-1);
+  border-block-start: 1px solid var(--line);
+}
+
+.workspace summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.workspace :is(a, button, input, textarea, select, summary):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.workspace :global(.back-link) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--primary);
+  text-underline-offset: .2em;
+}
+
+.workspace form legend {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.workspace dl > div {
+  flex-wrap: wrap;
+  gap: .25rem var(--space-2);
+}
+
+.workspace > p:empty {
+  display: none;
+}
+
+.workspaceNav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--aero-material-solid);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.workspaceNav button {
+  flex: 0 1 auto;
+  padding-inline: .9rem;
+}
+
+.checkoutGrid,
+.checkoutActions {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.checkoutActions {
+  align-content: start;
+}
+
+.checkoutInvoice h2 {
+  margin-block: 0 .35rem;
+}
+
+.checkoutInvoice dl {
+  margin: var(--space-3) 0;
+}
+
+.checkoutInvoice dl > div:last-child {
+  padding-block: var(--space-2);
+  color: var(--ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkoutInvoice dl > div:last-child dt {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.bookingStatus {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  padding: .3rem .7rem;
+  color: var(--ink);
+  background: var(--quiet);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  margin-block: 0 .65rem;
+  font-size: .8125rem;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+.bookingStatus[data-confirmed="true"] {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.checkoutActions :global(.panel) form {
+  margin-block-start: var(--space-2);
+}
+
+.checkoutActions :global(.panel) form button {
+  width: auto;
+}
+
+.checkoutActions :global(.consent) {
+  align-items: center;
+  min-height: 44px;
+  font-size: .9rem;
+}
+
+.reportQueue :global(.report-queue) {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.reportQueue :global(.report-queue) > li {
+  padding: var(--space-3);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.reportQueue :global(.post-results) {
+  min-height: 0;
+}
+
+@media (min-width: 44rem) {
+  .workspace h1 {
+    font-size: 2.65rem;
+  }
+
+  .workspace :global(.panel) {
+    padding: var(--space-4);
+  }
+}
+
+@media (min-width: 62rem) {
+  .checkoutGrid:has(.checkoutInvoice) {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+  }
+}
+.workspace[data-aero-flight-journey] .header h1 {
+  font: 400 clamp(2.75rem, 5vi, 5rem)/1.03 var(--font-editorial);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}

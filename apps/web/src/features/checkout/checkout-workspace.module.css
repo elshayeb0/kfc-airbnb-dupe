@@ -1,0 +1,62 @@
+/* aero transaction workspace: scoped to checkout, shared by flights and hotels. */
+.page {
+  position: relative; isolation: isolate; display: grid; gap: clamp(1.4rem, 2.6vw, 2.3rem);
+  min-width: 0; padding-block: clamp(1.4rem, 3vw, 2.8rem) var(--space-5);
+}
+.header p { display: flex; align-items: center; gap: .45rem; margin: 0 0 .6rem; color: var(--primary); font-size: .8rem; font-weight: 750; }
+.page .header h1 { font: 400 clamp(3rem, 5.6vw, 5.2rem)/1.04 var(--font-editorial); letter-spacing: -.035em; margin: 0 0 .55rem; }
+.header h1 em { color: var(--aero-product-editorial, var(--primary)); font-weight: 400; }
+.header > span { color: var(--muted); }
+.page .layout { min-width: 0; gap: clamp(1.5rem, 3vw, 2.75rem); grid-template-columns: minmax(0,1fr); }
+.page .decision { min-width: 0; gap: var(--space-3); }
+.panel { display: grid; gap: var(--space-3); min-width: 0; padding: clamp(1.2rem, 2.8vw, 2.4rem); border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--aero-product-panel, var(--surface)); }
+.sectionHeading { display: flex; align-items: center; gap: .85rem; min-width: 0; }
+.page .sectionHeading h2 { font: 750 clamp(1.3rem, 2.5vw, 1.85rem)/1.2 var(--font-ui); letter-spacing: -.035em; margin: 0; }
+.sectionHeading p, .provider p { color: var(--muted); margin: .3rem 0 0; font-size: .86rem; }
+.marker { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: var(--radius-control); background: var(--aero-product-surface); color: var(--primary); }
+.panel section { min-width: 0; }
+.panel section h3 { display: flex; align-items: center; gap: .55rem; font: 750 1rem/1.35 var(--font-ui); margin: 0 0 .65rem; }
+.panel section h3 svg { flex-shrink: 0; color: var(--primary); }
+.panel section ul { padding-inline-start: 1.25rem; margin-block: .55rem; }
+.panel section p { margin-block: .5rem 0; font-size: .88rem; }
+.page .consent { display: grid; gap: 1rem; justify-items: stretch; }
+.page .acceptChoice { display: flex; align-items: center; gap: .75rem; padding: .9rem 1rem; min-height: 56px; margin: 0; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface); font-size: .9rem; font-weight: 650; cursor: pointer; }
+.acceptChoice input { flex: 0 0 auto; width: 1.1rem; min-height: 1.1rem; margin: 0; accent-color: var(--primary); }
+.acceptChoice:has(input:checked) { background: var(--aero-product-selection); border-color: var(--primary); }
+.primary { justify-self: end; }
+.page .secondaryActions { margin: 0; gap: .65rem; }
+.secondaryActions :is(a,button) { display: inline-flex; align-items: center; gap: .45rem; font-size: .82rem; min-height: 44px; text-align: start; }
+.page .ledger { position: relative; display: grid; gap: 1rem; padding: clamp(1.2rem, 2.5vw, 1.85rem); border: 1px solid var(--aero-product-edge); background: var(--aero-product-ledger, var(--surface)); box-shadow: var(--elevation); }
+.page .ledger h2 { font: 750 1.15rem/1.3 var(--font-ui); margin: 0; }
+.provider { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.provider strong { font-size: .96rem; overflow-wrap: anywhere; }
+.hold { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .65rem; border-block: 1px solid var(--line); padding-block: 1rem; min-width: 0; }
+.hold > svg { color: var(--primary); }
+.hold strong { font-size: .85rem; }
+.hold p { font-size: .7rem; margin: .2rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.countdown { font: 800 clamp(1.1rem, 2vw, 1.45rem)/1.2 var(--font-ui); font-variant-numeric: tabular-nums; letter-spacing: -.04em; white-space: nowrap; }
+.hold[data-urgent='true'] .countdown, .hold[data-urgent='true'] > svg { color: var(--warning); }
+.page .total { display: grid; gap: .35rem; justify-content: start; padding-block: .9rem; margin: 0; border-block: 1px solid var(--line); }
+.total span { color: var(--muted); }
+.page .total strong { font: 800 clamp(1.7rem, 3vw, 2.4rem)/1.1 var(--font-ui); letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
+.page .priceDetails { border: 0; padding: 0; }
+.priceDetails dl { margin: .25rem 0 0; }
+.priceDetails dl > div { gap: .4rem; }
+.priceDetails dd { overflow-wrap: anywhere; }
+@media (min-width: 58rem) {
+  .page .layout { grid-template-columns: minmax(0, 1fr) minmax(17rem, .47fr); }
+  .page .ledger { position: sticky; top: var(--space-3); grid-row: auto; }
+}
+@media (max-width: 57.99rem) {
+  .page .ledger { grid-row: 1; position: relative; top: auto; }
+}
+@media (max-width: 38rem) {
+  .primary { justify-self: end; }
+.page .secondaryActions :is(a,button) { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+}
+@media (forced-colors: active) {
+  .page::before, .ledger::before { display: none; }
+  .acceptChoice:has(input:checked) { border-color: Highlight; }
+}

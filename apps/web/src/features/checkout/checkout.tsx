@@ -1,23 +1,53 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { useEffect, useState, type ReactElement } from 'react';
+import { ArrowRight, BedDouble, CheckCircle, Clock, Lock, Luggage, Plane, RefreshCw, ShieldCheck } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { changeTravel, flightError, readTravel, readable, usd, type BookingKind } from '../../lib/flight-api';
 import { openPayment, readInvoice, readMatchedPayment, type Invoice, type Payment, type PaymentSession, type Policies } from '../../lib/payment-api';
-import { ReadNotice, Tiers, TravelFrame, TravelGate, useTravelAction } from '../flights/travel-ui';
+import { Button, ButtonLink } from '../../components/ui/button';
+import { Checkbox } from '../../components/ui/form-controls';
+import { BookingStages } from './booking-stages';
+import styles from './transaction.module.css';
+import visual from './checkout-workspace.module.css';
+import browse from '../booking-browse.module.css';
+import { ReadNotice, Tiers, TravelGate, useTravelAction } from '../flights/travel-ui';
 import type { CardOutcome } from './card-form';
 
 const CardForm = dynamic(() => import('./card-form').then(module=>module.CardForm),{ssr:false,loading:()=> <p role="status">Loading secure payment fields…</p>});
 const publishableKey=process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 type CheckoutRead = {invoice:Invoice; policies:Policies|null;payment:Payment|null};
 interface CheckoutProps {kind:BookingKind;id:string;initialPayment:string|null}
+// Presentation only: the server's hold expiry and existing refresh effect remain authoritative.
+function HoldClock({ expires }: { expires: string }): ReactElement {
+  const [seconds, setSeconds] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setSeconds(Math.max(0, Math.ceil((Date.parse(expires) - Date.now()) / 1000)));
+    const first = window.setTimeout(tick, 0);
+    const interval = window.setInterval(tick, 1000);
+    return () => { window.clearTimeout(first); window.clearInterval(interval); };
+  }, [expires]);
+  const remaining = seconds !== null && Number.isFinite(seconds) ? seconds : null;
+  const display = remaining === null ? '—' : `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
+  return <div className={visual.hold} data-urgent={remaining !== null && remaining <= 60}>
+    <Clock size={19} aria-hidden="true" />
+    <div><strong>Reservation hold</strong><p>Hold expires <time dateTime={expires}>{new Date(expires).toLocaleString()}</time></p></div>
+    <span role="timer" aria-live="off" className={visual.countdown} aria-label={remaining === null ? 'Calculating time remaining' : `${Math.floor(remaining / 60)} minutes ${remaining % 60} seconds remaining`}>{display}</span>
+  </div>;
+}
+
 function PolicyText({ policy }: {policy:Policies}): ReactElement {
-  return <section><h2>Provider policies</h2>
-    {policy.hotelPolicy && <><p>Check-in {policy.hotelPolicy.checkInTime} · Check-out {policy.hotelPolicy.checkOutTime} ({policy.hotelPolicy.timeZone})</p><Tiers tiers={policy.hotelPolicy.tiers}/></>}
-    {policy.flightPolicy && <Tiers tiers={policy.flightPolicy.tiers}/>}
-    {policy.baggagePolicies?.map((b,i)=><p key={i}>Flight {i+1} · {usd(b.extraBagUnitPriceUsdMinor)} per extra bag, maximum {b.maxExtraBagCount} per traveler.</p>)}
-    {policy.acceptedAt && <p>Policies accepted {new Date(policy.acceptedAt).toLocaleString()}.</p>}</section>;
+  return <>
+    {policy.hotelPolicy && <section className={styles.reviewSection}>
+      <h3><ShieldCheck size={19} aria-hidden="true" /> Stay and cancellation</h3>
+      <p>Check-in {policy.hotelPolicy.checkInTime} · Check-out {policy.hotelPolicy.checkOutTime} ({policy.hotelPolicy.timeZone})</p>
+      <Tiers tiers={policy.hotelPolicy.tiers} />
+    </section>}
+    {policy.flightPolicy && <section className={styles.reviewSection}><h3><ShieldCheck size={19} aria-hidden="true" /> Cancellation</h3><Tiers tiers={policy.flightPolicy.tiers} /></section>}
+    {!!policy.baggagePolicies?.length && <section className={styles.reviewSection}><h3><Luggage size={19} aria-hidden="true" /> Extra baggage</h3>
+      {policy.baggagePolicies.map((b, i) => <p key={i}>Flight {i + 1} · {usd(b.extraBagUnitPriceUsdMinor)} per extra bag, maximum {b.maxExtraBagCount} per traveler.</p>)}
+    </section>}
+  </>;
 }
 function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
   const [paymentId,setPaymentId]=useState(initialPayment);
@@ -30,6 +60,8 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
   const [outcome,setOutcome]=useState<CardOutcome|null>(initialPayment?'uncertain':null);
   const [checkedFingerprint,setChecked]=useState('');
   const action=useTravelAction();
+  const paymentHeading = useRef<HTMLHeadingElement>(null);
+  const advanceFocus = useRef(false);
   const detail=(kind==='Flight'?'/flights/bookings/':'/hotels/bookings/')+id;
   const pending=data?.invoice.summary.status==='PendingPayment';
   const expires=data?.invoice.summary.holdExpiresAt;
@@ -60,6 +92,13 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
   const status=data?.invoice.summary.status;
   const policy=data?.policies;
   const payment=data?.payment;
+  const acceptedAt = policy?.acceptedAt;
+  useEffect(() => {
+    if (acceptedAt && advanceFocus.current) {
+      advanceFocus.current = false;
+      if (document.activeElement === document.body) paymentHeading.current?.focus();
+    }
+  }, [acceptedAt]);
   const confirmed=status==='Confirmed' || status==='Completed';
   function statusCheck(): void {refresh(v=>v+1);}
   async function begin(): Promise<void> {
@@ -77,26 +116,89 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
     });
   }
   const mayResume=outcome===null || outcome==='declined' || payment?.status==='Failed' || payment?.status==='Cancelled';
-  return <><ReadNotice pending={loading && !data} error={error}/>{data && <section className="panel">
-    <h2>{data.invoice.summary.providerName}</h2><p>{data.invoice.summary.travelStartDate} – {data.invoice.summary.travelEndDate}</p>
-    <dl>{data.invoice.lines.map((line,i)=><div key={i}><dt>{line.label}</dt><dd>{usd(line.amount)}</dd></div>)}<div><dt>Total payable</dt><dd><strong>{usd(data.invoice.summary.totalUsdMinor)}</strong></dd></div></dl>
-    <p role="status">{confirmed?'Booking confirmed':readable(data.invoice.summary.status)}{data.invoice.summary.reference?' · '+data.invoice.summary.reference:''}</p>
-    {expires && <p>Hold expires {new Date(expires).toLocaleString()}.</p>}{data.invoice.summary.refund && <p>Refund · {usd(data.invoice.summary.refund.amountUsdMinor)} · {data.invoice.summary.refund.status}</p>}
-    <Link href={detail}>View booking details{confirmed && kind==='Flight'?' and e-ticket':''}</Link></section>}
-    {pending && policy && <section className="panel"><PolicyText policy={policy}/>
-      {!policy.acceptedAt && <form onSubmit={e=>{e.preventDefault();void action.run('policy:'+policy.policyFingerprint,async key=>{await changeTravel('POST','/bookings/'+kind+'/'+id+'/accept-policies',{accepted:true,policyFingerprint:policy.policyFingerprint},key);statusCheck();});}}>
-        <label className="consent"><input type="checkbox" required checked={checkedFingerprint===policy.policyFingerprint} onChange={e=>setChecked(e.target.checked?policy.policyFingerprint:'')}/>I accept these booking policies.</label>
-        <button disabled={!checkedFingerprint || checkedFingerprint!==policy.policyFingerprint || action.busy || loading || Boolean(error)}>Accept policies</button></form>}
-    </section>}
-    {pending && policy?.acceptedAt && <section className="panel"><h2>Test payment</h2><p>Use Stripe test payment details only.</p>
-      {payment && <p>Payment status · {payment.status}</p>}{message && <p role="status">{message}</p>}
-      {outcome==='uncertain' && !message && <p role="status">Checking whether your payment settled. Refresh the status before attempting payment again.</p>}
-      {!publishableKey || !/^pk_test_[A-Za-z0-9]+$/.test(publishableKey) ? <p className="notice">Stripe test checkout is unavailable. A test publishable key is required for this environment.</p> :
-      session && !error && !outcome && payment?.status!=='Succeeded' && payment?.status!=='Processing' ? <CardForm key={session.clientSecret} session={session} publishableKey={publishableKey} onOutcome={(stage,text)=>{setSession(null);setOutcome(stage);setMessage(text);statusCheck();}}/> :
-      mayResume && payment?.status!=='Succeeded' && payment?.status!=='Processing' && <button disabled={action.busy || loading || Boolean(error)} onClick={()=>void begin()}>{paymentId?'Resume test payment':'Open secure payment form'}</button>}
-    </section>}
-    <ReadNotice pending={action.busy} error={action.error}/><div className="action-row"><button disabled={loading || action.busy} className="secondary" onClick={statusCheck}>Refresh booking and payment status</button></div></>;
+  if (!data) return <div className={styles.decision}>
+    <ReadNotice pending={loading} error={error} />
+    {error && <div className={styles.bookingActions}><button type="button" className="secondary" onClick={statusCheck}>Try again</button></div>}
+  </div>;
+
+  const invoice = data.invoice;
+  return <>
+    {pending && <BookingStages current={acceptedAt ? 'payment' : 'review'} />}
+    <div className={`${styles.transaction} ${visual.layout}`}>
+      <div className={`${styles.decision} ${visual.decision}`}>
+        <ReadNotice pending={action.busy} error={action.error || error} />
+        {pending && policy && !acceptedAt && <section className={visual.panel} aria-labelledby="checkout-policy-title">
+          <div className={visual.sectionHeading}><span className={visual.marker}><ShieldCheck size={22} aria-hidden="true" /></span><div><h2 id="checkout-policy-title">Provider policies</h2><p>Review the terms for this booking before continuing to payment.</p></div></div>
+          <PolicyText policy={policy} />
+          <form className={`${styles.policyAcceptance} ${visual.consent}`} onSubmit={event => {
+            event.preventDefault();
+            advanceFocus.current = true;
+            void action.run('policy:' + policy.policyFingerprint, async key => {
+              await changeTravel('POST', '/bookings/' + kind + '/' + id + '/accept-policies', { accepted: true, policyFingerprint: policy.policyFingerprint }, key);
+              statusCheck();
+            });
+          }}>
+            <label className={`consent ${visual.acceptChoice}`}><Checkbox appearance="product" required checked={checkedFingerprint === policy.policyFingerprint}
+              onChange={event => setChecked(event.target.checked ? policy.policyFingerprint : '')} />I accept these booking policies.</label>
+            <Button appearance="product" tone="primary" type="submit" className={visual.primary} disabled={checkedFingerprint !== policy.policyFingerprint || action.busy || loading || Boolean(error)}>Accept policies <ArrowRight size={17} aria-hidden="true" /></Button>
+          </form>
+        </section>}
+
+        {pending && policy && acceptedAt && <section className={visual.panel} aria-labelledby="checkout-payment-title">
+          <div className={visual.sectionHeading}><span className={visual.marker}><Lock size={22} aria-hidden="true" /></span><div><h2 id="checkout-payment-title" ref={paymentHeading} tabIndex={-1}>Secure payment</h2><p>Use Stripe test payment details only.</p></div></div>
+          {payment && <p>Payment status · {readable(payment.status)}</p>}
+          {message && <p className={styles.state} role="status">{message}</p>}
+          {outcome === 'uncertain' && !message && <p className={styles.state} role="status">Checking whether your payment settled. Refresh the booking status before trying again.</p>}
+
+          {!publishableKey || !/^pk_test_[A-Za-z0-9]+$/.test(publishableKey)
+            ? <p className={styles.state}>Test payment is unavailable in this environment.</p>
+            : session && !error && !outcome && payment?.status !== 'Succeeded' && payment?.status !== 'Processing'
+              ? <CardForm key={session.clientSecret} session={session} publishableKey={publishableKey} onOutcome={(stage, text) => {
+                setSession(null);
+                setOutcome(stage);
+                setMessage(text);
+                statusCheck();
+              }} />
+              : mayResume && payment?.status !== 'Succeeded' && payment?.status !== 'Processing' &&
+                <Button appearance="product" tone="primary" className={visual.primary} disabled={action.busy || loading || Boolean(error)} onClick={() => void begin()}>{paymentId ? 'Resume test payment' : 'Open secure payment form'}</Button>}
+
+          <details className={styles.disclosure}>
+            <summary>Review accepted policies</summary>
+            <p>Accepted {new Date(acceptedAt).toLocaleString()}.</p>
+            <PolicyText policy={policy} />
+          </details>
+        </section>}
+
+        {!pending && <section className={visual.panel}>
+          <div className={visual.sectionHeading}>{confirmed && <span className={visual.marker}><CheckCircle size={22} aria-hidden="true" /></span>}<h2>{confirmed ? 'Booking confirmed' : readable(invoice.summary.status)}</h2></div>
+          {confirmed && <p>Find your confirmed details{kind === 'Flight' ? ' and e-ticket' : ''} in your booking.</p>}
+          {invoice.summary.invalidationReason && <p>{invoice.summary.invalidationReason}</p>}
+        </section>}
+
+        <div className={`${styles.bookingActions} ${visual.secondaryActions}`}>
+          {(!pending || Boolean(expires)) && <ButtonLink tone={confirmed ? "primary" : "secondary"} href={detail}>View booking details{confirmed && kind === 'Flight' ? ' and e-ticket' : ''}</ButtonLink>}
+          <button type="button" disabled={loading || action.busy} className="secondary" onClick={statusCheck}><RefreshCw size={16} aria-hidden="true" /> Refresh booking and payment status</button>
+        </div>
+      </div>
+
+      <aside className={`${styles.summary} ${visual.ledger}`} aria-label="Booking summary">
+        <h2>Booking summary</h2>
+        <div className={visual.provider}><span className={visual.marker}>{kind === 'Flight' ? <Plane size={22} aria-hidden="true" /> : <BedDouble size={22} aria-hidden="true" />}</span><div><strong>{invoice.summary.providerName}</strong><p>{invoice.summary.travelStartDate}{invoice.summary.travelEndDate !== invoice.summary.travelStartDate && <> – {invoice.summary.travelEndDate}</>}</p></div></div>
+        {invoice.summary.reference && <p>Booking reference <strong>{invoice.summary.reference}</strong></p>}
+        {pending && expires && <HoldClock key={expires} expires={expires} />}
+        <div className={`${styles.amount} ${visual.total}`}><span>{pending ? 'Total payable' : 'Booking total'}</span><strong>{usd(invoice.summary.totalUsdMinor)}</strong></div>
+        <details className={`${styles.disclosure} ${visual.priceDetails}`}>
+          <summary>Price details</summary>
+          <dl className={styles.summaryFacts}>{invoice.lines.map((line, index) => <div key={index}><dt>{line.label}</dt><dd>{usd(line.amount)}</dd></div>)}</dl>
+        </details>
+        {invoice.summary.refund && <p>Refund · {usd(invoice.summary.refund.amountUsdMinor)} · {readable(invoice.summary.refund.status)}</p>}
+      </aside>
+    </div>
+  </>;
 }
 export function BookingCheckout(props:CheckoutProps):ReactElement {
-  return <TravelFrame title={props.kind==='Flight'?'Flight checkout':'Hotel checkout'}><TravelGate roles={['RegisteredUser']}>{()=><Checkout key={props.kind+props.id} {...props}/>}</TravelGate></TravelFrame>;
+  return <main id="main" tabIndex={-1} data-aero-flight-journey={props.kind === 'Flight' ? '' : undefined} className={`community-main ${browse.page} ${browse.workspace} ${visual.page}`}>
+    <header className={visual.header}><p><Lock size={15} aria-hidden="true" /> Booking checkout</p><h1>{props.kind === 'Flight' ? 'Flight ' : 'Hotel '}<em>checkout</em></h1></header>
+    <TravelGate roles={['RegisteredUser']}>{()=><Checkout key={props.kind+props.id} {...props}/>}</TravelGate>
+  </main>;
 }

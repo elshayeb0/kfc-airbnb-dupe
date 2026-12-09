@@ -4,18 +4,25 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import type { Actor } from '../../lib/api';
 import { flightError, readTravel, readable, usd, type Flight, type Page, type Tier } from '../../lib/flight-api';
+import styles from '../booking-browse.module.css';
 import { useActor } from '../community/use-actor';
 
 export function TravelGate({ roles, children }: { roles: readonly Actor['role'][]; children: (actor: Actor) => ReactNode }): ReactElement {
   const state = useActor();
   if (state.kind === 'checking') return <p role="status">Checking your session…</p>;
   if (state.kind === 'failed') return <p role="alert">{state.message}</p>;
-  if (state.kind === 'signedOut') return <p className="panel">Sign in to continue. <Link href="/account">Go to your account</Link></p>;
+  if (state.kind === 'signedOut') {
+    const returnTo: string = window.location.pathname + window.location.search;
+    return <p className="panel">Sign in to continue. <Link href={'/account?' + new URLSearchParams({ returnTo })}>Sign in</Link></p>;
+  }
   if (!roles.includes(state.actor.role) || state.actor.status !== 'Active' || state.actor.mustChangePassword) return <p className="panel">This action is unavailable for your account. <Link href="/account">View account</Link></p>;
   return <>{children(state.actor)}</>;
 }
 export function TravelFrame({ title, children }: { title: string; children: ReactNode }): ReactElement {
-  return <main id="main" tabIndex={-1} className="community-main domain-stack"><h1 className="page-title">{title}</h1>{children}</main>;
+  return <main id="main" tabIndex={-1} data-aero-flight-journey="" className={`community-main ${styles.page} ${styles.workspace}`}>
+    <header className={styles.header}><h1 className="page-title">{title}</h1></header>
+    {children}
+  </main>;
 }
 type ReadState<T> = { data: T; error: ''; pending: false } | { data: null; error: string; pending: boolean };
 /** Ignore stale reads, including the previous route's booking while navigation is in flight. */
