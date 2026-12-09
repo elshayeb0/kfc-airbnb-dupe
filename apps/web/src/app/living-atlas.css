@@ -1,0 +1,703 @@
+/* Living Atlas — approved photographic composition and chapter handoff. */
+@property --aero-atlas-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b88deb;
+}
+@property --aero-atlas-incoming {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1e92ff;
+}
+@property --aero-atlas-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.aero-home {
+  --aero-atlas-incoming: var(--aero-horizon-3);
+  --aero-atlas-accent: var(--aero-opal-3);
+}
+.aero-home:has([data-orbital-gallery][data-active="1"]) {
+  --aero-atlas-incoming: var(--aero-opal-3);
+}
+.aero-home:has([data-orbital-gallery][data-active="2"]) {
+  --aero-atlas-incoming: var(--aero-horizon-2);
+}
+.aero-home:has([data-living-atlas][data-active-day="1"]) {
+  --aero-atlas-accent: var(--aero-opal-2);
+}
+.aero-home:has([data-living-atlas][data-active-day="2"]) {
+  --aero-atlas-accent: var(--aero-horizon-2);
+}
+
+.aero-home .aero-journey-inner:has(> .aero-living-atlas) {
+  padding-top: clamp(1.5rem, 3vh, 2.5rem);
+}
+
+.aero-home .aero-living-atlas .atlas-kicker {
+  text-align: center;
+  font: 700 .72rem/1.5 var(--font-ui);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--aero-horizon-4);
+  margin: 0 0 .8rem;
+}
+
+.aero-home .aero-living-atlas {
+  --aero-atlas-text: 1;
+  --aero-atlas-scene: 1;
+  --aero-atlas-progress: 0;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  padding: 0 0 1.5rem;
+  color: var(--aero-scene-ink);
+  transition: --aero-atlas-accent 1100ms ease, --aero-atlas-incoming 1000ms ease, --aero-atlas-progress 850ms var(--aero-ease-expressive);
+}
+
+.aero-home .aero-living-atlas::before {
+  content: "";
+  position: absolute;
+  inset: -15% -5% -12%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient( ellipse 68% 42% at 50% 0%, color-mix(in srgb, var(--aero-atlas-incoming) 23%, transparent), transparent 90% ), radial-gradient( ellipse 48% 62% at 24% 43%, color-mix(in srgb, var(--aero-atlas-accent) 30%, transparent), transparent 92% ), radial-gradient( ellipse 48% 65% at 80% 47%, rgb(30 146 255 / 15%), transparent 94% );
+  mask-image: radial-gradient( ellipse at center, black 27%, rgb(0 0 0 / 85%) 53%, transparent 75% );
+}
+
+.aero-home .aero-living-atlas .atlas-heading {
+  text-align: center;
+  perspective: 1200px;
+  margin: 0 0 clamp(1.1rem, 2.6vh, 1.8rem);
+}
+
+.aero-home .aero-living-atlas #journey-title {
+  font: 400 clamp(3rem, 5vw, 5.6rem)/1.04 var(--font-editorial);
+  letter-spacing: -.045em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.aero-home .aero-living-atlas #journey-title em {
+  background: linear-gradient( 110deg, var(--aero-horizon-2), var(--aero-opal-2), var(--aero-opal-3), var(--aero-horizon-4) );
+  background-clip: text;
+  color: transparent;
+}
+
+.aero-home .aero-living-atlas .atlas-scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: clamp(1.2rem, 3vw, 3.5rem);
+  row-gap: .2rem;
+  min-width: 0;
+}
+
+.aero-home .aero-living-atlas .atlas-film {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  min-width: 0;
+  height: clamp(220px, 34svh, 340px);
+  mask-image: linear-gradient( 90deg, transparent 0%, black 3%, black 72%, rgb(0 0 0 / 75%) 87%, transparent 100% ), linear-gradient( 180deg, transparent 0%, black 5%, black 76%, transparent 100% );
+  mask-composite: intersect;
+}
+
+.aero-home .aero-living-atlas .atlas-film img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 56%;
+  opacity: 0;
+  transform: scale(1.065);
+  filter: brightness(1.05) saturate(1.03);
+  transition: opacity 800ms ease, transform 1600ms cubic-bezier(.16,1,.3,1);
+}
+
+.aero-home .aero-living-atlas .atlas-film img[data-film="1"] {
+  object-position: center 66%;
+  filter: brightness(1.13) contrast(1.03);
+}
+
+.aero-home .aero-living-atlas .atlas-film img.is-active {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.aero-home .aero-living-atlas .atlas-editorial {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 145px;
+  padding: .1rem 1rem 0;
+}
+
+.aero-home .aero-living-atlas .atlas-label {
+  color: var(--aero-atlas-accent);
+  font-size: .72rem;
+  letter-spacing: .19em;
+  font-weight: 750;
+}
+
+.aero-home .aero-living-atlas .atlas-title {
+  font: 400 clamp(2.5rem, 3.5vw, 4rem)/1.04 var(--font-editorial);
+  letter-spacing: -.035em;
+  margin: .45rem 0 .8rem;
+}
+
+.aero-home .aero-living-atlas .atlas-activities {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: .45rem;
+  font-size: clamp(.94rem, 1.1vw, 1.05rem);
+  line-height: 1.55;
+  counter-reset: atlas-stop;
+}
+
+.aero-home .aero-living-atlas .atlas-activities li {
+  display: flex;
+  align-items: baseline;
+  gap: .8rem;
+  counter-increment: atlas-stop;
+}
+
+.aero-home .aero-living-atlas .atlas-activities li::before {
+  content: "0" counter(atlas-stop);
+  color: var(--aero-atlas-accent);
+  font-size: .7rem;
+  font-weight: 750;
+  flex-shrink: 0;
+}
+
+.aero-home .aero-living-atlas .atlas-map {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 100%;
+  aspect-ratio: 600 / 480;
+  min-width: 0;
+  isolation: isolate;
+  transform-origin: 50% 65%;
+}
+
+.aero-home .aero-living-atlas .atlas-map-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-image: linear-gradient( 90deg, transparent, black 12%, black 90%, transparent ), linear-gradient( 180deg, transparent, black 10%, black 88%, transparent );
+  mask-composite: intersect;
+}
+
+.aero-home .aero-living-atlas .atlas-map-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.aero-home .aero-living-atlas .atlas-streets {
+  opacity: .91;
+}
+
+.aero-home .aero-living-atlas .atlas-river {
+  opacity: .68;
+  filter: saturate(.75);
+}
+
+.aero-home .aero-living-atlas .atlas-routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.aero-home .aero-living-atlas .atlas-base-route {
+  fill: none;
+  stroke: var(--aero-horizon-4);
+  stroke-width: 1.2;
+  stroke-dasharray: .025 .018;
+  opacity: .28;
+}
+
+.aero-home .aero-living-atlas .atlas-active-route {
+  fill: none;
+  stroke: var(--aero-atlas-accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1050ms cubic-bezier(.22,1,.36,1), stroke 800ms ease;
+}
+
+.aero-home .aero-living-atlas .atlas-active-route.is-active {
+  stroke-dashoffset: 0;
+}
+
+.aero-home .aero-living-atlas .atlas-river-label {
+  fill: var(--aero-horizon-4);
+  font-size: 10px;
+  letter-spacing: 3px;
+  opacity: .55;
+}
+
+.aero-home .aero-living-atlas .atlas-marker {
+  position: absolute;
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--aero-scene-ink);
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.aero-home .aero-living-atlas .atlas-marker-number {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgb(9 13 22 / 90%);
+  border: 1px solid rgb(184 220 254 / 50%);
+  font-size: .72rem;
+  font-weight: 700;
+  transition: scale 350ms ease, box-shadow 500ms ease, background 500ms ease;
+}
+
+.aero-home .aero-living-atlas .atlas-marker[aria-pressed="true"] {
+  z-index: 3;
+}
+
+.aero-home .aero-living-atlas .atlas-marker[aria-pressed="true"] .atlas-marker-number {
+  scale: 1.14;
+  border-color: var(--aero-atlas-accent);
+  background: color-mix( in srgb, var(--aero-atlas-accent) 20%, #090d16 );
+  box-shadow: 0 0 0 6px color-mix( in srgb, var(--aero-atlas-accent) 13%, transparent ), 0 0 22px color-mix( in srgb, var(--aero-atlas-accent) 40%, transparent );
+}
+
+.aero-home .aero-living-atlas .atlas-marker-name {
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 50%;
+  translate: 0 -50%;
+  white-space: nowrap;
+  font-size: .83rem;
+  color: var(--aero-scene-ink);
+  text-shadow: 0 1px 8px #090d16;
+}
+
+.aero-home .aero-living-atlas .atlas-marker[data-day="2"] .atlas-marker-name {
+  left: auto;
+  right: calc(100% + 2px);
+}
+
+.aero-home .aero-living-atlas .atlas-map-meta {
+  position: absolute;
+  top: 2%;
+  right: 3%;
+  display: grid;
+  gap: .35rem;
+  text-align: right;
+  font-size: .65rem;
+  letter-spacing: .12em;
+  color: var(--aero-scene-muted);
+}
+
+.aero-home .aero-living-atlas .atlas-map-meta strong {
+  color: var(--aero-scene-ink);
+  font-size: .83rem;
+}
+
+.aero-home .aero-living-atlas .atlas-map-credit {
+  position: absolute;
+  bottom: 0;
+  right: 3%;
+  font-size: .66rem;
+  color: var(--aero-scene-muted);
+}
+
+.aero-home .aero-living-atlas .atlas-map-credit a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.aero-home .aero-living-atlas .atlas-timeline {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  max-width: 55rem;
+  margin: clamp(.8rem, 2.2vh, 1.5rem) auto 0;
+}
+
+.aero-home .aero-living-atlas .atlas-timeline::before, .aero-home .aero-living-atlas .atlas-timeline::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 16.666%;
+  height: 1px;
+  pointer-events: none;
+}
+
+.aero-home .aero-living-atlas .atlas-timeline::before {
+  width: 66.666%;
+  background: rgb(184 220 254 / 24%);
+}
+
+.aero-home .aero-living-atlas .atlas-timeline::after {
+  width: calc(var(--aero-atlas-progress) * 66.666%);
+  background: linear-gradient( 90deg, var(--aero-horizon-4), var(--aero-atlas-accent) );
+  box-shadow: 0 0 10px var(--aero-atlas-accent);
+}
+
+.aero-home .aero-living-atlas .atlas-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .35rem;
+  z-index: 1;
+  min-height: 65px;
+  padding: 0 .3rem .2rem;
+  border: 0;
+  background: transparent;
+  color: var(--aero-scene-muted);
+  cursor: pointer;
+}
+
+.aero-home .aero-living-atlas .atlas-node {
+  width: 8px;
+  height: 8px;
+  margin: 8.5px 0 5px;
+  border-radius: 50%;
+  background: var(--aero-scene-muted);
+  transition: scale 350ms ease, background 500ms ease, box-shadow 500ms ease;
+}
+
+.aero-home .aero-living-atlas .atlas-day[aria-pressed="true"] {
+  color: var(--aero-scene-ink);
+}
+
+.aero-home .aero-living-atlas .atlas-day[aria-pressed="true"] .atlas-node {
+  scale: 1.5;
+  background: var(--aero-atlas-accent);
+  box-shadow: 0 0 15px var(--aero-atlas-accent);
+}
+
+.aero-home .aero-living-atlas .atlas-index {
+  font-size: .64rem;
+  letter-spacing: .16em;
+}
+
+.aero-home .aero-living-atlas .atlas-day strong {
+  font-size: .95rem;
+  font-weight: 550;
+}
+
+.aero-home .aero-living-atlas .atlas-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .7rem 1.6rem;
+  margin-top: 1.1rem;
+}
+
+.aero-home .aero-living-atlas .atlas-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  min-height: 46px;
+  padding: .6rem 1.4rem;
+  border-radius: 999px;
+  border: 1px solid rgb(184 220 254 / 29%);
+  background: radial-gradient( ellipse at 12% 0%, color-mix(in srgb, var(--aero-atlas-accent) 25%, transparent), transparent 85% ), rgb(184 220 254 / 5%);
+  color: var(--aero-scene-ink);
+  text-decoration: none;
+  font-size: .94rem;
+  font-weight: 700;
+  transition: scale 400ms cubic-bezier(.2,1.5,.4,1), border-color 350ms ease;
+}
+
+.aero-home .aero-living-atlas .atlas-primary:hover {
+  scale: 1.04;
+  border-color: var(--aero-atlas-accent);
+}
+
+.aero-home .aero-living-atlas .atlas-primary:active {
+  scale: .97;
+}
+
+.aero-home .aero-living-atlas .atlas-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  color: var(--aero-scene-muted);
+  font-size: .85rem;
+  text-decoration: none;
+}
+
+.aero-home .aero-living-atlas .atlas-secondary:hover {
+  color: var(--aero-scene-ink);
+  text-decoration: underline;
+}
+
+.aero-home .aero-living-atlas .atlas-credit {
+  text-align: center;
+  font-size: .68rem;
+  color: var(--aero-scene-muted);
+  margin: .8rem 0 0;
+}
+
+.aero-home .aero-living-atlas :focus-visible {
+  outline: 2px solid var(--aero-horizon-4);
+  outline-offset: 4px;
+}
+
+.aero-home > .aero-atlas-atmosphere {
+  display: none;
+}
+
+@media (min-width: 901px) and (forced-colors: none) {
+  .aero-home .aero-stage-scene {
+    mask-image: linear-gradient( to bottom, black 0%, black calc(100% - 280px), rgb(0 0 0 / 92%) calc(100% - 210px), rgb(0 0 0 / 65%) calc(100% - 140px), rgb(0 0 0 / 25%) calc(100% - 70px), transparent 100% );
+  }
+
+  .aero-home .aero-journey {
+    background: transparent;
+  }
+
+  .aero-home .aero-living-atlas::before {
+    content: none;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film {
+    mask-image: none;
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    overflow: hidden;
+    isolation: isolate;
+    background: transparent;
+    height: var(--aero-atlas-film-height);
+    min-width: 0;
+    --aero-atlas-film-height: clamp(280px, 43svh, 410px);
+  }
+
+  .aero-home .aero-living-atlas .atlas-film img {
+    filter: brightness(1.09) contrast(1.025) saturate(1.04);
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: min(100%, calc(var(--aero-atlas-film-height) * 1.5));
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+    object-fit: contain;
+    object-position: center;
+    mask-size: 100% 100%;
+    mask-mode: alpha;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    transform: scale(.98);
+    clip-path: inset(.6%);
+    aspect-ratio: 3 / 2;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film img[data-film="1"] {
+    filter: brightness(1.08) saturate(.96);
+    mask-image: url("/art/atlas/giza-alpha.png");
+    object-position: center;
+  }
+
+  .aero-home .aero-living-atlas .atlas-map-art {
+    mask-image: linear-gradient( 90deg, transparent, black 16%, black 82%, transparent ), linear-gradient( 180deg, transparent, black 16%, black 80%, transparent );
+    mask-composite: intersect;
+    mask-repeat: no-repeat;
+  }
+
+  .aero-home > .aero-atlas-atmosphere {
+    display: block;
+    position: absolute;
+    inset-inline: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient( ellipse 75% 42% at 22% 15%, color-mix( in srgb, var(--aero-atlas-incoming) 23%, transparent ), transparent 100% ), radial-gradient( ellipse 62% 44% at 18% 58%, color-mix( in srgb, var(--aero-atlas-accent) 29%, transparent ), transparent 100% ), radial-gradient( ellipse 58% 46% at 87% 65%, rgb(30 146 255 / 12%), transparent 100% );
+    mask-image: linear-gradient( to bottom, transparent 0%, rgb(0 0 0 / 20%) 10%, rgb(0 0 0 / 75%) 25%, black 42%, black 67%, rgb(0 0 0 / 65%) 82%, transparent 100% );
+    transition: --aero-atlas-incoming 1100ms ease, --aero-atlas-accent 1300ms ease;
+  }
+
+  .aero-home .aero-living-atlas, .aero-home .aero-living-atlas .atlas-scene, .aero-home .aero-living-atlas .atlas-film, .aero-home .aero-living-atlas .atlas-map {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film::before, .aero-home .aero-living-atlas .atlas-film::after {
+    content: none;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film img[data-film="0"] {
+    object-position: center;
+    mask-image: url("/art/atlas/old-cairo-alpha.png");
+    filter: brightness(1.06) saturate(1.04);
+  }
+
+  .aero-home .aero-living-atlas .atlas-film img.is-active {
+    transform: scale(1);
+  }
+
+  .aero-home .aero-living-atlas .atlas-heading {
+    margin-bottom: clamp(.8rem, 1.8vh, 1.2rem);
+  }
+
+  .aero-home .aero-living-atlas .atlas-timeline {
+    margin-top: clamp(.6rem, 1.5vh, 1rem);
+  }
+
+  .aero-home .aero-living-atlas .atlas-actions {
+    margin-top: .8rem;
+  }
+
+  .aero-home .aero-living-atlas .atlas-editorial {
+    padding-top: 0;
+    min-height: 135px;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film img[data-film="2"] {
+    mask-image: url("/art/atlas/nile-alpha.png");
+    filter: brightness(1.04) saturate(1.02);
+    object-position: center;
+  }
+
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .aero-home .aero-living-atlas #journey-title > * {
+    --word-p: clamp( 0, calc(var(--aero-atlas-text) * 1.4 - var(--delay)), 1 );
+    display: inline-block;
+    transform: translate3d( 0, calc((1 - var(--word-p)) * 28px), calc((1 - var(--word-p)) * -80px) ) rotateX(calc((1 - var(--word-p)) * 12deg));
+    opacity: calc(.3 + var(--word-p) * .7);
+  }
+
+  .aero-home .aero-living-atlas .atlas-film {
+    transform: translate3d( calc((1 - var(--aero-atlas-scene)) * -35px), calc((1 - var(--aero-atlas-scene)) * 28px), 0 ) scale(calc(.91 + var(--aero-atlas-scene) * .09));
+    opacity: calc(.4 + var(--aero-atlas-scene) * .6);
+  }
+
+  .aero-home .aero-living-atlas .atlas-map {
+    transform: perspective(1200px) rotateX(calc((1 - var(--aero-atlas-scene)) * 28deg)) rotateY(calc((1 - var(--aero-atlas-scene)) * -12deg)) scale(calc(.87 + var(--aero-atlas-scene) * .13));
+    opacity: calc(.35 + var(--aero-atlas-scene) * .65);
+  }
+
+  .aero-home .aero-living-atlas .atlas-timeline, .aero-home .aero-living-atlas .atlas-actions {
+    transform: translateY( calc((1 - var(--aero-atlas-scene)) * 15px) );
+    opacity: calc(.5 + var(--aero-atlas-scene) * .5);
+  }
+
+}
+
+@media (max-width: 900px) {
+  .aero-home .aero-living-atlas .atlas-scene {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto;
+    gap: 1rem;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film, .aero-home .aero-living-atlas .atlas-editorial, .aero-home .aero-living-atlas .atlas-map {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .aero-home .aero-living-atlas .atlas-film {
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+
+  .aero-home .aero-living-atlas .atlas-editorial {
+    min-height: 0;
+  }
+
+  .aero-home .aero-living-atlas .atlas-marker-name {
+    display: none;
+  }
+
+  .aero-home .aero-living-atlas .atlas-map-credit {
+    font-size: .6rem;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aero-home .aero-living-atlas, .aero-home .aero-living-atlas * {
+    transition: none;
+    animation: none;
+  }
+
+  .aero-home > .aero-atlas-atmosphere {
+    transition: none;
+  }
+
+}
+
+@media (forced-colors: active) {
+  .aero-home .aero-living-atlas::before {
+    display: none;
+  }
+
+  .aero-home .aero-living-atlas #journey-title em {
+    background: none;
+    color: CanvasText;
+  }
+
+  .aero-home .aero-living-atlas button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+
+}
+
+.aero-home .aero-living-atlas :is(.atlas-marker, .atlas-day):hover {
+  background: transparent;
+  color: var(--aero-scene-ink);
+}
+.aero-home .aero-living-atlas .atlas-day:is(:hover, :focus-visible) .atlas-node {
+  background: var(--aero-atlas-accent);
+}
+@media (forced-colors: active) {
+  .aero-home .aero-living-atlas :focus-visible {
+    outline-color: Highlight;
+  }
+  .aero-home .aero-living-atlas .atlas-marker-number {
+    background: Canvas;
+    border: 1px solid CanvasText;
+    color: CanvasText;
+  }
+  .aero-home .aero-living-atlas .atlas-marker[aria-pressed="true"] .atlas-marker-number {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .aero-home .aero-living-atlas .atlas-active-route {
+    stroke: Highlight;
+  }
+}

@@ -1,0 +1,208 @@
+/* Chapter 06 — Integrated Bearing V4. The homepage and footer share the body sky.
+   Selection colors are synchronous; only needle motion, tilt and halo opacity ease. */
+body:has(> main.aero-home) > .aero-footer-editorial.aero-integrated-bearing {
+  --bearing-accent: #B8DCFE;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+  grid-template-rows: auto auto auto;
+  column-gap: clamp(1.75rem, 4vw, 4rem);
+  row-gap: 0;
+  align-items: start;
+  padding-block: clamp(3.25rem, 7svh, 5rem) 1.25rem;
+  margin: 0 auto;
+  border: 0;
+  background: linear-gradient(180deg, transparent 0%, rgb(8 13 24 / 15%) 30%, rgb(8 13 23 / 55%) 68%, #080C15 100%);
+  transition: none;
+}
+.aero-integrated-bearing > * { min-width: 0; }
+.aero-integrated-bearing .aero-footer-intro {
+  grid-column: 1; grid-row: 1;
+  display: grid; align-self: start; align-content: center; justify-items: start;
+  text-align: left; width: 100%; padding: 0; margin: 0; gap: .7rem;
+}
+.aero-integrated-bearing .bearing-eyebrow {
+  color: #C9D9EE; font-size: .68rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .21em; margin-bottom: .3rem;
+}
+.aero-integrated-bearing #final-bearing-title {
+  font: 400 clamp(3.1rem, 4.6vw, 5.5rem)/1.04 var(--font-editorial);
+  letter-spacing: -.045em; margin: 0; text-wrap: balance;
+  scroll-margin-top: clamp(1.5rem, 6svh, 5rem);
+}
+.aero-integrated-bearing #final-bearing-title em {
+  display: inline; padding: 0 .09em .07em 0;
+  background: linear-gradient(115deg, #F4F7FF, var(--bearing-accent) 55%, color-mix(in srgb, var(--bearing-accent) 70%, #7289C6));
+  background-clip: text; -webkit-text-fill-color: transparent; transition: none;
+}
+.aero-integrated-bearing .bearing-farewell {
+  max-width: 29rem; font-size: .98rem; color: #CDD9EA; line-height: 1.65;
+  margin: .3rem 0 0; text-wrap: pretty;
+}
+
+/* Corporate navigation and identity share the left column. */
+.aero-integrated-bearing .aero-footer-grid {
+  grid-column: 1; grid-row: 2;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start; width: 100%; gap: 1.75rem clamp(.8rem, 2vw, 2rem);
+  border: 0; padding: 0; margin: 2rem 0 0;
+}
+.aero-integrated-bearing .aero-footer-grid nav,
+.aero-integrated-bearing .bearing-company { min-width: 0; grid-row: 1; }
+.aero-integrated-bearing .aero-footer-grid nav { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+.aero-integrated-bearing .aero-footer-grid h3 { color: #F4F7FF; font-size: .92rem; font-weight: 750; margin: 0 0 .5rem; }
+.aero-integrated-bearing .aero-footer-grid nav a,
+.aero-integrated-bearing .bearing-company-link {
+  min-height: 44px; font-size: .9rem; font-weight: 500; line-height: 1.35; color: #CAD7E9;
+}
+.aero-integrated-bearing .bearing-company-link {
+  display: block; width: fit-content; text-align: left; padding: 0; background: transparent; border: 0; border-radius: 0;
+}
+body:has(> main.aero-home) .aero-integrated-bearing .aero-footer-grid nav a:is(:hover, :focus-visible),
+.aero-integrated-bearing .bearing-company-link:is(:hover, :focus-visible) { color: #FFF; }
+.aero-integrated-bearing .aero-footer-brand {
+  grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.25rem;
+}
+.aero-integrated-bearing .aero-footer-brand .aero-wordmark { font-size: clamp(2.7rem, 3.8vw, 3.6rem); margin: 0; flex-shrink: 0; }
+.aero-integrated-bearing .bearing-brand-identity { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; }
+.aero-integrated-bearing .bearing-brand-tagline { margin: 0; color: #E3EBF7; font-size: .83rem; font-weight: 650; }
+.aero-integrated-bearing .bearing-socials { display: flex; align-items: center; gap: .45rem; margin-left: auto; }
+.aero-integrated-bearing .bearing-social {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  border: 1px solid rgb(184 220 254 / 19%); background: rgb(184 220 254 / 4%); color: #D5E2F2;
+}
+.aero-integrated-bearing .bearing-social svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Original directional instrument geometry and optical treatment. */
+.aero-integrated-bearing .bearing-instrument {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto;
+  width: 100%; height: auto; min-height: 0; margin: 0;
+  isolation: isolate; perspective: 1200px; container-type: inline-size;
+  --bearing-dial-size: min(56cqw, 320px);
+}
+.aero-integrated-bearing .bearing-atmosphere {
+  position: absolute; inset: -18% -4%; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse at 50% 43%, color-mix(in srgb, var(--bearing-accent) 20%, transparent), transparent 66%);
+  mask-image: radial-gradient(ellipse, #000 16%, transparent 72%);
+}
+.aero-integrated-bearing .bearing-field { position: relative; min-width: 0; min-height: 0; height: calc(var(--bearing-dial-size) + 48px); }
+.aero-integrated-bearing .bearing-dial {
+  position: absolute; left: 50%; top: 0; width: var(--bearing-dial-size); aspect-ratio: 1;
+  transform: translateX(-50%); padding: 0; border: 0; border-radius: 50%; background: transparent;
+  min-height: 0; touch-action: none; user-select: none; cursor: grab; perspective: 950px;
+  box-shadow: none; -webkit-tap-highlight-color: transparent;
+}
+.aero-integrated-bearing .bearing-dial:is(:hover, :active) { background: transparent; box-shadow: none; }
+.aero-integrated-bearing [data-dragging] .bearing-dial { cursor: grabbing; }
+.aero-integrated-bearing .bearing-optics {
+  position: absolute; inset: 0; display: block; pointer-events: none;
+  transform: rotateX(var(--bearing-rx, 0deg)) rotateY(var(--bearing-ry, 0deg));
+  transition: transform 260ms cubic-bezier(.22,1,.36,1);
+}
+.aero-integrated-bearing .bearing-optics svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 14px 25px rgb(0 0 0 / 24%)); }
+.aero-integrated-bearing .bearing-reflection {
+  position: absolute; inset: 10%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse 42% 29% at var(--bearing-light-x, 28%) var(--bearing-light-y, 18%), rgb(255 255 255 / 14%), transparent 100%);
+}
+.aero-integrated-bearing :is(.bearing-needle, .bearing-needle-shadow) {
+  transform-origin: 250px 250px; transform: rotate(var(--bearing-angle));
+  transition: transform 850ms cubic-bezier(.18,.88,.28,1.08);
+}
+.aero-integrated-bearing [data-dragging] :is(.bearing-needle, .bearing-needle-shadow) { transition: none; }
+.aero-integrated-bearing .bearing-anchor { color: #637C9B; }
+.aero-integrated-bearing .bearing-anchor-halo { opacity: 0; transition: opacity 150ms ease-out; }
+.aero-integrated-bearing .bearing-anchor[data-active] { color: var(--bearing-accent); }
+.aero-integrated-bearing .bearing-anchor[data-active] .bearing-anchor-halo { opacity: .46; }
+.aero-integrated-bearing .bearing-anchor[data-active] .bearing-anchor-core { filter: drop-shadow(0 0 5px var(--bearing-accent)); }
+.aero-integrated-bearing .bearing-routes { position: absolute; inset: 0; display: block; pointer-events: none; }
+.aero-integrated-bearing .bearing-routes a {
+  position: absolute; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: .3rem 0;
+  white-space: nowrap; pointer-events: auto; font-size: clamp(.8rem, 1.05vw, .97rem); font-weight: 600; line-height: 1.3;
+  color: #D2DEEE; transition: none;
+}
+body:has(> main.aero-home) .aero-integrated-bearing .bearing-routes a:is([data-active], :hover, :focus-visible) { color: var(--bearing-accent); }
+.aero-integrated-bearing .bearing-route-dot { width: 5px; height: 5px; flex-shrink: 0; border-radius: 50%; background: currentColor; opacity: .48; }
+.aero-integrated-bearing .bearing-routes a[data-active] .bearing-route-dot { opacity: 1; box-shadow: 0 0 12px currentColor; }
+.aero-integrated-bearing :is([data-bearing-route="0"], [data-bearing-route="2"]) { right: calc(50% + var(--bearing-dial-size) * .43 + 10px); flex-direction: row-reverse; }
+.aero-integrated-bearing :is([data-bearing-route="1"], [data-bearing-route="3"]) { left: calc(50% + var(--bearing-dial-size) * .43 + 10px); }
+.aero-integrated-bearing :is([data-bearing-route="0"], [data-bearing-route="1"]) { top: calc(var(--bearing-dial-size) * .243 - 22px); }
+.aero-integrated-bearing :is([data-bearing-route="2"], [data-bearing-route="3"]) { top: calc(var(--bearing-dial-size) * .757 - 22px); }
+.aero-integrated-bearing [data-bearing-route="4"] { bottom: 0; left: 50%; transform: translateX(-50%); }
+.aero-integrated-bearing .bearing-context { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem; padding: .15rem 0 0; text-align: center; }
+.aero-integrated-bearing .bearing-instruction { text-transform: uppercase; font-size: .64rem; font-weight: 650; letter-spacing: .16em; color: #BCCCE1; margin: 0; }
+.aero-integrated-bearing .bearing-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: .65rem; min-height: 44px; padding: .3rem .8rem;
+  font-family: var(--font-editorial); font-size: clamp(1.5rem, 2vw, 1.95rem); line-height: 1.2;
+  color: var(--bearing-accent); text-decoration: none; transition: none;
+}
+.aero-integrated-bearing .bearing-action svg { width: 15px; height: 15px; flex-shrink: 0; transition: transform 250ms ease; }
+.aero-integrated-bearing .bearing-action:hover svg { transform: translate(3px, -3px); }
+.aero-integrated-bearing .bearing-description { color: #C2CFE1; font-size: .82rem; margin: 0; }
+
+/* Shared original credits remain native disclosures in the utility bar. */
+.aero-integrated-bearing .aero-footer-bottom {
+  grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: .75rem 1.5rem; width: 100%; margin-top: 2.5rem; padding-top: .8rem;
+  border-top: 1px solid rgb(184 220 254 / 14%); color: #BDCBE0; font-size: .77rem;
+}
+.aero-integrated-bearing .aero-footer-credits { grid-column: 1 / -1; grid-row: 2; min-width: 0; border: 0; padding: 0; font-size: .77rem; color: #BDCBE0; }
+.aero-integrated-bearing .aero-footer-credits summary { min-height: 44px; width: fit-content; margin-inline: auto; }
+.aero-integrated-bearing .aero-footer-credits[open] { grid-column: 1 / -1; grid-row: 2; padding-block: .5rem; }
+.aero-integrated-bearing .aero-footer-credits[open] summary { margin-inline: 0; }
+.aero-integrated-bearing .aero-footer-bottom .aero-back-to-top {
+  grid-column: 3; grid-row: 1; min-height: 44px; padding: 0; justify-self: end;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #D3DFEE; font-size: .77rem;
+}
+.aero-integrated-bearing :is(a, button, summary):focus-visible { outline: 2px solid #B8DCFE; outline-offset: 4px; }
+.aero-integrated-bearing .bearing-company-dialog {
+  width: min(calc(100% - 2rem), 460px); max-height: calc(100% - 2rem); overflow: auto; padding: 2rem; margin: auto;
+  border: 1px solid rgb(184 220 254 / 24%); border-radius: 24px; color: #F4F7FF;
+  background: radial-gradient(ellipse at 0% 0%, rgb(140 178 248 / 13%), transparent 75%), #101A2C;
+  box-shadow: 0 30px 100px rgb(0 0 0 / 35%);
+}
+.aero-integrated-bearing .bearing-company-dialog::backdrop { background: rgb(5 10 18 / 72%); backdrop-filter: blur(8px); }
+.aero-integrated-bearing .bearing-dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+.aero-integrated-bearing .bearing-dialog-heading span { font-weight: 850; letter-spacing: -.07em; font-size: 1.6rem; }
+.aero-integrated-bearing .bearing-dialog-heading button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid rgb(184 220 254 / 20%); background: transparent; color: #F4F7FF; font-size: 1.5rem; }
+.aero-integrated-bearing .bearing-company-dialog h2 { font: 400 2.8rem/1.05 var(--font-editorial); margin-bottom: 1rem; }
+.aero-integrated-bearing .bearing-dialog-copy { color: #BDCCE0; line-height: 1.75; font-size: .95rem; }
+
+@media (max-width: 1050px) {
+  body:has(> main.aero-home) > .aero-footer-editorial.aero-integrated-bearing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
+  .aero-integrated-bearing .aero-footer-intro { justify-items: center; text-align: center; }
+  .aero-integrated-bearing .bearing-instrument { grid-column: 1; grid-row: 2; width: min(100%, 560px); margin: 2rem auto; }
+  .aero-integrated-bearing .aero-footer-grid { grid-column: 1; grid-row: 3; margin-top: 1rem; }
+  .aero-integrated-bearing .aero-footer-bottom { grid-row: 4; }
+}
+@media (max-width: 700px) {
+  .aero-integrated-bearing .bearing-field { display: flex; flex-direction: column; align-items: center; height: auto; }
+  .aero-integrated-bearing .bearing-dial { position: relative; width: min(80%, 280px); top: auto; left: auto; transform: none; }
+  .aero-integrated-bearing .bearing-routes { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .85rem; }
+  .aero-integrated-bearing .bearing-routes a[data-bearing-route] { position: static; transform: none; flex-direction: row; font-size: .82rem; }
+  .aero-integrated-bearing .aero-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aero-integrated-bearing .aero-footer-grid nav, .aero-integrated-bearing .bearing-company, .aero-integrated-bearing .aero-footer-brand { grid-row: auto; }
+  .aero-integrated-bearing .bearing-socials { margin-left: 0; }
+  .aero-integrated-bearing .aero-footer-bottom { grid-template-columns: minmax(0, 1fr) auto; }
+  .aero-integrated-bearing .aero-footer-bottom .aero-back-to-top { grid-column: 2; }
+  .aero-integrated-bearing .aero-footer-credits { grid-column: 1 / -1; grid-row: 2; }
+  .aero-integrated-bearing .aero-footer-credits summary { margin-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aero-integrated-bearing, .aero-integrated-bearing * { transition: none !important; animation: none !important; }
+  .aero-integrated-bearing .bearing-optics { transform: none; }
+}
+@media (forced-colors: active) {
+  body:has(> main.aero-home) > .aero-footer-editorial.aero-integrated-bearing { background: Canvas; color: CanvasText; }
+  .aero-integrated-bearing #final-bearing-title em { background: none; color: CanvasText; -webkit-text-fill-color: CanvasText; }
+  .aero-integrated-bearing :is(.bearing-dial, .bearing-atmosphere, .bearing-instruction) { display: none; }
+  .aero-integrated-bearing .bearing-field { height: auto; }
+  .aero-integrated-bearing .bearing-routes { position: static; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+  .aero-integrated-bearing .bearing-routes a[data-bearing-route] { position: static; transform: none; color: LinkText; }
+  .aero-integrated-bearing .bearing-action { color: LinkText; }
+  .aero-integrated-bearing .bearing-company-link { color: ButtonText; }
+  .aero-integrated-bearing .bearing-company-dialog { color: CanvasText; background: Canvas; border-color: CanvasText; }
+  .aero-integrated-bearing :is(.bearing-social, .aero-footer-credits, .aero-footer-bottom) { color: CanvasText; }
+  .aero-integrated-bearing :is(a, button, summary):focus-visible { outline-color: Highlight; }
+}

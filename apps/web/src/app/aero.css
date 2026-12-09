@@ -352,3 +352,59 @@
     --danger-bg: #402128;
   }
 }
+
+/* Product atmosphere carries the homepage palette through the application shell. */
+body:not(:has(> main.aero-home)) {
+  --aero-product-canvas:
+    radial-gradient(ellipse at 12% 5%, color-mix(in srgb, var(--aero-opal-3) 22%, transparent), transparent 52%),
+    radial-gradient(ellipse at 76% 0%, color-mix(in srgb, var(--aero-horizon-3) 23%, transparent), transparent 54%),
+    radial-gradient(ellipse at 100% 58%, color-mix(in srgb, var(--aero-horizon-2) 13%, transparent), transparent 58%);
+  --aero-product-panel: color-mix(in srgb, var(--surface) 84%, var(--aero-product-surface));
+  --aero-product-ledger:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--aero-opal-3) 17%, transparent), transparent 65%),
+    var(--aero-product-panel);
+  --aero-product-editorial: var(--primary);
+  min-height: 100dvh;
+  background-image: var(--aero-product-canvas);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+@media (prefers-color-scheme: dark) {
+  body:not(:has(> main.aero-home)) {
+    --aero-product-editorial: var(--aero-opal-4);
+  }
+
+  :where([data-aero-flight-journey]) h1 em {
+    background: var(--aero-editorial-emphasis);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+@media (forced-colors: active) {
+  :where([data-aero-flight-journey]) h1 em {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+/* Product pages share the same editorial and solid surface roles. */
+main[data-aero-product-journey] h1 {
+  font-family: var(--font-editorial);
+  font-weight: var(--aero-weight-regular);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+main[data-aero-product-journey] :where(.panel) {
+  background-color: var(--aero-product-panel, var(--surface));
+}
+
+@media (prefers-color-scheme: dark) and (forced-colors: none) {
+  main[data-aero-product-journey] h1 em {
+    background: var(--aero-editorial-emphasis);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}

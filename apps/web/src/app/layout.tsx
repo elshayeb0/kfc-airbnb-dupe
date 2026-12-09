@@ -4,7 +4,10 @@ import { SiteFooter, SiteHeader } from '../components/site-shell';
 import { AeroCursor } from '../components/aero-cursor';
 import '@fontsource-variable/manrope/wght.css';
 import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
 import './globals.css';
+import './home-hero.css';
+import './integrated-bearing.css';
 
 export const metadata: Metadata = {
   title: { default: 'aero | Travel discovery and booking', template: '%s | aero' },

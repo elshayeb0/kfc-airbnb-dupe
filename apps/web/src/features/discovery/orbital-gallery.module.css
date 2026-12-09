@@ -1,0 +1,247 @@
+/* Living Journey — spatial destination photographs. No new shared material tokens. */
+.gallery {
+  min-width: 0;
+  margin-inline-end: var(--aero-desktop-inset, 0px);
+  color: var(--aero-scene-ink);
+}
+.intro {
+  display: grid;
+  justify-items: start;
+  align-items: start;
+  gap: clamp(.6rem, 1vw, 1rem);
+  margin-block-end: clamp(.8rem, 1.5vw, 1.5rem);
+}
+.handoff { min-width: 0; }
+.space { position: relative; min-width: 0; }
+.focusPhoto, .frameLabel, .console { display: none; }
+.stage {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.frame {
+  position: relative;
+  margin: 0;
+  min-width: 0;
+}
+.photo {
+  aspect-ratio: 4 / 3;
+  background-position: center;
+  background-size: cover;
+  background-color: var(--aero-scene-canvas);
+  border-radius: .8rem;
+}
+.staticCaption {
+  display: grid;
+  gap: .4rem;
+  padding: .85rem 0;
+}
+.staticCaption h3, .description h3 {
+  font-family: var(--aero-display-family, 'Instrument Serif', Georgia, serif);
+  font-size: clamp(1.8rem, 3vw, 3rem);
+  font-weight: 400;
+  line-height: 1;
+  margin: 0;
+}
+.staticCaption p, .description p { margin: 0; color: var(--aero-scene-muted); }
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .gallery[data-orbital-enhanced="true"] .intro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    margin: 0 auto clamp(1.5rem, 3vh, 2.5rem);
+  }
+  .gallery[data-orbital-enhanced="true"] .space {
+    isolation: isolate;
+    overflow: visible;
+    margin-inline: clamp(-2rem, -2vw, -1rem);
+  }
+  .gallery[data-orbital-enhanced="true"] .stage {
+    position: relative;
+    display: block;
+    height: clamp(25rem, 56svh, 38rem);
+    perspective: 950px;
+    perspective-origin: 50% 43%;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+  }
+  .stage[data-dragging="true"] { cursor: grabbing; }
+  .gallery[data-orbital-enhanced="true"] .frame {
+    position: absolute;
+    top: 48%;
+    left: 50%;
+    width: 47%;
+    height: 88%;
+    translate: -50% calc(-50% + var(--aero-discovery-rise, 0px));
+    scale: var(--aero-discovery-scale, 1);
+    transform-origin: center;
+    will-change: transform;
+    border-radius: clamp(.7rem, 1.2vw, 1.2rem);
+    border: 1px solid color-mix(in srgb, var(--aero-horizon-4) 40%, transparent);
+    box-shadow: 0 22px 54px rgb(3 8 18 / 32%);
+    transition: box-shadow 480ms ease, border-color 480ms ease;
+  }
+  .gallery[data-orbital-enhanced="true"] .frame[data-selected="true"] {
+    border-color: rgb(184 220 254 / 46%);
+    box-shadow: 0 28px 75px rgb(3 8 18 / 58%), 0 0 28px rgb(140 178 248 / 9%);
+  }
+  .gallery[data-orbital-enhanced="true"] .photo {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    aspect-ratio: auto;
+    filter: brightness(.84) saturate(.9);
+    transition: filter 480ms ease;
+  }
+  .gallery[data-orbital-enhanced="true"] .frame[data-selected="true"] .photo {
+    filter: brightness(1.04) saturate(1.03);
+  }
+  .gallery[data-orbital-enhanced="true"] .photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(0deg, rgb(5 12 28 / 78%), transparent 42%);
+  }
+  .gallery[data-orbital-enhanced="true"] .frameLabel {
+    display: grid;
+    position: absolute;
+    inset: auto 1.4rem 1.2rem;
+    gap: .3rem;
+    color: #f4f6fa;
+    pointer-events: none;
+  }
+  .frameLabel span:first-child {
+    font-size: .68rem;
+    text-transform: uppercase;
+    letter-spacing: .17em;
+    font-weight: 700;
+  }
+  .frameLabel span:last-child {
+    font-family: var(--aero-display-family, 'Instrument Serif', Georgia, serif);
+    font-size: clamp(1.6rem, 3vw, 3.4rem);
+    line-height: .98;
+  }
+  .gallery[data-orbital-enhanced="true"] .focusPhoto {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 0;
+    background: transparent;
+    cursor: inherit;
+    padding: 0;
+  }
+  .gallery[data-orbital-enhanced="true"] .staticCaption { display: none; }
+  .gallery[data-orbital-enhanced="true"] .console {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: .7rem 0 1rem;
+  }
+  .controls {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: .8rem;
+  }
+  .instruction {
+    display: inline-flex;
+    align-items: center;
+    gap: .7rem;
+    font-size: .8rem;
+    font-weight: 500;
+    letter-spacing: .055em;
+    color: var(--aero-scene-muted);
+    opacity: .85;
+  }
+  .instruction::before {
+    content: "↔";
+    display: inline-block;
+    font-size: 1.15rem;
+    line-height: 1;
+    color: var(--aero-discovery-secondary);
+  }
+  .gallery[data-gesture="ready"] .instruction::before {
+    animation: gesture 1.15s ease-in-out 2;
+  }
+  .description {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .navigation { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; justify-content: center; }
+  .navigation button {
+    position: relative;
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    color: var(--aero-scene-muted);
+    background: transparent;
+    cursor: pointer;
+    border-radius: 50%;
+    transition: color 220ms ease, opacity 220ms ease, scale 220ms ease;
+  }
+  .navigation button:hover { color: var(--aero-scene-ink); scale: 1.1; }
+  .navigation button:active { scale: .92; }
+  .navigation button > svg { transition: transform 350ms var(--aero-ease-expressive); }
+  .navigation button[aria-label="Previous destination"]:hover > svg { transform: translateX(-4px); }
+  .navigation button[aria-label="Next destination"]:hover > svg { transform: translateX(4px); }
+  .index { font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .index[aria-pressed="true"] { color: var(--aero-scene-ink); }
+  .index::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    width: 16px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--aero-discovery-secondary);
+    box-shadow: 0 0 14px var(--aero-discovery-primary);
+    transform: translateX(-50%) scaleX(0);
+    opacity: 0;
+    transition: transform 380ms cubic-bezier(.2,.8,.2,1), opacity 250ms ease;
+  }
+  .index[aria-pressed="true"]::after { transform: translateX(-50%) scaleX(1); opacity: 1; }
+  .gallery[data-orbital-enhanced="true"] .frame[data-selected="true"] .frameLabel > span:first-child {
+    animation: captionReveal 480ms var(--aero-ease-expressive);
+  }
+  .gallery[data-orbital-enhanced="true"] .frame[data-selected="true"] .frameLabel > span:last-child {
+    animation: captionReveal 620ms var(--aero-ease-expressive) 65ms both;
+  }
+  .gallery .navigation button:focus:not(:focus-visible) { outline: none; }
+  .gallery .navigation button:focus-visible { outline: 2px solid var(--aero-discovery-secondary); outline-offset: 4px; }
+  .gallery :is(button, a):focus-visible {
+    outline: 2px solid var(--aero-scene-focus);
+    outline-offset: 3px;
+  }
+  .gallery .focusPhoto:focus-visible { outline-offset: -5px; }
+}
+
+@media (forced-colors: active) {
+  .gallery { color: CanvasText; }
+  .gallery :is(p, small, a) { color: inherit; }
+  .gallery a { color: LinkText; }
+}
+
+@keyframes gesture {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+@keyframes captionReveal {
+  from { opacity: .4; transform: translateY(12px); clip-path: inset(20% 0 0); }
+  to { opacity: 1; transform: translateY(0); clip-path: inset(-10% -2%); }
+}
