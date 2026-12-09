@@ -1,0 +1,99 @@
+
+/* Aero shared native modal surface. */
+
+dialog.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+
+  inline-size: min(32rem, calc(100% - 2rem));
+  max-inline-size: calc(100% - 2rem);
+  max-block-size: calc(100dvh - 2rem);
+
+  padding: var(--aero-space-5);
+
+  border: 1px solid var(--aero-optics-rim, var(--control-border));
+  border-radius: var(--aero-radius-card);
+
+  background: var(--aero-optics-solid, var(--surface));
+  color: var(--ink);
+
+  box-shadow: var(--aero-acrylic-shell-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.dialog:not([open]) {
+  display: none;
+}
+
+dialog.dialog::backdrop {
+  background: rgb(0 0 0 / 52%);
+  backdrop-filter: blur(3px);
+}
+
+.dialog .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aero-space-3);
+  margin-block-end: var(--aero-space-4);
+}
+
+.dialog .heading h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-section);
+  font-weight: var(--aero-weight-heading);
+  line-height: var(--aero-leading-heading);
+}
+
+.dialog .heading > button {
+  flex: none;
+  inline-size: auto;
+}
+
+.content {
+  min-inline-size: 0;
+  font-size: var(--aero-type-body);
+  line-height: var(--aero-leading-body);
+}
+
+.content :global(.planner-form) {
+  margin: 0;
+}
+
+.content :global(.planner-form) > fieldset {
+  display: grid;
+  gap: var(--aero-space-4);
+  min-inline-size: 0;
+}
+
+.content button[type="submit"] {
+  justify-self: end;
+  inline-size: auto;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  dialog.dialog {
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  dialog.dialog::backdrop {
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  dialog.dialog {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  dialog.dialog::backdrop {
+    backdrop-filter: none;
+  }
+}

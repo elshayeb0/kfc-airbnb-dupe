@@ -1,0 +1,108 @@
+@property --aero-environment-blue { syntax: "<color>"; inherits: true; initial-value: #293f68; }
+@property --aero-environment-reflection { syntax: "<color>"; inherits: true; initial-value: #655076; }
+@property --aero-environment-solar { syntax: "<color>"; inherits: true; initial-value: #c18471; }
+
+/* Environment and material roles extend the shared palette and are applied by each owning surface. */
+.atmosphere {
+  --aero-environment-strength: .75;
+  --aero-environment-depth: #101b32;
+  --aero-profile-blue: color-mix(in srgb, #293f68 84%, var(--aero-afterglow-2));
+  --aero-profile-reflection: color-mix(in srgb, #655076 88%, var(--aero-opal-3));
+  --aero-profile-solar: #c18471;
+  --aero-environment-blue: var(--aero-profile-blue);
+  --aero-environment-reflection: var(--aero-profile-reflection);
+  --aero-environment-solar: var(--aero-profile-solar);
+  --aero-environment-rim: var(--aero-horizon-4);
+  --aero-environment-sky: light-dark(#9acdf5, #1b4f80);
+  --aero-environment-opal: light-dark(#e5c7df, #ac7496);
+  --aero-environment-afterglow: light-dark(#ffd0b4, #eb8d68);
+  --aero-glass-edge: color-mix(in srgb, var(--aero-environment-rim) 35%, transparent);
+  --aero-glass-surface: color-mix(in srgb, var(--surface) 78%, transparent);
+  --aero-glass-light: radial-gradient(ellipse at 4% -72%, color-mix(in srgb, var(--aero-environment-rim) 46%, transparent), transparent 65%),
+    radial-gradient(ellipse at 82% 149%, color-mix(in srgb, var(--aero-environment-solar) 35%, transparent), transparent 64%),
+    linear-gradient(143deg, color-mix(in srgb, var(--aero-environment-rim) 13%, transparent), transparent 43%, color-mix(in srgb, var(--aero-opal-3) 14%, transparent));
+  --aero-glass-finish: inset 0 1px 0 color-mix(in srgb, var(--aero-environment-rim) 38%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--aero-environment-solar) 24%, transparent);
+  --aero-environment: radial-gradient(ellipse at 77% 22%, color-mix(in srgb, var(--aero-environment-blue) calc(var(--aero-environment-strength) * 88%), transparent), transparent 57%),
+    radial-gradient(ellipse at 17% 42%, color-mix(in srgb, var(--aero-environment-reflection) calc(var(--aero-environment-strength) * 67%), transparent), transparent 62%),
+    radial-gradient(ellipse at 88% 82%, color-mix(in srgb, var(--aero-environment-solar) calc(var(--aero-environment-strength) * 46%), transparent), transparent 52%);
+}
+.atmosphere[data-atmosphere="electric-twilight"] { --aero-profile-blue: #293e87; --aero-profile-reflection: #765595; --aero-profile-solar: #c372a0; }
+.atmosphere[data-atmosphere="glacial-horizon"] { --aero-profile-blue: #466e99; --aero-profile-reflection: #697b9e; --aero-profile-solar: #9ca9b8; }
+.atmosphere[data-atmosphere="opal-coast"] { --aero-profile-blue: #43748c; --aero-profile-reflection: #896981; --aero-profile-solar: #df9c80; }
+.atmosphere[data-theme="daybreak"] {
+  --aero-environment-depth: #e8eef8;
+  --aero-environment-blue: color-mix(in srgb, #b4d2f1 81%, var(--aero-profile-blue));
+  --aero-environment-reflection: color-mix(in srgb, #f1e8ed 78%, var(--aero-profile-reflection));
+  --aero-environment-solar: color-mix(in srgb, #f4c6b2 77%, var(--aero-profile-solar));
+  --aero-environment-rim: #669acb;
+  --aero-glass-surface: color-mix(in srgb, #f6f8fd 80%, transparent);
+  --aero-glass-finish: inset 0 1px 0 #ffffffa8;
+}
+@media (prefers-color-scheme: light) {
+  .atmosphere[data-theme="system"] {
+    --aero-environment-depth: #e8eef8;
+    --aero-environment-blue: color-mix(in srgb, #b4d2f1 81%, var(--aero-profile-blue));
+    --aero-environment-reflection: color-mix(in srgb, #f1e8ed 78%, var(--aero-profile-reflection));
+    --aero-environment-solar: color-mix(in srgb, #f4c6b2 77%, var(--aero-profile-solar));
+    --aero-environment-rim: #669acb;
+    --aero-glass-surface: color-mix(in srgb, #f6f8fd 80%, transparent);
+    --aero-glass-finish: inset 0 1px 0 #ffffffa8;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .atmosphere { --aero-glass-surface: var(--surface); --aero-glass-light: none; }
+}
+
+/* Apply optical roles at the owning scene. Component geometry and content stay local. */
+.optics {
+  --aero-optics-solid: color-mix(in srgb, var(--surface) 93%, var(--paper));
+  --aero-optics-cool-light: light-dark(#73aee0, #80bff9);
+  --aero-optics-warm-light: light-dark(#f6b398, #ffba96);
+  --aero-optics-reflections:
+    radial-gradient(ellipse 82% 76% at 93% -14%, color-mix(in srgb, var(--aero-optics-cool-light) 23%, transparent), transparent 84%),
+    radial-gradient(ellipse 61% 59% at -4% 115%, color-mix(in srgb, var(--aero-optics-warm-light) 26%, transparent), transparent 85%),
+    linear-gradient(149deg, #ffffff0c, transparent 51%, color-mix(in srgb, var(--aero-environment-reflection) 16%, transparent));
+  --aero-optics-specular:
+    inset 0 1px 0 light-dark(#ffffffd9, color-mix(in srgb, var(--aero-environment-rim) 45%, transparent)),
+    inset 1px 0 0 light-dark(#ffffff91, #fff1ea12),
+    inset 0 -1px 0 light-dark(#9ab7dd4a, color-mix(in srgb, var(--aero-environment-solar) 21%, transparent));
+  --aero-optics-elevation: 0 12px 33px light-dark(#3b689520, color-mix(in srgb, var(--aero-environment-depth) 33%, transparent));
+  --aero-optics-active-light:
+    radial-gradient(ellipse at 6% 2%, color-mix(in srgb, var(--aero-optics-cool-light) 47%, transparent), transparent 61%),
+    radial-gradient(ellipse at 102% 91%, color-mix(in srgb, var(--aero-optics-warm-light) 57%, transparent), transparent 70%);
+  --aero-optics-selected: var(--aero-optics-active-light), var(--aero-optics-solid);
+  --aero-optics-active-finish:
+    inset 1px 1px 1px color-mix(in srgb, var(--aero-optics-cool-light) 42%, #fff),
+    inset -1px -1px 1px color-mix(in srgb, var(--aero-optics-warm-light) 49%, transparent),
+    -3px -2px 11px color-mix(in srgb, var(--aero-optics-cool-light) 19%, transparent),
+    4px 4px 13px color-mix(in srgb, var(--aero-optics-warm-light) 22%, transparent);
+  --aero-optics-selected-edge: light-dark(#69a6d1, color-mix(in srgb, var(--aero-environment-rim) 71%, #fff2dd));
+  --aero-optics-selected-glow: 0 0 14px light-dark(#7ab9e749, color-mix(in srgb, var(--aero-environment-solar) 25%, transparent));
+  --aero-optics-softness: blur(13px) saturate(122%);
+  --aero-workspace-reveal: 210ms;
+  --aero-workspace-control: var(--aero-type-control);
+  --aero-workspace-body: var(--aero-type-body);
+  --aero-workspace-meta: var(--aero-type-meta);
+  --aero-workspace-section: var(--aero-type-section);
+  --aero-workspace-object: var(--aero-type-item);
+  --aero-optics-depth: light-dark(color-mix(in srgb, #f8fbff 88%, transparent), color-mix(in srgb, var(--surface) 70%, transparent));
+  --aero-optics-dock: light-dark(color-mix(in srgb, #f5f8ff 84%, transparent), color-mix(in srgb, var(--surface) 62%, transparent));
+  --aero-optics-rim: light-dark(color-mix(in srgb, var(--control-border) 48%, transparent), color-mix(in srgb, var(--aero-environment-rim) 32%, transparent));
+  --aero-optics-line: light-dark(color-mix(in srgb, #567ea3 40%, transparent), color-mix(in srgb, var(--aero-environment-rim) 23%, transparent));
+  --aero-workspace-radius: var(--aero-radius-card);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .optics {
+    --aero-optics-depth: var(--surface);
+    --aero-optics-dock: var(--surface);
+    --aero-optics-reflections: none;
+    --aero-optics-active-light: linear-gradient(transparent, transparent);
+    --aero-optics-softness: none;
+    --aero-workspace-control: var(--aero-type-control);
+    --aero-workspace-body: var(--aero-type-body);
+    --aero-workspace-meta: var(--aero-type-meta);
+    --aero-workspace-section: var(--aero-type-section);
+    --aero-workspace-object: var(--aero-type-item);
+  }
+}

@@ -1,0 +1,11 @@
+.field { display: grid; align-content: start; gap: var(--aero-space-1); min-width: 0; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--aero-space-1); align-items: center; }
+.entry input { min-width: 0; }
+.entry input::-webkit-calendar-picker-indicator { display: none; }
+.entry button { padding-inline: var(--aero-space-2); }
+.month { display: flex; justify-content: space-between; align-items: center; margin-block-end: var(--aero-space-3); gap: var(--aero-space-2); }
+.month > button { width: auto; }
+.month > strong { white-space: nowrap; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--aero-space-1); }
+.calendar > span { text-align: center; color: var(--muted); font-size: var(--aero-type-meta); }
+.calendar > button { min-width: 0; width: 100%; padding-inline: 0; font-variant-numeric: tabular-nums; }
