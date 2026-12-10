@@ -5673,6 +5673,45 @@
             "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
           ],
           "scope": "Known unpaginated public itinerary day, daily-total and city-group lists can exceed ten rows. Filmstrip interpretation remains open; no pagination scope waiver."
+        },
+        {
+          "kind": "milestone-2-frontend-source",
+          "refs": [
+            "apps/web/src/components/ui/paginated-list.tsx",
+            "apps/web/src/features/foundation/validation-scope.tsx",
+            "apps/web/src/features/itineraries/trip.tsx",
+            "apps/web/src/features/itineraries/budget.tsx",
+            "apps/web/src/features/itineraries/journey-filmstrip.tsx",
+            "apps/web/src/features/community/comment-section.tsx",
+            "apps/web/src/features/moderation/evidence-view.tsx",
+            "apps/web/src/features/moderation/moderation-forms.tsx",
+            "apps/web/src/features/hotels/hotel-detail.tsx",
+            "apps/web/src/features/hotels/provider.tsx",
+            "apps/web/src/features/hotels/provider-rooms.tsx",
+            "apps/web/src/features/flights/airline.tsx",
+            "apps/web/src/features/flights/travel-ui.tsx",
+            "apps/web/src/features/flights/reserve.tsx",
+            "apps/web/src/features/flights/bookings.tsx",
+            "apps/web/src/features/checkout/checkout.tsx"
+          ],
+          "scope": "Isolated candidate deee760 after 376b2b7; supersedes earlier source-level GEN-05 gap observations on this candidate only. Ten-row read-only pages, retained editable controls and indexed error navigation, strict server-page replacement for comments, retained report drafts, public itinerary days and budget ledgers, policy/room/passenger/seat/invoice collections. Continuous filmstrip and backend contracts unchanged; no release integration implied."
+        },
+        {
+          "kind": "milestone-2-representative-verification",
+          "refs": [
+            "tools/test-browser.mjs",
+            "docs/RELEASE_HANDOFF.md",
+            "apps/api/test/itineraries-budgets.test.mjs"
+          ],
+          "scope": "Owner-executed isolated verification: 686aaaa passed static runtime/dependency audits, syntax, boundaries, typecheck, lint, builds and planning checks; subsequent three commits change only browser harness. Full browser regression PASS at deee760 (verification-18g.log, Dec 10 2026). Real comment API 10/1/0/10 ordered IDs; hotel native hidden-field and nested backend rejection with all eleven rows submitted; airline eleven-row FormData retention; real public budget API 60 days/60 city groups and USD 43.25 with complete synthetic seven-currency snapshot; all six ten-row pages of each public itinerary/budget list, independent ledger state, 60 filmstrip options and day 60 selection; synthetic 21-report read responses 10/10/1 with draft retention; existing GEN-02/ACC-10 suite passed. Representative isolated evidence, not live FX, genuine checkout, exhaustive list verification or final integrated CI."
+        },
+        {
+          "kind": "milestone-2-remaining-acceptance",
+          "refs": [
+            "docs/requirements/MILESTONE_2_ACCEPTANCE.md",
+            "docs/RELEASE_HANDOFF.md"
+          ],
+          "scope": "Latest status at deee760 supersedes earlier remaining-acceptance description of unpaginated public days and ledgers on candidate only. Keep partial-starter pending authorized release integration, exact integrated CI, scope decision on continuous filmstrip (no course-approved exemption), broader list boundary and editable-room/date/invoice/seat/amenity coverage, responsive/keyboard review and owner acceptance. Do not promote legacy backend verification or claim exhaustive GEN-05 compliance."
         }
       ],
       "requiredVerification": {
