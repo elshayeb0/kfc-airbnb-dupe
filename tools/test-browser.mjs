@@ -42,6 +42,25 @@ try {
   connection = await mongoose.createConnection(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }).asPromise();
   await setupCollections(connection);
   await seedReferenceData(connection, resolve('docs/requirements/reference-data.json'));
+  // GEN-05: deterministic FX prerequisite, exclusively in the disposable
+  // replica set created above. These rates are fixtures, not market data.
+  // Follow the stored Decimal128 snapshot shape used by itineraries-budgets.test.mjs.
+  assert.match(database.databaseName, /^giu_airbnb_test_[a-f0-9]{32}$/);
+  assert.equal(connection.name, database.databaseName);
+  const fixtureRates = { AED: '4', EGP: '50', EUR: '0.5', GBP: '0.8', JPY: '150', SAR: '3.75', USD: '1' };
+  const supportedCodes = await connection.collection('supportedCurrencies').distinct('_id');
+  assert.deepEqual([...supportedCodes].sort(), Object.keys(fixtureRates).sort(), 'FX fixture must cover every seeded supported currency');
+  const fixtureNow = new Date();
+  const fixtureDay = fixtureNow.toISOString().slice(0, 10);
+  const fixtureRateDate = new Date(fixtureDay + 'T00:00:00Z');
+  const fxSnapshots = connection.collection('exchangeRateSnapshots');
+  assert.equal(await fxSnapshots.countDocuments({}), 0, 'FX fixture requires a fresh disposable database');
+  await fxSnapshots.insertOne({
+    _id: new mongoose.Types.ObjectId(), baseCurrency: 'USD', cacheDay: fixtureDay,
+    rateDate: fixtureRateDate, fetchedAt: fixtureNow, createdAt: fixtureNow, provider: 'FXRatesAPI',
+    rates: Object.fromEntries(Object.entries(fixtureRates).map(([code, rate]) => [code, mongoose.Types.Decimal128.fromString(rate)])),
+  });
+  console.log('GEN-05 FX fixture: complete seven-currency synthetic snapshot seeded in disposable MongoDB');
   const apiPort = await freePort(), webPort = await freePort();
   const apiOrigin = `http://localhost:${apiPort}`, webOrigin = `http://localhost:${webPort}`;
   const env = { ...process.env, ...testEnvironment(database), API_PORT: String(apiPort), API_ORIGIN: apiOrigin, WEB_ORIGIN: webOrigin };
@@ -1678,12 +1697,53 @@ try {
           assert.equal(added.status(), 201);
           dayIds.push((await added.json()).id);
         }
+        // Real budget writes on pages 1, 2, 4 and 6; independent expected
+        // USD totals use exact fixture arithmetic (EUR / 0.5, EGP / 50).
+        const expenses = [
+          { index: 0, amount: '12.34', currency: 'USD', usd: '12.34' },
+          { index: 10, amount: '3.21', currency: 'USD', usd: '3.21' },
+          { index: 30, amount: '10.10', currency: 'EUR', usd: '20.20' },
+          { index: 59, amount: '375', currency: 'EGP', usd: '7.50' },
+        ];
+        const expectedDayTotals = Array.from({length: 60}, () => '0.00');
+        for (const expense of expenses) {
+          const added = await authorPage.request.post(webOrigin + longBase + '/days/' + dayIds[expense.index] + '/budgets', {
+            headers: { Origin: webOrigin, 'Idempotency-Key': crypto.randomUUID() },
+            data: { category: 'Food', amount: expense.amount, currency: expense.currency }
+          });
+          assert.equal(added.status(), 201, 'GEN-05 budget fixture creation: ' + await added.text());
+          const entry = await added.json();
+          assert.equal(entry.dayId, dayIds[expense.index]);
+          assert.equal(entry.currency, expense.currency);
+          assert.equal(entry.category, 'Food');
+          expectedDayTotals[expense.index] = expense.usd;
+        }
+        const expectedTotal = '43.25';
         assert.equal((await authorPage.request.patch(webOrigin + longBase, {headers: {Origin: webOrigin}, data: {visibility: 'Public'}})).status(), 200);
         const longPublicPath = '/itineraries/public/' + longTrip.id;
         const longGuestContext = await browser.newContext();
         try {
           const longGuest = await longGuestContext.newPage();
+          const budgetResponse = longGuest.waitForResponse(response =>
+            response.url() === webOrigin + '/api' + longPublicPath + '/budget-summary' &&
+            response.request().method() === 'GET');
           await longGuest.goto(webOrigin + longPublicPath, coldRouteNavigation);
+          const realBudget = await budgetResponse;
+          const budgetBody = await realBudget.text();
+          assert.equal(realBudget.status(), 200, 'GEN-05 real public budget summary: ' + budgetBody);
+          const budget = JSON.parse(budgetBody);
+          assert.equal(budget.currency, 'USD');
+          assert.equal(budget.rateDate, fixtureRateDate.toISOString());
+          assert.equal(budget.total, expectedTotal);
+          assert.equal(budget.categories.find(item => item.category === 'Food')?.amount, expectedTotal);
+          assert.deepEqual(budget.days.map(day => day.dayId), dayIds);
+          assert.deepEqual(budget.days.map(day => day.total), expectedDayTotals);
+          assert.deepEqual(budget.cityGroups.map(group => group.firstDayId), dayIds);
+          assert.deepEqual(budget.cityGroups.map(group => group.lastDayId), dayIds);
+          assert.deepEqual(budget.cityGroups.map(group => group.dayCount), Array(60).fill(1));
+          assert.deepEqual(budget.cityGroups.map(group => group.cityId), Array.from({length: 60}, (_, index) => index % 2 === 0 ? 'cairo' : 'london'));
+          assert.deepEqual(budget.cityGroups.map(group => group.total), expectedDayTotals);
+          console.log('GEN-05 real budget summary: 60 days, 60 city groups, USD 43.25 exact total and fixture conversion verified');
           const dayRows = longGuest.locator('.aero-itinerary-days > li');
           const dayNav = longGuest.getByRole('navigation', { name: 'Public itinerary days pages' });
           await dayRows.first().waitFor();
@@ -1703,20 +1763,52 @@ try {
           const budgetTotal = longGuest.getByRole('heading', {name:'Trip budget', exact:true}).locator('..').locator('p.page-title');
           await budgetTotal.waitFor();
           const originalTotal = await budgetTotal.innerText();
+          assert.equal(originalTotal, 'USD ' + expectedTotal);
+          async function assertLedgerPage(rows, nav, pageNumber, dailyLedger) {
+            const first = (pageNumber - 1) * 10;
+            await expect(nav.getByRole('status')).toHaveText(new RegExp('Page ' + pageNumber + ' of 6'));
+            await expect(rows).toHaveCount(10);
+            await expect(rows.locator('dd')).toHaveText(expectedDayTotals.slice(first, first + 10).map(value => 'USD ' + value));
+            if (dailyLedger) await expect(rows.locator('dt')).toHaveText(budget.days.slice(first, first + 10).map(day => day.date));
+            else {
+              const dates = await rows.locator('dt small').allTextContents();
+              assert.deepEqual(dates, budget.cityGroups.slice(first, first + 10).map(group => group.checkInDate + ' – ' + group.checkOutDate));
+            }
+            await expect(budgetTotal).toHaveText('USD ' + expectedTotal);
+          }
+          await assertLedgerPage(dailyRows, dailyNav, 1, true);
           const firstDailyDate = await dailyRows.first().locator('dt').innerText();
           await dailyNav.getByRole('button', {name:'Next', exact:true}).click();
           await expect(dailyNav.getByRole('status')).toHaveText(/Page 2 of 6/);
           await expect(dailyRows).toHaveCount(10);
           await expect(dailyRows.first().locator('dt')).not.toHaveText(firstDailyDate);
+          await assertLedgerPage(dailyRows, dailyNav, 2, true);
           await expect(budgetTotal).toHaveText(originalTotal);
           const cityStays = longGuest.locator('details.planner-fold').filter({has: longGuest.locator('summary').filter({hasText: /^City stays$/})});
           const cityNav = cityStays.getByRole('navigation', {name:'City stays pages'});
           await expect(cityNav.getByRole('status')).toHaveText(/Page 1 of 6/);
-          await expect(cityStays.locator('dl.planner-ledger > div')).toHaveCount(10);
+          const cityRows = cityStays.locator('dl.planner-ledger > div');
+          await expect(cityRows).toHaveCount(10);
+          await assertLedgerPage(cityRows, cityNav, 1, false);
           await cityNav.getByRole('button', {name:'Next', exact:true}).click();
           await expect(cityNav.getByRole('status')).toHaveText(/Page 2 of 6/);
           await expect(cityStays.locator('dl.planner-ledger > div')).toHaveCount(10);
           await expect(dailyNav.getByRole('status')).toHaveText(/Page 2 of 6/);
+          await expect(dayNav.getByRole('status')).toHaveText(/Page 6 of 6/);
+          await expect(budgetTotal).toHaveText(originalTotal);
+          await assertLedgerPage(cityRows, cityNav, 2, false);
+          // Walk the remaining pages independently: every row and total must
+          // equal the real API result, with no change to the other ledger.
+          for (let ledgerPage = 3; ledgerPage <= 6; ledgerPage++) {
+            await dailyNav.getByRole('button', {name:'Next', exact:true}).click();
+            await assertLedgerPage(dailyRows, dailyNav, ledgerPage, true);
+            await expect(cityNav.getByRole('status')).toHaveText(new RegExp('Page ' + (ledgerPage - 1) + ' of 6'));
+            await cityNav.getByRole('button', {name:'Next', exact:true}).click();
+            await assertLedgerPage(cityRows, cityNav, ledgerPage, false);
+            await expect(dailyNav.getByRole('status')).toHaveText(new RegExp('Page ' + ledgerPage + ' of 6'));
+          }
+          await expect(dailyNav.getByRole('button', {name:'Next', exact:true})).toBeDisabled();
+          await expect(cityNav.getByRole('button', {name:'Next', exact:true})).toBeDisabled();
           await expect(dayNav.getByRole('status')).toHaveText(/Page 6 of 6/);
           await expect(budgetTotal).toHaveText(originalTotal);
         } finally { await longGuestContext.close(); }
