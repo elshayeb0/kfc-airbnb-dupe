@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { getJson, send, withSession, type PostDetail } from '../../lib/community-api';
 import { removeMedia, uploadMedia } from '../../lib/media-api';
+import { ValidationScope, ValidatedInput, ValidatedSelect, associateMediaFailure, validationFailure } from '../foundation/validation-scope';
+import { ApiError, type ApiFieldError } from '../../lib/api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { ImageGallery } from './image-gallery';
 
@@ -16,6 +18,8 @@ export function StoryAssets({ post }: { post: PostDetail }): ReactElement {
   const [confirm, setConfirm] = useState<string | null>(null);
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const [fields, setFields] = useState<readonly ApiFieldError[]>([]);
+  function edited(): void { setFields([]); setError(''); }
   const [status, setStatus] = useState<string>('');
   const [trips, setTrips] = useState<OwnItinerary[]>([]);
   const [tripsStatus, setTripsStatus] = useState<string>('Loading public itineraries…');
@@ -49,18 +53,18 @@ export function StoryAssets({ post }: { post: PostDetail }): ReactElement {
     event.preventDefault();
     const form = event.currentTarget;
     const file = new FormData(form).get('image');
-    if (!(file instanceof File) || !file.size) { setError('Choose a JPEG or PNG image.'); return; }
-    setPending(true); setError(''); setStatus('');
+    if (!(file instanceof File) || !file.size) { const failure = validationFailure('image', 'Choose a JPEG or PNG image.'); setFields(failure.fieldErrors); setError(''); return; }
+    setPending(true); edited(); setStatus('');
     try {
       const image = await uploadMedia('posts', id, file);
       setImages((previous): PostDetail['images'] => [...previous, image]);
       form.reset(); setStatus('Image added.');
-    } catch (cause: unknown) { setError(errorMessage(cause)); }
+    } catch (cause: unknown) { const failure = associateMediaFailure(cause, 'image'); setFields(failure instanceof ApiError ? failure.fieldErrors : []); setError(errorMessage(failure)); }
     finally { setPending(false); }
   }
 
   async function remove(imageId: string): Promise<void> {
-    setPending(true); setError(''); setStatus('');
+    setPending(true); edited(); setStatus('');
     try {
       await removeMedia('posts', id, imageId);
       setImages((previous): PostDetail['images'] => previous.filter((image): boolean => image.id !== imageId));
@@ -70,12 +74,12 @@ export function StoryAssets({ post }: { post: PostDetail }): ReactElement {
   }
 
   async function updateAttachment(itineraryId: string | null): Promise<void> {
-    setPending(true); setError(''); setStatus('');
+    setPending(true); edited(); setStatus('');
     try {
       const updated = await withSession(async (): Promise<PostDetail> => await send('PATCH', `/posts/${id}/itinerary`, { itineraryId }, {}) as PostDetail);
       setAttachment(updated.itinerary);
       setStatus(itineraryId ? 'Itinerary attached.' : 'Itinerary removed.');
-    } catch (cause: unknown) { setError(errorMessage(cause)); }
+    } catch (cause: unknown) { setFields(cause instanceof ApiError ? cause.fieldErrors : []); setError(errorMessage(cause)); }
     finally { setPending(false); }
   }
 
@@ -91,29 +95,29 @@ export function StoryAssets({ post }: { post: PostDetail }): ReactElement {
           : <button type="button" className="secondary" disabled={pending} onClick={(): void => setConfirm(image.id)}>Remove image {index + 1}</button>}
       </li>)}
     </ol>}
-    <form onSubmit={(event): void => { void upload(event); }}>
+    <ValidationScope errors={fields}><form onChange={edited} onSubmit={(event): void => { void upload(event); }}>
       <fieldset disabled={pending}><legend className="sr-only">Upload story image</legend>
         <label htmlFor="story-image">Add a JPEG or PNG (up to 5 MB)</label>
-        <input type="file" id="story-image" name="image" accept="image/jpeg,image/png" required />
+        <ValidatedInput validationField={["image", "file"]} type="file" id="story-image" name="image" accept="image/jpeg,image/png" required />
         <button type="submit" className="secondary">Upload image</button>
       </fieldset>
-    </form>
+    </form></ValidationScope>
     {attachment && <div className="action-row"><Link href={`/itineraries/public/${attachment.id}`}>{attachment.title}</Link>
       <button type="button" className="secondary" disabled={pending} onClick={(): void => { void updateAttachment(null); }}>Detach itinerary</button></div>}
     {!showTrips ? <button type="button" className="secondary" onClick={(): void => setShowTrips(true)}>Choose a public itinerary</button>
-      : <form onSubmit={(event): void => {
+      : <ValidationScope errors={fields}><form onChange={edited} onSubmit={(event): void => {
         event.preventDefault();
         const value = new FormData(event.currentTarget).get('itinerary');
         if (typeof value === 'string' && value) void updateAttachment(value);
       }}>
         <fieldset disabled={pending || trips.length === 0}><legend className="sr-only">Attach itinerary</legend>
           <label htmlFor="story-itinerary">Your public itineraries</label>
-          <select id="story-itinerary" name="itinerary" required defaultValue=""><option value="">Select an itinerary</option>
-            {trips.map((trip): ReactElement => <option key={trip.id} value={trip.id}>{trip.title}</option>)}</select>
+          <ValidatedSelect validationField="itineraryId" id="story-itinerary" name="itinerary" required defaultValue=""><option value="">Select an itinerary</option>
+            {trips.map((trip): ReactElement => <option key={trip.id} value={trip.id}>{trip.title}</option>)}</ValidatedSelect>
           <button type="submit" className="secondary">Attach itinerary</button>
         </fieldset>
         {tripsStatus && <p role="status">{tripsStatus}</p>}
-      </form>}
+      </form></ValidationScope>}
     <ErrorMessage message={error} />
     {status && <p className="notice success" role="status">{status}</p>}
   </section>;

@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Input, Select } from '../../components/ui/form-controls';
+import { Select } from '../../components/ui/form-controls';
+import { ValidationScope, ValidatedInput, ValidatedSelect, useQueryFeedback } from '../foundation/validation-scope';
 import { BedDouble, Link2, Plane } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ProductDisclosure, ProductSurface } from '../../components/ui/product-workflow';
@@ -23,16 +24,17 @@ function FlightsList({ title, flights }: { title: string; flights: Page<Flight> 
 function FlightSearch({ trip }: { trip: Itinerary }): ReactElement {
   const [type, setType] = useState('OneWay'); const [query, setQuery] = useState(''); const [page, setPage] = useState(1);
   const city = usePlaceName('cities');
+  const feedback = useQueryFeedback();
   return <ProductDisclosure
       variant="card"
       title={`Flights to ${city(trip.days[0]!.cityId)}`}
       description="Find a flight for your itinerary"
       icon={<Plane />}
-    ><form className={product.fieldGrid} onSubmit={event => { event.preventDefault(); setPage(1); setQuery(filterQuery(new FormData(event.currentTarget))); }}>
-    <RefSelect appearance="product" kind="airports" name="originAirportCode" label="Fly from" required /><label>Trip type<Select appearance="product" name="trip" value={type} onChange={event => setType(event.target.value)}><option value="OneWay">One way</option><option value="RoundTrip">Round trip</option></Select></label>
-    <label>Outbound date<Input appearance="product" type="date" name="outboundDate" defaultValue={trip.startDate} required /></label>{type === 'RoundTrip' && <label>Return date<Input appearance="product" type="date" name="returnDate" defaultValue={trip.days.at(-1)?.date} required /></label>}
-    <label>Passengers<Input appearance="product" type="number" name="passengerCount" min={1} defaultValue={1} required /></label><label>Cabin<Select appearance="product" name="cabinClass"><option value="">Any cabin</option>{cabinClasses.map(value => <option value={value} key={value}>{readable(value)}</option>)}</Select></label>
-    <Button appearance="product" type="submit">Find flights</Button></form>{query && <Resource<SearchResults> path={`/itineraries/${trip.id}/flights?${query}&page=${page}`} revision={0}>{result => <>
+    ><ValidationScope errors={feedback.fields}><form className={product.fieldGrid} onChange={feedback.clear} onSubmit={event => { event.preventDefault(); feedback.clear(); const data = new FormData(event.currentTarget); if (type === 'RoundTrip' && field(data, 'returnDate') < field(data, 'outboundDate')) { feedback.invalid('returnDate', 'Return date cannot be before the outbound date.'); return; } setPage(1); setQuery(filterQuery(data)); }}>
+    <RefSelect appearance="product" kind="airports" name="originAirportCode" label="Fly from" required /><label>Trip type<ValidatedSelect appearance="product" name="trip" value={type} onChange={event => setType(event.target.value)}><option value="OneWay">One way</option><option value="RoundTrip">Round trip</option></ValidatedSelect></label>
+    <label>Outbound date<ValidatedInput appearance="product" type="date" name="outboundDate" defaultValue={trip.startDate} required /></label>{type === 'RoundTrip' && <label>Return date<ValidatedInput appearance="product" type="date" name="returnDate" defaultValue={trip.days.at(-1)?.date} required /></label>}
+    <label>Passengers<ValidatedInput appearance="product" type="number" name="passengerCount" min={1} defaultValue={1} required /></label><label>Cabin<ValidatedSelect appearance="product" name="cabinClass"><option value="">Any cabin</option>{cabinClasses.map(value => <option value={value} key={value}>{readable(value)}</option>)}</ValidatedSelect></label>
+    <Button appearance="product" type="submit">Find flights</Button></form></ValidationScope>{query && <Resource<SearchResults> path={`/itineraries/${trip.id}/flights?${query}&page=${page}`} revision={0} onFailure={feedback.capture}>{result => <>
       <FlightsList title="Outbound flights" flights={result.outbound} />{result.return && <FlightsList title="Return flights" flights={result.return} />}
       <nav className="pagination" aria-label="Itinerary flight results"><button disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>Page {page}<button disabled={Math.max(result.outbound.total, result.return?.total ?? 0) <= page * result.outbound.pageSize} onClick={() => setPage(page + 1)}>Next</button></nav>
     </>}</Resource>}</ProductDisclosure>;
@@ -50,17 +52,20 @@ function dayAfter(date: string): string {
 
 function HotelSearch({ trip }: { trip: Itinerary }): ReactElement {
   const [search, setSearch] = useState<HotelSearchState>({ kind: 'idle' });
+  const feedback = useQueryFeedback();
   const city = usePlaceName('cities');
   const groupStarts: Day[] = trip.days.filter((day, index, days) => index === 0 || days[index - 1]?.cityId !== day.cityId);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    feedback.clear();
     const data: FormData = new FormData(event.currentTarget);
     const groupId: string = field(data, 'groupFirstDayId');
     const groupIndex: number = groupStarts.findIndex(day => day.id === groupId);
     const firstDay: Day | undefined = groupStarts[groupIndex];
     const lastDay: Day | undefined = trip.days.at(-1);
     if (!firstDay || !lastDay) {
+      feedback.invalid('groupFirstDayId', 'Choose a city stay from this itinerary.');
       setSearch({ kind: 'error', message: 'Choose a city stay from this itinerary.' });
       return;
     }
@@ -81,14 +86,14 @@ function HotelSearch({ trip }: { trip: Itinerary }): ReactElement {
       title="Hotels for a city stay"
       description="Find accommodation for your travel dates"
       icon={<BedDouble />}
-    ><form className={product.fieldGrid} onSubmit={submit}>
-    <label>City stay<Select appearance="product" name="groupFirstDayId" required>{groupStarts.map(day => <option key={day.id} value={day.id}>{city(day.cityId)} · from {day.date}</option>)}</Select></label>
-    <label>Guests<Input appearance="product" name="guests" type="number" min={1} defaultValue={1} required /></label><label>Rooms<Input appearance="product" name="rooms" type="number" min={1} defaultValue={1} required /></label>
-    <Button appearance="product" type="submit">Find hotels</Button></form>
+    ><ValidationScope errors={feedback.fields}><form className={product.fieldGrid} onChange={feedback.clear} onSubmit={submit}>
+    <label>City stay<ValidatedSelect appearance="product" name="groupFirstDayId" required>{groupStarts.map(day => <option key={day.id} value={day.id}>{city(day.cityId)} · from {day.date}</option>)}</ValidatedSelect></label>
+    <label>Guests<ValidatedInput appearance="product" name="guests" type="number" min={1} defaultValue={1} required /></label><label>Rooms<ValidatedInput appearance="product" name="rooms" type="number" min={1} defaultValue={1} required /></label>
+    <Button appearance="product" type="submit">Find hotels</Button></form></ValidationScope>
     {search.kind === 'error' && <p role="alert" className="notice error">{search.message}</p>}
     {search.kind === 'searched' && <>
       <p>Check-in {search.stay.checkInDate} · Check-out {search.stay.checkOutDate}</p>
-      <Paged<Hotel> key={search.query} path={`/itineraries/${trip.id}/hotels?${search.query}`} revision={0} name="Hotel results" empty="No stays match these dates and guests.">{hotel => <li key={hotel.id}>
+      <Paged<Hotel> key={search.query} path={`/itineraries/${trip.id}/hotels?${search.query}`} revision={0} onFailure={feedback.capture} name="Hotel results" empty="No stays match these dates and guests.">{hotel => <li key={hotel.id}>
         <Link href={{ pathname: `/hotels/${hotel.id}`, query: { ...search.stay } }}>{hotel.name}</Link>
         <p>{hotel.address}</p>{hotel.cheapestQualifyingNightlyPriceUsdMinor !== null && <p>From {usd(hotel.cheapestQualifyingNightlyPriceUsdMinor)} per night</p>}
       </li>}</Paged>

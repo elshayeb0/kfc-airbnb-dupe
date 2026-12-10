@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { Input, Select, Textarea } from '../../components/ui/form-controls';
 import { TravelDateField } from '../../components/ui/travel-date-field';
 import { ApiError, type ApiFieldError } from '../../lib/api';
@@ -75,4 +75,15 @@ export function associateFailure(cause: unknown, fieldsByCode: Readonly<Record<s
 export function ValidatedDateField(props: ComponentProps<typeof TravelDateField>): ReactElement {
   const feedback = useScopedValidation(props.name);
   return <TravelDateField {...props} validationMessage={feedback.message || props.validationMessage} />;
+}
+
+/** Read forms can retain their fields while results load or fail. */
+export function useQueryFeedback() {
+  const [fields, setFields] = useState<readonly ApiFieldError[]>([]);
+  const capture = useCallback((cause: unknown): void => {
+    setFields(cause instanceof ApiError ? cause.fieldErrors : []);
+  }, []);
+  function clear(): void { setFields([]); }
+  function invalid(field: string, message: string): void { setFields(validationFailure(field, message).fieldErrors); }
+  return { fields, capture, clear, invalid };
 }

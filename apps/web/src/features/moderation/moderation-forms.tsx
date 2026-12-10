@@ -64,7 +64,7 @@ export function ReportResolution({ report, resolutions, onResolved }: { report: 
       : <div className="inline-form">
         <fieldset disabled={pending}>
           <legend className="sr-only">Resolve this report</legend>
-          <ReasonField label="Resolution reason" value={reason} error={error} onChange={setReason} />
+          <ReasonField label="Resolution reason" value={reason} error={error} onChange={value => { setReason(value); setError(null); }} />
           {error !== null && reasonErrors(error) === '' && <ErrorMessage message={errorMessage(error)} />}
           {confirming === null
             ? <div className="action-row">
@@ -116,7 +116,7 @@ export function ContentActions({ hidden, onHide, onDelete }: ContentActionsProps
     <h2 id="content-actions-title">Moderate directly</h2>
     <fieldset disabled={pending}>
       <legend className="sr-only">Moderate this content directly</legend>
-      <ReasonField label="Reason" value={reason} error={error} onChange={setReason} />
+      <ReasonField label="Reason" value={reason} error={error} onChange={value => { setReason(value); setError(null); }} />
       {error !== null && reasonErrors(error) === '' && <ErrorMessage message={errorMessage(error)} />}
       {confirming === null
         ? <div className="action-row">

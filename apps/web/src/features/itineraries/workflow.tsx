@@ -32,8 +32,8 @@ export function requestMessage(cause: unknown): string {
 }
 
 /** Keep API reads cancellable on navigation and expose resource-specific errors without losing the surrounding planner. */
-export function Resource<T>({ path, revision, children, renderError }: {
-  path: string; revision: number; children: (data: T) => ReactNode; renderError?: (cause: unknown) => ReactNode;
+export function Resource<T>({ path, revision, children, renderError, onFailure }: {
+  path: string; revision: number; children: (data: T) => ReactNode; renderError?: (cause: unknown) => ReactNode; onFailure?: (cause: unknown) => void;
 }): ReactElement {
   const [state, setState] = useState<{ path: string; data: T } | null>(null);
   const [error, setError] = useState<{ path: string; cause: unknown } | null>(null);
@@ -43,23 +43,23 @@ export function Resource<T>({ path, revision, children, renderError }: {
     withSession(() => getJson(path, controller.signal)).then(data => {
       if (!controller.signal.aborted) { setState({ path, data: data as T }); setError(null); }
     }, (cause: unknown) => {
-      if (!controller.signal.aborted) setError({ path, cause });
+      if (!controller.signal.aborted) { setError({ path, cause }); onFailure?.(cause); }
     });
     return () => controller.abort();
-  }, [attempt, path, revision]);
+  }, [attempt, path, revision, onFailure]);
   if (error?.path === path) return <div>{renderError ? renderError(error.cause) : <p role="alert" className="notice error">{requestMessage(error.cause)}</p>}<button className="secondary" onClick={() => setAttempt(value => value + 1)}>Retry loading</button></div>;
   if (state?.path !== path) return <p role="status" className="muted">Loading…</p>;
   return <>{children(state.data)}</>;
 }
 
-export function Paged<T>({ path, revision, name, empty, children }: { path: string; revision: number; name: string; empty: string; children: (item: T) => ReactNode }): ReactElement {
+export function Paged<T>({ path, revision, name, empty, children, onFailure }: { path: string; revision: number; name: string; empty: string; children: (item: T) => ReactNode; onFailure?: (cause: unknown) => void }): ReactElement {
   const [page, setPage] = useState(1);
   const results = useRef<HTMLDivElement>(null);
   function showPage(next: number): void {
     results.current?.focus();
     setPage(next);
   }
-  return <div ref={results} role="group" aria-label={`${name} results`} tabIndex={-1}><Resource<Page<T>> path={`${path}${path.includes('?') ? '&' : '?'}page=${page}`} revision={revision}>{result => <>
+  return <div ref={results} role="group" aria-label={`${name} results`} tabIndex={-1}><Resource<Page<T>> path={`${path}${path.includes('?') ? '&' : '?'}page=${page}`} revision={revision} onFailure={onFailure}>{result => <>
     {result.items.length > 0 ? <ul className="planner-rows">{result.items.map(children)}</ul> : <p className="empty-state">{empty}</p>}
     {(result.total > result.pageSize || page > 1) && <nav aria-label={`${name} pages`} className="pagination">
       <button type="button" className="secondary" disabled={page === 1} onClick={() => showPage(page - 1)}>Previous</button>

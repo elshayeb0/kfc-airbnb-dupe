@@ -1,6 +1,6 @@
 'use client';
 
-import { ValidatedInput, ValidatedTextarea, ValidationNotice, validationFailure } from '../foundation/validation-scope';
+import { ValidatedInput, ValidatedTextarea, ValidationNotice, validationFailure, associateMediaFailure } from '../foundation/validation-scope';
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { BedDouble, CalendarDays, CarFront, Compass, Ellipsis, Image as ImageIcon, MapPin, Pencil, Plus, Plane, Trash2, Utensils, Wallet, X, type LucideIcon } from 'lucide-react';
@@ -116,7 +116,7 @@ function ActivityMedia({ activity, done, studio = false }: { activity: Activity;
     {activity.images.map((image, index) => <Remove key={image.id} label={`Remove image ${index + 1}`} path={`/activities/${activity.id}/images/${image.id}`} description={`Remove image ${index + 1} from this activity.`} done={done} />)}
     {activity.images.length < 5 && <ActionForm label="Upload activity image" action={async data => {
       const file = data.get('file'); if (!(file instanceof File) || !file.size) throw validationFailure('file', 'Choose a JPEG or PNG image.');
-      await uploadMedia('activities', activity.id, file);
+      try { await uploadMedia('activities', activity.id, file); } catch (cause) { throw associateMediaFailure(cause, 'file'); }
     }} done={done}><label>JPEG or PNG, up to 5 MB<ValidatedInput name="file" type="file" accept="image/jpeg,image/png" required /></label></ActionForm>}
   </details>;
 }
