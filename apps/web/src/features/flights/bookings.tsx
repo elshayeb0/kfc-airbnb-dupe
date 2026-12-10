@@ -6,7 +6,8 @@ import { bookingGroups, changeTravel, downloadTravel, readTravel, readable, usd,
 import styles from '../booking-browse.module.css';
 import history from '../booking-history.module.css';
 import { Button, ButtonLink } from '../../components/ui/button';
-import { Input, Select } from '../../components/ui/form-controls';
+import { Select } from '../../components/ui/form-controls';
+import { ValidationScope, ValidatedInput, ValidatedSelect } from '../foundation/validation-scope';
 import { ProductDialog } from '../../components/ui/product-dialog';
 import { SegmentBreakdown } from './reserve';
 import { Pager, ReadNotice, TravelFrame, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
@@ -42,12 +43,14 @@ function SeatForm({ booking, changed }: { booking: Booking; changed: () => void 
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     const body = {segmentIndex:active.index, passengerIndex:Number(d.get('passenger')),seatNumber:String(d.get('seat')).trim().toUpperCase()};
-    await action.run(JSON.stringify(body), async key=>{await changeTravel('PATCH','/flight-bookings/'+booking.summary.id+'/seat',body,key);changed();});
+    await action.run(JSON.stringify(body), async key=>{await changeTravel('PATCH','/flight-bookings/'+booking.summary.id+'/seat',body,key);changed();}, {
+      fieldsByCode: { INVALID_SEAT: 'seatNumber', SEAT_TAKEN: 'seatNumber', SEAT_NOT_APPLICABLE: 'passengerIndex' }
+    });
   }
-  return <form className="panel" onSubmit={choose}><h2>Choose a seat</h2><p>Seat selection closes one hour before departure.</p><label>Flight<Select appearance="product" value={active.index} onChange={e=>setSegment(Number(e.target.value))}>{choices.map(c=><option key={c.index} value={c.index}>{c.segment.flight.flightNumber}</option>)}</Select></label>
-    <label>Passenger<Select appearance="product" name="passenger" required>{active.segment.charges.filter(c=>c.seatCount>0).map(c=><option key={c.passengerIndex} value={c.passengerIndex}>{booking.passengers[c.passengerIndex]?.fullName}</option>)}</Select></label>
-    <label>Seat number<Input appearance="product" name="seat" pattern="[1-9][0-9]{0,2}[A-Za-z]" maxLength={4} required/></label><p className="muted">Rows {active.layout?.firstRow}–{active.layout?.lastRow} · Letters {active.layout?.letters.join(', ')}</p>
-    <Button appearance="product" type="submit" loading={action.busy}>Save seat</Button><ReadNotice pending={false} error={action.error}/></form>;
+  return <form className="panel" aria-label="Choose a seat" onSubmit={choose} onChange={action.clear}><ValidationScope errors={action.fields}><h2>Choose a seat</h2><p>Seat selection closes one hour before departure.</p><label>Flight<ValidatedSelect validationField="segmentIndex" appearance="product" disabled={action.busy} value={active.index} onChange={e=>setSegment(Number(e.target.value))}>{choices.map(c=><option key={c.index} value={c.index}>{c.segment.flight.flightNumber}</option>)}</ValidatedSelect></label>
+    <label>Passenger<ValidatedSelect validationField="passengerIndex" appearance="product" name="passenger" disabled={action.busy} required>{active.segment.charges.filter(c=>c.seatCount>0).map(c=><option key={c.passengerIndex} value={c.passengerIndex}>{booking.passengers[c.passengerIndex]?.fullName}</option>)}</ValidatedSelect></label>
+    <label>Seat number<ValidatedInput validationField="seatNumber" appearance="product" disabled={action.busy} name="seat" pattern="[1-9][0-9]{0,2}[A-Za-z]" maxLength={4} required/></label><p className="muted">Rows {active.layout?.firstRow}–{active.layout?.lastRow} · Letters {active.layout?.letters.join(', ')}</p>
+    <Button appearance="product" type="submit" loading={action.busy}>Save seat</Button><ReadNotice pending={false} error={action.error}/></ValidationScope></form>;
 }
 function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement {
   const [version,setVersion]=useState(0);

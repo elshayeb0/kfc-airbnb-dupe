@@ -1305,7 +1305,7 @@ try {
           const flight = await validSchedule.json();
           const cabin = await airlinePage.request.post(webOrigin + '/api/flights/' + flight.id + '/cabins', {
             headers: { ...requestHeaders, 'Idempotency-Key': crypto.randomUUID() },
-            data: { cabinClass: 'Economy', capacity: 10, fareUsdMinor: 15000, freeBagCount: 1, maxBagWeightKg: 23 }
+            data: { cabinClass: 'Economy', capacity: 10, fareUsdMinor: 15000, freeBagCount: 1, maxBagWeightKg: 23, seatLayout: { firstRow: 1, lastRow: 5, letters: ['A', 'B'] } }
           });
           assert.ok(cabin.ok());
           console.log('GEN-02 flight schedule validation passed: real same-airport rejection and successful correction');
@@ -1340,6 +1340,86 @@ try {
           assert.ok(validPassengers.ok());
           await travellerPage.getByRole('heading', { name: 'Review your booking', exact: true }).waitFor();
           console.log('GEN-02 passenger validation passed: earlier passenger reopened, field error associated and both passengers retained');
+
+          // GEN-02 / FLT-28: browser contract test, not a payment or seat-transaction test.
+          // Reuse the real quote, but intercept only a synthetic booking's read and seat responses.
+          // The real backend seat transactions are covered by flights-seats-http.test.mjs.
+          const seatQuote = await validPassengers.json();
+          const syntheticBookingId = new mongoose.Types.ObjectId().toHexString();
+          const bookingUrl = webOrigin + '/api/flight-bookings/' + syntheticBookingId;
+          const syntheticBooking = {
+            summary: { id: syntheticBookingId, kind: 'Flight', reference: 'BROWSER-SEAT-FIXTURE', providerName: 'GEN02 Test Airline',
+              travelStartDate: stayStart, travelEndDate: stayStart, totalUsdMinor: seatQuote.totalUsdMinor, currency: 'USD',
+              status: 'Confirmed', holdExpiresAt: null, invalidationReason: null, refund: null },
+            segments: seatQuote.segments, passengers: seatQuote.selection.passengers.map(p => ({ ...p, seats: [] })),
+            cancellation: null
+          };
+          const seatPage = await travellerPage.context().newPage();
+          try {
+            let attempt = 0;
+            const rejections = [
+              { status: 400, code: 'INVALID_SEAT', message: 'Seat 9A does not exist in this cabin' },
+              { status: 409, code: 'SEAT_TAKEN', message: 'This seat is already taken; choose another seat' },
+              { status: 409, code: 'SEAT_NOT_APPLICABLE', message: 'This traveler does not occupy a seat' },
+              { status: 409, code: 'STATE_CONFLICT', message: 'The booking changed while choosing a seat; reload and retry' }
+            ];
+            const expectedSeats = ['9A', '1B', '2A', '2B', '1A'];
+            await seatPage.route(bookingUrl, async route => {
+              assert.equal(route.request().method(), 'GET');
+              await route.fulfill({ status: 200, json: syntheticBooking });
+            });
+            await seatPage.route(bookingUrl + '/seat', async route => {
+              assert.equal(route.request().method(), 'PATCH');
+              const body = route.request().postDataJSON();
+              assert.deepEqual(body, { segmentIndex: 0, passengerIndex: 1, seatNumber: expectedSeats[attempt] });
+              assert.ok(route.request().headers()['idempotency-key']);
+              const rejection = rejections[attempt++];
+              if (rejection) {
+                await route.fulfill({ status: rejection.status, json: { code: rejection.code, message: rejection.message, requestId: 'browser-seat-fixture', fieldErrors: [] } });
+              } else {
+                syntheticBooking.passengers[1].seats = [{ segmentIndex: 0, seatNumber: '1A' }];
+                await route.fulfill({ status: 200, json: syntheticBooking });
+              }
+            });
+            await seatPage.goto(webOrigin + '/flights/bookings/' + syntheticBookingId, coldRouteNavigation);
+            const seatForm = seatPage.getByRole('form', { name: 'Choose a seat', exact: true });
+            const passenger = seatForm.locator('select[name="passenger"]');
+            const seat = seatForm.locator('input[name="seat"]');
+            const saveSeat = seatForm.getByRole('button', { name: 'Save seat', exact: true });
+            await passenger.selectOption('1');
+            for (let n = 0; n < rejections.length; n++) {
+              await seat.fill(expectedSeats[n]);
+              const [response] = await Promise.all([
+                seatPage.waitForResponse(result => result.url() === bookingUrl + '/seat' && result.request().method() === 'PATCH'),
+                saveSeat.click()
+              ]);
+              const rejection = rejections[n];
+              assert.equal(response.status(), rejection.status);
+              if (n < 2) await assertInline(seat, rejection.message);
+              else if (n === 2) await assertInline(passenger, rejection.message);
+              else {
+                await seatForm.getByRole('alert').filter({ hasText: rejection.message }).waitFor();
+                assert.notEqual(await seat.getAttribute('aria-invalid'), 'true');
+                assert.notEqual(await passenger.getAttribute('aria-invalid'), 'true');
+              }
+              assert.equal(await passenger.inputValue(), '1');
+              assert.equal(await seat.inputValue(), expectedSeats[n]);
+            }
+            await seat.fill('1a');
+            assert.notEqual(await seat.getAttribute('aria-invalid'), 'true');
+            assert.notEqual(await passenger.getAttribute('aria-invalid'), 'true');
+            const [correctedSeat] = await Promise.all([
+              seatPage.waitForResponse(result => result.url() === bookingUrl + '/seat' && result.request().method() === 'PATCH'),
+              saveSeat.click()
+            ]);
+            assert.equal(correctedSeat.status(), 200);
+            await seatPage.getByText('Second Traveller · ' + flight.flightNumber + ' seat 1A', { exact: true }).waitFor();
+            assert.equal(attempt, 5);
+            console.log('GEN-02 seat validation browser contract passed: invalid and taken seat, passenger feedback, general state conflict, retained values and corrected response (synthetic booking; no payment)');
+          } finally {
+            await seatPage.close();
+          }
+
         } finally {
           await airlineContext.close();
         }
@@ -1380,6 +1460,45 @@ try {
         ]);
         assert.equal(savedActivity.status(), 201);
         console.log('GEN-02 planner validation passed: nested cost feedback and real activity creation');
+
+        // ACC-10 / ITN-21: use a real public itinerary and a fresh guest context.
+        const publishTrip = await authorPage.request.patch(webOrigin + '/api/itineraries/' + trip.id, {
+          headers: { Origin: webOrigin }, data: { visibility: 'Public' }
+        });
+        assert.equal(publishTrip.status(), 200);
+        const publicPath = '/itineraries/public/' + trip.id;
+        const cloneContext = await browser.newContext();
+        try {
+          const clonePage = await cloneContext.newPage();
+          await clonePage.goto(webOrigin + publicPath, coldRouteNavigation);
+          const signInToClone = clonePage.getByRole('link', { name: 'Sign in to save a copy', exact: true });
+          await signInToClone.waitFor();
+          const destination = new URL(await signInToClone.getAttribute('href'), webOrigin);
+          assert.equal(destination.pathname, '/account');
+          assert.equal(destination.searchParams.get('returnTo'), publicPath);
+          await signInToClone.click();
+          await clonePage.locator('#login-email').fill('reader@example.com');
+          await clonePage.locator('#login-password').fill('Reader12345');
+          await clonePage.getByRole('button', { name: 'Sign in', exact: true }).click();
+          await clonePage.waitForURL(webOrigin + publicPath, coldRouteNavigation);
+          await clonePage.getByRole('heading', { name: 'GEN02 validation trip', exact: true }).waitFor();
+          const clone = clonePage.getByRole('button', { name: 'Clone to my studio', exact: true });
+          await clone.waitFor();
+          const [cloned] = await Promise.all([
+            clonePage.waitForResponse(result => result.url() === webOrigin + '/api/itineraries/' + trip.id + '/clone' && result.request().method() === 'POST'),
+            clone.click()
+          ]);
+          assert.equal(cloned.status(), 201);
+          const copy = await cloned.json();
+          assert.notEqual(copy.id, trip.id);
+          assert.equal(copy.visibility, 'Private');
+          assert.ok(copy.cloneAttribution);
+          await clonePage.waitForURL(webOrigin + '/itineraries/' + copy.id, coldRouteNavigation);
+          console.log('ACC-10 public itinerary return passed: real guest login restores source itinerary and creates an independent private clone');
+        } finally {
+          await cloneContext.close();
+        }
+
 
         const storyId = await createStory('GEN02 media regression', [], 'Draft');
         await authorPage.goto(webOrigin + '/posts/' + storyId + '/edit', coldRouteNavigation);
