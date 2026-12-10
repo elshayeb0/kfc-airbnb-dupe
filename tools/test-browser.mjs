@@ -1811,13 +1811,25 @@ try {
           await expect(cityNav.getByRole('button', {name:'Next', exact:true})).toBeDisabled();
           await expect(dayNav.getByRole('status')).toHaveText(/Page 6 of 6/);
           await expect(budgetTotal).toHaveText(originalTotal);
+          console.log('GEN-05 public itinerary and budget UI: all six pages of each ledger and exact USD 43.25 total verified');
         } finally { await longGuestContext.close(); }
         await authorPage.goto(webOrigin + '/itineraries/' + longTrip.id, coldRouteNavigation);
         const strip = authorPage.getByRole('region', {name:'Itinerary days', exact:true});
         const dayControls = strip.locator('[data-day-select]');
         await expect(dayControls).toHaveCount(60);
-        const dayPicker = strip.getByLabel('Jump to a day', {exact:true});
-        await dayPicker.selectOption(dayIds[59]);
+        // The implicit label wraps the select, so its text also contains the
+        // option labels. Locate the exact label's span and then its native
+        // select; do not match the combined label text.
+        const jumpLabel = strip.locator('label').filter({
+          has: authorPage.locator('span.sr-only').filter({hasText: /^Jump to a day$/})
+        });
+        await expect(jumpLabel).toHaveCount(1);
+        const dayPicker = jumpLabel.locator('select');
+        await expect(dayPicker).toBeVisible();
+        await expect(dayPicker).toBeEnabled();
+        await expect(dayPicker.locator('option')).toHaveCount(60);
+        assert.deepEqual(await dayPicker.locator('option').evaluateAll(options => options.map(option => option.value)), dayIds);
+        await dayPicker.selectOption({value: dayIds[59]});
         await expect(dayPicker).toHaveValue(dayIds[59]);
         await expect(dayControls.nth(59)).toHaveAttribute('aria-current', 'date');
         await expect(strip.locator('[data-day-select][aria-current="date"]')).toHaveCount(1);
