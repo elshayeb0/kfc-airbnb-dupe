@@ -49,7 +49,7 @@ function Reorder({ trip, day, done }: { trip: Itinerary; day: Day; done: () => v
 function PublicActions({ trip }: { trip: Itinerary }): ReactElement {
   const actor = useActor(); const router = useRouter();
   if (actor.kind === 'failed') return <p role="alert">{actor.message}</p>;
-  if (actor.kind !== 'signedIn' || !canWriteStories(actor.actor)) return actor.kind === 'signedOut' ? <Link href="/account">Sign in to save a copy</Link> : <></>;
+  if (actor.kind !== 'signedIn' || !canWriteStories(actor.actor)) return actor.kind === 'signedOut' ? <Link href={'/account?' + new URLSearchParams({ returnTo: `/itineraries/public/${encodeURIComponent(trip.id)}` })}>Sign in to save a copy</Link> : <></>;
   return <div className="action-row"><ActionForm label="Clone to my studio" action={async (_, key) => {
     const copy = await save('POST', `/itineraries/${trip.id}/clone`, {}, key) as Itinerary; router.push(`/itineraries/${copy.id}`);
   }} /><ActionForm label="Save to favourites" action={(_, key) => saveFavourite('Itinerary', trip.id, key)} />
