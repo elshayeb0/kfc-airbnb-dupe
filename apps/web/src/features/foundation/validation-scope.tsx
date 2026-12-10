@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useId, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { PaginatedFields } from '../../components/ui/paginated-list';
 import { Input, Select, Textarea } from '../../components/ui/form-controls';
 import { TravelDateField } from '../../components/ui/travel-date-field';
 import { ApiError, type ApiFieldError } from '../../lib/api';
@@ -10,6 +11,23 @@ const FieldContext = createContext<readonly ApiFieldError[]>([]);
 /** Scope structured feedback to the form that produced it. */
 export function ValidationScope({ errors, children }: { errors: readonly ApiFieldError[]; children: ReactNode }): ReactElement {
   return <FieldContext.Provider value={errors}>{children}</FieldContext.Provider>;
+}
+
+/** Reveal the page containing the first structured indexed validation error. */
+export function IndexedFields<T>({ items, label, prefix, children, rowKey }: {
+  items: readonly T[]; label: string; prefix: string;
+  children: (item: T, index: number) => ReactNode; rowKey: (item: T, index: number) => string | number;
+}): ReactElement {
+  const errors = useContext(FieldContext);
+  const indices = errors.flatMap(error => {
+    if (!error.field.startsWith(prefix + '.')) return [];
+    const part = error.field.slice(prefix.length + 1).split('.')[0];
+    if (!part || !/^\d+$/.test(part)) return [];
+    const index = Number(part);
+    return index >= 0 && index < items.length ? [index] : [];
+  });
+  const errorIndex = indices.length ? Math.min(...indices) : null;
+  return <PaginatedFields items={items} label={label} errorIndex={errorIndex} rowKey={rowKey}>{children}</PaginatedFields>;
 }
 
 function messages(errors: readonly ApiFieldError[], field: string | readonly string[] | undefined, exact = false): string {
