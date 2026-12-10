@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginatedList } from '../../components/ui/paginated-list';
+
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ApiError, type Actor, type ApiFieldError } from '../../lib/api';
@@ -65,7 +67,7 @@ export function useTravelAction() {
   return { busy, error, fields, failedIntent, clear, run };
 }
 export function Tiers({ tiers }: { tiers: Tier[] }): ReactElement {
-  return <>{tiers.length ? <ul>{[...tiers].sort((a,b) => b.daysBefore-a.daysBefore).map(t => <li key={t.daysBefore}>{t.daysBefore}+ full days before departure or check-in · {t.refundPercentage}% refund</li>)}</ul> : null}<p className="muted">The highest qualifying threshold applies. Outside these tiers the refund is 0%.</p></>;
+  return <>{tiers.length ? <PaginatedList items={[...tiers].sort((a,b) => b.daysBefore-a.daysBefore)} label="Cancellation tiers">{rows => <ul>{rows.map(t => <li key={t.daysBefore}>{t.daysBefore}+ full days before departure or check-in · {t.refundPercentage}% refund</li>)}</ul>}</PaginatedList> : null}<p className="muted">The highest qualifying threshold applies. Outside these tiers the refund is 0%.</p></>;
 }
 export function FlightTimes({ flight }: { flight: Flight }): ReactElement {
   return <><p><strong>{flight.departureAirport.id} → {flight.arrivalAirport.id}</strong> · {Math.floor(flight.durationMinutes / 60)}h {flight.durationMinutes % 60}m</p>

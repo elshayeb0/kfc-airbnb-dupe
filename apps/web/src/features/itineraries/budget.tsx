@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginatedList } from '../../components/ui/paginated-list';
+
 import { ValidatedInput, ValidatedSelect } from '../foundation/validation-scope';
 
 import type { ReactElement } from 'react';
@@ -55,9 +57,9 @@ export function Budget({ base, revision, studio = false }: { base: string; revis
     {emptyCategories.length > 0 && <details className="planner-fold"><summary>Categories with no costs</summary>
       <BudgetCategories categories={emptyCategories} currency={summary.currency} total={total} studio={studio} />
     </details>}
-    <details className="planner-fold"><summary>Daily totals</summary><dl className="planner-ledger">{summary.days.map(day => <div key={day.dayId}><dt>{day.date}</dt><dd>{summary.currency} {day.total}</dd></div>)}</dl></details>
+    <details className="planner-fold"><summary>Daily totals</summary><PaginatedList items={summary.days} label="Daily totals">{days => <dl className="planner-ledger">{days.map(day => <div key={day.dayId}><dt>{day.date}</dt><dd>{summary.currency} {day.total}</dd></div>)}</dl>}</PaginatedList></details>
     <details className="planner-fold" open={studio ? undefined : true}><summary>City stays</summary>{summary.cityGroups.length === 0 && <p>No city stays yet.</p>}
-      <dl className="planner-ledger">{summary.cityGroups.map(group => <div key={group.firstDayId}><dt>{city(group.cityId)} · {group.dayCount} {group.dayCount === 1 ? 'day' : 'days'}<br/><small>{group.checkInDate} – {group.checkOutDate}</small></dt><dd>{summary.currency} {group.total}</dd></div>)}</dl>
+      <PaginatedList items={summary.cityGroups} label="City stays">{groups => <dl className="planner-ledger">{groups.map(group => <div key={group.firstDayId}><dt>{city(group.cityId)} · {group.dayCount} {group.dayCount === 1 ? 'day' : 'days'}<br/><small>{group.checkInDate} – {group.checkOutDate}</small></dt><dd>{summary.currency} {group.total}</dd></div>)}</dl>}</PaginatedList>
     </details></>;
     return <>
       <p className={studio ? styles.budgetTotal : "page-title"}>{studio ? <><span>{summary.currency}</span> <strong>{summary.total}</strong></> : `${summary.currency} ${summary.total}`}</p>

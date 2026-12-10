@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginatedList } from '../../components/ui/paginated-list';
+
 import { ValidatedSelect, ValidatedTextarea } from '../foundation/validation-scope';
 
 import Link from 'next/link';
@@ -305,9 +307,9 @@ function TripView({ id, owner }: { id: string; owner: boolean }): ReactElement {
       {trip.cloneAttribution && <p>Originally by {trip.cloneAttribution.originalAuthor.name}. Copied from {trip.cloneAttribution.sourceAuthor.name}.</p>}
       <PublicActions trip={trip} />
     </header><div className="planner-columns aero-itinerary-reading"><div className="domain-stack"><section aria-labelledby="itinerary-days-heading"><h2 id="itinerary-days-heading">Day by day</h2>
-      {trip.days.length === 0 && <p>No days planned yet.</p>}<ol className="planner-rows aero-itinerary-days">{trip.days.map((day, index) => <li key={day.id}>
+      {trip.days.length === 0 && <p>No days planned yet.</p>}<PaginatedList items={trip.days} label="Public itinerary days">{(days, first) => <ol className="planner-rows aero-itinerary-days" start={first + 1}>{days.map((day, index) => <li key={day.id}>
         <p className="aero-itinerary-day-date">Day {day.position} · <time dateTime={day.date}>{day.date}</time></p><h3>{city(day.cityId)}</h3>{day.notes && <p>{day.notes}</p>}
-        <DayContent base={base} day={day} owner={false} revision={revision} done={done} studio={false} initiallyExpanded={index === 0} /></li>)}</ol>
+        <DayContent base={base} day={day} owner={false} revision={revision} done={done} studio={false} initiallyExpanded={index === 0} /></li>)}</ol>}</PaginatedList>
     </section></div><div className="domain-stack"><Budget base={base} revision={revision} /></div></div></>}</Resource>;
 }
 export function Studio({ id }: { id: string }): ReactElement {

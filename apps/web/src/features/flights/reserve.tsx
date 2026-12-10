@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginatedList } from '../../components/ui/paginated-list';
+
 import { ValidationScope, ValidatedInput, ValidationNotice } from '../foundation/validation-scope';
 import { ApiError } from '../../lib/api';
 
@@ -16,7 +18,7 @@ import reservation from './flight-reservation.module.css';
 
 export function SegmentBreakdown({ segments, passengers }: {segments: QuotedSegment[]; passengers: Passenger[]}): ReactElement {
   return <>{segments.map(s => <section key={s.flight.id}><h3>{s.flight.airline.name} · {s.flight.flightNumber} · {readable(s.cabinClass)}</h3><FlightTimes flight={s.flight}/>
-    <dl>{s.charges.map(c=><div key={c.passengerIndex}><dt>{passengers[c.passengerIndex]?.fullName} · {c.category}</dt><dd>{usd(c.fareUsdMinor)} fare + {usd(c.baggageUsdMinor)} baggage ({passengers[c.passengerIndex]?.extraBags} extra bags, {passengers[c.passengerIndex]?.bagWeightKg} kg each)</dd></div>)}<div><dt>Segment total</dt><dd>{usd(s.totalUsdMinor)}</dd></div></dl></section>)}</>;
+    <PaginatedList items={s.charges} label={`Flight ${s.flight.flightNumber} passenger charges`}>{charges => <dl>{charges.map(c=><div key={c.passengerIndex}><dt>{passengers[c.passengerIndex]?.fullName} · {c.category}</dt><dd>{usd(c.fareUsdMinor)} fare + {usd(c.baggageUsdMinor)} baggage ({passengers[c.passengerIndex]?.extraBags} extra bags, {passengers[c.passengerIndex]?.bagWeightKg} kg each)</dd></div>)}</dl>}</PaginatedList><dl><div><dt>Segment total</dt><dd>{usd(s.totalUsdMinor)}</dd></div></dl></section>)}</>;
 }
 function PassengerForm({ initial, index, count, save, back, busy, maxBags, edited }: { initial: Passenger | undefined; index: number; count: number; save: (p: Passenger) => void; back: () => void; busy: boolean; maxBags: number | undefined; edited: () => void }): ReactElement {
   const [bags, setBags] = useState(initial?.extraBags ?? 0);

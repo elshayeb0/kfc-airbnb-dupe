@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginatedList } from '../../components/ui/paginated-list';
+
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { bookingGroups, changeTravel, downloadTravel, readTravel, readable, usd, type Booking, type CancellationQuote, type Page } from '../../lib/flight-api';
@@ -78,7 +80,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
     </div>
     <SegmentBreakdown segments={b.segments} passengers={b.passengers}/>
     {b.summary.invalidationReason && <p>{readable(b.summary.invalidationReason)}</p>}
-    {b.passengers.map((p,i)=>p.seats.length>0 && <p key={i}>{p.fullName} · {p.seats.map(s=>b.segments[s.segmentIndex]?.flight.flightNumber+' seat '+s.seatNumber).join(' / ')}</p>)}
+    <PaginatedList items={b.passengers.map((passenger, index) => ({passenger, index})).filter(row => row.passenger.seats.length > 0)} label="Assigned passenger seats">{rows => rows.map(({passenger:p,index:i})=><p key={i}>{p.fullName} · {p.seats.map(s=>b.segments[s.segmentIndex]?.flight.flightNumber+' seat '+s.seatNumber).join(' / ')}</p>)}</PaginatedList>
     {b.summary.holdExpiresAt && <p>Hold expires {new Date(b.summary.holdExpiresAt).toLocaleString()}.</p>}
     {b.summary.status==='PendingPayment' && traveler && <ButtonLink tone="primary" href={'/checkout/Flight/'+id}>Continue to checkout</ButtonLink>}
     {b.cancellation && <p>Cancelled by {b.cancellation.cause.toLowerCase()} · {new Date(b.cancellation.occurredAt).toLocaleString()}{b.cancellation.refundUsdMinor!==null?' · Refund amount '+usd(b.cancellation.refundUsdMinor):''}</p>}
