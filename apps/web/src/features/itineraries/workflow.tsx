@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidationScope } from '../foundation/validation-scope';
+
 import Link from 'next/link';
 import { Button } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/form-controls';
@@ -103,13 +105,13 @@ export function ActionForm({
     } catch (cause: unknown) {
       setFailure({
         summary: summarizeFailure(cause, fieldFeedback?.names ?? []),
-        fields: fieldFeedback && cause instanceof ApiError ? cause.fieldErrors : []
+        fields: cause instanceof ApiError ? cause.fieldErrors : []
       });
     }
     finally { working.current = false; setPending(false); onPendingChange?.(false); }
   }
-  return <form aria-label={label} onSubmit={submit} className="planner-form"><fieldset disabled={pending || disabled}>
-    {fieldFeedback?.render(failure?.fields ?? [])}{children}{appearance === 'product' ? (
+  return <form aria-label={label} onSubmit={submit} onChange={() => { setFailure(null); setMessage(''); }} className="planner-form"><fieldset disabled={pending || disabled}>
+    {fieldFeedback?.render(failure?.fields ?? [])}<ValidationScope errors={fieldFeedback ? [] : failure?.fields ?? []}>{children}</ValidationScope>{appearance === 'product' ? (
       <Button
         appearance="product"
         type="submit"

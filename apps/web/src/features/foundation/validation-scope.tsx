@@ -1,0 +1,56 @@
+'use client';
+
+import { createContext, useContext, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { Input, Select, Textarea } from '../../components/ui/form-controls';
+import { ApiError, type ApiFieldError } from '../../lib/api';
+
+const FieldContext = createContext<readonly ApiFieldError[]>([]);
+
+/** Scope structured feedback to the form that produced it. */
+export function ValidationScope({ errors, children }: { errors: readonly ApiFieldError[]; children: ReactNode }): ReactElement {
+  return <FieldContext.Provider value={errors}>{children}</FieldContext.Provider>;
+}
+
+function messages(errors: readonly ApiFieldError[], field: string | readonly string[] | undefined): string {
+  const names = typeof field === 'string' ? [field] : field ?? [];
+  return [...new Set(errors.filter(error => names.some(name => error.field === name || error.field.startsWith(name + '.'))).map(error => error.message))].join(' ');
+}
+
+export function useScopedValidation(field: string | readonly string[] | undefined) {
+  const id = useId();
+  const message = messages(useContext(FieldContext), field);
+  return {
+    message,
+    attributes: { 'aria-invalid': message ? true as const : undefined, 'aria-describedby': message ? id : undefined },
+    notice: message ? <span id={id} className="notice error" role="alert">{message}</span> : null
+  };
+}
+
+type FieldName = { validationField?: string | readonly string[] };
+
+export function ValidatedInput({ validationField, ...props }: ComponentProps<typeof Input> & FieldName): ReactElement {
+  const feedback = useScopedValidation(validationField ?? props.name);
+  return <><Input {...props} aria-invalid={feedback.attributes['aria-invalid'] ?? props['aria-invalid']}
+    aria-describedby={[props['aria-describedby'], feedback.attributes['aria-describedby']].filter(Boolean).join(' ') || undefined} />{feedback.notice}</>;
+}
+
+export function ValidatedSelect({ validationField, ...props }: ComponentProps<typeof Select> & FieldName): ReactElement {
+  const feedback = useScopedValidation(validationField ?? props.name);
+  return <><Select {...props} aria-invalid={feedback.attributes['aria-invalid'] ?? props['aria-invalid']}
+    aria-describedby={[props['aria-describedby'], feedback.attributes['aria-describedby']].filter(Boolean).join(' ') || undefined} />{feedback.notice}</>;
+}
+
+export function ValidatedTextarea({ validationField, ...props }: ComponentProps<typeof Textarea> & FieldName): ReactElement {
+  const feedback = useScopedValidation(validationField ?? props.name);
+  return <><Textarea {...props} aria-invalid={feedback.attributes['aria-invalid'] ?? props['aria-invalid']}
+    aria-describedby={[props['aria-describedby'], feedback.attributes['aria-describedby']].filter(Boolean).join(' ') || undefined} />{feedback.notice}</>;
+}
+
+export function ValidationNotice({ field }: { field: string }): ReactElement | null {
+  return useScopedValidation(field).notice;
+}
+
+/** Local field errors use the same shape as structured backend validation. */
+export function validationFailure(field: string, message: string): ApiError {
+  return new ApiError(400, { code: 'VALIDATION_ERROR', message, requestId: '', fieldErrors: [{ field, code: 'invalid', message }] });
+}

@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidationScope } from '../foundation/validation-scope';
+
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
 import { ApiError, listReference, type ApiFieldError, type ReferenceItem, type ReferenceKind } from '../../lib/api';
 import { Button } from '../../components/ui/button';
@@ -80,8 +82,11 @@ export function ActionForm({ children, submit, label, busyLabel, tone, onPending
     }
     finally { pending.current = false; setBusy(false); onPendingChange?.(false); }
   }
-  return <form onSubmit={attempt} onChange={() => { requestKey.current = null; setMessage(''); setError(''); setErrors([]); }}>
-    <fieldset disabled={busy}>{fieldFeedback?.render(errors)}{children}<Button appearance="product" tone={tone} type="submit" loading={busy}>{busy ? busyLabel ?? 'Working…' : label}</Button></fieldset>
+  function edited(): void { requestKey.current = null; setMessage(''); setError(''); setErrors([]); }
+  return <form onSubmit={attempt} onChange={edited} onClick={event => {
+    if (event.target instanceof Element && event.target.closest('[data-validation-edit]')) edited();
+  }}>
+    <fieldset disabled={busy}>{fieldFeedback?.render(errors)}<ValidationScope errors={fieldFeedback ? [] : errors}>{children}</ValidationScope><Button appearance="product" tone={tone} type="submit" loading={busy}>{busy ? busyLabel ?? 'Working…' : label}</Button></fieldset>
     {message && <p className="notice success" role="status">{message}</p>}{error && <p className="notice error" role="alert">{error}</p>}
   </form>;
 }

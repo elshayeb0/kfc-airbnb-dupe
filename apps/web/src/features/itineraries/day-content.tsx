@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput, ValidatedTextarea, ValidationNotice, validationFailure } from '../foundation/validation-scope';
+
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { BedDouble, CalendarDays, CarFront, Compass, Ellipsis, Image as ImageIcon, MapPin, Pencil, Plus, Plane, Trash2, Utensils, Wallet, X, type LucideIcon } from 'lucide-react';
 import Image from 'next/image';
@@ -20,24 +22,24 @@ export function CategoryIcon({ category, size }: { category: string; size: numbe
   const Icon: LucideIcon = categoryIcons[category] ?? Wallet;
   return <Icon size={size} aria-hidden="true" />;
 }
-export function MoneyFields({ initial, required }: { initial?: { amount: string; currency: string } | null; required: boolean }): ReactElement {
-  return <div className="domain-grid"><label>Amount<input type="text" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]+)?" name="amount" defaultValue={initial?.amount} required={required} /></label>
-    <RefSelect kind="currencies" label="Currency" name="currency" initial={initial?.currency} required={required} /></div>;
+export function MoneyFields({ initial, required, prefix = '' }: { initial?: { amount: string; currency: string } | null; required: boolean; prefix?: string }): ReactElement {
+  return <div className="domain-grid"><label>Amount<ValidatedInput validationField={prefix + 'amount'} type="text" inputMode="decimal" pattern="(?:0|[1-9][0-9]*)(?:\.[0-9]+)?" name="amount" defaultValue={initial?.amount} required={required} /></label>
+    <RefSelect validationField={prefix + 'currency'} kind="currencies" label="Currency" name="currency" initial={initial?.currency} required={required} /></div>;
 }
 function ActivityForm({ path, activity, cityId, done, disabled, onPendingChange }: { path: string; activity?: Activity; cityId: string; done: () => void; disabled?: boolean; onPendingChange?: (pending: boolean) => void }): ReactElement {
   return <ActionForm label={activity ? 'Save activity' : 'Add activity'} disabled={disabled} onPendingChange={onPendingChange} action={(data, key) => {
     const amount = field(data, 'amount'); const currency = field(data, 'currency');
-    if (Boolean(amount) !== Boolean(currency)) throw new Error('Enter both an amount and a currency for an activity cost.');
+    if (Boolean(amount) !== Boolean(currency)) throw validationFailure(amount ? 'cost.currency' : 'cost.amount', 'Enter both an amount and a currency for an activity cost.');
     const input = { name: field(data, 'name'), description: field(data, 'description'), time: field(data, 'time') || null, attractionId: field(data, 'attractionId') || null, cost: amount ? { amount, currency } : null };
     return activity ? save('PATCH', `/activities/${activity.id}`, input) : save('POST', path, input, key);
-  }} done={done}><label>Activity name<input name="name" required defaultValue={activity?.name} /></label>
-    <label>Description<textarea name="description" required defaultValue={activity?.description} /></label>
+  }} done={done}><label>Activity name<ValidatedInput name="name" required defaultValue={activity?.name} /></label>
+    <label>Description<ValidatedTextarea name="description" required defaultValue={activity?.description} /></label>
     <div className={styles.inspectorFields}>
-      <label>Local time (optional)<input name="time" type="time" defaultValue={activity?.time ?? ''} /></label>
+      <label>Local time (optional)<ValidatedInput name="time" type="time" defaultValue={activity?.time ?? ''} /></label>
       <RefSelect kind="attractions" name="attractionId" label="Attraction (optional)" filter={item => item.cityId === cityId} initial={activity?.attractionId ?? ''} />
       <div role="group" aria-label="Optional activity cost">
         <p className={styles.costLabel}>Optional cost</p>
-        <MoneyFields initial={activity?.cost} required={false} />
+        <MoneyFields prefix="cost." initial={activity?.cost} required={false} />
       </div>
     </div>
   </ActionForm>;
@@ -113,9 +115,9 @@ function ActivityMedia({ activity, done, studio = false }: { activity: Activity;
   return <details className={studio ? styles.activityTool : "planner-fold"}><summary>{studio && <ImageIcon size={16} aria-hidden="true" />} {studio ? `Images (${activity.images.length})` : 'Manage activity images'}</summary>
     {activity.images.map((image, index) => <Remove key={image.id} label={`Remove image ${index + 1}`} path={`/activities/${activity.id}/images/${image.id}`} description={`Remove image ${index + 1} from this activity.`} done={done} />)}
     {activity.images.length < 5 && <ActionForm label="Upload activity image" action={async data => {
-      const file = data.get('file'); if (!(file instanceof File) || !file.size) throw new Error('Choose a JPEG or PNG image.');
+      const file = data.get('file'); if (!(file instanceof File) || !file.size) throw validationFailure('file', 'Choose a JPEG or PNG image.');
       await uploadMedia('activities', activity.id, file);
-    }} done={done}><label>JPEG or PNG, up to 5 MB<input name="file" type="file" accept="image/jpeg,image/png" required /></label></ActionForm>}
+    }} done={done}><label>JPEG or PNG, up to 5 MB<ValidatedInput name="file" type="file" accept="image/jpeg,image/png" required /></label></ActionForm>}
   </details>;
 }
 function EntryForm({ path, entry, done }: { path: string; entry?: BudgetEntry; done: () => void }): ReactElement {
@@ -126,7 +128,7 @@ function EntryForm({ path, entry, done }: { path: string; entry?: BudgetEntry; d
     {(['Food', 'Accommodation', 'LocalTransport', 'Activities'] as const).map(category => <label key={category}>
       <input type="radio" name="category" value={category} defaultChecked={category === (entry?.category ?? 'Food')} required /><CategoryIcon category={category} size={20} /><span>{categoryNames[category]}</span>
     </label>)}
-    </div></fieldset><label>Description (optional)<input name="description" maxLength={1000} defaultValue={entry?.description} /></label>
+    </div><ValidationNotice field="category" /></fieldset><label>Description (optional)<ValidatedInput name="description" maxLength={1000} defaultValue={entry?.description} /></label>
     <MoneyFields initial={entry} required />
   </ActionForm>;
 }

@@ -1,8 +1,10 @@
 'use client';
 
+import { ValidatedSelect } from '../foundation/validation-scope';
+
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
-import { Checkbox, Input, Select, SelectionGroup, type ControlAppearance } from '../../components/ui/form-controls';
+import { Checkbox, Input, SelectionGroup, type ControlAppearance } from '../../components/ui/form-controls';
 import { type ReferenceItem, type ReferenceKind } from '../../lib/api';
 import { referenceOptions } from '../../lib/planner-api';
 import { requestMessage } from './workflow';
@@ -34,18 +36,18 @@ export function usePlaceName(kind: ReferenceKind): (id: string) => string {
   return id => items?.find(item => item.id === id)?.name ?? id;
 }
 
-export function RefSelect({ kind, name, label, initial, required, filter, multiple, errorId, appearance = 'legacy' }: {
-  kind: ReferenceKind; name: string; label: string; initial?: string | string[]; required?: boolean; filter?: (item: ReferenceItem) => boolean; multiple?: boolean; errorId?: string; appearance?: ControlAppearance;
+export function RefSelect({ kind, name, label, initial, required, filter, multiple, errorId, validationField, appearance = 'legacy' }: {
+  kind: ReferenceKind; name: string; label: string; initial?: string | string[]; required?: boolean; filter?: (item: ReferenceItem) => boolean; multiple?: boolean; errorId?: string; validationField?: string; appearance?: ControlAppearance;
 }): ReactElement {
   const list = useContext(ReferenceContext)[kind];
-  return <label>{label}<Select appearance={appearance} key={list ? 'ready' : 'loading'} name={name} defaultValue={initial ?? (multiple ? [] : '')} required={required} multiple={multiple} size={multiple ? 5 : undefined} aria-invalid={errorId ? true : undefined} aria-describedby={errorId}>
+  return <label>{label}<ValidatedSelect validationField={validationField} appearance={appearance} key={list ? 'ready' : 'loading'} name={name} defaultValue={initial ?? (multiple ? [] : '')} required={required} multiple={multiple} size={multiple ? 5 : undefined} aria-invalid={errorId ? true : undefined} aria-describedby={errorId}>
     {!multiple && <option value="">{list ? (required ? 'Choose an option' : 'Any / none') : 'Loading…'}</option>}
     {(list?.items ?? []).filter(item => !filter || filter(item)).map(item => {
       const text: string = kind === 'attractions' ? item.name
         : kind === 'currencies' ? `${item.id} — ${item.name}` : `${item.name} (${item.id})`;
       return <option key={item.id} value={item.id}>{text}</option>;
     })}
-  </Select></label>;
+  </ValidatedSelect></label>;
 }
 
 /** Native named checkboxes preserve repeated FormData values; the search is only a filter. */

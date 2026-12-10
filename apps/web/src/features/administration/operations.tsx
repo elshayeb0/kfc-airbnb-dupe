@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput, ValidatedSelect, ValidatedTextarea } from '../foundation/validation-scope';
+
 import Link from 'next/link';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { field, filterQuery, save } from '../../lib/planner-api';
@@ -9,7 +11,7 @@ import operations from './operations.module.css';
 import { ActionForm, Paged, Resource } from '../itineraries/workflow';
 import { AdminGate } from '../moderation/admin-gate';
 import type { Actor } from '../../lib/api';
-import { Input, Select, Textarea, Checkbox } from '../../components/ui/form-controls';
+import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-control';
 
@@ -30,17 +32,17 @@ function Filters({ label, children, submit }: { label: string; children: ReactNo
   return <form aria-label={label} className="planner-form" onSubmit={event => { event.preventDefault(); submit(filterQuery(new FormData(event.currentTarget))); }}><fieldset><div className="domain-grid">{children}</div><Button appearance="product" tone="primary" type="submit">{label}</Button></fieldset></form>;
 }
 function PasswordField(): ReactElement {
-  return <label>Temporary password<Input appearance="product" type="password" name="temporaryPassword" autoComplete="new-password" minLength={8} maxLength={128} pattern="(?=.*[a-zA-Z])(?=.*[0-9]).{8,128}" title="Use at least eight characters, including a letter and a number." required /></label>;
+  return <label>Temporary password<ValidatedInput appearance="product" type="password" name="temporaryPassword" autoComplete="new-password" minLength={8} maxLength={128} pattern="(?=.*[a-zA-Z])(?=.*[0-9]).{8,128}" title="Use at least eight characters, including a letter and a number." required /></label>;
 }
 function ModeratorCreate({ done }: { done: () => void }): ReactElement {
   return <details className="planner-fold"><summary>Create moderator</summary><ActionForm appearance="product" label="Create moderator account" action={(data, key) => save('POST', '/admin/moderators', { name: field(data, 'name'), email: field(data, 'email'), role: field(data, 'role'), providerId: field(data, 'providerId'), temporaryPassword: String(data.get('temporaryPassword')) }, key)} done={done}>
-    <label>Name<Input appearance="product" name="name" maxLength={100} required /></label><label>Email<Input appearance="product" name="email" type="email" maxLength={254} required /></label>
-    <label>Assignment type<Select appearance="product" name="role"><option value="HotelModerator">Hotel moderator</option><option value="AirlineModerator">Airline moderator</option></Select></label>
-    <label>Assigned provider ID<Input appearance="product" name="providerId" minLength={24} maxLength={24} pattern="[a-fA-F0-9]{24}" required /></label><PasswordField />
+    <label>Name<ValidatedInput appearance="product" name="name" maxLength={100} required /></label><label>Email<ValidatedInput appearance="product" name="email" type="email" maxLength={254} required /></label>
+    <label>Assignment type<ValidatedSelect appearance="product" name="role"><option value="HotelModerator">Hotel moderator</option><option value="AirlineModerator">Airline moderator</option></ValidatedSelect></label>
+    <label>Assigned provider ID<ValidatedInput appearance="product" name="providerId" minLength={24} maxLength={24} pattern="[a-fA-F0-9]{24}" required /></label><PasswordField />
   </ActionForm></details>;
 }
 function StatusConfirmation({ description }: { description: string }): ReactElement {
-  return <><label>Reason<Textarea appearance="product" name="reason" rows={2} required /></label><label className="planner-check"><Checkbox appearance="product" required />{description}</label></>;
+  return <><label>Reason<ValidatedTextarea appearance="product" name="reason" rows={2} required /></label><label className="planner-check"><Checkbox appearance="product" required />{description}</label></>;
 }
 function AccountActions({ account, done }: { account: Account; done: () => void }): ReactElement | null {
   if (account.role === 'Administrator') return null;

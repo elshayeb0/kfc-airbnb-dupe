@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput, ValidatedSelect } from '../foundation/validation-scope';
+
 import type { ReactElement } from 'react';
 import { ChevronDown, Pencil, Plus, Wallet } from 'lucide-react';
 import { ProductDisclosure, ProductSurface } from '../../components/ui/product-workflow';
@@ -74,13 +76,13 @@ export function Budget({ base, revision, studio = false }: { base: string; revis
 }
 export function DaySelect({ days, initial }: { days: Day[]; initial?: string }): ReactElement {
   const city = usePlaceName('cities');
-  return <label>Itinerary day<select name="dayId" defaultValue={initial} required>{days.map(day => <option key={day.id} value={day.id}>Day {day.position} · {city(day.cityId)} · {day.date}</option>)}</select></label>;
+  return <label>Itinerary day<ValidatedSelect name="dayId" defaultValue={initial} required>{days.map(day => <option key={day.id} value={day.id}>Day {day.position} · {city(day.cityId)} · {day.date}</option>)}</ValidatedSelect></label>;
 }
 function TransportForm({ trip, entry, done }: { trip: Itinerary; entry?: Transport; done: () => void }): ReactElement {
   return <ActionForm appearance="product" label={entry ? 'Save transport cost' : 'Add transport cost'} action={(data, key) => {
     const input = { dayId: field(data, 'dayId'), mode: field(data, 'mode'), fromCityId: field(data, 'fromCityId'), toCityId: field(data, 'toCityId'), amount: field(data, 'amount'), currency: field(data, 'currency') };
     return entry ? save('PATCH', `/transport-costs/${entry.id}`, input) : save('POST', `/itineraries/${trip.id}/transport-costs`, input, key);
-  }} done={done}><DaySelect days={trip.days} initial={entry?.dayId} /><label>Mode of transport<input name="mode" defaultValue={entry?.mode} required /></label>
+  }} done={done}><DaySelect days={trip.days} initial={entry?.dayId} /><label>Mode of transport<ValidatedInput name="mode" defaultValue={entry?.mode} required /></label>
     <RefSelect kind="cities" name="fromCityId" label="From city" initial={entry?.fromCityId} required /><RefSelect kind="cities" name="toCityId" label="To city" initial={entry?.toCityId} required />
     <MoneyFields initial={entry} required /></ActionForm>;
 }

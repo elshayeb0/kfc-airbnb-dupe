@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedSelect, ValidatedTextarea } from '../foundation/validation-scope';
+
 import Link from 'next/link';
 import { Select } from '../../components/ui/form-controls';
 import { ArrowUpRight, CalendarDays, ChevronRight, LockKeyhole, MapPin, Moon, Plane, Plus, Settings2, Sun } from 'lucide-react';
@@ -32,7 +34,7 @@ function DayForm({ trip, day, done }: { trip: Itinerary; day?: Day; done: () => 
     const input = { cityId: field(data, 'cityId'), notes: field(data, 'notes') };
     return day ? save('PATCH', `/itineraries/${trip.id}/days/${day.id}`, input) : save('POST', `/itineraries/${trip.id}/days`, input, key);
   }} done={done}><RefSelect kind="cities" label="City" name="cityId" required initial={day?.cityId} filter={item => trip.countryCodes.includes(item.countryCode ?? '')} />
-    <label>Day notes<textarea name="notes" maxLength={1000} defaultValue={day?.notes} /></label></ActionForm>;
+    <label>Day notes<ValidatedTextarea name="notes" maxLength={1000} defaultValue={day?.notes} /></label></ActionForm>;
 }
 function reorderItinerary(trip: Itinerary, dayId: string, index: number): Promise<unknown> {
   const ids = trip.days.filter(day => day.id !== dayId).map(day => day.id);
@@ -41,7 +43,7 @@ function reorderItinerary(trip: Itinerary, dayId: string, index: number): Promis
 
 function Reorder({ trip, day, done }: { trip: Itinerary; day: Day; done: () => void }): ReactElement {
   return <ActionForm label="Move day" action={data => reorderItinerary(trip, day.id, Number(field(data, 'position')) - 1)} done={done}>
-    <label>Day position<select name="position" defaultValue={day.position}>{trip.days.map(item => <option value={item.position} key={item.id}>{item.position}</option>)}</select></label>
+    <label>Day position<ValidatedSelect name="position" validationField="dayIds" defaultValue={day.position}>{trip.days.map(item => <option value={item.position} key={item.id}>{item.position}</option>)}</ValidatedSelect></label>
   </ActionForm>;
 }
 function PublicActions({ trip }: { trip: Itinerary }): ReactElement {

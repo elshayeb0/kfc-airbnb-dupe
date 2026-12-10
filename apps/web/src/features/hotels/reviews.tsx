@@ -1,15 +1,17 @@
 'use client';
 
+import { ValidatedSelect, ValidatedTextarea } from '../foundation/validation-scope';
+
 import { useState, type ReactElement } from 'react';
 import { hotelAction, propertyPath, type HotelReview, type Page } from '../../lib/hotels-api';
 import type { ActorState } from '../community/use-actor';
 import { ReportForm } from '../community/report-form';
 import { ActionForm, Loading, Pager, formText, useProductRead } from '../accounts/product-data';
-import { Select, Textarea, Checkbox } from '../../components/ui/form-controls';
+import { Checkbox } from '../../components/ui/form-controls';
 
 export function ReviewFields({review}: {review: HotelReview | null}): ReactElement {
-  return <><label>Rating<Select appearance="product" name="rating" defaultValue={review?.rating ?? ''} required><option value="">Choose a rating</option>{[5,4,3,2,1].map(n => <option value={n} key={n}>{n} out of 5</option>)}</Select></label>
-    <label>Review (optional)<Textarea appearance="product" name="body" rows={3} maxLength={1000} defaultValue={review?.body ?? ''} /></label></>;
+  return <><label>Rating<ValidatedSelect appearance="product" name="rating" defaultValue={review?.rating ?? ''} required><option value="">Choose a rating</option>{[5,4,3,2,1].map(n => <option value={n} key={n}>{n} out of 5</option>)}</ValidatedSelect></label>
+    <label>Review (optional)<ValidatedTextarea appearance="product" name="body" rows={3} maxLength={1000} defaultValue={review?.body ?? ''} /></label></>;
 }
 export function Reviews({id,actor}: {id:string;actor:ActorState}): ReactElement {
   const [page, setPage] = useState(1);
@@ -22,7 +24,7 @@ export function Reviews({id,actor}: {id:string;actor:ActorState}): ReactElement 
       {review.body && <p>{review.body}</p>}{review.reply && <blockquote><strong>Reply from the hotel</strong><p>{review.reply.body}</p></blockquote>}
       {logged?.role === 'HotelModerator' && logged.moderatorAssignment?.providerId === id && !review.reply && <details><summary>Reply as the hotel</summary>
         <ActionForm label="Publish reply" submit={async (data,key) => { await hotelAction('POST','/reviews/' + review.id + '/reply',{body:formText(data,'body')},key); refresh(x => x + 1); }}>
-          <label>Reply<Textarea appearance="product" name="body" required maxLength={1000} /></label></ActionForm></details>}
+          <label>Reply<ValidatedTextarea appearance="product" name="body" required maxLength={1000} /></label></ActionForm></details>}
       {logged?.role === 'RegisteredUser' && <>
         {logged.id === review.author.id && <details><summary>Manage your review</summary>
           <ActionForm label="Save review" submit={async data => {await hotelAction('PATCH','/reviews/' + review.id,{rating:Number(data.get('rating')),body:formText(data,'body')},null); refresh(x => x + 1);}}>
