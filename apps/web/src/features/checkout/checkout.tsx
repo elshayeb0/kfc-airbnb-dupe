@@ -1,5 +1,7 @@
 'use client';
 
+import { PaginatedList } from '../../components/ui/paginated-list';
+
 import dynamic from 'next/dynamic';
 import { ArrowRight, BedDouble, CheckCircle, Clock, Lock, Luggage, Plane, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -189,7 +191,7 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
         <div className={`${styles.amount} ${visual.total}`}><span>{pending ? 'Total payable' : 'Booking total'}</span><strong>{usd(invoice.summary.totalUsdMinor)}</strong></div>
         <details className={`${styles.disclosure} ${visual.priceDetails}`}>
           <summary>Price details</summary>
-          <dl className={styles.summaryFacts}>{invoice.lines.map((line, index) => <div key={index}><dt>{line.label}</dt><dd>{usd(line.amount)}</dd></div>)}</dl>
+          <PaginatedList items={invoice.lines} label="Invoice lines">{(lines, first) => <dl className={styles.summaryFacts}>{lines.map((line, index) => <div key={first + index}><dt>{line.label}</dt><dd>{usd(line.amount)}</dd></div>)}</dl>}</PaginatedList>
         </details>
         {invoice.summary.refund && <p>Refund · {usd(invoice.summary.refund.amountUsdMinor)} · {readable(invoice.summary.refund.status)}</p>}
       </aside>

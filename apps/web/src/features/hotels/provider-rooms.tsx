@@ -1,6 +1,6 @@
 'use client';
 
-import { ValidatedInput, ValidationNotice, validationFailure } from '../foundation/validation-scope';
+import { ValidatedInput, ValidationNotice, validationFailure, IndexedFields } from '../foundation/validation-scope';
 
 import { useState, type ReactElement } from 'react';
 import { ApiError, type ApiFieldError } from '../../lib/api';
@@ -92,10 +92,10 @@ function validateRanges(items: DateRange[], prefix: string): void {
   });
 }
 function RangeInputs({items,change,label,prefix}: {items: DateRange[];change: (rows:DateRange[]) => void;label:string;prefix:string}): ReactElement {
-  return <fieldset><legend>{label}</legend><ValidationNotice field={prefix} exact />{items.map((range,i) => <div key={i} className="domain-grid">
+  return <fieldset><legend>{label}</legend><ValidationNotice field={prefix} exact /><IndexedFields items={items} label={`${label} ranges`} prefix={prefix} rowKey={(_,i) => i}>{(range,i) => <div key={i} className="domain-grid">
     {(['startDate','endDate'] as const).map(field => <label key={field}>{field === 'startDate' ? 'From' : 'Until (exclusive)'}
       <ValidatedInput validationField={`${prefix}.${i}.${field}`} appearance="product" type="date" value={range[field]} required onChange={e => change(items.map((r,j) => i === j ? {...r,[field]:e.target.value} : r))} /></label>)}
-    <button className="secondary" type="button" data-validation-edit onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</button></div>)}
+    <button className="secondary" type="button" data-validation-edit onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</button></div>}</IndexedFields>
     <button type="button" className="secondary" data-validation-edit onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</button></fieldset>;
 }
 function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:string;updated: () => void;removed: () => void}): ReactElement {

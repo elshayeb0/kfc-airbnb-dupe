@@ -1,6 +1,6 @@
 'use client';
 
-import { ValidatedInput, ValidationNotice, validationFailure, associateMediaFailure } from '../foundation/validation-scope';
+import { ValidatedInput, ValidationNotice, validationFailure, associateMediaFailure, IndexedFields } from '../foundation/validation-scope';
 
 import Link from 'next/link';
 import type { ApiFieldError } from '../../lib/api';
@@ -78,9 +78,9 @@ function PolicyForm({id,policies}: {id:string;policies: HotelPolicies | null}): 
     const hotel = await setPolicies(id,{checkInTime:formText(data,'checkInTime'),checkOutTime:formText(data,'checkOutTime'),tiers:submitted});
     return 'Saved policy version ' + hotel.policies?.version + '.';
   }}><div className="domain-grid"><label>Check-in time<ValidatedInput appearance="product" name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<ValidatedInput appearance="product" name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>
-    <h3>Cancellation tiers</h3><ValidationNotice field="tiers" exact />{tiers.map((tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<ValidatedInput validationField={`tiers.${i}.daysBefore`} appearance="product" type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
+    <h3>Cancellation tiers</h3><ValidationNotice field="tiers" exact /><IndexedFields items={tiers} label="Editable hotel cancellation tiers" prefix="tiers" rowKey={(_,i) => i}>{(tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<ValidatedInput validationField={`tiers.${i}.daysBefore`} appearance="product" type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
       <label>Refund percentage<ValidatedInput validationField={`tiers.${i}.refundPercentage`} appearance="product" type="number" step=".01" min={0} max={100} value={tier.percentage} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,percentage:e.target.value} : t))} required /></label>
-      <button className="secondary" type="button" data-validation-edit onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</button></div>)}
+      <button className="secondary" type="button" data-validation-edit onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</button></div>}</IndexedFields>
     <button type="button" className="secondary" data-validation-edit onClick={() => setTiers([...tiers,{days:'',percentage:''}])}>Add tier</button>
   </ActionForm>;
 }

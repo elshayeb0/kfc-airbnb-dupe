@@ -1,6 +1,6 @@
 'use client';
 
-import { ValidationScope, ValidatedInput, ValidationNotice, associateMediaFailure, validationFailure } from '../foundation/validation-scope';
+import { ValidationScope, ValidatedInput, ValidationNotice, associateMediaFailure, validationFailure, IndexedFields } from '../foundation/validation-scope';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -43,10 +43,10 @@ function CancellationEditor({airline,change}:{airline:Airline;change:()=>void}):
     const tiers:Tier[]=rows.map(r=>({daysBefore:Number(form.get('days'+r.key)), refundPercentage:Number(form.get('percent'+r.key))}));
     void action.run('tiers',async()=>{const repeated = tiers.findIndex((tier, i) => tiers.slice(0, i).some(previous => previous.daysBefore === tier.daysBefore)); if (repeated >= 0) throw validationFailure('tiers.' + repeated + '.daysBefore', 'Cancellation thresholds must be unique.'); await setAirlinePolicy('/airlines/'+airline.id+'/cancellation-policy',{tiers});change();}, { fieldsByCode: { DUPLICATE_TIER_THRESHOLD: 'tiers' } });
   }
-  return <form className="panel" onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}><h2>Cancellation tiers</h2><ValidationNotice field="tiers" exact />{rows.map((r,i)=><fieldset key={r.key}><legend>Tier {i+1}</legend><div className="domain-grid">
+  return <form className="panel" onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}><h2>Cancellation tiers</h2><ValidationNotice field="tiers" exact /><IndexedFields items={rows} label="Editable airline cancellation tiers" prefix="tiers" rowKey={r => r.key}>{(r,i)=><fieldset key={r.key}><legend>Tier {i+1}</legend><div className="domain-grid">
     <label>Days before departure<ValidatedInput validationField={`tiers.${i}.daysBefore`} appearance="product" name={'days'+r.key} type="number" min="0" step="1" required defaultValue={r.tier?.daysBefore}/></label>
     <label>Refund percentage<ValidatedInput validationField={`tiers.${i}.refundPercentage`} appearance="product" name={'percent'+r.key} type="number" min="0" max="100" step=".01" required defaultValue={r.tier?.refundPercentage}/></label>
-  </div><button type="button" className="secondary" disabled={action.busy} onClick={()=>{action.clear();setRows(old=>old.filter(item=>item.key!==r.key));}}>Remove tier {i+1}</button></fieldset>)}
+  </div><button type="button" className="secondary" disabled={action.busy} onClick={()=>{action.clear();setRows(old=>old.filter(item=>item.key!==r.key));}}>Remove tier {i+1}</button></fieldset>}</IndexedFields>
     <div className="action-row"><button type="button" className="secondary" disabled={action.busy} onClick={()=>{action.clear();const key=next.current++;setRows(old=>[...old,{key,tier:{daysBefore:0,refundPercentage:0}}]);}}>Add tier</button>
     <Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Save cancellation tiers</Button></div><ReadNotice pending={false} error={action.error}/></ValidationScope></form>;
 }

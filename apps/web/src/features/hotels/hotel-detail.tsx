@@ -1,6 +1,8 @@
 'use client';
 
-import { ValidationScope, ValidatedInput, validationFailure } from '../foundation/validation-scope';
+import { PaginatedList } from '../../components/ui/paginated-list';
+
+import { ValidationScope, ValidatedInput, validationFailure, IndexedFields } from '../foundation/validation-scope';
 
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Check, MapPin, ShieldCheck, UserRound } from 'lucide-react';
@@ -20,11 +22,11 @@ import { Button, ButtonLink } from '../../components/ui/button';
 
 export function Policies({policies}: {policies: HotelPolicies}): ReactElement {
   return <div><p>Check-in {policies.checkInTime} · Check-out {policies.checkOutTime} ({policies.timeZone})</p>
-    <h3>Cancellation policy</h3><ul>{policies.tiers.map(t => <li key={t.daysBefore}>{t.daysBefore} or more days before check-in · {t.refundPercentage}% refund</li>)}</ul></div>;
+    <h3>Cancellation policy</h3><PaginatedList items={policies.tiers} label="Hotel cancellation tiers">{tiers => <ul>{tiers.map(t => <li key={t.daysBefore}>{t.daysBefore} or more days before check-in · {t.refundPercentage}% refund</li>)}</ul>}</PaginatedList></div>;
 }
 export function QuotedRooms({rooms}: {rooms: RoomQuote[]}): ReactElement {
-  return <ul>{rooms.map(q => <li key={q.room.id}><strong>{q.room.type} · {q.room.roomNumber}</strong><br />
-    {q.adultCount} adults · {q.childrenAges.length} children{q.childrenAges.length > 0 && ' (ages ' + q.childrenAges.join(', ') + ')'} · {q.nightCount} nights at {displayUsd(q.nightlyPriceUsdMinor)} · {displayUsd(q.stayTotalUsdMinor)}</li>)}</ul>;
+  return <PaginatedList items={rooms} label="Quoted rooms">{rows => <ul>{rows.map(q => <li key={q.room.id}><strong>{q.room.type} · {q.room.roomNumber}</strong><br />
+    {q.adultCount} adults · {q.childrenAges.length} children{q.childrenAges.length > 0 && ' (ages ' + q.childrenAges.join(', ') + ')'} · {q.nightCount} nights at {displayUsd(q.nightlyPriceUsdMinor)} · {displayUsd(q.stayTotalUsdMinor)}</li>)}</ul>}</PaginatedList>;
 }
 function ReservationPreview({preview}: {preview: Preview}): ReactElement {
   const router = useRouter();
@@ -84,13 +86,13 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
       });
       if (!rooms.some(room => room.adultCount > 0)) throw validationFailure('rooms.0.adultCount', 'A reservation needs at least one adult.');
       setPreview(await hotelAction<Preview>('POST','/hotel-bookings/preview',{hotelId:id, checkInDate:stay.checkInDate,checkOutDate:stay.checkOutDate,rooms},null));
-    }}>{chosen.map((a,i) => <fieldset key={a.room.id}><legend>{a.room.type} · {a.room.roomNumber}</legend><div className="domain-grid">
+    }}><IndexedFields items={chosen} label="Room guest assignments" prefix="rooms" rowKey={a => a.room.id}>{(a,i) => <fieldset key={a.room.id}><legend>{a.room.type} · {a.room.roomNumber}</legend><div className="domain-grid">
       <label>Adults<ValidatedInput validationField={`rooms.${i}.adultCount`} appearance="product" type="number" min={0} max={a.room.maxOccupancy} value={a.adults} onChange={e => update(a.room.id,{adults:e.target.value})} required /></label>
-      <label>Children’s ages, separated by commas<ValidatedInput validationField={`rooms.${i}.childrenAges`} appearance="product" value={a.ages} onChange={e => update(a.room.id,{ages:e.target.value})} placeholder="e.g. 4, 12" /></label></div></fieldset>)}</ActionForm></div></section>}
+      <label>Children’s ages, separated by commas<ValidatedInput validationField={`rooms.${i}.childrenAges`} appearance="product" value={a.ages} onChange={e => update(a.room.id,{ages:e.target.value})} placeholder="e.g. 4, 12" /></label></div></fieldset>}</IndexedFields></ActionForm></div></section>}
     {preview && <ReservationPreview key={preview.fingerprint} preview={preview} />}</div>
     <aside className={workspace.rail} aria-label="Stay selection summary"><h2>Your selection</h2><p className={workspace.stayDates}><CalendarDays size={18} aria-hidden="true" /> {stay.checkInDate} — {stay.checkOutDate}</p>
       <dl className={workspace.facts}><div><dt>Requested</dt><dd>{stay.guests} guests · {stay.rooms} {requestedRooms === 1 ? 'room' : 'rooms'}</dd></div><div><dt>Selected rooms</dt><dd>{chosen.length}</dd></div><div><dt>Selected capacity</dt><dd>{capacity} guests</dd></div></dl>
-      {chosen.length > 0 && <ul className={workspace.selectedList}>{chosen.map(a => <li key={a.room.id}><span>{a.room.type} · {a.room.roomNumber}</span><strong>{displayUsd(a.room.nightlyPriceUsdMinor)} / night</strong></li>)}</ul>}
+      {chosen.length > 0 && <PaginatedList items={chosen} label="Selected rooms">{rows => <ul className={workspace.selectedList}>{rows.map(a => <li key={a.room.id}><span>{a.room.type} · {a.room.roomNumber}</span><strong>{displayUsd(a.room.nightlyPriceUsdMinor)} / night</strong></li>)}</ul>}</PaginatedList>}
       <div className={workspace.total} aria-live="polite"><span>{preview ? 'Booking total' : 'Estimated room charges'}</span><strong>{preview ? displayUsd(preview.totalUsdMinor) : estimate !== null ? displayUsd(estimate) : '—'}</strong></div>
       {chosen.length === 0 ? <p className={workspace.muted}>Select a room to start building your stay.</p> : <>{(capacity < requestedGuests || chosen.length !== requestedRooms) && <p className={workspace.capacityNote}>Check that your room selection matches your requested guests and rooms.</p>}{!preview && <a className={workspace.textAction} href="#room-guests">Assign guests <ArrowRight size={16} aria-hidden="true" /></a>}</>}
       {!preview && <p className={workspace.muted}>Final charges are calculated by the booking service when you preview your reservation.</p>}
@@ -116,7 +118,7 @@ export function HotelDetail({id,query}: {id: string; query: string}): ReactEleme
     <Link className={workspace.back} href={'/hotels?' + backQuery}><ArrowLeft size={16} aria-hidden="true"/> Hotel search</Link>
     <header className={workspace.heading}><div><p className={workspace.kicker}><Building2 size={16} aria-hidden="true" /> Hotels · Property details</p><h1>{hotel.name}</h1><p className={workspace.address}><MapPin size={17} aria-hidden="true" /> {hotel.address}</p></div><div className={workspace.classification}><span>{hotel.starClass}-star hotel · {hotel.countryCode}</span><PropertyRating hotel={hotel} /></div></header>
     <div className={workspace.overview}><div className={workspace.galleryArea}><PropertyGallery key={hotel.id} images={hotel.photos} name={hotel.name} />{hotel.photos.length === 0 && <div className={workspace.noPhoto}><Building2 size={34} aria-hidden="true" /><p>No property photos available.</p></div>}</div>
-    <section className={workspace.about}><h2>About the property</h2>{hotel.description && <p className={workspace.description}>{hotel.description}</p>}{hotel.amenities.length > 0 && <ul className={discovery.amenities} aria-label="Amenities">{hotel.amenities.map((amenity, index) => <li key={amenity + index}>{amenity}</li>)}</ul>}
+    <section className={workspace.about}><h2>About the property</h2>{hotel.description && <p className={workspace.description}>{hotel.description}</p>}{hotel.amenities.length > 0 && <PaginatedList items={hotel.amenities} label="Amenities">{(amenities, first) => <ul className={discovery.amenities} aria-label="Amenities">{amenities.map((amenity, index) => <li key={amenity + (first + index)}>{amenity}</li>)}</ul>}</PaginatedList>}
       <details className={workspace.policy}><summary>Stay and cancellation policies</summary>{hotel.policies ? <Policies policies={hotel.policies} /> : <p>Stay policies have not been configured.</p>}</details>
       <ButtonLink tone="primary" href="#rooms">Explore available rooms <ArrowRight size={17} aria-hidden="true" /></ButtonLink>
       {actor.kind === 'signedIn' && actor.actor.role === 'RegisteredUser' && !actor.actor.mustChangePassword && <div className={workspace.favourite}><ActionForm label="Save to favourites" submit={async (_d,key) => {await saveFavourite('Hotel',id,key); return 'Hotel saved to your favourites.';}} /></div>}
