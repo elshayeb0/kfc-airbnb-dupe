@@ -1,13 +1,40 @@
 import { AccountScreen } from '../../features/accounts/account-screen';
+import { GoogleAuthCompletion } from '../../features/accounts/google-auth-completion';
 
-export default async function AccountPage({searchParams}: {searchParams: Promise<{returnTo?: string | string[]}>}) {
-  const {returnTo} = await searchParams;
+export default async function AccountPage({searchParams}: {searchParams: Promise<{returnTo?: string | string[]; google?: string | string[]}>}) {
+  const {returnTo, google} = await searchParams;
   let destination: string | null = null;
-  if (typeof returnTo === 'string' && returnTo.startsWith('/')) {
+  if (
+    typeof returnTo === 'string' &&
+    returnTo.length <= 2048 &&
+    returnTo.startsWith('/') &&
+    !returnTo.startsWith('//') &&
+    !(returnTo.includes('\\') || Array.from(returnTo).some(character => {
+      const code = character.charCodeAt(0);
+      return code <= 31 || code === 127;
+    }))
+  ) {
     try {
       const url = new URL(returnTo, 'https://aero.invalid');
-      if (url.origin === 'https://aero.invalid' && /^\/(hotels|flights|checkout|itineraries|posts|admin)(\/|$)/.test(url.pathname)) destination = url.pathname + url.search + url.hash;
+      if (url.origin === 'https://aero.invalid' && /^\/(hotels|flights|checkout|itineraries|posts|admin)(\/|$)/.test(url.pathname)) {
+      const candidate = url.pathname + url.search + url.hash;
+      if (
+        candidate.length <= 2048 &&
+        !/%(?:2f|5c|00)/i.test(url.pathname)
+      ) destination = candidate;
+    }
     } catch { destination = null; }
   }
-  return <main id="main" tabIndex={-1} className="community-main"><AccountScreen returnTo={destination} /></main>;
+  if (google === 'pending') {
+    return (
+      <main id="main" tabIndex={-1} className="community-main">
+        <GoogleAuthCompletion retryDestination={destination} />
+      </main>
+    );
+  }
+
+  return <main id="main" tabIndex={-1} className="community-main"><AccountScreen
+    returnTo={destination}
+    googleStatus={typeof google === 'string' ? google : null}
+  /></main>;
 }

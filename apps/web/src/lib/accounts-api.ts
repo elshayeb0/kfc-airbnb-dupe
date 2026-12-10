@@ -1,6 +1,11 @@
 import { withSessionLock, type Actor } from './api';
 import { getJson, send, withSession } from './community-api';
 
+export interface AuthenticationMethods {
+  readonly hasPassword: boolean;
+  readonly connectedProviders: readonly 'google'[];
+}
+
 export interface ProfileInput { name: string; phone: string | null; preferredCurrency: string }
 export interface Profile extends ProfileInput { id: string; email: string; registeredAt: string; role: Actor['role']; status: Actor['status'] }
 export interface Favourite { id: string; kind: 'Hotel' | 'Itinerary'; targetId: string; title: string }
@@ -16,6 +21,16 @@ export async function deactivate(): Promise<void> {
   await withSession(() => withSessionLock(() => send('DELETE', '/users/me', { confirmed: true }, {})));
 }
 export async function requestReset(email: string): Promise<void> { await send('POST', '/auth/forgot-password', {email}, {}); }
-export async function resetPassword(token: string, newPassword: string): Promise<void> { await send('POST', '/auth/reset-password', { token, newPassword }, {}); }
+export async function resetPassword(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await withSessionLock(() =>
+    send('POST', '/auth/reset-password', {
+      token,
+      newPassword,
+    }, {}),
+  );
+}
 export async function verifyEmail(token: string): Promise<void> { await getJson('/auth/verify-email?' + new URLSearchParams({token}), new AbortController().signal); }
 export async function resendVerification(): Promise<void> { await withSession(() => send('POST', '/auth/resend-verification', {}, {})); }

@@ -107,6 +107,124 @@ export async function signIn(email: string, password: string): Promise<Actor> {
   return sessionLocks().request(SESSION_LOCK, async (): Promise<Actor> => await post('/auth/login', { email, password }) as Actor);
 }
 
+export interface AuthCapabilities {
+  readonly google: boolean;
+}
+
+/** Read public authentication availability from the owning backend. */
+export async function getAuthCapabilities(
+  signal: AbortSignal,
+): Promise<AuthCapabilities> {
+  const response = await fetch('/api/auth/capabilities', {
+    method: 'GET',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    signal,
+  });
+
+  const result = await readResponse(response);
+
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('google' in result) ||
+    typeof result.google !== 'boolean'
+  ) {
+    throw new Error('Authentication availability is unknown.');
+  }
+
+  return {
+    google: result.google,
+  };
+}
+
+export type GoogleAuthIntent = 'sign-in' | 'register';
+
+/** Initiate backend-owned Google authentication without exposing credentials. */
+export async function startGoogleAuth(
+  intent: GoogleAuthIntent,
+  consentAccepted: boolean,
+  returnTo: string | null = null,
+): Promise<string> {
+  const result = await withSessionLock(() =>
+    post('/auth/google/start', {
+      intent,
+      consentAccepted,
+      returnTo,
+    }),
+  );
+
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('authorizationUrl' in result) ||
+    typeof result.authorizationUrl !== 'string'
+  ) {
+    throw new Error('Google sign-in is temporarily unavailable.');
+  }
+
+  let destination: URL;
+
+  try {
+    destination = new URL(result.authorizationUrl);
+  } catch {
+    throw new Error('Google sign-in is temporarily unavailable.');
+  }
+
+  if (
+    destination.origin !== 'https://accounts.google.com' ||
+    destination.pathname !== '/o/oauth2/v2/auth' ||
+    destination.username ||
+    destination.password ||
+    destination.hash
+  ) {
+    throw new Error('Invalid Google authentication destination.');
+  }
+
+  return destination.toString();
+}
+
+/** Finalize a verified OAuth completion under the shared session lock. */
+export async function finalizeGoogleAuth(
+  ticket: string,
+): Promise<string | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(ticket)) {
+    throw new Error('Google authentication expired. Please try again.');
+  }
+
+  return withSessionLock(async () => {
+    const result = await post('/auth/google/finalize', {
+      ticket,
+    });
+
+    if (
+      typeof result !== 'object' ||
+      result === null ||
+      !('returnTo' in result) ||
+      (
+        result.returnTo !== null &&
+        typeof result.returnTo !== 'string'
+      )
+    ) {
+      throw new Error('Invalid authentication response.');
+    }
+
+    // requestActor does not acquire Web Locks.
+    // Calling currentActor here could acquire the same lock again.
+    const actor = await requestActor();
+
+    if (
+      actor.role !== 'RegisteredUser' ||
+      actor.status !== 'Active' ||
+      actor.mustChangePassword
+    ) {
+      throw new Error('Google authentication could not be confirmed.');
+    }
+
+    return result.returnTo;
+  });
+}
+
 /** ACC-06: logout revokes the server session before the UI clears its actor. */
 export async function signOut(): Promise<void> {
   await sessionLocks().request(SESSION_LOCK, async (): Promise<void> => { await post('/auth/logout', {}); });

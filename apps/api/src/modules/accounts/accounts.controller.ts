@@ -1,7 +1,13 @@
+import {
+  invalidatePendingGoogleAuthentication,
+} from './external-auth/google-binding-cookie';
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiAcceptedResponse, ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { AccountsService } from './accounts.service';
+import {
+  AccountsService,
+  type AuthenticationMethods,
+} from './accounts.service';
 import { AccountListQueryDto, AccountPageDto, AccountProfileDto, ActorDto, ChangePasswordDto, EmptyBodyDto, LoginDto, ModeratorCreateDto, ProfileUpdateDto, RegisterDto, TemporaryPasswordDto, UserProfileDto } from './accounts.dto';
 import { CorrelatedRequest } from '../../platform/http';
 import { AuditPageDto, AuditQueryDto } from '../shared/audit.dto';
@@ -18,13 +24,49 @@ export class AccountsController {
   @Post('register') @ApiCreatedResponse({ type: ActorDto }) @ApiOperation({ summary: 'ACC-01: register a traveller with explicit consent' })
   register(@Body() input: RegisterDto): Promise<Actor> { return this.accounts.register(input); }
   @Post('login') @HttpCode(200) @ApiOkResponse({ type: ActorDto }) @ApiOperation({ summary: 'ACC-04/05: sign in using secure cookies' })
-  async login(@Body() input: LoginDto, @Res({ passthrough: true }) response: Response): Promise<Actor> {
+  async login(@Body() input: LoginDto, @Res({ passthrough: true }) response: Response, @Req() request: Request): Promise<Actor> {
+    await invalidatePendingGoogleAuthentication(
+      request,
+      response,
+      binding => this.accounts.invalidateGoogleAuthentication(binding),
+    );
     const result = await this.accounts.login(input.email, input.password); writeCredentials(response, result.credentials); return result.actor;
   }
   @Get('me') @AllowTemporaryPassword() @ApiOkResponse({ type: ActorDto }) @UseGuards(AuthGuard) @ApiCookieAuth() @ApiOperation({ summary: 'ACC-19: current safe actor; no credential fields' })
   me(@ActorParam() actor: Actor): Actor { return actor; }
+
+  @Get('methods')
+  @AllowTemporaryPassword()
+  @UseGuards(AuthGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Read the authenticated account authentication methods',
+  })
+  @ApiOkResponse({
+    schema: {
+      type: 'object',
+      required: ['hasPassword', 'connectedProviders'],
+      properties: {
+        hasPassword: { type: 'boolean' },
+        connectedProviders: {
+          type: 'array',
+          items: { type: 'string', enum: ['google'] },
+        },
+      },
+    },
+  })
+  methods(
+    @ActorParam() actor: Actor,
+  ): Promise<AuthenticationMethods> {
+    return this.accounts.readAuthenticationMethods(actor.id);
+  }
   @Patch('change-password') @HttpCode(204) @AllowTemporaryPassword() @UseGuards(AuthGuard) @ApiCookieAuth() @ApiOperation({ summary: 'ACC-08: change password and revoke all sessions' })
-  async changePassword(@ActorParam() actor: Actor, @Body() input: ChangePasswordDto, @Res({ passthrough: true }) response: Response): Promise<void> {
+  async changePassword(@ActorParam() actor: Actor, @Body() input: ChangePasswordDto, @Res({ passthrough: true }) response: Response, @Req() request: Request): Promise<void> {
+    await invalidatePendingGoogleAuthentication(
+      request,
+      response,
+      binding => this.accounts.invalidateGoogleAuthentication(binding),
+    );
     await this.accounts.changePassword(actor.id, input); clearCredentials(response);
   }
   @Post('refresh') @HttpCode(200) @ApiOkResponse({ type: ActorDto })
@@ -38,10 +80,32 @@ export class AccountsController {
   @Post('forgot-password') @HttpCode(202) @ApiAcceptedResponse({ type: AcceptedDto }) @ApiOperation({ summary: 'ACC-07: request a 30-minute single-use reset link; the same answer whether or not the email exists' })
   async forgotPassword(@Body() input: ForgotPasswordDto): Promise<AcceptedDto> { await this.identity.forgotPassword(input.email); return { accepted: true }; }
   @Post('reset-password') @HttpCode(204) @ApiNoContentResponse() @ApiOperation({ summary: 'ACC-07: set a new password with the emailed token; every session is revoked' })
-  async resetPassword(@Body() input: ResetPasswordDto): Promise<void> { await this.identity.resetPassword(input.token, input.newPassword); }
+  async resetPassword(
+    @Body() input: ResetPasswordDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await invalidatePendingGoogleAuthentication(
+      request,
+      response,
+      binding => this.accounts.invalidateGoogleAuthentication(binding),
+    );
+
+    await this.identity.resetPassword(
+      input.token,
+      input.newPassword,
+    );
+  }
   @Post('logout') @HttpCode(204)
   async logout(@Body() _input: EmptyBodyDto, @Req() req: Request, @Res({ passthrough: true }) response: Response): Promise<void> {
-    await this.accounts.logout(readCookie(req, REFRESH_COOKIE)); clearCredentials(response);
+    await invalidatePendingGoogleAuthentication(
+      req,
+      response,
+      binding => this.accounts.invalidateGoogleAuthentication(binding),
+    );
+
+    await this.accounts.logout(readCookie(req, REFRESH_COOKIE));
+    clearCredentials(response);
   }
 }
 @ApiTags('accounts')
