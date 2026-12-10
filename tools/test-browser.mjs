@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import mongoose from 'mongoose';
 import sharp from 'sharp';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { JwtService } from '@nestjs/jwt';
 import { startTestDatabase, testEnvironment } from '../apps/api/test/helpers.mjs';
 import { setupCollections } from '../apps/api/dist/setup/model-registry.js';
@@ -421,18 +421,33 @@ try {
   await reader.getByText('You already reported this.', { exact: true }).waitFor();
   console.log('Browser smoke: the reader reports a story once');
   await reader.goto(`${webOrigin}/posts/${busyId}`);
-  await reader.getByText('Thread comment 10', { exact: true }).waitFor();
-  assert.equal(await reader.getByText('Thread comment 11', { exact: true }).count(), 0);
+  const threadBodies = reader.locator('.comment-list > li .comment-body');
   const commentPages = reader.getByRole('navigation', { name: 'Comments pages' });
-  assert.equal(await reader.locator('.comment-list > li').count(), 10);
+  const threadFirst = Array.from({ length: 10 }, (_, i) => 'Thread comment ' + String(i + 1).padStart(2, '0'));
+  await expect(threadBodies).toHaveText(threadFirst);
+  await expect(commentPages.getByRole('status')).toHaveText(/Page 1 of 2/);
+  await expect(reader.locator('.comment-list > li')).toHaveCount(10);
+  const threadSecondResponse = reader.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.origin === webOrigin && url.pathname === '/api/posts/' + busyId + '/comments' &&
+      url.searchParams.get('page') === '2' && response.request().method() === 'GET';
+  });
   await commentPages.getByRole('button', { name: 'Next', exact: true }).click();
-  await reader.getByText('Thread comment 12', { exact: true }).waitFor();
-  assert.equal(await reader.locator('.comment-list > li').count(), 2);
-  assert.equal(await reader.getByText('Thread comment 10', { exact: true }).count(), 0);
-  assert.ok(await commentPages.getByRole('button', { name: 'Next', exact: true }).isDisabled());
+  const threadSecond = await threadSecondResponse;
+  assert.equal(threadSecond.status(), 200);
+  const threadSecondBody = await threadSecond.json();
+  assert.equal(threadSecondBody.page, 2);
+  assert.equal(threadSecondBody.pageSize, 10);
+  assert.equal(threadSecondBody.total, 12);
+  assert.deepEqual(threadSecondBody.items.map(item => item.body), ['Thread comment 11', 'Thread comment 12']);
+  await expect(commentPages.getByRole('status')).toHaveText(/Page 2 of 2/);
+  await expect(threadBodies).toHaveText(['Thread comment 11', 'Thread comment 12']);
+  await expect(reader.locator('.comment-list > li')).toHaveCount(2);
+  await expect(commentPages.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
   await commentPages.getByRole('button', { name: 'Previous', exact: true }).click();
-  await reader.getByText('Thread comment 10', { exact: true }).waitFor();
-  assert.equal(await reader.locator('.comment-list > li').count(), 10);
+  await expect(commentPages.getByRole('status')).toHaveText(/Page 1 of 2/);
+  await expect(threadBodies).toHaveText(threadFirst);
+  await expect(reader.locator('.comment-list > li')).toHaveCount(10);
   const othersComment = await (await browser.newContext()).newPage();
   await othersComment.goto(`${webOrigin}/account`);
   await othersComment.locator('#login-email').fill('story@example.com');
@@ -612,29 +627,83 @@ try {
   }
   await verifyRegression('comment deletion preserves offset pagination', async () => {
     const postId = await createStory('Comment pagination regression', [], 'Published');
+    const seeded = [];
     for (let index = 1; index <= 11; index += 1) {
       const response = await fetch(`${apiOrigin}/api/posts/${postId}/comments`, { method: 'POST', headers: { ...apiHeaders, Cookie: readerCookie, 'Idempotency-Key': `pagination-${index}` }, body: JSON.stringify({ body: `Pagination comment ${index}` }) });
       assert.equal(response.status, 201);
+      seeded.push(await response.json());
+    }
+    const endpoint = '/api/posts/' + postId + '/comments';
+    function waitCommentPage(pageNumber) {
+      return reader.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.origin === webOrigin && url.pathname === endpoint &&
+          url.searchParams.get('page') === String(pageNumber) && response.request().method() === 'GET';
+      });
+    }
+    async function assertCommentPage(response, pageNumber, total, expected) {
+      assert.equal(response.status(), 200);
+      const body = await response.json();
+      assert.equal(body.page, pageNumber);
+      assert.equal(body.pageSize, 10);
+      assert.equal(body.total, total);
+      assert.equal(body.items.length, expected.length);
+      assert.deepEqual(body.items.map(item => item.id), expected.map(item => item.id));
+      assert.deepEqual(body.items.map(item => item.body), expected.map(item => item.body));
     }
     await reader.goto(`${webOrigin}/posts/${postId}`);
-    const comment = reader.locator('.comment', { has: reader.getByText('Pagination comment 1', { exact: true }) });
+    const rows = reader.locator('.comment-list > li.comment');
+    const bodies = rows.locator('.comment-body');
+    const pages = reader.getByRole('navigation', { name: 'Comments pages' });
+    await expect(bodies).toHaveText(seeded.slice(0, 10).map(item => item.body));
+    await expect(rows).toHaveCount(10);
+    await expect(pages.getByRole('status')).toHaveText(/Page 1 of 2/);
+    const comment = rows.filter({ has: reader.locator('.comment-body').filter({ hasText: /^Pagination comment 1$/ }) });
     await comment.getByRole('button', { name: 'Delete comment', exact: true }).click();
+    const deleteFirst = reader.waitForResponse(response => response.url() === webOrigin + '/api/comments/' + seeded[0].id && response.request().method() === 'DELETE');
+    const refillFirst = waitCommentPage(1);
     await comment.getByRole('button', { name: 'Delete permanently', exact: true }).click();
-    await comment.waitFor({ state: 'detached' });
-    await reader.getByText('Pagination comment 11', { exact: true }).waitFor({ timeout: 5000 });
-    assert.equal(await reader.locator('.comment').count(), 10);
-    assert.equal(await reader.getByRole('navigation', { name: 'Comments pages' }).count(), 0);
-    // The eleventh comment must start another page, and deleting it must return to page one.
+    assert.ok((await deleteFirst).ok());
+    const retained = seeded.slice(1);
+    await assertCommentPage(await refillFirst, 1, 10, retained);
+    await expect(comment).toHaveCount(0);
+    await expect(bodies).toHaveText(retained.map(item => item.body));
+    await expect(rows).toHaveCount(10);
+    await expect(pages).toHaveCount(0);
+    // The eleventh comment must start another page; verify the actual create
+    // response and page cardinality before checking the rendered comment rows.
     await reader.getByLabel('Your comment', { exact: true }).fill('Pagination comment final');
+    const create = reader.waitForResponse(response => response.url() === webOrigin + endpoint && response.request().method() === 'POST');
+    const nextPage = waitCommentPage(2);
     await reader.getByRole('button', { name: 'Post comment', exact: true }).click();
-    await reader.getByText('Pagination comment final', { exact: true }).waitFor();
-    assert.equal(await reader.locator('.comment').count(), 1);
-    const last = reader.locator('.comment', { hasText: 'Pagination comment final' });
+    const createdResponse = await create;
+    assert.equal(createdResponse.status(), 201);
+    const created = await createdResponse.json();
+    assert.equal(created.body, 'Pagination comment final');
+    assert.equal(created.postId, postId);
+    assert.ok(!seeded.some(item => item.id === created.id));
+    await assertCommentPage(await nextPage, 2, 11, [created]);
+    await expect(pages.getByRole('status')).toHaveText(/Page 2 of 2/);
+    await expect(bodies).toHaveText([created.body]);
+    await expect(rows).toHaveCount(1);
+    await expect(reader.getByLabel('Your comment', { exact: true })).toHaveValue('');
+    await expect(pages.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();
+    // Deletion on the now-empty final page must fetch page two (empty) and
+    // recover to the real first page, with the ten remaining IDs in order.
+    const last = rows.filter({ has: reader.locator('.comment-body').filter({ hasText: /^Pagination comment final$/ }) });
     await last.getByRole('button', { name: 'Delete comment', exact: true }).click();
+    const deleteLast = reader.waitForResponse(response => response.url() === webOrigin + '/api/comments/' + created.id && response.request().method() === 'DELETE');
+    const emptyLast = waitCommentPage(2);
+    const recoverFirst = waitCommentPage(1);
     await last.getByRole('button', { name: 'Delete permanently', exact: true }).click();
-    await reader.getByText('Pagination comment 11', { exact: true }).waitFor();
-    assert.equal(await reader.locator('.comment').count(), 10);
-    assert.equal(await reader.getByRole('navigation', { name: 'Comments pages' }).count(), 0);
+    assert.ok((await deleteLast).ok());
+    await assertCommentPage(await emptyLast, 2, 10, []);
+    await assertCommentPage(await recoverFirst, 1, 10, retained);
+    await expect(last).toHaveCount(0);
+    await expect(bodies).toHaveText(retained.map(item => item.body));
+    await expect(rows).toHaveCount(10);
+    await expect(pages).toHaveCount(0);
+    console.log('GEN-05 comments: real API 10/1/0/10 page cardinalities and ordered IDs verified');
   });
   await verifyRegression('last story deletion returns to a valid page', async () => {
     const account = { name: 'Paging Author', email: 'paging@example.com', password: 'Paging12345', consent: true };
@@ -1178,15 +1247,20 @@ try {
         if (i < 10) await tierInputs.nth(i * 2).fill(String(20 + i));
         await tierInputs.nth(i * 2 + 1).fill('35');
       }
-      await tierPages.getByText(/Page 2 of 2/).waitFor();
-      assert.equal(await policyForm.locator('input[type="number"]:visible').count(), 2);
+      await expect(tierPages.getByRole('status')).toHaveText(/Page 2 of 2/);
+      await expect(policyForm.locator('input[type="number"]:visible')).toHaveCount(2);
       await tierPages.getByRole('button', { name: 'Previous', exact: true }).click();
-      assert.equal(await policyForm.locator('input[type="number"]:visible').count(), 20);
+      await expect(tierPages.getByRole('status')).toHaveText(/Page 1 of 2/);
+      await expect(policyForm.locator('input[type="number"]:visible')).toHaveCount(20);
       await savePolicies.click();
-      await tierPages.getByText(/Page 2 of 2/).waitFor();
-      assert.equal(await tierInputs.nth(20).inputValue(), '');
+      await expect(tierPages.getByRole('status')).toHaveText(/Page 2 of 2/);
+      await expect(tierInputs.nth(20)).toBeVisible();
+      await expect(tierInputs.nth(20)).toHaveValue('');
+      assert.equal(await tierInputs.nth(20).evaluate(input => input.validity.valueMissing), true);
       await tierInputs.nth(20).fill('9007199254740992');
       await tierPages.getByRole('button', { name: 'Previous', exact: true }).click();
+      await expect(tierPages.getByRole('status')).toHaveText(/Page 1 of 2/);
+      await expect(tierInputs.nth(20)).toBeHidden();
       const [badLongPolicy] = await Promise.all([
         roomPage.waitForResponse(response => response.url() === hotelEndpoint + '/' + createdHotel.id + '/policies' && response.request().method() === 'PUT'),
         savePolicies.click()
@@ -1194,7 +1268,8 @@ try {
       assert.equal(badLongPolicy.status(), 400);
       const offPageError = (await badLongPolicy.json()).fieldErrors.find(error => error.field === 'tiers.10.daysBefore');
       assert.ok(offPageError?.message);
-      await tierPages.getByText(/Page 2 of 2/).waitFor();
+      await expect(tierPages.getByRole('status')).toHaveText(/Page 2 of 2/);
+      await expect(tierInputs.nth(20)).toBeVisible();
       await assertInline(tierInputs.nth(20), offPageError.message);
       assert.equal(await tierInputs.nth(21).inputValue(), '35');
       await tierInputs.nth(20).fill('30');
@@ -1340,11 +1415,17 @@ try {
           const airlineTiers = airlinePage.locator('form').filter({has: airlinePage.getByRole('button', { name: 'Save cancellation tiers', exact: true })});
           const airlineTierPages = airlineTiers.getByRole('navigation', { name: 'Editable airline cancellation tiers pages' });
           const airlinePercentages = airlineTiers.locator('input[name^="percent"]');
+          await expect(airlineTierPages.getByRole('status')).toHaveText(/Page 1 of 2/);
+          await expect(airlinePercentages).toHaveCount(11);
+          await expect(airlineTiers.locator('input[name^="percent"]:visible')).toHaveCount(10);
           await airlinePercentages.nth(0).fill('51');
           await airlineTierPages.getByRole('button', {name: 'Next', exact: true}).click();
+          await expect(airlineTierPages.getByRole('status')).toHaveText(/Page 2 of 2/);
+          await expect(airlineTiers.locator('input[name^="percent"]:visible')).toHaveCount(1);
           await airlinePercentages.nth(10).fill('37');
           await airlineTierPages.getByRole('button', {name: 'Previous', exact: true}).click();
-          assert.equal(await airlinePercentages.nth(0).inputValue(), '51');
+          await expect(airlineTierPages.getByRole('status')).toHaveText(/Page 1 of 2/);
+          await expect(airlinePercentages.nth(0)).toHaveValue('51');
           const [savedAirlineTiers] = await Promise.all([
             airlinePage.waitForResponse(response => response.url() === webOrigin + '/api/airlines/' + airline.id + '/cancellation-policy' && response.request().method() === 'PUT'),
             airlineTiers.getByRole('button', {name: 'Save cancellation tiers', exact: true}).click()
@@ -1607,38 +1688,48 @@ try {
           const dayNav = longGuest.getByRole('navigation', { name: 'Public itinerary days pages' });
           await dayRows.first().waitFor();
           for (let page = 1; page <= 6; page++) {
-            await dayNav.getByText(new RegExp('Page ' + page + ' of 6')).waitFor();
-            assert.equal(await dayRows.count(), 10);
-            assert.match(await dayRows.first().innerText(), new RegExp('Day ' + ((page - 1) * 10 + 1) + ' ·'));
+            await expect(dayNav.getByRole('status')).toHaveText(new RegExp('Page ' + page + ' of 6'));
+            await expect(dayRows).toHaveCount(10);
+            await expect(dayRows.locator('.aero-itinerary-day-date')).toHaveText(Array.from({length: 10}, (_, i) => new RegExp('^Day ' + ((page - 1) * 10 + i + 1) + ' ·')));
             if (page < 6) await dayNav.getByRole('button', {name:'Next', exact:true}).click();
           }
           assert.ok(await dayNav.getByRole('button', {name:'Next', exact:true}).isDisabled());
-          const daily = longGuest.locator('details').filter({has: longGuest.getByText('Daily totals', {exact:true})});
-          await daily.locator('summary').click();
+          const daily = longGuest.locator('details.planner-fold').filter({has: longGuest.locator('summary').filter({hasText: /^Daily totals$/})});
+          await daily.locator(':scope > summary').click();
           const dailyNav = daily.getByRole('navigation', {name:'Daily totals pages'});
           const dailyRows = daily.locator('dl.planner-ledger > div');
-          await dailyNav.waitFor();
-          assert.equal(await dailyRows.count(), 10);
+          await expect(dailyNav.getByRole('status')).toHaveText(/Page 1 of 6/);
+          await expect(dailyRows).toHaveCount(10);
           const budgetTotal = longGuest.getByRole('heading', {name:'Trip budget', exact:true}).locator('..').locator('p.page-title');
+          await budgetTotal.waitFor();
           const originalTotal = await budgetTotal.innerText();
+          const firstDailyDate = await dailyRows.first().locator('dt').innerText();
           await dailyNav.getByRole('button', {name:'Next', exact:true}).click();
-          assert.equal(await dailyRows.count(), 10);
-          assert.equal(await budgetTotal.innerText(), originalTotal);
-          const cityStays = longGuest.locator('details').filter({has: longGuest.getByText('City stays', {exact:true})});
+          await expect(dailyNav.getByRole('status')).toHaveText(/Page 2 of 6/);
+          await expect(dailyRows).toHaveCount(10);
+          await expect(dailyRows.first().locator('dt')).not.toHaveText(firstDailyDate);
+          await expect(budgetTotal).toHaveText(originalTotal);
+          const cityStays = longGuest.locator('details.planner-fold').filter({has: longGuest.locator('summary').filter({hasText: /^City stays$/})});
           const cityNav = cityStays.getByRole('navigation', {name:'City stays pages'});
-          await cityNav.waitFor();
-          assert.equal(await cityStays.locator('dl.planner-ledger > div').count(), 10);
+          await expect(cityNav.getByRole('status')).toHaveText(/Page 1 of 6/);
+          await expect(cityStays.locator('dl.planner-ledger > div')).toHaveCount(10);
           await cityNav.getByRole('button', {name:'Next', exact:true}).click();
-          await cityNav.getByText(/Page 2 of 6/).waitFor();
-          assert.equal(await budgetTotal.innerText(), originalTotal);
+          await expect(cityNav.getByRole('status')).toHaveText(/Page 2 of 6/);
+          await expect(cityStays.locator('dl.planner-ledger > div')).toHaveCount(10);
+          await expect(dailyNav.getByRole('status')).toHaveText(/Page 2 of 6/);
+          await expect(dayNav.getByRole('status')).toHaveText(/Page 6 of 6/);
+          await expect(budgetTotal).toHaveText(originalTotal);
         } finally { await longGuestContext.close(); }
         await authorPage.goto(webOrigin + '/itineraries/' + longTrip.id, coldRouteNavigation);
         const strip = authorPage.getByRole('region', {name:'Itinerary days', exact:true});
-        await strip.locator('[data-day-select]').first().waitFor();
-        assert.equal(await strip.locator('[data-day-select]').count(), 60);
-        await strip.getByLabel('Jump to a day', {exact:true}).selectOption(dayIds[59]);
-        await authorPage.getByText('Day 60', {exact:true}).first().waitFor();
-        assert.equal(await strip.locator('[data-day-select][aria-current="date"]').count(), 1);
+        const dayControls = strip.locator('[data-day-select]');
+        await expect(dayControls).toHaveCount(60);
+        const dayPicker = strip.getByLabel('Jump to a day', {exact:true});
+        await dayPicker.selectOption(dayIds[59]);
+        await expect(dayPicker).toHaveValue(dayIds[59]);
+        await expect(dayControls.nth(59)).toHaveAttribute('aria-current', 'date');
+        await expect(strip.locator('[data-day-select][aria-current="date"]')).toHaveCount(1);
+        await expect(dayControls).toHaveCount(60);
         console.log('GEN-05 long itinerary paging passed: sixty days, six ten-row pages, independent daily/group ledgers, unchanged totals and all sixty filmstrip controls');
 
         // GEN-05: synthetic report transport responses isolate pagination and draft retention.
@@ -1663,19 +1754,24 @@ try {
           }));
           await reportPage.goto(webOrigin + '/admin/moderation/Post/' + targetId, coldRouteNavigation);
           const reportNav = reportPage.getByRole('navigation', {name:'Target reports pages'});
-          await reportNav.waitFor();
+          await expect(reportNav.getByRole('status')).toHaveText(/Page 1 of 3/);
           const visibleReports = reportPage.locator('.evidence-report:visible');
-          assert.equal(await visibleReports.count(), 10);
+          await expect(visibleReports).toHaveCount(10);
           await visibleReports.first().getByLabel('Resolution reason', {exact:true}).fill('Retain draft across pages');
           await reportNav.getByRole('button', {name:'Next', exact:true}).click();
-          assert.equal(await visibleReports.count(), 10);
-          assert.match(await visibleReports.first().innerText(), /GEN05 target report 11/);
+          await expect(reportNav.getByRole('status')).toHaveText(/Page 2 of 3/);
+          await expect(visibleReports).toHaveCount(10);
+          await expect(visibleReports.first()).toContainText('GEN05 target report 11');
           await reportNav.getByRole('button', {name:'Next', exact:true}).click();
-          assert.equal(await visibleReports.count(), 1);
-          assert.match(await visibleReports.first().innerText(), /GEN05 target report 21/);
+          await expect(reportNav.getByRole('status')).toHaveText(/Page 3 of 3/);
+          await expect(visibleReports).toHaveCount(1);
+          await expect(visibleReports.first()).toContainText('GEN05 target report 21');
           await reportNav.getByRole('button', {name:'Previous', exact:true}).click();
+          await expect(reportNav.getByRole('status')).toHaveText(/Page 2 of 3/);
           await reportNav.getByRole('button', {name:'Previous', exact:true}).click();
-          assert.equal(await visibleReports.first().getByLabel('Resolution reason', {exact:true}).inputValue(), 'Retain draft across pages');
+          await expect(reportNav.getByRole('status')).toHaveText(/Page 1 of 3/);
+          await expect(visibleReports).toHaveCount(10);
+          await expect(visibleReports.first().getByLabel('Resolution reason', {exact:true})).toHaveValue('Retain draft across pages');
           console.log('GEN-05 target report paging passed: 21 reports, 10/10/1 display and draft retention (synthetic read responses)');
         } finally { await reportPage.close(); }
 
