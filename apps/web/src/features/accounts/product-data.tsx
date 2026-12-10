@@ -1,6 +1,6 @@
 'use client';
 
-import { ValidationScope } from '../foundation/validation-scope';
+import { ValidationScope, useScopedValidation, associateFailure } from '../foundation/validation-scope';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement, type ReactNode } from 'react';
 import { ApiError, listReference, type ApiFieldError, type ReferenceItem, type ReferenceKind } from '../../lib/api';
@@ -29,17 +29,18 @@ export function explain(error: unknown, inlineFields: readonly string[] = []): s
   if (error instanceof ApiError) return [error.message, ...error.fieldErrors.filter(item => !inlineFields.includes(item.field)).map(item => item.field + ' — ' + item.message), ...error.details, error.requestId && 'Request ' + error.requestId].filter(Boolean).join(' ');
   return error instanceof Error ? error.message : 'The request failed. Try again.';
 }
-type Resource<T> = { phase: 'loading' } | { phase: 'error'; message: string } | { phase: 'ready'; data: T };
-export function useProductRead<T>(path: string, revision: number): Resource<T> {
+type Resource<T> = { phase: 'loading' } | { phase: 'error'; message: string; fields: readonly ApiFieldError[] } | { phase: 'ready'; data: T };
+export function useProductRead<T>(path: string | null, revision: number, fieldsByCode?: Readonly<Record<string, string>>): Resource<T> {
   const [result, setResult] = useState<{ path: string; revision: number; result: Resource<T> } | null>(null);
   useEffect(() => {
+    if (path === null) return;
     const controller = new AbortController();
     void withSession(() => getJson(path, controller.signal)).then(
       value => { if (!controller.signal.aborted) setResult({ path, revision, result: { phase: 'ready', data: value as T } }); },
-      (cause: unknown) => { if (!controller.signal.aborted) setResult({ path, revision, result: { phase: 'error', message: explain(cause) } }); }
+      (cause: unknown) => { if (!controller.signal.aborted) { const failure = associateFailure(cause, fieldsByCode ?? {}); setResult({ path, revision, result: { phase: 'error', message: explain(failure), fields: failure instanceof ApiError ? failure.fieldErrors : [] } }); } }
     );
     return () => controller.abort();
-  }, [path, revision]);
+  }, [path, revision, fieldsByCode]);
   return result?.path === path && result.revision === revision ? result.result : { phase: 'loading' };
 }
 export function Loading({ state }: { state: Exclude<Resource<never>, { phase: 'ready' }> }): ReactElement {
@@ -95,6 +96,8 @@ export function ReferenceSelect({ kind, label, name, initial, required, validati
   required: boolean; validationMessage?: string;
 }): ReactElement {
   const validationId = useId();
+  const feedback = useScopedValidation(name);
+  const validation = validationMessage ?? feedback.message;
   const [items, setItems] = useState<ReferenceItem[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -114,8 +117,8 @@ export function ReferenceSelect({ kind, label, name, initial, required, validati
     return () => controller.abort();
   }, [kind]);
   return <label>{label}<Select appearance="product" key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}
-    aria-invalid={Boolean(validationMessage) || undefined}
-    aria-describedby={validationMessage ? validationId : undefined}>
+    aria-invalid={Boolean(validation) || undefined}
+    aria-describedby={validation ? validationId : undefined}>
     <option value="">Select {label.toLowerCase()}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.id}</option>)}
-  </Select>{validationMessage && <span id={validationId} role="alert" className="notice error">{validationMessage}</span>}{error && <span role="alert" className="notice error">{error}</span>}</label>;
+  </Select>{validation && <span id={validationId} role="alert" className="notice error">{validation}</span>}{error && <span role="alert" className="notice error">{error}</span>}</label>;
 }

@@ -5,9 +5,9 @@ import Image from 'next/image';
 import { ArrowRight, BedDouble, Building2, MapPin, Minus, Plus, Search, SlidersHorizontal, Star, UsersRound } from 'lucide-react';
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Button, ButtonLink } from '../../components/ui/button';
-import { Input, Select } from '../../components/ui/form-controls';
 import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-control';
-import { TravelDateField } from '../../components/ui/travel-date-field';
+import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedDateField, useScopedValidation, validationFailure } from '../foundation/validation-scope';
+import type { ApiFieldError } from '../../lib/api';
 import atmosphere from '../../components/aero-atmosphere.module.css';
 import { useRouter } from 'next/navigation';
 import { displayUsd, type Hotel, type Page, type Stay } from '../../lib/hotels-api';
@@ -26,16 +26,16 @@ function StayDates({ stay, fieldClass }: { stay: Stay; fieldClass: string | unde
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   const minimum: string = Number.isFinite(nextDay.getTime()) ? nextDay.toISOString().slice(0, 10) : '';
   return <>
-    <div className={fieldClass}><TravelDateField name="checkInDate" label="Check-in" value={arrival} minimum="" onChange={setArrival} /></div>
-    <div className={fieldClass}><TravelDateField name="checkOutDate" label="Check-out" value={departure} minimum={minimum} onChange={setDeparture} /></div>
+    <div className={fieldClass}><ValidatedDateField name="checkInDate" label="Check-in" value={arrival} minimum="" onChange={setArrival} /></div>
+    <div className={fieldClass}><ValidatedDateField name="checkOutDate" label="Check-out" value={departure} minimum={minimum} onChange={setDeparture} /></div>
   </>;
 }
 
 export function StayFields({ stay }: { stay: Stay }): ReactElement {
   return <div className={styles.fields}>
     <StayDates stay={stay} fieldClass={undefined} />
-    <label>Guests<Input appearance="product" name="guests" type="number" min={1} step={1} defaultValue={stay.guests} required /></label>
-    <label>Rooms<Input appearance="product" name="rooms" type="number" min={1} step={1} defaultValue={stay.rooms} required /></label>
+    <label>Guests<ValidatedInput appearance="product" name="guests" type="number" min={1} step={1} defaultValue={stay.guests} required /></label>
+    <label>Rooms<ValidatedInput appearance="product" name="rooms" type="number" min={1} step={1} defaultValue={stay.rooms} required /></label>
   </div>;
 }
 
@@ -49,6 +49,7 @@ export function PropertyRating({hotel}: {hotel: Pick<Hotel, 'averageRating' | 'r
 }
 function StayCounter({name, label, initial}: {name: 'guests' | 'rooms'; label: string; initial: string}): ReactElement {
   const [value, setValue] = useState(initial);
+  const feedback = useScopedValidation(name);
   const count = Number(value);
   function step(delta: number): void {
     setValue(String(Math.max(1, (Number.isSafeInteger(count) && count >= 1 ? count : 1) + delta)));
@@ -57,9 +58,9 @@ function StayCounter({name, label, initial}: {name: 'guests' | 'rooms'; label: s
     <label htmlFor={'hotel-' + name}>{name === 'guests' ? <UsersRound size={15} aria-hidden="true" /> : <BedDouble size={15} aria-hidden="true" />}{label}</label>
     <div className={workspace.counter}>
       <Button appearance="product" tone="secondary" aria-label={'Decrease ' + name} disabled={count <= 1} onClick={() => step(-1)}><Minus size={16} aria-hidden="true" /></Button>
-      <input id={'hotel-' + name} name={name} type="number" min={1} step={1} required value={value} onChange={event => setValue(event.target.value)} />
+      <input id={'hotel-' + name} name={name} type="number" min={1} step={1} required {...feedback.attributes} value={value} onChange={event => setValue(event.target.value)} />
       <Button appearance="product" tone="secondary" aria-label={'Increase ' + name} onClick={() => step(1)}><Plus size={16} aria-hidden="true" /></Button>
-    </div>
+    </div>{feedback.notice}
   </div>;
 }
 
@@ -94,9 +95,8 @@ function PropertyCard({hotel, href}: {hotel: Hotel; href: string}): ReactElement
   </article>;
 }
 
-function Results({query, stay}: {query: string; stay: Stay}): ReactElement {
+function Results({query, stay, state}: {query: string; stay: Stay; state: ReturnType<typeof useProductRead<Page<Hotel>>>}): ReactElement {
   const router = useRouter();
-  const state = useProductRead<Page<Hotel>>('/hotels/search?' + query, 0);
   if (state.phase !== 'ready') return <Loading state={state} />;
   const results = state.data;
   function change(page: number): void { const params = new URLSearchParams(query); params.set('page', String(page)); router.push('/hotels?' + params + '#hotel-results'); }
@@ -117,9 +117,9 @@ function HotelFilters({params, hasFilters}: {params: URLSearchParams; hasFilters
       <summary><SlidersHorizontal size={18} aria-hidden="true" />Filters and sorting{hasFilters && <span>Applied</span>}</summary>
       <div className={workspace.filterFields}>
         <fieldset><legend>Nightly price (USD)</legend>{(['min','max'] as const).map(bound => { const name = bound + 'NightlyPriceUsdMinor'; return <label key={name}>{bound === 'min' ? 'Minimum' : 'Maximum'}
-          <Input appearance="product" form="hotel-search" type="number" step=".01" min={0} name={name} defaultValue={params.has(name) ? Number(params.get(name)) / 100 : ''} /></label>; })}</fieldset>
-        <label>Minimum guest rating<Select appearance="product" form="hotel-search" name="minRating" defaultValue={params.get('minRating') ?? ''}><option value="">Any rating</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</Select></label>
-        <label>Sort by<Select appearance="product" form="hotel-search" name="sort" defaultValue={params.get('sort') ?? ''}><option value="">Default order</option><option value="PriceAsc">Lowest price</option><option value="PriceDesc">Highest price</option><option value="RatingDesc">Highest guest rating</option></Select></label>
+          <ValidatedInput appearance="product" form="hotel-search" type="number" step=".01" min={0} name={name} defaultValue={params.has(name) ? Number(params.get(name)) / 100 : ''} /></label>; })}</fieldset>
+        <label>Minimum guest rating<ValidatedSelect appearance="product" form="hotel-search" name="minRating" defaultValue={params.get('minRating') ?? ''}><option value="">Any rating</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</ValidatedSelect></label>
+        <label>Sort by<ValidatedSelect appearance="product" form="hotel-search" name="sort" defaultValue={params.get('sort') ?? ''}><option value="">Default order</option><option value="PriceAsc">Lowest price</option><option value="PriceDesc">Highest price</option><option value="RatingDesc">Highest guest rating</option></ValidatedSelect></label>
         <Button appearance="product" tone="secondary" form="hotel-search" type="submit">Apply filters <ArrowRight size={15} aria-hidden="true" /></Button>
         {hasFilters && <ButtonLink tone="quiet" href={'/hotels?' + clear + '#hotel-results'}>Clear filters</ButtonLink>}
       </div>
@@ -127,11 +127,16 @@ function HotelFilters({params, hasFilters}: {params: URLSearchParams; hasFilters
   </aside>;
 }
 
+const hotelSearchFields = { HOTEL_STAY_DATES_INVALID: 'checkOutDate', HOTEL_STAY_IN_PAST: 'checkInDate', HOTEL_SEARCH_PRICE_RANGE_INVALID: 'maxNightlyPriceUsdMinor' } as const;
 export function HotelSearch({query}: {query: string}): ReactElement {
   const params = new URLSearchParams(query);
   const stay = readStay(params);
   const [kind, setKind] = useState<'cities' | 'countries'>(params.has('countryCode') ? 'countries' : 'cities');
   const [error, setError] = useState('');
+  const [localFields, setLocalFields] = useState<readonly ApiFieldError[]>([]);
+  const [readFeedback, setReadFeedback] = useState(true);
+  function edited(): void { setError(''); setLocalFields([]); setReadFeedback(false); }
+  function invalid(field: string, message: string): void { setError(message); setLocalFields(validationFailure(field, message).fieldErrors); setReadFeedback(false); }
   const router = useRouter();
   function search(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -143,19 +148,20 @@ export function HotelSearch({query}: {query: string}): ReactElement {
     for (const key of ['minNightlyPriceUsdMinor','maxNightlyPriceUsdMinor']) {
       const value = formText(data, key); if (value) search.set(key, String(Math.round(Number(value) * 100)));
     }
-    if (formText(data, 'checkOutDate') <= formText(data, 'checkInDate')) { setError('Choose a check-out date after check-in.'); return; }
+    if (formText(data, 'checkOutDate') <= formText(data, 'checkInDate')) { invalid('checkOutDate', 'Choose a check-out date after check-in.'); return; }
     const minimum = search.get('minNightlyPriceUsdMinor');
     const maximum = search.get('maxNightlyPriceUsdMinor');
     if (minimum !== null && maximum !== null && Number(minimum) > Number(maximum)) {
-      setError('Minimum nightly price must be less than or equal to maximum nightly price.');
+      invalid('maxNightlyPriceUsdMinor', 'Minimum nightly price must be less than or equal to maximum nightly price.');
       return;
     }
-    setError('');
+    setError(''); setLocalFields([]); setReadFeedback(true);
     router.push('/hotels?' + search + '#hotel-results');
   }
   const hasStay = Boolean(stay.checkInDate && stay.checkOutDate && (params.get('cityId') || params.get('countryCode')));
+  const results = useProductRead<Page<Hotel>>(hasStay ? '/hotels/search?' + query : null, 0, hotelSearchFields);
   const hasFilters = ['minNightlyPriceUsdMinor', 'maxNightlyPriceUsdMinor', 'minRating', 'sort'].some(filter => params.has(filter));
-  return <div className={`${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`} data-theme="system">
+  return <ValidationScope errors={localFields.length ? localFields : readFeedback && results.phase === 'error' ? results.fields : []}><div onChange={edited} className={`${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`} data-theme="system">
     <header className={workspace.heading}>
       <div><p className={workspace.kicker}><Building2 size={16} aria-hidden="true" />Hotels</p>
         <h1>Find your <em>stay.</em></h1></div>
@@ -163,7 +169,7 @@ export function HotelSearch({query}: {query: string}): ReactElement {
     </header>
     <form id="hotel-search" className={workspace.console} onSubmit={search}>
       <div className={workspace.consoleTop}>
-        <OpticalSegmentedControl<'cities' | 'countries'> label="Search by" value={kind} onChange={setKind}
+        <OpticalSegmentedControl<'cities' | 'countries'> label="Search by" value={kind} onChange={value => { edited(); setKind(value); }}
           options={[{ value: 'cities', label: 'City' }, { value: 'countries', label: 'Country' }]} />
       </div>
       <div className={workspace.searchRow}>
@@ -175,7 +181,7 @@ export function HotelSearch({query}: {query: string}): ReactElement {
     </form>
     {hasStay || hasFilters ? <div className={workspace.resultsLayout}>
       <HotelFilters key={query} params={params} hasFilters={hasFilters} />
-      {hasStay && <section className={workspace.results} id="hotel-results" aria-label="Available hotels"><h2>Places to stay.</h2><Results query={query} stay={stay} /></section>}
+      {hasStay && <section className={workspace.results} id="hotel-results" aria-label="Available hotels"><h2>Places to stay.</h2><Results query={query} stay={stay} state={results} /></section>}
     </div> : null}
-  </div>;
+  </div></ValidationScope>;
 }

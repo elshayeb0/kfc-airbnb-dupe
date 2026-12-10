@@ -11,6 +11,7 @@ interface TravelDateFieldProps {
   label: string;
   value: string;
   minimum: string;
+  validationMessage?: string;
   onChange: (value: string) => void;
 }
 
@@ -36,7 +37,7 @@ function shiftDays(date: Date, days: number): Date {
 }
 
 /** Keep date-only values and native validation while offering the shared aero calendar. */
-export function TravelDateField({ name, label, value, minimum, onChange }: TravelDateFieldProps): ReactElement {
+export function TravelDateField({ name, label, value, minimum, onChange, validationMessage }: TravelDateFieldProps): ReactElement {
   const id: string = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -71,7 +72,7 @@ export function TravelDateField({ name, label, value, minimum, onChange }: Trave
   return <div className={styles.field}>
     <label htmlFor={id}>{label}</label>
     <div className={styles.entry}>
-      <input id={id} type="date" name={name} required min={minimum || undefined} value={value} onChange={event => onChange(event.target.value)} />
+      <input id={id} type="date" name={name} required aria-invalid={Boolean(validationMessage) || undefined} aria-describedby={validationMessage ? id + '-error' : undefined} min={minimum || undefined} value={value} onChange={event => onChange(event.target.value)} />
       <Button ref={trigger} appearance="product" tone="quiet" density="compact" aria-haspopup="dialog" aria-label={`Choose ${label.toLowerCase()}`}
         onClick={() => {
           const candidate: string = value || today();
@@ -79,6 +80,7 @@ export function TravelDateField({ name, label, value, minimum, onChange }: Trave
           dialog.current?.showModal();
         }}><CalendarDays aria-hidden="true" /></Button>
     </div>
+    {validationMessage && <span id={id + '-error'} className="notice error" role="alert">{validationMessage}</span>}
     <ProductDialog dialogRef={dialog} title={label} onClose={() => trigger.current?.focus()}>
       <div className={styles.month}>
         <Button appearance="product" tone="quiet" density="compact" aria-label="Previous month" disabled={!canGoBack} onClick={() => moveTo(previousMonth)}><ChevronLeft aria-hidden="true" /></Button>

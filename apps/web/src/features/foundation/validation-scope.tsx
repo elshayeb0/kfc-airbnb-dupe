@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { Input, Select, Textarea } from '../../components/ui/form-controls';
+import { TravelDateField } from '../../components/ui/travel-date-field';
 import { ApiError, type ApiFieldError } from '../../lib/api';
 
 const FieldContext = createContext<readonly ApiFieldError[]>([]);
@@ -69,4 +70,9 @@ export function associateFailure(cause: unknown, fieldsByCode: Readonly<Record<s
   if (!field || cause.fieldErrors.length > 0) return cause;
   return new ApiError(cause.status, { code: cause.code, message: cause.message, requestId: cause.requestId, details: cause.details,
     fieldErrors: [{ field, code: cause.code, message: cause.message }] });
+}
+
+export function ValidatedDateField(props: ComponentProps<typeof TravelDateField>): ReactElement {
+  const feedback = useScopedValidation(props.name);
+  return <TravelDateField {...props} validationMessage={feedback.message || props.validationMessage} />;
 }

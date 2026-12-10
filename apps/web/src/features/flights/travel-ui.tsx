@@ -27,17 +27,17 @@ export function TravelFrame({ title, children }: { title: string; children: Reac
 }
 type ReadState<T> = { data: T; error: ''; pending: false; fields: readonly ApiFieldError[] } | { data: null; error: string; pending: boolean; fields: readonly ApiFieldError[] };
 /** Ignore stale reads, including the previous route's booking while navigation is in flight. */
-export function useTravelRead<T>(path: string | null, generation: number): ReadState<T> {
+export function useTravelRead<T>(path: string | null, generation: number, fieldsByCode?: Readonly<Record<string, string>>): ReadState<T> {
   const [result, setResult] = useState<{ path: string; generation: number; state: ReadState<T> } | null>(null);
   useEffect(() => {
     if (path === null) return;
     const abort = new AbortController();
     void readTravel<T>(path, abort.signal).then(
       data => { if (!abort.signal.aborted) setResult({ path, generation, state: { data, error: '', pending: false, fields: [] } }); },
-      cause => { if (!abort.signal.aborted) setResult({ path, generation, state: { data: null, error: flightError(cause), pending: false, fields: cause instanceof ApiError ? cause.fieldErrors : [] } }); },
+      cause => { if (!abort.signal.aborted) { const failure = associateFailure(cause, fieldsByCode ?? {}); setResult({ path, generation, state: { data: null, error: flightError(failure), pending: false, fields: failure instanceof ApiError ? failure.fieldErrors : [] } }); } },
     );
     return () => abort.abort();
-  }, [path, generation]);
+  }, [path, generation, fieldsByCode]);
   return result && result.path === path && result.generation === generation ? result.state : { data: null, error: '', pending: path !== null, fields: [] };
 }
 export function ReadNotice({ pending, error }: { pending: boolean; error: string }): ReactElement | null {
