@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput, ValidationNotice, validationFailure } from '../foundation/validation-scope';
+
 import { useState, type ReactElement } from 'react';
 import { ApiError, type ApiFieldError } from '../../lib/api';
 import { hotelAction, propertyPath, type Availability, type CalendarCell, type DateRange, type Page, type Room, type RoomFields } from '../../lib/hotels-api';
@@ -80,12 +82,21 @@ function roomFields(data: FormData): Partial<RoomFields> {
   if (formText(data,'price')) patch.nightlyPriceUsdMinor = Math.round(Number(data.get('price')) * 100);
   return patch;
 }
-function RangeInputs({items,change,label}: {items: DateRange[];change: (rows:DateRange[]) => void;label:string}): ReactElement {
-  return <fieldset><legend>{label}</legend>{items.map((range,i) => <div key={i} className="domain-grid">
+function validateRanges(items: DateRange[], prefix: string): void {
+  const invalid = items.findIndex(range => range.endDate <= range.startDate);
+  if (invalid >= 0) throw validationFailure(prefix + '.' + invalid + '.endDate', 'End date must be after start date.');
+  for (let i = 0; i < items.length; i++) {
+    if (items.slice(0, i).some(range => range.startDate < items[i].endDate && items[i].startDate < range.endDate)) {
+      throw validationFailure(prefix + '.' + i + '.startDate', 'Ranges of the same kind must not overlap.');
+    }
+  }
+}
+function RangeInputs({items,change,label,prefix}: {items: DateRange[];change: (rows:DateRange[]) => void;label:string;prefix:string}): ReactElement {
+  return <fieldset><legend>{label}</legend><ValidationNotice field={prefix} exact />{items.map((range,i) => <div key={i} className="domain-grid">
     {(['startDate','endDate'] as const).map(field => <label key={field}>{field === 'startDate' ? 'From' : 'Until (exclusive)'}
-      <Input appearance="product" type="date" value={range[field]} required onChange={e => change(items.map((r,j) => i === j ? {...r,[field]:e.target.value} : r))} /></label>)}
-    <button className="secondary" type="button" onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</button></div>)}
-    <button type="button" className="secondary" onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</button></fieldset>;
+      <ValidatedInput validationField={`${prefix}.${i}.${field}`} appearance="product" type="date" value={range[field]} required onChange={e => change(items.map((r,j) => i === j ? {...r,[field]:e.target.value} : r))} /></label>)}
+    <button className="secondary" type="button" data-validation-edit onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</button></div>)}
+    <button type="button" className="secondary" data-validation-edit onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</button></fieldset>;
 }
 function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:string;updated: () => void;removed: () => void}): ReactElement {
   const [known,setKnown] = useState<Availability | null>(null);
@@ -105,13 +116,23 @@ function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:str
       render: errors => <RoomInputs required={false} errors={errors} />
     }} /></details>
     <details><summary>Add bookable dates</summary><ActionForm label="Add bookable dates" submit={async (data,key) => {
-      received(await hotelAction<Availability>('POST',path + '/availability',{ranges:[{startDate:formText(data,'start'),endDate:formText(data,'end')}]},key)); return 'Bookable range added.';
-    }}><div className="domain-grid"><label>From<Input appearance="product" type="date" name="start" required /></label><label>Until (exclusive)<Input appearance="product" type="date" name="end" required /></label></div></ActionForm></details>
+      const ranges = [{startDate:formText(data,'start'),endDate:formText(data,'end')}];
+      validateRanges(ranges, 'ranges');
+      try { received(await hotelAction<Availability>('POST',path + '/availability',{ranges},key)); }
+      catch (cause) {
+        if (cause instanceof ApiError && cause.code === 'HOTEL_AVAILABILITY_OVERLAP') throw new ApiError(cause.status, {
+          code: cause.code, message: cause.message, requestId: cause.requestId, details: cause.details,
+          fieldErrors: [...cause.fieldErrors, { field: 'ranges.0.startDate', code: cause.code, message: cause.message }]
+        });
+        throw cause;
+      } return 'Bookable range added.';
+    }}><div className="domain-grid"><label>From<ValidatedInput validationField="ranges.0.startDate" appearance="product" type="date" name="start" required /></label><label>Until (exclusive)<ValidatedInput validationField="ranges.0.endDate" appearance="product" type="date" name="end" required /></label></div></ActionForm></details>
     <details><summary>Replace availability and blocks</summary><p>This replaces the room’s entire calendar. Include every bookable and blocked range you want to keep.</p>
       {known && <p className="muted">Showing ranges from your latest calendar update.</p>}
       <ActionForm label="Replace all ranges" submit={async () => {
+        validateRanges(bookable, 'bookableRanges'); validateRanges(blocked, 'blockedRanges');
         received(await hotelAction<Availability>('PATCH',path + '/availability',{bookableRanges:bookable,blockedRanges:blocked},null)); return 'Calendar updated.';
-      }}><RangeInputs label="Bookable" items={bookable} change={setBookable} /><RangeInputs label="Blocked" items={blocked} change={setBlocked} />
+      }}><RangeInputs prefix="bookableRanges" label="Bookable" items={bookable} change={setBookable} /><RangeInputs prefix="blockedRanges" label="Blocked" items={blocked} change={setBlocked} />
         <label className="consent"><Checkbox appearance="product" required />Replace all existing ranges for this room.</label></ActionForm></details>
     <details><summary>Delete room</summary><ActionForm label="Delete room" submit={async () => {await hotelAction('DELETE',path,{confirmed:true},null); removed();}}>
       <label className="consent"><Checkbox appearance="product" required />Permanently delete this room.</label></ActionForm></details></div>;
@@ -137,8 +158,8 @@ export function ProviderRooms({id}: {id:string}): ReactElement {
       names: roomFieldNames,
       render: errors => <RoomInputs required errors={errors} />
     }} /></details>
-    <h3>Room calendar</h3><ActionForm label="View room calendar" submit={async data => {setRange({startDate:formText(data,'start'),endDate:formText(data,'end')}); refresh(x => x + 1);}}>
-      <div className="domain-grid"><label>Start date<Input appearance="product" type="date" name="start" required /></label><label>End date (exclusive)<Input appearance="product" name="end" type="date" required /></label></div>
+    <h3>Room calendar</h3><ActionForm label="View room calendar" submit={async data => {const next = {startDate:formText(data,'start'),endDate:formText(data,'end')}; if (next.endDate <= next.startDate) throw validationFailure('endDate', 'End date must be after start date.'); setRange(next); refresh(x => x + 1);}}>
+      <div className="domain-grid"><label>Start date<ValidatedInput validationField="startDate" appearance="product" type="date" name="start" required /></label><label>End date (exclusive)<ValidatedInput validationField="endDate" appearance="product" name="end" type="date" required /></label></div>
     </ActionForm>{range && <Calendar key={range.startDate + range.endDate} id={id} range={range} revision={revision} select={select} />}
     {selected && <RoomEditor key={selected} hotelId={id} roomId={selected} updated={() => refresh(x => x + 1)} removed={() => {select(''); refresh(x => x + 1);}} />}</section>;
 }

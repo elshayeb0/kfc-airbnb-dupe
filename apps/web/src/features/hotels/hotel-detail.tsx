@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput, validationFailure } from '../foundation/validation-scope';
+
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Check, MapPin, ShieldCheck, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
@@ -14,7 +16,6 @@ import { PropertyRating, readStay, StayFields } from './hotel-search';
 import { PropertyGallery } from './property-gallery';
 import { Reviews } from './reviews';
 import { Button, ButtonLink } from '../../components/ui/button';
-import { Input } from '../../components/ui/form-controls';
 
 export function Policies({policies}: {policies: HotelPolicies}): ReactElement {
   return <div><p>Check-in {policies.checkInTime} · Check-out {policies.checkOutTime} ({policies.timeZone})</p>
@@ -70,16 +71,19 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
     {actor.kind === 'signedOut' && <Link className="hero-link" href={'/account?returnTo=' + encodeURIComponent(propertyPath(id) + '?' + new URLSearchParams({...stay}) + '#rooms')}>Sign in to reserve rooms</Link>}
     {actor.kind === 'failed' && <p className="notice error" role="alert">{actor.message}</p>}
     {actor.kind === 'signedIn' && actor.actor.mustChangePassword && <Link href="/account">Change your temporary password to continue</Link>}
-    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm label="Preview reservation" submit={async () => {
-      const rooms: RoomGuests[] = chosen.map(a => {
+    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm key={chosen.map(a => a.room.id).join(",")} label="Preview reservation" submit={async () => {
+      const rooms: RoomGuests[] = chosen.map((a,i) => {
         const parts = a.ages.trim() === '' ? [] : a.ages.split(',').map(x => x.trim());
-        if (parts.some(x => !/^(?:[0-9]|1[0-7])$/.test(x))) throw new Error('Enter each child’s age from 0 to 17, separated by commas.');
-        return {roomId:a.room.id, adultCount:Number(a.adults), childrenAges: parts.map(Number)};
+        if (parts.some(x => !/^(?:[0-9]|1[0-7])$/.test(x))) throw validationFailure(`rooms.${i}.childrenAges`, 'Enter each child’s age from 0 to 17, separated by commas.');
+        const adultCount = Number(a.adults);
+        if (!Number.isSafeInteger(adultCount) || adultCount < 0) throw validationFailure('rooms.' + i + '.adultCount', 'Enter a whole number of adults.');
+        if (adultCount + parts.length > a.room.maxOccupancy) throw validationFailure('rooms.' + i + '.adultCount', 'The assigned guests exceed this room’s maximum occupancy.');
+        return {roomId:a.room.id, adultCount, childrenAges: parts.map(Number)};
       });
       setPreview(await hotelAction<Preview>('POST','/hotel-bookings/preview',{hotelId:id, checkInDate:stay.checkInDate,checkOutDate:stay.checkOutDate,rooms},null));
-    }}>{chosen.map(a => <fieldset key={a.room.id}><legend>{a.room.type} · {a.room.roomNumber}</legend><div className="domain-grid">
-      <label>Adults<Input appearance="product" type="number" min={0} max={a.room.maxOccupancy} value={a.adults} onChange={e => update(a.room.id,{adults:e.target.value})} required /></label>
-      <label>Children’s ages, separated by commas<Input appearance="product" value={a.ages} onChange={e => update(a.room.id,{ages:e.target.value})} placeholder="e.g. 4, 12" /></label></div></fieldset>)}</ActionForm></div></section>}
+    }}>{chosen.map((a,i) => <fieldset key={a.room.id}><legend>{a.room.type} · {a.room.roomNumber}</legend><div className="domain-grid">
+      <label>Adults<ValidatedInput validationField={`rooms.${i}.adultCount`} appearance="product" type="number" min={0} max={a.room.maxOccupancy} value={a.adults} onChange={e => update(a.room.id,{adults:e.target.value})} required /></label>
+      <label>Children’s ages, separated by commas<ValidatedInput validationField={`rooms.${i}.childrenAges`} appearance="product" value={a.ages} onChange={e => update(a.room.id,{ages:e.target.value})} placeholder="e.g. 4, 12" /></label></div></fieldset>)}</ActionForm></div></section>}
     {preview && <ReservationPreview key={preview.fingerprint} preview={preview} />}</div>
     <aside className={workspace.rail} aria-label="Stay selection summary"><h2>Your selection</h2><p className={workspace.stayDates}><CalendarDays size={18} aria-hidden="true" /> {stay.checkInDate} — {stay.checkOutDate}</p>
       <dl className={workspace.facts}><div><dt>Requested</dt><dd>{stay.guests} guests · {stay.rooms} {requestedRooms === 1 ? 'room' : 'rooms'}</dd></div><div><dt>Selected rooms</dt><dd>{chosen.length}</dd></div><div><dt>Selected capacity</dt><dd>{capacity} guests</dd></div></dl>

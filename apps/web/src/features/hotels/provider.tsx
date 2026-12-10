@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput, ValidationNotice, validationFailure, associateMediaFailure } from '../foundation/validation-scope';
+
 import Link from 'next/link';
 import type { ApiFieldError } from '../../lib/api';
 import { useState, type ReactElement } from 'react';
@@ -73,11 +75,11 @@ function PolicyForm({id,policies}: {id:string;policies: HotelPolicies | null}): 
     const submitted: PolicyTier[] = tiers.map(t => ({daysBefore:Number(t.days),refundPercentage:Number(t.percentage)}));
     const hotel = await setPolicies(id,{checkInTime:formText(data,'checkInTime'),checkOutTime:formText(data,'checkOutTime'),tiers:submitted});
     return 'Saved policy version ' + hotel.policies?.version + '.';
-  }}><div className="domain-grid"><label>Check-in time<Input appearance="product" name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<Input appearance="product" name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>
-    <h3>Cancellation tiers</h3>{tiers.map((tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<Input appearance="product" type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
-      <label>Refund percentage<Input appearance="product" type="number" step=".01" min={0} max={100} value={tier.percentage} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,percentage:e.target.value} : t))} required /></label>
-      <button className="secondary" type="button" onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</button></div>)}
-    <button type="button" className="secondary" onClick={() => setTiers([...tiers,{days:'',percentage:''}])}>Add tier</button>
+  }}><div className="domain-grid"><label>Check-in time<ValidatedInput appearance="product" name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<ValidatedInput appearance="product" name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>
+    <h3>Cancellation tiers</h3><ValidationNotice field="tiers" exact />{tiers.map((tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<ValidatedInput validationField={`tiers.${i}.daysBefore`} appearance="product" type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
+      <label>Refund percentage<ValidatedInput validationField={`tiers.${i}.refundPercentage`} appearance="product" type="number" step=".01" min={0} max={100} value={tier.percentage} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,percentage:e.target.value} : t))} required /></label>
+      <button className="secondary" type="button" data-validation-edit onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</button></div>)}
+    <button type="button" className="secondary" data-validation-edit onClick={() => setTiers([...tiers,{days:'',percentage:''}])}>Add tier</button>
   </ActionForm>;
 }
 function ManageHotel({id}: {id:string}): ReactElement {
@@ -103,9 +105,9 @@ function ManageHotel({id}: {id:string}): ReactElement {
       }}><label className="consent"><Checkbox appearance="product" required />Confirm photo removal</label></ActionForm></div>)}
       {hotel.photos.length < 5 && <ActionForm label="Upload photo" submit={async data => {
         const file = data.get('file');
-        if (!(file instanceof File) || file.size < 1 || file.size > 5_000_000) throw new Error('Select a JPEG or PNG up to 5 MB.');
-        await uploadHotelPhoto(id,file); refresh(x => x + 1);
-      }}><label>Property photograph (JPEG or PNG, up to 5 MB)<input type="file" name="file" accept="image/png,image/jpeg" required /></label></ActionForm>}</details>
+        if (!(file instanceof File) || file.size < 1 || file.size > 5_000_000) throw validationFailure('file', 'Select a JPEG or PNG up to 5 MB.');
+        try { await uploadHotelPhoto(id,file); } catch (cause) { throw associateMediaFailure(cause, 'file'); } refresh(x => x + 1);
+      }}><label>Property photograph (JPEG or PNG, up to 5 MB)<ValidatedInput type="file" name="file" accept="image/png,image/jpeg" required /></label></ActionForm>}</details>
     <details><summary>Stay policies</summary><PolicyForm id={id} policies={hotel.policies} /></details></section>
     <ProviderRooms id={id} /><section id="property-reservations" tabIndex={-1}><h2>Property reservations</h2><ReservationList path={propertyPath(id) + '/reservations'} /></section></div>;
 }

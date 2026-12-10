@@ -11,14 +11,14 @@ export function ValidationScope({ errors, children }: { errors: readonly ApiFiel
   return <FieldContext.Provider value={errors}>{children}</FieldContext.Provider>;
 }
 
-function messages(errors: readonly ApiFieldError[], field: string | readonly string[] | undefined): string {
+function messages(errors: readonly ApiFieldError[], field: string | readonly string[] | undefined, exact = false): string {
   const names = typeof field === 'string' ? [field] : field ?? [];
-  return [...new Set(errors.filter(error => names.some(name => error.field === name || error.field.startsWith(name + '.'))).map(error => error.message))].join(' ');
+  return [...new Set(errors.filter(error => names.some(name => error.field === name || (!exact && error.field.startsWith(name + '.')))).map(error => error.message))].join(' ');
 }
 
-export function useScopedValidation(field: string | readonly string[] | undefined) {
+export function useScopedValidation(field: string | readonly string[] | undefined, exact = false) {
   const id = useId();
-  const message = messages(useContext(FieldContext), field);
+  const message = messages(useContext(FieldContext), field, exact);
   return {
     message,
     attributes: { 'aria-invalid': message ? true as const : undefined, 'aria-describedby': message ? id : undefined },
@@ -46,11 +46,18 @@ export function ValidatedTextarea({ validationField, ...props }: ComponentProps<
     aria-describedby={[props['aria-describedby'], feedback.attributes['aria-describedby']].filter(Boolean).join(' ') || undefined} />{feedback.notice}</>;
 }
 
-export function ValidationNotice({ field }: { field: string }): ReactElement | null {
-  return useScopedValidation(field).notice;
+export function ValidationNotice({ field, exact }: { field: string; exact?: boolean }): ReactElement | null {
+  return useScopedValidation(field, exact).notice;
 }
 
 /** Local field errors use the same shape as structured backend validation. */
 export function validationFailure(field: string, message: string): ApiError {
   return new ApiError(400, { code: 'VALIDATION_ERROR', message, requestId: '', fieldErrors: [{ field, code: 'invalid', message }] });
+}
+
+/** Only upload-content errors belong to the file field; ownership and service errors remain general. */
+export function associateMediaFailure(cause: unknown, field: string): unknown {
+  if (!(cause instanceof ApiError) || !['IMAGE_TOO_LARGE', 'IMAGE_EMPTY', 'IMAGE_TYPE_UNSUPPORTED'].includes(cause.code)) return cause;
+  return new ApiError(cause.status, { code: cause.code, message: cause.message, requestId: cause.requestId, details: cause.details,
+    fieldErrors: [...cause.fieldErrors, { field, code: cause.code, message: cause.message }] });
 }
