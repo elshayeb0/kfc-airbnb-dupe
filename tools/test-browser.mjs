@@ -1641,6 +1641,44 @@ try {
         assert.equal(await strip.locator('[data-day-select][aria-current="date"]').count(), 1);
         console.log('GEN-05 long itinerary paging passed: sixty days, six ten-row pages, independent daily/group ledgers, unchanged totals and all sixty filmstrip controls');
 
+        // GEN-05: synthetic report transport responses isolate pagination and draft retention.
+        // Existing real moderation tests separately verify owning-domain actions.
+        const reportPage = await moderator.context().newPage();
+        try {
+          const targetId = new mongoose.Types.ObjectId().toHexString();
+          const reporterId = new mongoose.Types.ObjectId().toHexString();
+          const targetReports = Array.from({length: 21}, (_, i) => ({
+            id: new mongoose.Types.ObjectId().toHexString(), reporterId, targetKind: 'Post', targetId,
+            reason: 'GEN05 target report ' + (i + 1), status: 'Open', resolution: null,
+            createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), resolvedAt: null
+          }));
+          await reportPage.route(url => url.pathname === '/api/admin/reports' && url.searchParams.get('targetId') === targetId, async route => {
+            const query = new URL(route.request().url()).searchParams;
+            const page = Number(query.get('page'));
+            const rows = query.get('status') === 'Open' ? targetReports : [];
+            await route.fulfill({status: 200, json: {items: rows.slice((page - 1) * 10, page * 10), page, pageSize: 10, total: rows.length}});
+          });
+          await reportPage.route(webOrigin + '/api/admin/content/Post/' + targetId, route => route.fulfill({
+            status: 200, json: {targetKind: 'Post', targetId, author: {id: reporterId, name:'GEN05 author'}, plainText:'Pagination evidence fixture', media:[], moderationState:'Visible', reportIds:targetReports.map(row => row.id)}
+          }));
+          await reportPage.goto(webOrigin + '/admin/moderation/Post/' + targetId, coldRouteNavigation);
+          const reportNav = reportPage.getByRole('navigation', {name:'Target reports pages'});
+          await reportNav.waitFor();
+          const visibleReports = reportPage.locator('.evidence-report:visible');
+          assert.equal(await visibleReports.count(), 10);
+          await visibleReports.first().getByLabel('Resolution reason', {exact:true}).fill('Retain draft across pages');
+          await reportNav.getByRole('button', {name:'Next', exact:true}).click();
+          assert.equal(await visibleReports.count(), 10);
+          assert.match(await visibleReports.first().innerText(), /GEN05 target report 11/);
+          await reportNav.getByRole('button', {name:'Next', exact:true}).click();
+          assert.equal(await visibleReports.count(), 1);
+          assert.match(await visibleReports.first().innerText(), /GEN05 target report 21/);
+          await reportNav.getByRole('button', {name:'Previous', exact:true}).click();
+          await reportNav.getByRole('button', {name:'Previous', exact:true}).click();
+          assert.equal(await visibleReports.first().getByLabel('Resolution reason', {exact:true}).inputValue(), 'Retain draft across pages');
+          console.log('GEN-05 target report paging passed: 21 reports, 10/10/1 display and draft retention (synthetic read responses)');
+        } finally { await reportPage.close(); }
+
         const storyId = await createStory('GEN02 media regression', [], 'Draft');
         await authorPage.goto(webOrigin + '/posts/' + storyId + '/edit', coldRouteNavigation);
         const imageField = authorPage.locator('#story-image');
