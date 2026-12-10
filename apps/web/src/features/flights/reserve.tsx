@@ -1,5 +1,8 @@
 'use client';
 
+import { ValidationScope, ValidatedInput, ValidationNotice } from '../foundation/validation-scope';
+import { ApiError } from '../../lib/api';
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Clock, Luggage, Minus, Plane, Plus, ShieldCheck, UserRound } from 'lucide-react';
@@ -8,7 +11,6 @@ import { changeTravel, readable, usd, type Booking, type Flight, type Passenger,
 import styles from '../booking-browse.module.css';
 import { FlightTimes, ReadNotice, Tiers, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
 import { Button } from '../../components/ui/button';
-import { Input } from '../../components/ui/form-controls';
 import { BookingStages } from '../checkout/booking-stages';
 import reservation from './flight-reservation.module.css';
 
@@ -16,7 +18,7 @@ export function SegmentBreakdown({ segments, passengers }: {segments: QuotedSegm
   return <>{segments.map(s => <section key={s.flight.id}><h3>{s.flight.airline.name} · {s.flight.flightNumber} · {readable(s.cabinClass)}</h3><FlightTimes flight={s.flight}/>
     <dl>{s.charges.map(c=><div key={c.passengerIndex}><dt>{passengers[c.passengerIndex]?.fullName} · {c.category}</dt><dd>{usd(c.fareUsdMinor)} fare + {usd(c.baggageUsdMinor)} baggage ({passengers[c.passengerIndex]?.extraBags} extra bags, {passengers[c.passengerIndex]?.bagWeightKg} kg each)</dd></div>)}<div><dt>Segment total</dt><dd>{usd(s.totalUsdMinor)}</dd></div></dl></section>)}</>;
 }
-function PassengerForm({ initial, index, count, save, back, busy, maxBags }: { initial: Passenger | undefined; index: number; count: number; save: (p: Passenger) => void; back: () => void; busy: boolean; maxBags: number | undefined }): ReactElement {
+function PassengerForm({ initial, index, count, save, back, busy, maxBags, edited }: { initial: Passenger | undefined; index: number; count: number; save: (p: Passenger) => void; back: () => void; busy: boolean; maxBags: number | undefined; edited: () => void }): ReactElement {
   const [bags, setBags] = useState(initial?.extraBags ?? 0);
   const [weight, setWeight] = useState(String(initial?.bagWeightKg ?? 0));
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -24,20 +26,20 @@ function PassengerForm({ initial, index, count, save, back, busy, maxBags }: { i
     const d = new FormData(event.currentTarget);
     save({ fullName: String(d.get('name')).trim(), birthDate: String(d.get('birth')), documentNumber:String(d.get('document')).trim(), extraBags:Number(d.get('bags')), bagWeightKg:Number(d.get('weight')) });
   }
-  return <form className={reservation.form} onSubmit={submit}>
+  return <form className={reservation.form} onSubmit={submit} onChange={edited}>
     <fieldset disabled={busy} className={reservation.fields}>
       <legend className="sr-only">Passenger {index+1} of {count}</legend>
       <div className={reservation.sectionHeading}><span className={reservation.marker}><UserRound size={20} aria-hidden="true"/></span><div><h2>Traveller {index+1} of {count}</h2><p>Use the details exactly as shown on the travel document.</p></div></div>
       <div className={reservation.identity}>
-        <label>Full name as on travel document<Input appearance="product" name="name" required maxLength={120} defaultValue={initial?.fullName} autoComplete="off"/></label>
-        <label>Date of birth<Input appearance="product" name="birth" type="date" required defaultValue={initial?.birthDate}/></label>
-        <label>Passport or ID number<Input appearance="product" name="document" required maxLength={40} defaultValue={initial?.documentNumber} autoComplete="off"/></label>
+        <label>Full name as on travel document<ValidatedInput validationField={`passengers.${index}.fullName`} appearance="product" name="name" required maxLength={120} defaultValue={initial?.fullName} autoComplete="off"/></label>
+        <label>Date of birth<ValidatedInput validationField={`passengers.${index}.birthDate`} appearance="product" name="birth" type="date" required defaultValue={initial?.birthDate}/></label>
+        <label>Passport or ID number<ValidatedInput validationField={`passengers.${index}.documentNumber`} appearance="product" name="document" required maxLength={40} defaultValue={initial?.documentNumber} autoComplete="off"/></label>
       </div>
       <p className={reservation.note}>Each booking needs an adult aged 12 or older.</p>
       <section className={reservation.baggage} aria-label="Extra baggage">
         <div className={reservation.sectionHeading}><span className={reservation.marker}><Luggage size={20} aria-hidden="true"/></span><div><h2>Extra baggage</h2><p>Your included allowance is shown in the journey summary.</p></div></div>
-        <div className={reservation.bagRow}><div><strong>Extra bags</strong><p>{maxBags === undefined ? 'Add bags if needed. Airline limits apply.' : `Up to ${maxBags} per traveller.`}</p></div><div className={reservation.counter}><button type="button" className="secondary" aria-label="Remove an extra bag" disabled={bags === 0} onClick={()=>setBags(n=>Math.max(0,n-1))}><Minus size={16} aria-hidden="true"/></button><output aria-live="polite" aria-label="Extra bag count">{bags}</output><button type="button" className="secondary" aria-label="Add an extra bag" disabled={maxBags !== undefined && bags >= maxBags} onClick={()=>setBags(n=>n+1)}><Plus size={16} aria-hidden="true"/></button><input type="hidden" name="bags" value={bags}/></div></div>
-        {bags > 0 ? <label className={reservation.weight}>Weight per extra bag (kg)<Input appearance="product" name="weight" type="number" required min="0" step="any" value={weight} onChange={event=>setWeight(event.target.value)}/></label> : <input type="hidden" name="weight" value="0"/>}
+        <div className={reservation.bagRow}><div><strong>Extra bags</strong><p>{maxBags === undefined ? 'Add bags if needed. Airline limits apply.' : `Up to ${maxBags} per traveller.`}</p></div><div className={reservation.counter}><button type="button" className="secondary" aria-label="Remove an extra bag" disabled={bags === 0} onClick={()=>{edited();setBags(n=>Math.max(0,n-1));}}><Minus size={16} aria-hidden="true"/></button><output aria-live="polite" aria-label="Extra bag count">{bags}</output><button type="button" className="secondary" aria-label="Add an extra bag" disabled={maxBags !== undefined && bags >= maxBags} onClick={()=>{edited();setBags(n=>n+1);}}><Plus size={16} aria-hidden="true"/></button><input type="hidden" name="bags" value={bags}/></div></div><ValidationNotice field={`passengers.${index}.extraBags`} />
+        {bags > 0 ? <label className={reservation.weight}>Weight per extra bag (kg)<ValidatedInput validationField={`passengers.${index}.bagWeightKg`} appearance="product" name="weight" type="number" required min="0" step="any" value={weight} onChange={event=>setWeight(event.target.value)}/></label> : <input type="hidden" name="weight" value="0"/>}
       </section>
       <div className={reservation.actions}>{index>0 && <button type="button" className="secondary" onClick={back}><ArrowLeft size={16} aria-hidden="true"/> Previous passenger</button>}<Button appearance="product" tone="primary" type="submit">{index+1===count?'Review booking':'Next passenger'} <ArrowRight size={17} aria-hidden="true"/></Button></div>
     </fieldset>
@@ -74,8 +76,14 @@ function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}
   function save(passenger: Passenger): void {
     const next = [...passengers.slice(0,index), passenger, ...passengers.slice(index+1)];
     setPassengers(next);
+    action.clear();
     if (index+1<count) { moveFocus.current=true; setIndex(index+1); return; }
-    void action.run('preview', async () => { const quote=await changeTravel<Preview>('POST','/flight-bookings',{segments,passengers:next},null); moveFocus.current=true; setPreview(quote); });
+    void action.run('preview', async () => { const quote=await changeTravel<Preview>('POST','/flight-bookings',{segments,passengers:next},null); moveFocus.current=true; setPreview(quote); }, { onFailure: cause => {
+      if (!(cause instanceof ApiError)) return;
+      const field = cause.fieldErrors.find(item => /^passengers\.\d+\./.test(item.field));
+      const invalidIndex = field ? Number(field.field.split('.')[1]) : -1;
+      if (invalidIndex >= 0 && invalidIndex < count && invalidIndex !== index) { moveFocus.current = true; setIndex(invalidIndex); }
+    } });
   }
   async function hold(): Promise<void> {
     if (!preview) return;
@@ -94,7 +102,7 @@ function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}
           <section className={reservation.terms}><h3><ShieldCheck size={18} aria-hidden="true"/> Cancellation terms</h3><Tiers tiers={preview.cancellationPolicy.tiers}/></section>
           <p className={reservation.hold}><Clock size={18} aria-hidden="true"/> Continue to hold these seats for 10 minutes while you pay.</p>
           <div className={reservation.actions}><button disabled={action.busy} type="button" className="secondary" onClick={()=>{moveFocus.current=true;setPreview(null);setIndex(0);}}>Edit passengers or refresh quote</button><Button appearance="product" tone="primary" loading={action.busy} onClick={()=>void hold()}>Hold seats and continue <ArrowRight size={17} aria-hidden="true"/></Button></div>
-        </section> : <PassengerForm key={index} initial={passengers[index]} index={index} count={count} save={save} back={()=>{moveFocus.current=true;setIndex(index-1);}} busy={action.busy} maxBags={maxBags}/>}
+        </section> : <ValidationScope errors={action.fields}><PassengerForm key={index} initial={passengers[index]} index={index} count={count} save={save} back={()=>{moveFocus.current=true;setIndex(index-1);}} busy={action.busy} maxBags={maxBags} edited={action.clear}/></ValidationScope>}
         <ReadNotice pending={action.busy} error={action.error}/>
       </div>
       <aside className={reservation.summary} aria-label="Journey summary">

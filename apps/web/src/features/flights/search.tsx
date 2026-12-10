@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidatedInput } from '../foundation/validation-scope';
+
 import Link from 'next/link';
 import { FloatingReview } from '../../components/ui/floating-review';
 import { Button, ButtonLink } from '../../components/ui/button';
@@ -26,7 +28,7 @@ export function AirportFields({ from, to }: { from: string; to: string }): React
     void airportDirectory(abort.signal).then(items => { if (!abort.signal.aborted) setAirports(items); }, cause => { if (!abort.signal.aborted) setError(flightError(cause)); });
     return () => abort.abort();
   }, []);
-  return <>{[['From airport','departureAirportCode',from], ['To airport','arrivalAirportCode',to]].map(([label, name, value]) => <label key={name}>{label}<input name={name} defaultValue={value} list="flight-airports" placeholder="Airport code" autoCapitalize="characters" required maxLength={20}/></label>)}
+  return <>{[['From airport','departureAirportCode',from], ['To airport','arrivalAirportCode',to]].map(([label, name, value]) => <label key={name}>{label}<ValidatedInput name={name} defaultValue={value} list="flight-airports" placeholder="Airport code" autoCapitalize="characters" required maxLength={20}/></label>)}
     <datalist id="flight-airports">{airports.map(a => <option key={a.id} value={a.id}>{a.name} · {a.cityId}, {a.countryCode} · {a.timeZone}</option>)}</datalist><ReadNotice pending={false} error={error}/></>;
 }
 /** A named code field with a keyboard-operable airport directory, without a new dependency. */

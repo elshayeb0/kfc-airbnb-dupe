@@ -61,3 +61,12 @@ export function associateMediaFailure(cause: unknown, field: string): unknown {
   return new ApiError(cause.status, { code: cause.code, message: cause.message, requestId: cause.requestId, details: cause.details,
     fieldErrors: [...cause.fieldErrors, { field, code: cause.code, message: cause.message }] });
 }
+
+/** Attach a known single-field business rejection without changing its status or request identity. */
+export function associateFailure(cause: unknown, fieldsByCode: Readonly<Record<string, string>>): unknown {
+  if (!(cause instanceof ApiError)) return cause;
+  const field = fieldsByCode[cause.code];
+  if (!field || cause.fieldErrors.length > 0) return cause;
+  return new ApiError(cause.status, { code: cause.code, message: cause.message, requestId: cause.requestId, details: cause.details,
+    fieldErrors: [{ field, code: cause.code, message: cause.message }] });
+}

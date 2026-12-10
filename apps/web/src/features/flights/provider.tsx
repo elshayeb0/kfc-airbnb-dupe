@@ -1,5 +1,7 @@
 'use client';
 
+import { ValidationScope, ValidatedInput, ValidatedSelect } from '../foundation/validation-scope';
+
 import { useState, type FormEvent, type ReactElement } from 'react';
 import type { Actor } from '../../lib/api';
 import { cabinClasses, changeTravel, downloadTravel, readable, type Airline, type Booking, type Cabin, type CabinClass, type Flight, type LocalTime, type Page } from '../../lib/flight-api';
@@ -11,8 +13,8 @@ import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 import { Button } from '../../components/ui/button';
 
 function LocalFields({label,name,time}:{label:string;name:string;time:LocalTime|undefined}):ReactElement{
-  return <fieldset><legend>{label} at the airport</legend><div className="domain-grid"><label>Local date and time<Input appearance="product" name={name} type="datetime-local" required defaultValue={time?time.date+'T'+time.time:undefined}/></label>
-    <label>UTC offset, if needed<Input appearance="product" name={name+'Offset'} placeholder="+02:00" pattern="[+\-][0-9]{2}:[0-9]{2}" defaultValue={time?.utcOffset}/></label></div></fieldset>;
+  return <fieldset><legend>{label} at the airport</legend><div className="domain-grid"><label>Local date and time<ValidatedInput validationField={[name + 'Local.date', name + 'Local.time']} appearance="product" name={name} type="datetime-local" required defaultValue={time?time.date+'T'+time.time:undefined}/></label>
+    <label>UTC offset, if needed<ValidatedInput validationField={name + 'Local.utcOffset'} appearance="product" name={name+'Offset'} placeholder="+02:00" pattern="[+\-][0-9]{2}:[0-9]{2}" defaultValue={time?.utcOffset}/></label></div></fieldset>;
 }
 function timeInput(d:FormData,key:string):{date:string;time:string;utcOffset?:string}{
   const [date,time]=String(d.get(key)).split('T');
@@ -26,11 +28,11 @@ function ScheduleForm({flight,saved}:{flight:Flight|null;saved:(f:Flight)=>void}
     e.preventDefault();const d=new FormData(e.currentTarget);
     const schedule={departureAirportCode:String(d.get('departureAirportCode')).trim().toUpperCase(),arrivalAirportCode:String(d.get('arrivalAirportCode')).trim().toUpperCase(),departureLocal:timeInput(d,'departure'),arrivalLocal:timeInput(d,'arrival')};
     const body=flight?schedule:{...schedule,flightNumber:String(d.get('number')).trim()};
-    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(flight?'PATCH':'POST',flight?'/flights/'+flight.id:'/flights',body,flight?null:key)));
+    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(flight?'PATCH':'POST',flight?'/flights/'+flight.id:'/flights',body,flight?null:key)), { fieldsByCode: { INVALID_FLIGHT_NUMBER: 'flightNumber', SAME_AIRPORTS: 'arrivalAirportCode', ARRIVAL_NOT_AFTER_DEPARTURE: 'arrivalLocal.time', DEPARTURE_IN_PAST: 'departureLocal.date', DUPLICATE_FLIGHT: flight ? 'departureLocal.date' : 'flightNumber' } });
   }
-  return <form onSubmit={submit}>{!flight && <label>Flight number<Input appearance="product" name="number" required maxLength={20}/></label>}<div className="domain-grid"><AirportFields from={flight?.departureAirport.id || ''} to={flight?.arrivalAirport.id || ''}/></div>
+  return <form onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}>{!flight && <label>Flight number<ValidatedInput validationField="flightNumber" appearance="product" name="number" required maxLength={20}/></label>}<div className="domain-grid"><AirportFields from={flight?.departureAirport.id || ''} to={flight?.arrivalAirport.id || ''}/></div>
     <LocalFields label="Departure" name="departure" time={flight?.departureLocal}/><LocalFields label="Arrival" name="arrival" time={flight?.arrivalLocal}/>
-    <Button appearance="product" tone="primary" type="submit" disabled={action.busy}>{flight?'Save schedule':'Create scheduled flight'}</Button><ReadNotice pending={false} error={action.error}/></form>;
+    <Button appearance="product" tone="primary" type="submit" disabled={action.busy}>{flight?'Save schedule':'Create scheduled flight'}</Button><ReadNotice pending={false} error={action.error}/></ValidationScope></form>;
 }
 function CabinForm({flight,cabin,saved}:{flight:Flight;cabin:Cabin|null;saved:(f:Flight)=>void}):ReactElement {
   const action=useTravelAction();
@@ -41,17 +43,17 @@ function CabinForm({flight,cabin,saved}:{flight:Flight;cabin:Cabin|null;saved:(f
     const cabinClass=String(d.get('class')) as CabinClass;
     const body={capacity:Number(d.get('capacity')),fareUsdMinor:Math.round(Number(d.get('fare'))*100),freeBagCount:Number(d.get('free')),maxBagWeightKg:Number(d.get('weight')),
       ...(layout?{seatLayout:{firstRow:Number(d.get('first')),lastRow:Number(d.get('last')),letters:String(d.get('letters')).toUpperCase().split('')}}:{}),...(!cabin?{cabinClass}:{})};
-    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(cabin?'PATCH':'POST','/flights/'+flight.id+'/cabins'+(cabin?'/'+cabin.cabinClass:''),body,cabin?null:key)));
+    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(cabin?'PATCH':'POST','/flights/'+flight.id+'/cabins'+(cabin?'/'+cabin.cabinClass:''),body,cabin?null:key)), { fieldsByCode: { DUPLICATE_CABIN: 'cabinClass', INVALID_CABIN_CAPACITY: 'capacity', CAPACITY_BELOW_COMMITTED_SEATS: 'capacity', SEAT_LAYOUT_TOO_SMALL: 'capacity', INVALID_CABIN_FARE: 'fareUsdMinor', INVALID_FREE_BAGS: 'freeBagCount', INVALID_BAG_WEIGHT: 'maxBagWeightKg' } });
   }
-  return <form onSubmit={submit}><div className="domain-grid"><label>Cabin class<Select appearance="product" name="class" defaultValue={cabin?.cabinClass}>{choices.map(c=><option key={c} value={c}>{readable(c)}</option>)}</Select></label>
-    <label>Seat capacity<Input appearance="product" name="capacity" required min="1" step="1" type="number" defaultValue={cabin?.capacity}/></label>
-    <label>Fare (USD)<Input appearance="product" name="fare" required min=".01" step=".01" type="number" defaultValue={cabin?cabin.fareUsdMinor/100:undefined}/></label>
-    <label>Included bags<Input appearance="product" name="free" required min="0" step="1" type="number" defaultValue={cabin?.freeBagCount}/></label>
-    <label>Maximum weight per bag (kg)<Input appearance="product" name="weight" required min=".01" step="any" type="number" defaultValue={cabin?.maxBagWeightKg}/></label></div>
+  return <form onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}><div className="domain-grid"><label>Cabin class<ValidatedSelect validationField="cabinClass" appearance="product" name="class" defaultValue={cabin?.cabinClass}>{choices.map(c=><option key={c} value={c}>{readable(c)}</option>)}</ValidatedSelect></label>
+    <label>Seat capacity<ValidatedInput validationField="capacity" appearance="product" name="capacity" required min="1" step="1" type="number" defaultValue={cabin?.capacity}/></label>
+    <label>Fare (USD)<ValidatedInput validationField="fareUsdMinor" appearance="product" name="fare" required min=".01" step=".01" type="number" defaultValue={cabin?cabin.fareUsdMinor/100:undefined}/></label>
+    <label>Included bags<ValidatedInput validationField="freeBagCount" appearance="product" name="free" required min="0" step="1" type="number" defaultValue={cabin?.freeBagCount}/></label>
+    <label>Maximum weight per bag (kg)<ValidatedInput validationField="maxBagWeightKg" appearance="product" name="weight" required min=".01" step="any" type="number" defaultValue={cabin?.maxBagWeightKg}/></label></div>
     <label className="consent"><Checkbox appearance="product" checked={layout} disabled={Boolean(cabin?.seatLayout)} onChange={e=>setLayout(e.target.checked)}/>Configure assigned seat layout</label>
-    {layout && <div className="domain-grid"><label>First row<Input appearance="product" type="number" min="1" max="999" name="first" required defaultValue={cabin?.seatLayout?.firstRow}/></label>
-      <label>Last row<Input appearance="product" type="number" min="1" max="999" name="last" required defaultValue={cabin?.seatLayout?.lastRow}/></label><label>Seat letters, e.g. ABCDEF<Input appearance="product" name="letters" required pattern="[a-zA-Z]{1,10}" defaultValue={cabin?.seatLayout?.letters.join('')}/></label></div>}
-    <Button appearance="product" tone="primary" type="submit" disabled={action.busy}>{cabin?'Save cabin':'Add cabin'}</Button><ReadNotice pending={false} error={action.error}/></form>;
+    {layout && <div className="domain-grid"><label>First row<ValidatedInput validationField="seatLayout.firstRow" appearance="product" type="number" min="1" max="999" name="first" required defaultValue={cabin?.seatLayout?.firstRow}/></label>
+      <label>Last row<ValidatedInput validationField="seatLayout.lastRow" appearance="product" type="number" min="1" max="999" name="last" required defaultValue={cabin?.seatLayout?.lastRow}/></label><label>Seat letters, e.g. ABCDEF<ValidatedInput validationField="seatLayout.letters" appearance="product" name="letters" required pattern="[a-zA-Z]{1,10}" defaultValue={cabin?.seatLayout?.letters.join('')}/></label></div>}
+    <Button appearance="product" tone="primary" type="submit" disabled={action.busy}>{cabin?'Save cabin':'Add cabin'}</Button><ReadNotice pending={false} error={action.error}/></ValidationScope></form>;
 }
 function Manifest({flightId}:{flightId:string}):ReactElement{
   const [status,setStatus]=useState('');

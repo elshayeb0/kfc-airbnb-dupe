@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import type { Actor } from '../../lib/api';
+import { ApiError, type Actor, type ApiFieldError } from '../../lib/api';
+import { associateFailure } from '../foundation/validation-scope';
 import { flightError, readTravel, readable, usd, type Flight, type Page, type Tier } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
 import { useActor } from '../community/use-actor';
@@ -24,7 +25,7 @@ export function TravelFrame({ title, children }: { title: string; children: Reac
     {children}
   </main>;
 }
-type ReadState<T> = { data: T; error: ''; pending: false } | { data: null; error: string; pending: boolean };
+type ReadState<T> = { data: T; error: ''; pending: false; fields: readonly ApiFieldError[] } | { data: null; error: string; pending: boolean; fields: readonly ApiFieldError[] };
 /** Ignore stale reads, including the previous route's booking while navigation is in flight. */
 export function useTravelRead<T>(path: string | null, generation: number): ReadState<T> {
   const [result, setResult] = useState<{ path: string; generation: number; state: ReadState<T> } | null>(null);
@@ -32,12 +33,12 @@ export function useTravelRead<T>(path: string | null, generation: number): ReadS
     if (path === null) return;
     const abort = new AbortController();
     void readTravel<T>(path, abort.signal).then(
-      data => { if (!abort.signal.aborted) setResult({ path, generation, state: { data, error: '', pending: false } }); },
-      cause => { if (!abort.signal.aborted) setResult({ path, generation, state: { data: null, error: flightError(cause), pending: false } }); },
+      data => { if (!abort.signal.aborted) setResult({ path, generation, state: { data, error: '', pending: false, fields: [] } }); },
+      cause => { if (!abort.signal.aborted) setResult({ path, generation, state: { data: null, error: flightError(cause), pending: false, fields: cause instanceof ApiError ? cause.fieldErrors : [] } }); },
     );
     return () => abort.abort();
   }, [path, generation]);
-  return result && result.path === path && result.generation === generation ? result.state : { data: null, error: '', pending: path !== null };
+  return result && result.path === path && result.generation === generation ? result.state : { data: null, error: '', pending: path !== null, fields: [] };
 }
 export function ReadNotice({ pending, error }: { pending: boolean; error: string }): ReactElement | null {
   if (error) return <p className="notice error" role="alert">{error}</p>;
@@ -47,18 +48,21 @@ export function ReadNotice({ pending, error }: { pending: boolean; error: string
 export function useTravelAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fields, setFields] = useState<readonly ApiFieldError[]>([]);
+  const [failedIntent, setFailedIntent] = useState('');
   const lock = useRef(false);
   const last = useRef<{ intent: string; key: string } | null>(null);
-  const run = async (intent: string, action: (key: string) => Promise<void>): Promise<void> => {
+  function clear(): void { setError(''); setFields([]); setFailedIntent(''); }
+  const run = async (intent: string, action: (key: string) => Promise<void>, options?: { fieldsByCode?: Readonly<Record<string, string>>; onFailure?: (cause: unknown) => void }): Promise<void> => {
     if (lock.current) return;
     lock.current = true;
     if (!last.current || last.current.intent !== intent) last.current = { intent, key: crypto.randomUUID() };
-    setBusy(true); setError('');
+    setBusy(true); clear();
     try { await action(last.current.key); last.current = null; }
-    catch (cause: unknown) { setError(flightError(cause)); }
+    catch (cause: unknown) { const failure = associateFailure(cause, options?.fieldsByCode ?? {}); setError(flightError(failure)); setFields(failure instanceof ApiError ? failure.fieldErrors : []); setFailedIntent(intent); options?.onFailure?.(failure); }
     finally { lock.current = false; setBusy(false); }
   };
-  return { busy, error, run };
+  return { busy, error, fields, failedIntent, clear, run };
 }
 export function Tiers({ tiers }: { tiers: Tier[] }): ReactElement {
   return <>{tiers.length ? <ul>{[...tiers].sort((a,b) => b.daysBefore-a.daysBefore).map(t => <li key={t.daysBefore}>{t.daysBefore}+ full days before departure or check-in · {t.refundPercentage}% refund</li>)}</ul> : null}<p className="muted">The highest qualifying threshold applies. Outside these tiers the refund is 0%.</p></>;
