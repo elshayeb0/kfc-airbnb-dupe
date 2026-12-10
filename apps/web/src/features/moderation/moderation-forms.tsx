@@ -32,7 +32,7 @@ function ReasonField({ label, value, error, onChange }: ReasonFieldProps): React
 }
 
 /** GEN-10: hiding and deleting need a second click; dismissing does not change the content. */
-export function ReportResolution({ report, resolutions, onResolved }: { report: ModerationReport; resolutions: readonly Resolution[]; onResolved: (resolution: Resolution) => void }): ReactElement {
+export function ReportResolution({ report, resolutions, onResolved, hidden = false }: { report: ModerationReport; resolutions: readonly Resolution[]; onResolved: (resolution: Resolution) => void; hidden?: boolean }): ReactElement {
   const [reason, setReason] = useState<string>('');
   const [confirming, setConfirming] = useState<Resolution | null>(null);
   const [pending, setPending] = useState<boolean>(false);
@@ -56,7 +56,7 @@ export function ReportResolution({ report, resolutions, onResolved }: { report: 
     }
   }
 
-  return <li className="evidence-report">
+  return <li className="evidence-report" hidden={hidden} style={hidden ? { display: 'none' } : undefined}>
     <p className="post-meta"><span>Reported {formatDate(current.createdAt)}</span><span>{current.status}</span></p>
     <p className="report-reason">{current.reason}</p>
     {current.status === 'Resolved'

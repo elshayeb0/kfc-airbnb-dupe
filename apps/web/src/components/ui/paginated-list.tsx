@@ -19,13 +19,18 @@ export function ListPages({ label, page, total, change, disabled = false }: {
   </nav>;
 }
 
+export function useListPage(total: number) {
+  const [requested, setPage] = useState(1);
+  const page = clampPage(requested, total);
+  if (page !== requested) setPage(page);
+  return [page, setPage] as const;
+}
+
 /** Slice presentation only; callers retain complete data for totals and operations. */
 export function PaginatedList<T>({ items, label, children }: {
   items: readonly T[]; label: string; children: (visible: readonly T[], firstIndex: number) => ReactNode;
 }): ReactElement {
-  const [requested, setPage] = useState(1);
-  const page = clampPage(requested, items.length);
-  if (page !== requested) setPage(page);
+  const [page, setPage] = useListPage(items.length);
   const first = (page - 1) * listPageSize;
   return <>{children(items.slice(first, first + listPageSize), first)}
     <ListPages label={label} page={page} total={items.length} change={setPage} /></>;

@@ -1,5 +1,7 @@
 'use client';
 
+import { ListPages, listPageSize } from '../../components/ui/paginated-list';
+
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 import Link from 'next/link';
 import type { ApiFieldError } from '../../lib/api';
@@ -21,10 +23,11 @@ interface CommentSectionProps {
   onTotal: (total: number) => void;
 }
 
-/** BLG-05/07: visible comments oldest first with Load more, a new-comment form and own-comment management. */
+/** BLG-05/07: visible comments oldest first with ten-row pages, a new-comment form and own-comment management. */
 export function CommentSection({ postId, firstPage, access, onTotal }: CommentSectionProps): ReactElement {
   const [items, setItems] = useState<PostComment[]>(firstPage.items);
-  const [loadedPages, setLoadedPages] = useState<number>(1);
+  const [page, setPage] = useState<number>(firstPage.page);
+  const requestSequence = useRef(0);
   const [total, setTotal] = useState<number>(firstPage.total);
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string>('');
@@ -42,35 +45,23 @@ export function CommentSection({ postId, firstPage, access, onTotal }: CommentSe
     onTotal(next);
   }
 
-  /** Deletion shifts offset pages; reload the first page so no surviving comment is skipped. */
-  async function reloadComments(): Promise<void> {
+  /** Offset deletion can shrink the final page; fetch its last valid replacement. */
+  async function showPage(requested: number): Promise<void> {
+    const sequence = ++requestSequence.current;
     setLoadingMore(true);
     setLoadError('');
     try {
-      const page: CommentPage = await listComments(postId, 1, new AbortController().signal);
-      setItems(page.items);
-      setLoadedPages(1);
-      changeTotal(page.total);
+      let result = await listComments(postId, requested, new AbortController().signal);
+      const last = Math.max(1, Math.ceil(result.total / listPageSize));
+      if (requested > last) result = await listComments(postId, last, new AbortController().signal);
+      if (sequence !== requestSequence.current) return;
+      setItems(result.items);
+      setPage(result.page);
+      changeTotal(result.total);
     } catch (cause: unknown) {
-      setLoadError(errorMessage(cause));
+      if (sequence === requestSequence.current) setLoadError(errorMessage(cause));
     } finally {
-      setLoadingMore(false);
-    }
-  }
-
-  async function loadMore(): Promise<void> {
-    setLoadingMore(true);
-    setLoadError('');
-    try {
-      const page: CommentPage = await listComments(postId, loadedPages + 1, new AbortController().signal);
-      const known: Set<string> = new Set(items.map((comment: PostComment): string => comment.id));
-      setItems([...items, ...page.items.filter((comment: PostComment): boolean => !known.has(comment.id))]);
-      setLoadedPages(loadedPages + 1);
-      changeTotal(page.total);
-    } catch (cause: unknown) {
-      setLoadError(errorMessage(cause));
-    } finally {
-      setLoadingMore(false);
+      if (sequence === requestSequence.current) setLoadingMore(false);
     }
   }
 
@@ -81,10 +72,14 @@ export function CommentSection({ postId, firstPage, access, onTotal }: CommentSe
     setNotice('');
     try {
       const created: PostComment = await createComment(postId, text, idempotencyKey);
-      const everythingShown: boolean = items.length >= total;
-      if (everythingShown) setItems([...items, created]);
-      else setNotice('Your comment was added at the end of the discussion.');
-      changeTotal(total + 1);
+      if (page === Math.max(1, Math.ceil(total / listPageSize)) && items.length < listPageSize) {
+        setItems(current => [...current, created]);
+        changeTotal(total + 1);
+      } else {
+        setNotice('Your comment was added at the end of the discussion.');
+        changeTotal(total + 1);
+        await showPage(Math.max(1, Math.ceil((total + 1) / listPageSize)));
+      }
       setText('');
       setIdempotencyKey(crypto.randomUUID());
     } catch (cause: unknown) {
@@ -99,15 +94,15 @@ export function CommentSection({ postId, firstPage, access, onTotal }: CommentSe
     {total === 0 && <p className="muted">No comments yet.</p>}
     {items.length > 0 && <ol className="comment-list">
       {items.map((comment: PostComment): ReactElement => <CommentItem key={comment.id} comment={comment} viewerId={viewerId}
-        onChanged={(next: PostComment): void => setItems(items.map((item: PostComment): PostComment => item.id === next.id ? next : item))}
-        onDeleted={(id: string): void => { setItems(items.filter((item: PostComment): boolean => item.id !== id)); changeTotal(Math.max(0, total - 1)); headingRef.current?.focus(); void reloadComments(); }} />)}
+        onChanged={(next: PostComment): void => setItems(current => current.map((item: PostComment): PostComment => item.id === next.id ? next : item))}
+        onDeleted={(id: string): void => { setItems(current => current.filter((item: PostComment): boolean => item.id !== id)); changeTotal(Math.max(0, total - 1)); headingRef.current?.focus(); void showPage(page); }} />)}
     </ol>}
-    {items.length < total && loadError === '' && <button type="button" className="secondary" disabled={loadingMore} onClick={(): void => { void loadMore(); }}>{loadingMore ? 'Loading…' : 'Load more comments'}</button>}
+    {loadError === '' && <ListPages label="Comments" page={page} total={total} disabled={loadingMore || posting} change={next => { headingRef.current?.focus(); void showPage(next); }} />}
     <ErrorMessage message={loadError} />
-    {loadError && <button type="button" className="secondary" onClick={(): void => { void reloadComments(); }}>Reload comments</button>}
+    {loadError && <button type="button" className="secondary" onClick={(): void => { void showPage(page); }}>Reload comments</button>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {access.kind === 'interactive' && <form className="inline-form comment-form" noValidate onSubmit={(event): void => { void post(event); }}>
-      <fieldset disabled={posting}>
+      <fieldset disabled={posting || loadingMore}>
         <legend className="sr-only">Add a comment</legend>
         <label htmlFor="comment-body">Your comment</label>
         <Textarea appearance="product" id="comment-body" rows={3} maxLength={maximumCommentLength} value={text} aria-invalid={bodyErrors !== ''}
