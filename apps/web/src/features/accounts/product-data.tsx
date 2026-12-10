@@ -5,6 +5,23 @@ import { ApiError, listReference, type ApiFieldError, type ReferenceItem, type R
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/form-controls';
 import { getJson, withSession } from '../../lib/community-api';
+import { FieldErrorMessage, fieldMessage } from '../foundation/error-message';
+
+export function useProductValidation(errors: readonly ApiFieldError[]) {
+  const id = useId();
+  const message = (field: string): string => fieldMessage(errors, field);
+
+  return {
+    message,
+    control: (field: string) => ({
+      'aria-invalid': Boolean(message(field)) || undefined,
+      'aria-describedby': message(field) ? `${id}-${field}` : undefined
+    }),
+    notice: (field: string) => (
+      <FieldErrorMessage id={`${id}-${field}`} errors={errors} field={field} />
+    )
+  };
+}
 
 export function explain(error: unknown, inlineFields: readonly string[] = []): string {
   if (error instanceof ApiError) return [error.message, ...error.fieldErrors.filter(item => !inlineFields.includes(item.field)).map(item => item.field + ' — ' + item.message), ...error.details, error.requestId && 'Request ' + error.requestId].filter(Boolean).join(' ');

@@ -843,6 +843,261 @@ try {
   }
 
 
+
+  {
+    // HTL-01 / HTL-03 / GEN-02: hotel field validation
+    const hotelPage = await moderator.context().newPage();
+    const hotelName = 'GEN02 Validation Hotel';
+
+    async function assertInline(control, expectedMessage) {
+      await control.locator('xpath=self::*[@aria-invalid="true"]').waitFor();
+
+      const associated = await control.evaluate(input =>
+        (input.getAttribute('aria-describedby') || '')
+          .split(/\s+/)
+          .map(id => document.getElementById(id))
+          .filter(Boolean)
+          .map(element => ({
+            text: element.textContent,
+            role: element.getAttribute('role')
+          }))
+      );
+
+      assert.ok(associated.some(error =>
+        error.text.includes(expectedMessage) &&
+        error.role === 'alert'
+      ));
+    }
+
+    await hotelPage.goto(`${webOrigin}/hotels/create`);
+
+    const name = hotelPage.locator('input[name="name"]');
+    const address = hotelPage.locator('input[name="address"]');
+    const city = hotelPage.locator('select[name="cityId"]');
+    const country = hotelPage.locator('select[name="countryCode"]');
+    const stars = hotelPage.locator('select[name="stars"]');
+
+    await city.locator('option[value="cairo"]').waitFor({
+      state: 'attached'
+    });
+    await country.locator('option[value="GB"]').waitFor({
+      state: 'attached'
+    });
+
+    await name.fill(hotelName);
+    await address.fill('10 Validation Street');
+    await city.selectOption('cairo');
+    await country.selectOption('GB');
+    await stars.selectOption('4');
+
+    await hotelPage.locator('textarea[name="description"]')
+      .fill('Isolated browser validation fixture.');
+
+    await hotelPage.locator('textarea[name="amenities"]')
+      .fill('Wi-Fi');
+
+    const createHotel = hotelPage.getByRole('button', {
+      name: 'Create hotel', exact: true
+    });
+
+    const hotelEndpoint = `${webOrigin}/api/hotels`;
+
+    const [invalidHotel] = await Promise.all([
+      hotelPage.waitForResponse(response =>
+        response.url() === hotelEndpoint &&
+        response.request().method() === 'POST'
+      ),
+      createHotel.click()
+    ]);
+
+    assert.equal(invalidHotel.status(), 400);
+
+    const invalidHotelBody = await invalidHotel.json();
+    const countryError = invalidHotelBody.fieldErrors.find(
+      error => error.field === 'countryCode'
+    );
+
+    assert.ok(countryError?.message);
+    await assertInline(country, countryError.message);
+
+    assert.equal(await name.inputValue(), hotelName);
+    assert.equal(await address.inputValue(), '10 Validation Street');
+    assert.equal(await city.inputValue(), 'cairo');
+    assert.equal(await country.inputValue(), 'GB');
+    assert.equal(await stars.inputValue(), '4');
+
+    await country.selectOption('EG');
+
+    const [validHotel] = await Promise.all([
+      hotelPage.waitForResponse(response =>
+        response.url() === hotelEndpoint &&
+        response.request().method() === 'POST'
+      ),
+      createHotel.click()
+    ]);
+
+    assert.equal(validHotel.status(), 201);
+    const createdHotel = await validHotel.json();
+
+    assert.ok(createdHotel.id);
+    assert.equal(createdHotel.countryCode, 'EG');
+    assert.equal(createdHotel.cityId, 'cairo');
+
+    console.log(
+      'GEN-02 hotel profile validation passed: ' +
+      'country mismatch, inline feedback, retention and recovery'
+    );
+
+    // Create a scoped moderator through the real owning API.
+    const moderatorEmail = 'gen02-hotel@example.com';
+
+    const moderatorResponse = await hotelPage.request.post(
+      `${webOrigin}/api/admin/moderators`,
+      {
+        headers: {
+          Origin: webOrigin,
+          'Idempotency-Key': 'gen02-hotel-moderator'
+        },
+        data: {
+          name: 'GEN02 Hotel Moderator',
+          email: moderatorEmail,
+          role: 'HotelModerator',
+          providerId: createdHotel.id,
+          temporaryPassword: 'HotelTemporary12345'
+        }
+      }
+    );
+
+    assert.equal(moderatorResponse.status(), 201);
+
+    const hotelContext = await browser.newContext();
+
+    try {
+      const roomPage = await hotelContext.newPage();
+
+      await roomPage.goto(`${webOrigin}/account`);
+      await roomPage.locator('#login-email').fill(moderatorEmail);
+      await roomPage.locator('#login-password')
+        .fill('HotelTemporary12345');
+
+      await roomPage.getByRole('button', {
+        name: 'Sign in', exact: true
+      }).click();
+
+      await roomPage.locator('input[name="currentPassword"]').fill(
+        'HotelTemporary12345'
+      );
+      await roomPage.locator('input[name="newPassword"]').fill(
+        'HotelUpdated12345'
+      );
+
+      await roomPage.getByRole('button', {
+        name: 'Change password', exact: true
+      }).click();
+
+      await roomPage.getByText(
+        'Password changed. Sign in again with your new password.',
+        { exact: true }
+      ).waitFor();
+
+      await roomPage.goto(`${webOrigin}/account`);
+      await roomPage.locator('#login-email').fill(moderatorEmail);
+      await roomPage.locator('#login-password')
+        .fill('HotelUpdated12345');
+
+      await roomPage.getByRole('button', {
+        name: 'Sign in', exact: true
+      }).click();
+
+      await roomPage.waitForURL(`${webOrigin}/hotels/manage`);
+
+      const inventory = roomPage.locator('#room-inventory');
+      await inventory.getByText('Add a room', {
+        exact: true
+      }).click();
+
+      const roomForm = inventory.locator('form').filter({
+        has: roomPage.getByRole('button', {
+          name: 'Create room', exact: true
+        })
+      });
+
+      const number = roomForm.locator('input[name="roomNumber"]');
+
+      await number.fill('GEN02-101');
+      await roomForm.locator('input[name="type"]').fill('Standard');
+      await roomForm.locator('input[name="bedCount"]').fill('2');
+      await roomForm.locator('input[name="maxOccupancy"]').fill('2');
+      await roomForm.locator('input[name="price"]').fill('85');
+
+      const createRoom = roomForm.getByRole('button', {
+        name: 'Create room', exact: true
+      });
+
+      const roomEndpoint =
+        `${webOrigin}/api/hotels/${createdHotel.id}/rooms`;
+
+      async function submitRoom() {
+        const [response] = await Promise.all([
+          roomPage.waitForResponse(response =>
+            response.url() === roomEndpoint &&
+            response.request().method() === 'POST'
+          ),
+          createRoom.click()
+        ]);
+
+        return response;
+      }
+
+      const firstRoom = await submitRoom();
+      assert.equal(firstRoom.status(), 201);
+
+      await roomForm.getByText('Created room GEN02-101.', {
+        exact: true
+      }).waitFor();
+
+      const duplicate = await submitRoom();
+      assert.equal(duplicate.status(), 409);
+
+      const duplicateBody = await duplicate.json();
+
+      assert.equal(
+        duplicateBody.code,
+        'HOTEL_ROOM_NUMBER_TAKEN'
+      );
+
+      await assertInline(number, duplicateBody.message);
+
+      assert.equal(await number.inputValue(), 'GEN02-101');
+      assert.equal(
+        await roomForm.locator('input[name="price"]').inputValue(),
+        '85'
+      );
+
+      await number.fill('GEN02-102');
+
+      const corrected = await submitRoom();
+      assert.equal(corrected.status(), 201);
+
+      const correctedRoom = await corrected.json();
+
+      assert.equal(correctedRoom.roomNumber, 'GEN02-102');
+      assert.equal(correctedRoom.nightlyPriceUsdMinor, 8500);
+
+      await roomForm.getByText('Created room GEN02-102.', {
+        exact: true
+      }).waitFor();
+
+      console.log(
+        'GEN-02 hotel room validation passed: duplicate rejection, ' +
+        'inline feedback, retained inputs and successful recovery'
+      );
+    } finally {
+      await hotelContext.close();
+      await hotelPage.close();
+    }
+  }
+
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
 } catch (error) {
   console.error(logs.join('').slice(-7000)); throw error;

@@ -1,20 +1,58 @@
 'use client';
 
 import Link from 'next/link';
+import type { ApiFieldError } from '../../lib/api';
 import { useState, type ReactElement } from 'react';
 import { hotelAction, propertyPath, setPolicies, uploadHotelPhoto, type Hotel, type HotelPolicies, type HotelProfile, type PolicyTier } from '../../lib/hotels-api';
-import { ActionForm, Loading, ReferenceSelect, formText, useProductRead } from '../accounts/product-data';
+import { ActionForm, Loading, ReferenceSelect, formText, useProductRead, useProductValidation } from '../accounts/product-data';
 import { RoleAccess } from '../accounts/role-access';
 import { ImageGallery } from '../community/image-gallery';
 import { ReservationList } from './reservations';
 import { ProviderRooms } from './provider-rooms';
 import { Input, Select, Textarea, Checkbox } from '../../components/ui/form-controls';
 
-function PropertyFields({hotel}: {hotel:Hotel | null}): ReactElement {
-  return <><div className="domain-grid"><label>Hotel name<Input appearance="product" name="name" defaultValue={hotel?.name} required /></label><label>Address<Input appearance="product" name="address" defaultValue={hotel?.address} required /></label>
-    <ReferenceSelect kind="cities" name="cityId" label="City" initial={hotel?.cityId ?? ''} required /><ReferenceSelect kind="countries" name="countryCode" label="Country" initial={hotel?.countryCode ?? ''} required />
-    <label>Star classification<Select appearance="product" name="stars" required defaultValue={hotel?.starClass ?? ''}><option value="">Select classification</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</Select></label></div>
-    <label>Description<Textarea appearance="product" name="description" defaultValue={hotel?.description} /></label><label>Amenities, one per line<Textarea appearance="product" name="amenities" defaultValue={hotel?.amenities.join('\n')} /></label></>;
+const propertyFields = [
+  'name', 'address', 'cityId', 'countryCode',
+  'starClass', 'description', 'amenities'
+] as const;
+
+function PropertyFields({hotel, errors = []}: {
+  hotel: Hotel | null;
+  errors?: readonly ApiFieldError[];
+}): ReactElement {
+  const validation = useProductValidation(errors);
+  return <>
+    <div className="domain-grid">
+      <label>Hotel name<Input appearance="product" name="name"
+        defaultValue={hotel?.name} required
+        {...validation.control('name')} />
+        {validation.notice('name')}</label>
+      <label>Address<Input appearance="product" name="address"
+        defaultValue={hotel?.address} required
+        {...validation.control('address')} />
+        {validation.notice('address')}</label>
+      <ReferenceSelect kind="cities" name="cityId" label="City"
+        initial={hotel?.cityId ?? ''} required
+        validationMessage={validation.message('cityId')} />
+      <ReferenceSelect kind="countries" name="countryCode" label="Country"
+        initial={hotel?.countryCode ?? ''} required
+        validationMessage={validation.message('countryCode')} />
+      <label>Star classification<Select appearance="product" name="stars"
+        required defaultValue={hotel?.starClass ?? ''}
+        {...validation.control('starClass')}>
+        <option value="">Select classification</option>
+        {[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}
+      </Select>{validation.notice('starClass')}</label>
+    </div>
+    <label>Description<Textarea appearance="product" name="description"
+      defaultValue={hotel?.description}
+      {...validation.control('description')} />
+      {validation.notice('description')}</label>
+    <label>Amenities, one per line<Textarea appearance="product"
+      name="amenities" defaultValue={hotel?.amenities.join('\\n')}
+      {...validation.control('amenities')} />
+      {validation.notice('amenities')}</label>
+  </>;
 }
 function profile(data: FormData): HotelProfile {
   return {name:formText(data,'name'),address:formText(data,'address'),cityId:formText(data,'cityId'),countryCode:formText(data,'countryCode'),starClass:Number(data.get('stars')),description:formText(data,'description'),amenities:formText(data,'amenities').split('\n').map(s => s.trim()).filter(Boolean)};
@@ -23,7 +61,10 @@ function NewHotel(): ReactElement {
   const [hotel,setHotel] = useState<Hotel | null>(null);
   return <section className="panel"><Link className="back-link" href="/admin">Administration</Link><h1>Create hotel</h1>
     {hotel ? <><p role="status">{hotel.name} has been created. Assign a hotel moderator to configure rooms and stay policies.</p><p>Provider ID <code>{hotel.id}</code></p><Link href="/admin">Manage accounts</Link></>
-    : <ActionForm label="Create hotel" submit={async (data,key) => { setHotel(await hotelAction<Hotel>('POST','/hotels',profile(data),key)); }}><PropertyFields hotel={null} /></ActionForm>}</section>;
+    : <ActionForm label="Create hotel" submit={async (data,key) => { setHotel(await hotelAction<Hotel>('POST','/hotels',profile(data),key)); }} fieldFeedback={{
+      names: propertyFields,
+      render: errors => <PropertyFields hotel={null} errors={errors} />
+    }} />}</section>;
 }
 export function HotelCreation(): ReactElement { return <RoleAccess path="/hotels/create" roles={['Administrator']}>{() => <NewHotel />}</RoleAccess>; }
 function PolicyForm({id,policies}: {id:string;policies: HotelPolicies | null}): ReactElement {
@@ -52,7 +93,10 @@ function ManageHotel({id}: {id:string}): ReactElement {
     </nav>
     <section id="property-profile" tabIndex={-1} className="panel"><h2>Property profile</h2><details><summary>Edit property</summary><ActionForm label="Save property" submit={async data => {
       await hotelAction('PATCH',propertyPath(id),profile(data),null); refresh(x => x + 1);
-    }}><PropertyFields hotel={hotel} /></ActionForm></details>
+    }} fieldFeedback={{
+      names: propertyFields,
+      render: errors => <PropertyFields hotel={hotel} errors={errors} />
+    }} /></details>
     <details><summary>Property photography ({hotel.photos.length}/5)</summary>
       {hotel.photos.map((photo,i) => <div key={photo.id}><ImageGallery images={[photo]} label={hotel.name} /><ActionForm label={'Remove photo ' + (i + 1)} submit={async () => {
         await hotelAction('DELETE',propertyPath(id) + '/images/' + encodeURIComponent(photo.id),{confirmed:true},null); refresh(x => x + 1);

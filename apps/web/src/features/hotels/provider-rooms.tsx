@@ -1,14 +1,77 @@
 'use client';
 
 import { useState, type ReactElement } from 'react';
+import { ApiError, type ApiFieldError } from '../../lib/api';
 import { hotelAction, propertyPath, type Availability, type CalendarCell, type DateRange, type Page, type Room, type RoomFields } from '../../lib/hotels-api';
-import { ActionForm, formText, Loading, Pager, useProductRead } from '../accounts/product-data';
+import { ActionForm, formText, Loading, Pager, useProductRead, useProductValidation } from '../accounts/product-data';
 import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 
-function RoomInputs({required}: {required: boolean}): ReactElement {
-  return <div className="domain-grid"><label>Room name or number<Input appearance="product" name="roomNumber" required={required} /></label><label>Room type<Input appearance="product" name="type" required={required} /></label>
-    <label>Bed count<Input appearance="product" type="number" name="bedCount" min={1} required={required} /></label><label>Maximum occupancy<Input appearance="product" type="number" name="maxOccupancy" min={1} required={required} /></label>
-    <label>Nightly price (USD)<Input appearance="product" type="number" step=".01" min=".01" name="price" required={required} /></label></div>;
+const roomFieldNames = [
+  'roomNumber', 'type', 'bedCount', 'maxOccupancy',
+  'nightlyPriceUsdMinor', 'status'
+] as const;
+
+function RoomInputs({required, errors = []}: {
+  required: boolean;
+  errors?: readonly ApiFieldError[];
+}): ReactElement {
+  const validation = useProductValidation(errors);
+  return <>
+    <div className="domain-grid">
+      <label>Room name or number<Input appearance="product"
+        name="roomNumber" required={required}
+        {...validation.control('roomNumber')} />
+        {validation.notice('roomNumber')}</label>
+      <label>Room type<Input appearance="product" name="type"
+        required={required} {...validation.control('type')} />
+        {validation.notice('type')}</label>
+      <label>Bed count<Input appearance="product" type="number"
+        name="bedCount" min={1} required={required}
+        {...validation.control('bedCount')} />
+        {validation.notice('bedCount')}</label>
+      <label>Maximum occupancy<Input appearance="product" type="number"
+        name="maxOccupancy" min={1} required={required}
+        {...validation.control('maxOccupancy')} />
+        {validation.notice('maxOccupancy')}</label>
+      <label>Nightly price (USD)<Input appearance="product" type="number"
+        step=".01" min=".01" name="price" required={required}
+        {...validation.control('nightlyPriceUsdMinor')} />
+        {validation.notice('nightlyPriceUsdMinor')}</label>
+    </div>
+    {!required && <label>Status<Select appearance="product" name="status"
+      {...validation.control('status')}>
+      <option value="">Keep current status</option>
+      <option>Active</option><option>Deactivated</option>
+    </Select>{validation.notice('status')}</label>}
+  </>;
+}
+
+async function saveRoom(
+  method: 'POST' | 'PATCH',
+  path: string,
+  payload: object,
+  key: string | null
+): Promise<Room> {
+  try {
+    return await hotelAction<Room>(method, path, payload, key);
+  } catch (cause: unknown) {
+    if (cause instanceof ApiError &&
+        cause.status === 409 &&
+        cause.code === 'HOTEL_ROOM_NUMBER_TAKEN') {
+      throw new ApiError(cause.status, {
+        code: cause.code,
+        message: cause.message,
+        requestId: cause.requestId,
+        details: cause.details,
+        fieldErrors: [...cause.fieldErrors, {
+          field: 'roomNumber',
+          code: cause.code,
+          message: cause.message
+        }]
+      });
+    }
+    throw cause;
+  }
 }
 function roomFields(data: FormData): Partial<RoomFields> {
   const patch: Partial<RoomFields> = {};
@@ -36,8 +99,11 @@ function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:str
     <ActionForm label="Save room changes" submit={async data => {
       const patch = roomFields(data); const status = formText(data,'status');
       if (!Object.keys(patch).length && !status) throw new Error('Enter at least one change.');
-      const room = await hotelAction<Room>('PATCH',path,{...patch,...(status ? {status} : {})},null); updated(); return 'Updated room ' + room.roomNumber + '.';
-    }}><RoomInputs required={false} /><label>Status<Select appearance="product" name="status"><option value="">Keep current status</option><option>Active</option><option>Deactivated</option></Select></label></ActionForm></details>
+      const room = await saveRoom('PATCH',path,{...patch,...(status ? {status} : {})},null); updated(); return 'Updated room ' + room.roomNumber + '.';
+    }} fieldFeedback={{
+      names: roomFieldNames,
+      render: errors => <RoomInputs required={false} errors={errors} />
+    }} /></details>
     <details><summary>Add bookable dates</summary><ActionForm label="Add bookable dates" submit={async (data,key) => {
       received(await hotelAction<Availability>('POST',path + '/availability',{ranges:[{startDate:formText(data,'start'),endDate:formText(data,'end')}]},key)); return 'Bookable range added.';
     }}><div className="domain-grid"><label>From<Input appearance="product" type="date" name="start" required /></label><label>Until (exclusive)<Input appearance="product" type="date" name="end" required /></label></div></ActionForm></details>
@@ -66,8 +132,11 @@ export function ProviderRooms({id}: {id:string}): ReactElement {
   const [revision,refresh] = useState(0);
   return <section id="room-inventory" tabIndex={-1} className="panel"><h2>Rooms &amp; availability</h2><details><summary>Add a room</summary>
     <ActionForm label="Create room" submit={async (data,key) => {
-      const room = await hotelAction<Room>('POST',propertyPath(id) + '/rooms',roomFields(data),key); select(room.id); refresh(x => x + 1); return 'Created room ' + room.roomNumber + '.';
-    }}><RoomInputs required /></ActionForm></details>
+      const room = await saveRoom('POST',propertyPath(id) + '/rooms',roomFields(data),key); select(room.id); refresh(x => x + 1); return 'Created room ' + room.roomNumber + '.';
+    }} fieldFeedback={{
+      names: roomFieldNames,
+      render: errors => <RoomInputs required errors={errors} />
+    }} /></details>
     <h3>Room calendar</h3><ActionForm label="View room calendar" submit={async data => {setRange({startDate:formText(data,'start'),endDate:formText(data,'end')}); refresh(x => x + 1);}}>
       <div className="domain-grid"><label>Start date<Input appearance="product" type="date" name="start" required /></label><label>End date (exclusive)<Input appearance="product" name="end" type="date" required /></label></div>
     </ActionForm>{range && <Calendar key={range.startDate + range.endDate} id={id} range={range} revision={revision} select={select} />}
