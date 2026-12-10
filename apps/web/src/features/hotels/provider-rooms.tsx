@@ -85,11 +85,11 @@ function roomFields(data: FormData): Partial<RoomFields> {
 function validateRanges(items: DateRange[], prefix: string): void {
   const invalid = items.findIndex(range => range.endDate <= range.startDate);
   if (invalid >= 0) throw validationFailure(prefix + '.' + invalid + '.endDate', 'End date must be after start date.');
-  for (let i = 0; i < items.length; i++) {
-    if (items.slice(0, i).some(range => range.startDate < items[i].endDate && items[i].startDate < range.endDate)) {
+  items.forEach((current, i) => {
+    if (items.slice(0, i).some(range => range.startDate < current.endDate && current.startDate < range.endDate)) {
       throw validationFailure(prefix + '.' + i + '.startDate', 'Ranges of the same kind must not overlap.');
     }
-  }
+  });
 }
 function RangeInputs({items,change,label,prefix}: {items: DateRange[];change: (rows:DateRange[]) => void;label:string;prefix:string}): ReactElement {
   return <fieldset><legend>{label}</legend><ValidationNotice field={prefix} exact />{items.map((range,i) => <div key={i} className="domain-grid">

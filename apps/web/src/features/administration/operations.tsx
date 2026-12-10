@@ -32,7 +32,7 @@ function Filters({ label, children, submit, feedback }: { label: string; childre
   return <ValidationScope errors={feedback.fields}><form aria-label={label} className="planner-form" onChange={feedback.clear} onSubmit={event => {
     event.preventDefault(); feedback.begin();
     const data = new FormData(event.currentTarget);
-    for (const [from, to] of [['fromDate', 'toDate'], ['from', 'to']]) {
+    for (const [from, to] of [['fromDate', 'toDate'], ['from', 'to']] as const) {
       if (field(data, from) && field(data, to) && field(data, from) > field(data, to)) {
         feedback.invalid(to, 'The end date cannot be before the start date.'); return;
       }

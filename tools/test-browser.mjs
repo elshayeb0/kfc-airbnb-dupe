@@ -1092,6 +1092,354 @@ try {
         'GEN-02 hotel room validation passed: duplicate rejection, ' +
         'inline feedback, retained inputs and successful recovery'
       );
+
+      // GEN-02 consolidated: use the existing isolated hotel, administrator and traveller.
+      const futureDate = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+      const stayStart = futureDate(10), stayEnd = futureDate(12);
+      const rangeForm = inventory.locator('form').filter({
+        has: roomPage.getByRole('button', { name: 'Add bookable dates', exact: true })
+      });
+      await inventory.getByText('Add bookable dates', { exact: true }).click();
+      await rangeForm.locator('input[name="start"]').fill(stayStart);
+      const rangeEnd = rangeForm.locator('input[name="end"]');
+      await rangeEnd.fill(futureDate(9));
+      const addRange = rangeForm.getByRole('button', { name: 'Add bookable dates', exact: true });
+      await addRange.click();
+      await assertInline(rangeEnd, 'End date must be after start date.');
+      assert.equal(await rangeForm.locator('input[name="start"]').inputValue(), stayStart);
+      await rangeEnd.fill(stayEnd);
+      const [rangeResponse] = await Promise.all([
+        roomPage.waitForResponse(response => response.url() === roomEndpoint + '/' + correctedRoom.id + '/availability' && response.request().method() === 'POST'),
+        addRange.click()
+      ]);
+      assert.ok(rangeResponse.ok());
+      await rangeForm.getByText('Bookable range added.', { exact: true }).waitFor();
+
+      await roomPage.getByText('Stay policies', { exact: true }).click();
+      const policyForm = roomPage.locator('form').filter({
+        has: roomPage.getByRole('button', { name: 'Save stay policies', exact: true })
+      });
+      await policyForm.locator('input[name="checkInTime"]').fill('14:00');
+      await policyForm.locator('input[name="checkOutTime"]').fill('11:00');
+      await policyForm.getByRole('button', { name: 'Add tier', exact: true }).click();
+      await policyForm.getByRole('button', { name: 'Add tier', exact: true }).click();
+      const tierInputs = policyForm.locator('input[type="number"]');
+      await tierInputs.nth(0).fill('1');
+      await tierInputs.nth(1).fill('100');
+      await tierInputs.nth(2).fill('1');
+      await tierInputs.nth(3).fill('50');
+      const savePolicies = policyForm.getByRole('button', { name: 'Save stay policies', exact: true });
+      await savePolicies.click();
+      await assertInline(tierInputs.nth(2), 'Cancellation thresholds must be unique.');
+      await tierInputs.nth(2).fill('9007199254740992');
+      const [invalidPolicy] = await Promise.all([
+        roomPage.waitForResponse(response => response.url() === hotelEndpoint + '/' + createdHotel.id + '/policies' && response.request().method() === 'PUT'),
+        savePolicies.click()
+      ]);
+      assert.equal(invalidPolicy.status(), 400);
+      const policyError = (await invalidPolicy.json()).fieldErrors.find(error => error.field === 'tiers.1.daysBefore');
+      assert.ok(policyError?.message);
+      await assertInline(tierInputs.nth(2), policyError.message);
+      assert.notEqual(await tierInputs.nth(0).getAttribute('aria-invalid'), 'true');
+      assert.equal(await tierInputs.nth(3).inputValue(), '50');
+      await tierInputs.nth(2).fill('7');
+      const [validPolicy] = await Promise.all([
+        roomPage.waitForResponse(response => response.url() === hotelEndpoint + '/' + createdHotel.id + '/policies' && response.request().method() === 'PUT'),
+        savePolicies.click()
+      ]);
+      assert.ok(validPolicy.ok());
+      await policyForm.getByText(/Saved policy version/).waitFor();
+      console.log('GEN-02 nested hotel validation passed: date ordering, exact tier association, backend rejection and recovery');
+
+      const travellerPage = await reader.context().newPage();
+      try {
+        await travellerPage.goto(webOrigin + '/hotels/' + createdHotel.id + '?' + new URLSearchParams({
+          checkInDate: stayStart, checkOutDate: stayEnd, guests: '2', rooms: '1'
+        }));
+        await travellerPage.getByRole('button', { name: 'Select room GEN02-102', exact: true }).click();
+        const ages = travellerPage.locator('input[placeholder="e.g. 4, 12"]');
+        await ages.fill('invalid');
+        const previewButton = travellerPage.getByRole('button', { name: 'Preview reservation', exact: true });
+        await previewButton.click();
+        await assertInline(ages, 'Enter each child’s age from 0 to 17, separated by commas.');
+        assert.equal(await ages.inputValue(), 'invalid');
+        await ages.fill('7');
+        const [guestPreview] = await Promise.all([
+          travellerPage.waitForResponse(response => response.url() === webOrigin + '/api/hotel-bookings/preview' && response.request().method() === 'POST'),
+          previewButton.click()
+        ]);
+        assert.ok(guestPreview.ok());
+        await travellerPage.getByRole('heading', { name: 'Review your reservation', exact: true }).waitFor();
+        console.log('GEN-02 hotel guest validation passed: child-age association, retention and real quote recovery');
+
+        await travellerPage.goto(webOrigin + '/flights');
+        const from = travellerPage.locator('input[name="departureAirportCode"]');
+        const to = travellerPage.locator('input[name="arrivalAirportCode"]');
+        await from.fill('CAI');
+        await to.fill('CAI');
+        await travellerPage.locator('input[name="departureDate"]').fill(stayStart);
+        const findFlights = travellerPage.getByRole('button', { name: 'Search flights', exact: true });
+        await findFlights.click();
+        await assertInline(to, 'Choose two different airports for your journey.');
+        assert.equal(await from.inputValue(), 'CAI');
+        await to.fill('LHR');
+        const [flightSearch] = await Promise.all([
+          travellerPage.waitForResponse(response => response.url().startsWith(webOrigin + '/api/flights/search?') && response.request().method() === 'GET'),
+          findFlights.click()
+        ]);
+        assert.ok(flightSearch.ok());
+        console.log('GEN-02 flight search validation passed: airport association and successful search');
+
+        // Real airline creation and administrator DTO validation.
+        await hotelPage.goto(webOrigin + '/flights/manage');
+        const airlineForm = hotelPage.locator('form').filter({
+          has: hotelPage.getByRole('button', { name: 'Create airline profile', exact: true })
+        });
+        const airlineCode = airlineForm.locator('input[name="code"]');
+        await airlineForm.locator('input[name="name"]').fill('GEN02 Test Airline');
+        await airlineCode.fill('G2');
+        const createAirlineButton = airlineForm.getByRole('button', { name: 'Create airline profile', exact: true });
+        async function createAirlineResponse() {
+          const [response] = await Promise.all([
+            hotelPage.waitForResponse(result => result.url() === webOrigin + '/api/airlines' && result.request().method() === 'POST'),
+            createAirlineButton.click()
+          ]);
+          return response;
+        }
+        const airlineCreated = await createAirlineResponse();
+        assert.equal(airlineCreated.status(), 201);
+        const airline = await airlineCreated.json();
+        await hotelPage.getByText(/GEN02 Test Airline created/).waitFor();
+        const duplicateAirline = await createAirlineResponse();
+        assert.equal(duplicateAirline.status(), 409);
+        const duplicateAirlineBody = await duplicateAirline.json();
+        assert.equal(duplicateAirlineBody.code, 'DUPLICATE_AIRLINE_CODE');
+        await assertInline(airlineCode, duplicateAirlineBody.message);
+        assert.equal(await airlineForm.locator('input[name="name"]').inputValue(), 'GEN02 Test Airline');
+        await airlineCode.fill('G3');
+        assert.equal((await createAirlineResponse()).status(), 201);
+        console.log('GEN-02 airline validation passed: duplicate code associated with its field and corrected');
+
+        await hotelPage.goto(webOrigin + '/admin');
+        await hotelPage.getByText('Create moderator', { exact: true }).click();
+        const adminForm = hotelPage.getByRole('form', { name: 'Create moderator account' });
+        const moderatorName = adminForm.locator('input[name="name"]');
+        const airlineEmail = 'gen02-airline@example.com';
+        await moderatorName.fill('   ');
+        await adminForm.locator('input[name="email"]').fill(airlineEmail);
+        await adminForm.locator('select[name="role"]').selectOption('AirlineModerator');
+        await adminForm.locator('input[name="providerId"]').fill(airline.id);
+        await adminForm.locator('input[name="temporaryPassword"]').fill('AirlineTemporary12345');
+        const createModeratorButton = adminForm.getByRole('button', { name: 'Create moderator account', exact: true });
+        async function createModeratorResponse() {
+          const [response] = await Promise.all([
+            hotelPage.waitForResponse(result => result.url() === webOrigin + '/api/admin/moderators' && result.request().method() === 'POST'),
+            createModeratorButton.click()
+          ]);
+          return response;
+        }
+        const invalidModerator = await createModeratorResponse();
+        assert.equal(invalidModerator.status(), 400);
+        const moderatorError = (await invalidModerator.json()).fieldErrors.find(error => error.field === 'name');
+        assert.ok(moderatorError?.message);
+        await assertInline(moderatorName, moderatorError.message);
+        assert.equal(await adminForm.locator('input[name="providerId"]').inputValue(), airline.id);
+        await moderatorName.fill('GEN02 Airline Moderator');
+        assert.equal((await createModeratorResponse()).status(), 201);
+        console.log('GEN-02 administrator validation passed: real moderator rejection, retention and recovery');
+
+        const airlineContext = await browser.newContext();
+        try {
+          const airlinePage = await airlineContext.newPage();
+          await airlinePage.goto(webOrigin + '/account');
+          await airlinePage.locator('#login-email').fill(airlineEmail);
+          await airlinePage.locator('#login-password').fill('AirlineTemporary12345');
+          await airlinePage.getByRole('button', { name: 'Sign in', exact: true }).click();
+          await airlinePage.locator('input[name="currentPassword"]').fill('AirlineTemporary12345');
+          await airlinePage.locator('input[name="newPassword"]').fill('AirlineUpdated12345');
+          await airlinePage.getByRole('button', { name: 'Change password', exact: true }).click();
+          await airlinePage.getByText('Password changed. Sign in again with your new password.', { exact: true }).waitFor();
+          await airlinePage.goto(webOrigin + '/account');
+          await airlinePage.locator('#login-email').fill(airlineEmail);
+          await airlinePage.locator('#login-password').fill('AirlineUpdated12345');
+          await airlinePage.getByRole('button', { name: 'Sign in', exact: true }).click();
+          await airlinePage.waitForURL(webOrigin + '/flights/manage');
+
+          const requestHeaders = { Origin: webOrigin };
+          assert.ok((await airlinePage.request.put(webOrigin + '/api/airlines/' + airline.id + '/baggage-policy', {
+            headers: requestHeaders, data: { extraBagUnitPriceUsdMinor: 2500, maxExtraBagCount: 2 }
+          })).ok());
+          assert.ok((await airlinePage.request.put(webOrigin + '/api/airlines/' + airline.id + '/cancellation-policy', {
+            headers: requestHeaders, data: { tiers: [{ daysBefore: 1, refundPercentage: 50 }] }
+          })).ok());
+
+          await airlinePage.getByText('Schedule a new flight', { exact: true }).click();
+          const scheduleForm = airlinePage.locator('form').filter({
+            has: airlinePage.getByRole('button', { name: 'Create scheduled flight', exact: true })
+          });
+          await scheduleForm.locator('input[name="number"]').fill('G2001');
+          await scheduleForm.locator('input[name="departureAirportCode"]').fill('CAI');
+          const arrivalAirport = scheduleForm.locator('input[name="arrivalAirportCode"]');
+          await arrivalAirport.fill('CAI');
+          await scheduleForm.locator('input[name="departure"]').fill(stayStart + 'T10:00');
+          await scheduleForm.locator('input[name="arrival"]').fill(stayStart + 'T15:00');
+          const schedule = scheduleForm.getByRole('button', { name: 'Create scheduled flight', exact: true });
+          async function scheduleResponse() {
+            const [response] = await Promise.all([
+              airlinePage.waitForResponse(result => result.url() === webOrigin + '/api/flights' && result.request().method() === 'POST'),
+              schedule.click()
+            ]);
+            return response;
+          }
+          const rejectedSchedule = await scheduleResponse();
+          assert.equal(rejectedSchedule.status(), 400);
+          const rejectedScheduleBody = await rejectedSchedule.json();
+          assert.equal(rejectedScheduleBody.code, 'SAME_AIRPORTS');
+          await assertInline(arrivalAirport, rejectedScheduleBody.message);
+          await arrivalAirport.fill('LHR');
+          const validSchedule = await scheduleResponse();
+          assert.equal(validSchedule.status(), 201);
+          const flight = await validSchedule.json();
+          const cabin = await airlinePage.request.post(webOrigin + '/api/flights/' + flight.id + '/cabins', {
+            headers: { ...requestHeaders, 'Idempotency-Key': crypto.randomUUID() },
+            data: { cabinClass: 'Economy', capacity: 10, fareUsdMinor: 15000, freeBagCount: 1, maxBagWeightKg: 23 }
+          });
+          assert.ok(cabin.ok());
+          console.log('GEN-02 flight schedule validation passed: real same-airport rejection and successful correction');
+
+          await travellerPage.goto(webOrigin + '/flights/book?' + new URLSearchParams({ out: flight.id, cabin: 'Economy', count: '2' }));
+          await travellerPage.locator('input[name="name"]').fill('First Traveller');
+          await travellerPage.locator('input[name="birth"]').fill(futureDate(30));
+          await travellerPage.locator('input[name="document"]').fill('TEST-DOC-1');
+          await travellerPage.getByRole('button', { name: 'Next passenger', exact: false }).click();
+          await travellerPage.locator('input[name="name"]').fill('Second Traveller');
+          await travellerPage.locator('input[name="birth"]').fill('1990-01-01');
+          await travellerPage.locator('input[name="document"]').fill('TEST-DOC-2');
+          const [invalidPassenger] = await Promise.all([
+            travellerPage.waitForResponse(result => result.url() === webOrigin + '/api/flight-bookings' && result.request().method() === 'POST'),
+            travellerPage.getByRole('button', { name: 'Review booking', exact: false }).click()
+          ]);
+          assert.equal(invalidPassenger.status(), 400);
+          const birthError = await invalidPassenger.json();
+          assert.equal(birthError.code, 'BIRTH_DATE_AFTER_TRAVEL');
+          await travellerPage.getByRole('heading', { name: 'Traveller 1 of 2', exact: true }).waitFor();
+          const birth = travellerPage.locator('input[name="birth"]');
+          await assertInline(birth, birthError.message);
+          assert.equal(await travellerPage.locator('input[name="document"]').inputValue(), 'TEST-DOC-1');
+          await birth.fill('1991-01-01');
+          await travellerPage.getByRole('button', { name: 'Next passenger', exact: false }).click();
+          assert.equal(await travellerPage.locator('input[name="document"]').inputValue(), 'TEST-DOC-2');
+          const [validPassengers] = await Promise.all([
+            travellerPage.waitForResponse(result => result.url() === webOrigin + '/api/flight-bookings' && result.request().method() === 'POST'),
+            travellerPage.getByRole('button', { name: 'Review booking', exact: false }).click()
+          ]);
+          assert.ok(validPassengers.ok());
+          await travellerPage.getByRole('heading', { name: 'Review your booking', exact: true }).waitFor();
+          console.log('GEN-02 passenger validation passed: earlier passenger reopened, field error associated and both passengers retained');
+        } finally {
+          await airlineContext.close();
+        }
+      } finally {
+        await travellerPage.close();
+      }
+
+      // The existing author session and real API own these independent planner and media fixtures.
+      const authorPage = await author.context().newPage();
+      try {
+        const createdTrip = await authorPage.request.post(webOrigin + '/api/itineraries', {
+          headers: { Origin: webOrigin, 'Idempotency-Key': crypto.randomUUID() },
+          data: { title: 'GEN02 validation trip', countryCodes: ['EG'], startDate: stayStart }
+        });
+        assert.equal(createdTrip.status(), 201);
+        const trip = await createdTrip.json();
+        const createdDay = await authorPage.request.post(webOrigin + '/api/itineraries/' + trip.id + '/days', {
+          headers: { Origin: webOrigin, 'Idempotency-Key': crypto.randomUUID() },
+          data: { cityId: 'cairo' }
+        });
+        assert.equal(createdDay.status(), 201);
+        const day = await createdDay.json();
+        await authorPage.goto(webOrigin + '/itineraries/' + trip.id);
+        await authorPage.getByRole('button', { name: 'New activity', exact: true }).click();
+        const activityForm = authorPage.locator('#studio-activity-inspector').getByRole('form', { name: 'Add activity', exact: true });
+        await activityForm.locator('input[name="name"]').fill('Validation activity');
+        await activityForm.locator('textarea[name="description"]').fill('Keep this description.');
+        await activityForm.locator('input[name="amount"]').fill('12.50');
+        const activityCurrency = activityForm.locator('select[name="currency"]');
+        await activityCurrency.locator('option[value="USD"]').waitFor({ state: 'attached' });
+        await activityForm.getByRole('button', { name: 'Add activity', exact: true }).click();
+        await assertInline(activityCurrency, 'Enter both an amount and a currency for an activity cost.');
+        assert.equal(await activityForm.locator('textarea[name="description"]').inputValue(), 'Keep this description.');
+        await activityCurrency.selectOption('USD');
+        const [savedActivity] = await Promise.all([
+          authorPage.waitForResponse(result => result.url() === webOrigin + '/api/itineraries/' + trip.id + '/days/' + day.id + '/activities' && result.request().method() === 'POST'),
+          activityForm.getByRole('button', { name: 'Add activity', exact: true }).click()
+        ]);
+        assert.equal(savedActivity.status(), 201);
+        console.log('GEN-02 planner validation passed: nested cost feedback and real activity creation');
+
+        const storyId = await createStory('GEN02 media regression', [], 'Draft');
+        await authorPage.goto(webOrigin + '/posts/' + storyId + '/edit');
+        const imageField = authorPage.locator('#story-image');
+        await imageField.setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
+        const upload = authorPage.getByRole('button', { name: 'Upload image', exact: true });
+        const [invalidImage] = await Promise.all([
+          authorPage.waitForResponse(result => result.url() === webOrigin + '/api/posts/' + storyId + '/images' && result.request().method() === 'POST'),
+          upload.click()
+        ]);
+        assert.equal(invalidImage.status(), 415);
+        const imageError = await invalidImage.json();
+        assert.equal(imageError.code, 'IMAGE_TYPE_UNSUPPORTED');
+        await assertInline(imageField, imageError.message);
+        const validImage = await sharp({ create: { width: 12, height: 8, channels: 3, background: '#236d66' } }).png().toBuffer();
+        await imageField.setInputFiles({ name: 'valid.png', mimeType: 'image/png', buffer: validImage });
+        const [uploadedImage] = await Promise.all([
+          authorPage.waitForResponse(result => result.url() === webOrigin + '/api/posts/' + storyId + '/images' && result.request().method() === 'POST'),
+          upload.click()
+        ]);
+        assert.equal(uploadedImage.status(), 201);
+        await authorPage.getByText('Image added.', { exact: true }).waitFor();
+        console.log('GEN-02 community image validation passed: actual unsupported image rejection and recovery');
+      } finally {
+        await authorPage.close();
+      }
+
+      const recoveryContext = await browser.newContext();
+      try {
+        const recoveryPage = await recoveryContext.newPage();
+        await recoveryPage.goto(webOrigin + '/account/forgot-password');
+        const recoveryEmail = recoveryPage.locator('input[name="email"]');
+        await recoveryEmail.fill('gen02@example');
+        assert.ok(await recoveryEmail.evaluate(input => input.validity.valid), 'native email input accepts a single-label domain');
+        const [invalidEmail] = await Promise.all([
+          recoveryPage.waitForResponse(result => result.url() === webOrigin + '/api/auth/forgot-password' && result.request().method() === 'POST'),
+          recoveryPage.getByRole('button', { name: 'Request reset link', exact: true }).click()
+        ]);
+        assert.equal(invalidEmail.status(), 400);
+        const emailError = (await invalidEmail.json()).fieldErrors.find(error => error.field === 'email');
+        assert.ok(emailError?.message);
+        await assertInline(recoveryEmail, emailError.message);
+        assert.equal(await recoveryEmail.inputValue(), 'gen02@example');
+
+        // Bypass native constraints only in this test to exercise the authoritative reset DTO.
+        // The synthetic token cannot reset any account. No external email is sent.
+        await recoveryPage.goto(webOrigin + '/reset-password?token=' + 'a'.repeat(43));
+        const resetForm = recoveryPage.locator('form');
+        await resetForm.evaluate(form => { form.noValidate = true; });
+        const resetPassword = resetForm.locator('input[name="newPassword"]');
+        await resetPassword.fill('short1');
+        const [invalidReset] = await Promise.all([
+          recoveryPage.waitForResponse(result => result.url() === webOrigin + '/api/auth/reset-password' && result.request().method() === 'POST'),
+          recoveryPage.getByRole('button', { name: 'Reset password', exact: true }).click()
+        ]);
+        assert.equal(invalidReset.status(), 400);
+        const passwordError = (await invalidReset.json()).fieldErrors.find(error => error.field === 'newPassword');
+        assert.ok(passwordError?.message);
+        await assertInline(resetPassword, passwordError.message);
+        console.log('GEN-02 recovery validation passed: real forgot-password and reset-password DTO feedback (no external email delivery)');
+      } finally {
+        await recoveryContext.close();
+      }
+
     } finally {
       await hotelContext.close();
       await hotelPage.close();
