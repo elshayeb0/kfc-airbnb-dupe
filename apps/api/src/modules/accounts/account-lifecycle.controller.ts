@@ -1,3 +1,7 @@
+import {
+  invalidatePendingGoogleAuthentication,
+} from './external-auth/google-binding-cookie';
+import { AccountsService } from './accounts.service';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsMongoId } from 'class-validator';
@@ -105,14 +109,27 @@ export class AdminAccountLifecycleController {
 @RequireRoles(['RegisteredUser'])
 @ApiCookieAuth()
 export class AccountDeactivationController {
-  constructor(private readonly workflow: AccountLifecycleWorkflow) {}
+  constructor(
+    private readonly workflow: AccountLifecycleWorkflow,
+    private readonly accounts: AccountsService,
+  ) {}
 
   @Delete('me')
   @HttpCode(204)
   @ApiNoContentResponse()
   @ApiOperation({ summary: 'ACC-12: deactivate your account after confirmed travel finishes' })
   async deactivate(@ActorParam() actor: Actor, @Body() input: ConfirmedActionDto, @Req() request: CorrelatedRequest, @Res({ passthrough: true }) response: Response): Promise<void> {
-    await this.workflow.deactivateSelf(actor.id, input.confirmed, request.requestId);
+    await invalidatePendingGoogleAuthentication(
+      request,
+      response,
+      binding => this.accounts.invalidateGoogleAuthentication(binding),
+    );
+
+    await this.workflow.deactivateSelf(
+      actor.id,
+      input.confirmed,
+      request.requestId,
+    );
     clearCredentials(response);
   }
 }

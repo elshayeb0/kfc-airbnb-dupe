@@ -144,12 +144,12 @@ export class IdentityService {
     if (!isEmail(normalized)) throw new BadRequestException({ message: 'Request validation failed', fieldErrors: [{ field: 'email', code: 'isEmail', message: 'email must be an email' }] });
     const issued: IssuedToken = issueToken();
     // The transaction below rechecks Active status under the account guard, so suspended accounts take the same path.
-    const user: Pick<UserRecord, '_id'> | null = await this.users.findOne({ emailNormalized: normalized, role: 'RegisteredUser' }).select('_id').lean<Pick<UserRecord, '_id'>>().exec();
+    const user: Pick<UserRecord, '_id'> | null = await this.users.findOne({ emailNormalized: normalized, role: 'RegisteredUser', passwordHash: { $type: 'string' } }).select('_id').lean<Pick<UserRecord, '_id'>>().exec();
     if (user !== null) {
       await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
         const session: ClientSession = transactionSession(this.connection, scope);
         const now: Date = new Date();
-        const guarded = await this.users.updateOne({ _id: user._id, role: 'RegisteredUser', status: 'Active' }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
+        const guarded = await this.users.updateOne({ _id: user._id, role: 'RegisteredUser', status: 'Active', passwordHash: { $type: 'string' } }, { $inc: { revision: 1 } }, { session, timestamps: false }).exec();
         if (guarded.matchedCount !== 1) return;
         const latest: Pick<IdentityTokenRecord, 'createdAt'> | null = await this.latest(user._id, 'PasswordReset', session);
         if (latest !== null && now.getTime() - latest.createdAt.getTime() < RESET_REQUEST_COOLDOWN_MILLISECONDS) return;
@@ -180,7 +180,7 @@ export class IdentityService {
       const consumed: IdentityTokenRecord | null = await this.consume(digest, 'PasswordReset', now, session);
       if (consumed === null) throw invalidLink();
       const user = await this.users.updateOne(
-        { _id: consumed.userId, role: 'RegisteredUser', status: 'Active' },
+        { _id: consumed.userId, role: 'RegisteredUser', status: 'Active', passwordHash: { $type: 'string' } },
         { $set: { passwordHash, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } },
         { session },
       ).exec();
