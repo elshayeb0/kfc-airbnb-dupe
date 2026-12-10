@@ -423,9 +423,16 @@ try {
   await reader.goto(`${webOrigin}/posts/${busyId}`);
   await reader.getByText('Thread comment 10', { exact: true }).waitFor();
   assert.equal(await reader.getByText('Thread comment 11', { exact: true }).count(), 0);
-  await reader.getByRole('button', { name: 'Load more comments', exact: true }).click();
+  const commentPages = reader.getByRole('navigation', { name: 'Comments pages' });
+  assert.equal(await reader.locator('.comment-list > li').count(), 10);
+  await commentPages.getByRole('button', { name: 'Next', exact: true }).click();
   await reader.getByText('Thread comment 12', { exact: true }).waitFor();
-  assert.equal(await reader.getByRole('button', { name: 'Load more comments', exact: true }).count(), 0);
+  assert.equal(await reader.locator('.comment-list > li').count(), 2);
+  assert.equal(await reader.getByText('Thread comment 10', { exact: true }).count(), 0);
+  assert.ok(await commentPages.getByRole('button', { name: 'Next', exact: true }).isDisabled());
+  await commentPages.getByRole('button', { name: 'Previous', exact: true }).click();
+  await reader.getByText('Thread comment 10', { exact: true }).waitFor();
+  assert.equal(await reader.locator('.comment-list > li').count(), 10);
   const othersComment = await (await browser.newContext()).newPage();
   await othersComment.goto(`${webOrigin}/account`);
   await othersComment.locator('#login-email').fill('story@example.com');
@@ -439,7 +446,7 @@ try {
   await othersComment.getByLabel('Reason', { exact: true }).fill('Off topic');
   await othersComment.getByRole('button', { name: 'Send report', exact: true }).click();
   await othersComment.getByText('Reported. Thank you.', { exact: true }).waitFor();
-  console.log('Browser smoke: Load more shows later comments, and other users\' comments can be reported but not edited');
+  console.log('Browser smoke: ten-row comment pages show later comments, and other users\' comments can be reported but not edited');
   await reader.setViewportSize({ width: 390, height: 844 });
   await reader.goto(`${webOrigin}/posts/${busyId}`);
   await reader.getByRole('button', { name: 'Post comment', exact: true }).waitFor();
@@ -614,10 +621,20 @@ try {
     await comment.getByRole('button', { name: 'Delete comment', exact: true }).click();
     await comment.getByRole('button', { name: 'Delete permanently', exact: true }).click();
     await comment.waitFor({ state: 'detached' });
-    if (await reader.getByRole('button', { name: 'Load more comments', exact: true }).count()) await reader.getByRole('button', { name: 'Load more comments', exact: true }).click();
     await reader.getByText('Pagination comment 11', { exact: true }).waitFor({ timeout: 5000 });
     assert.equal(await reader.locator('.comment').count(), 10);
-    assert.equal(await reader.getByRole('button', { name: 'Load more comments', exact: true }).count(), 0);
+    assert.equal(await reader.getByRole('navigation', { name: 'Comments pages' }).count(), 0);
+    // The eleventh comment must start another page, and deleting it must return to page one.
+    await reader.getByLabel('Your comment', { exact: true }).fill('Pagination comment final');
+    await reader.getByRole('button', { name: 'Post comment', exact: true }).click();
+    await reader.getByText('Pagination comment final', { exact: true }).waitFor();
+    assert.equal(await reader.locator('.comment').count(), 1);
+    const last = reader.locator('.comment', { hasText: 'Pagination comment final' });
+    await last.getByRole('button', { name: 'Delete comment', exact: true }).click();
+    await last.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await reader.getByText('Pagination comment 11', { exact: true }).waitFor();
+    assert.equal(await reader.locator('.comment').count(), 10);
+    assert.equal(await reader.getByRole('navigation', { name: 'Comments pages' }).count(), 0);
   });
   await verifyRegression('last story deletion returns to a valid page', async () => {
     const account = { name: 'Paging Author', email: 'paging@example.com', password: 'Paging12345', consent: true };
@@ -1154,6 +1171,44 @@ try {
       await policyForm.getByText(/Saved policy version/).waitFor();
       console.log('GEN-02 nested hotel validation passed: date ordering, exact tier association, backend rejection and recovery');
 
+      // GEN-05: eleven editable rows; native and structured errors must reveal their original index.
+      const tierPages = policyForm.getByRole('navigation', { name: 'Editable hotel cancellation tiers pages' });
+      for (let i = 2; i < 11; i++) {
+        await policyForm.getByRole('button', { name: 'Add tier', exact: true }).click();
+        if (i < 10) await tierInputs.nth(i * 2).fill(String(20 + i));
+        await tierInputs.nth(i * 2 + 1).fill('35');
+      }
+      await tierPages.getByText(/Page 2 of 2/).waitFor();
+      assert.equal(await policyForm.locator('input[type="number"]:visible').count(), 2);
+      await tierPages.getByRole('button', { name: 'Previous', exact: true }).click();
+      assert.equal(await policyForm.locator('input[type="number"]:visible').count(), 20);
+      await savePolicies.click();
+      await tierPages.getByText(/Page 2 of 2/).waitFor();
+      assert.equal(await tierInputs.nth(20).inputValue(), '');
+      await tierInputs.nth(20).fill('9007199254740992');
+      await tierPages.getByRole('button', { name: 'Previous', exact: true }).click();
+      const [badLongPolicy] = await Promise.all([
+        roomPage.waitForResponse(response => response.url() === hotelEndpoint + '/' + createdHotel.id + '/policies' && response.request().method() === 'PUT'),
+        savePolicies.click()
+      ]);
+      assert.equal(badLongPolicy.status(), 400);
+      const offPageError = (await badLongPolicy.json()).fieldErrors.find(error => error.field === 'tiers.10.daysBefore');
+      assert.ok(offPageError?.message);
+      await tierPages.getByText(/Page 2 of 2/).waitFor();
+      await assertInline(tierInputs.nth(20), offPageError.message);
+      assert.equal(await tierInputs.nth(21).inputValue(), '35');
+      await tierInputs.nth(20).fill('30');
+      const [longPolicy] = await Promise.all([
+        roomPage.waitForResponse(response => response.url() === hotelEndpoint + '/' + createdHotel.id + '/policies' && response.request().method() === 'PUT'),
+        savePolicies.click()
+      ]);
+      assert.ok(longPolicy.ok());
+      assert.equal(longPolicy.request().postDataJSON().tiers.length, 11);
+      assert.equal(longPolicy.request().postDataJSON().tiers[0].daysBefore, 1);
+      assert.equal(longPolicy.request().postDataJSON().tiers[10].daysBefore, 30);
+      await policyForm.getByText(/Saved policy version/).waitFor();
+      console.log('GEN-05 hotel tier paging passed: native hidden-field validation, backend indexed error, retained values and complete eleven-row payload');
+
       const travellerPage = await reader.context().newPage();
       try {
         await travellerPage.goto(webOrigin + '/hotels/' + createdHotel.id + '?' + new URLSearchParams({
@@ -1275,6 +1330,31 @@ try {
           assert.ok((await airlinePage.request.put(webOrigin + '/api/airlines/' + airline.id + '/cancellation-policy', {
             headers: requestHeaders, data: { tiers: [{ daysBefore: 1, refundPercentage: 50 }] }
           })).ok());
+
+          // GEN-05: retain uncontrolled named inputs and their full FormData across pages.
+          assert.ok((await airlinePage.request.put(webOrigin + '/api/airlines/' + airline.id + '/cancellation-policy', {
+            headers: requestHeaders, data: { tiers: Array.from({length: 11}, (_, i) => ({ daysBefore: i + 1, refundPercentage: 50 })) }
+          })).ok());
+          await airlinePage.reload(coldRouteNavigation);
+          await airlinePage.getByText('Edit profile and policies', { exact: true }).click();
+          const airlineTiers = airlinePage.locator('form').filter({has: airlinePage.getByRole('button', { name: 'Save cancellation tiers', exact: true })});
+          const airlineTierPages = airlineTiers.getByRole('navigation', { name: 'Editable airline cancellation tiers pages' });
+          const airlinePercentages = airlineTiers.locator('input[name^="percent"]');
+          await airlinePercentages.nth(0).fill('51');
+          await airlineTierPages.getByRole('button', {name: 'Next', exact: true}).click();
+          await airlinePercentages.nth(10).fill('37');
+          await airlineTierPages.getByRole('button', {name: 'Previous', exact: true}).click();
+          assert.equal(await airlinePercentages.nth(0).inputValue(), '51');
+          const [savedAirlineTiers] = await Promise.all([
+            airlinePage.waitForResponse(response => response.url() === webOrigin + '/api/airlines/' + airline.id + '/cancellation-policy' && response.request().method() === 'PUT'),
+            airlineTiers.getByRole('button', {name: 'Save cancellation tiers', exact: true}).click()
+          ]);
+          assert.ok(savedAirlineTiers.ok());
+          const airlinePayload = savedAirlineTiers.request().postDataJSON().tiers;
+          assert.equal(airlinePayload.length, 11);
+          assert.equal(airlinePayload[0].refundPercentage, 51);
+          assert.equal(airlinePayload[10].refundPercentage, 37);
+          console.log('GEN-05 airline tier paging passed: uncontrolled inputs retained and all eleven rows submitted');
 
           await airlinePage.getByText('Schedule a new flight', { exact: true }).click();
           const scheduleForm = airlinePage.locator('form').filter({
@@ -1499,6 +1579,67 @@ try {
           await cloneContext.close();
         }
 
+
+        // GEN-05: maximum-length itinerary with 60 separate city groups; keep the original clone test small.
+        const longTripResponse = await authorPage.request.post(webOrigin + '/api/itineraries', {
+          headers: { Origin: webOrigin, 'Idempotency-Key': crypto.randomUUID() },
+          data: { title: 'GEN05 long itinerary', countryCodes: ['EG', 'GB'], startDate: stayStart }
+        });
+        assert.equal(longTripResponse.status(), 201);
+        const longTrip = await longTripResponse.json();
+        const longBase = '/api/itineraries/' + longTrip.id;
+        const dayIds = [];
+        for (let i = 0; i < 60; i++) {
+          const added = await authorPage.request.post(webOrigin + longBase + '/days', {
+            headers: { Origin: webOrigin, 'Idempotency-Key': crypto.randomUUID() },
+            data: { cityId: i % 2 === 0 ? 'cairo' : 'london' }
+          });
+          assert.equal(added.status(), 201);
+          dayIds.push((await added.json()).id);
+        }
+        assert.equal((await authorPage.request.patch(webOrigin + longBase, {headers: {Origin: webOrigin}, data: {visibility: 'Public'}})).status(), 200);
+        const longPublicPath = '/itineraries/public/' + longTrip.id;
+        const longGuestContext = await browser.newContext();
+        try {
+          const longGuest = await longGuestContext.newPage();
+          await longGuest.goto(webOrigin + longPublicPath, coldRouteNavigation);
+          const dayRows = longGuest.locator('.aero-itinerary-days > li');
+          const dayNav = longGuest.getByRole('navigation', { name: 'Public itinerary days pages' });
+          await dayRows.first().waitFor();
+          for (let page = 1; page <= 6; page++) {
+            await dayNav.getByText(new RegExp('Page ' + page + ' of 6')).waitFor();
+            assert.equal(await dayRows.count(), 10);
+            assert.match(await dayRows.first().innerText(), new RegExp('Day ' + ((page - 1) * 10 + 1) + ' ·'));
+            if (page < 6) await dayNav.getByRole('button', {name:'Next', exact:true}).click();
+          }
+          assert.ok(await dayNav.getByRole('button', {name:'Next', exact:true}).isDisabled());
+          const daily = longGuest.locator('details').filter({has: longGuest.getByText('Daily totals', {exact:true})});
+          await daily.locator('summary').click();
+          const dailyNav = daily.getByRole('navigation', {name:'Daily totals pages'});
+          const dailyRows = daily.locator('dl.planner-ledger > div');
+          await dailyNav.waitFor();
+          assert.equal(await dailyRows.count(), 10);
+          const budgetTotal = longGuest.getByRole('heading', {name:'Trip budget', exact:true}).locator('..').locator('p.page-title');
+          const originalTotal = await budgetTotal.innerText();
+          await dailyNav.getByRole('button', {name:'Next', exact:true}).click();
+          assert.equal(await dailyRows.count(), 10);
+          assert.equal(await budgetTotal.innerText(), originalTotal);
+          const cityStays = longGuest.locator('details').filter({has: longGuest.getByText('City stays', {exact:true})});
+          const cityNav = cityStays.getByRole('navigation', {name:'City stays pages'});
+          await cityNav.waitFor();
+          assert.equal(await cityStays.locator('dl.planner-ledger > div').count(), 10);
+          await cityNav.getByRole('button', {name:'Next', exact:true}).click();
+          await cityNav.getByText(/Page 2 of 6/).waitFor();
+          assert.equal(await budgetTotal.innerText(), originalTotal);
+        } finally { await longGuestContext.close(); }
+        await authorPage.goto(webOrigin + '/itineraries/' + longTrip.id, coldRouteNavigation);
+        const strip = authorPage.getByRole('region', {name:'Itinerary days', exact:true});
+        await strip.locator('[data-day-select]').first().waitFor();
+        assert.equal(await strip.locator('[data-day-select]').count(), 60);
+        await strip.getByLabel('Jump to a day', {exact:true}).selectOption(dayIds[59]);
+        await authorPage.getByText('Day 60', {exact:true}).first().waitFor();
+        assert.equal(await strip.locator('[data-day-select][aria-current="date"]').count(), 1);
+        console.log('GEN-05 long itinerary paging passed: sixty days, six ten-row pages, independent daily/group ledgers, unchanged totals and all sixty filmstrip controls');
 
         const storyId = await createStory('GEN02 media regression', [], 'Draft');
         await authorPage.goto(webOrigin + '/posts/' + storyId + '/edit', coldRouteNavigation);
