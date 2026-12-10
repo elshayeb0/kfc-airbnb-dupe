@@ -1094,6 +1094,9 @@ try {
       );
 
       // GEN-02 consolidated: use the existing isolated hotel, administrator and traveller.
+      // First visits to additional routes may compile on demand in Next.js dev.
+      // Keep the normal load event and all functional assertion timeouts unchanged.
+      const coldRouteNavigation = { timeout: 120_000 };
       const futureDate = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
       const stayStart = futureDate(10), stayEnd = futureDate(12);
       const rangeForm = inventory.locator('form').filter({
@@ -1172,7 +1175,7 @@ try {
         await travellerPage.getByRole('heading', { name: 'Review your reservation', exact: true }).waitFor();
         console.log('GEN-02 hotel guest validation passed: child-age association, retention and real quote recovery');
 
-        await travellerPage.goto(webOrigin + '/flights');
+        await travellerPage.goto(webOrigin + '/flights', coldRouteNavigation);
         const from = travellerPage.locator('input[name="departureAirportCode"]');
         const to = travellerPage.locator('input[name="arrivalAirportCode"]');
         await from.fill('CAI');
@@ -1191,7 +1194,7 @@ try {
         console.log('GEN-02 flight search validation passed: airport association and successful search');
 
         // Real airline creation and administrator DTO validation.
-        await hotelPage.goto(webOrigin + '/flights/manage');
+        await hotelPage.goto(webOrigin + '/flights/manage', coldRouteNavigation);
         const airlineForm = hotelPage.locator('form').filter({
           has: hotelPage.getByRole('button', { name: 'Create airline profile', exact: true })
         });
@@ -1220,7 +1223,7 @@ try {
         assert.equal((await createAirlineResponse()).status(), 201);
         console.log('GEN-02 airline validation passed: duplicate code associated with its field and corrected');
 
-        await hotelPage.goto(webOrigin + '/admin');
+        await hotelPage.goto(webOrigin + '/admin', coldRouteNavigation);
         await hotelPage.getByText('Create moderator', { exact: true }).click();
         const adminForm = hotelPage.getByRole('form', { name: 'Create moderator account' });
         const moderatorName = adminForm.locator('input[name="name"]');
@@ -1307,7 +1310,7 @@ try {
           assert.ok(cabin.ok());
           console.log('GEN-02 flight schedule validation passed: real same-airport rejection and successful correction');
 
-          await travellerPage.goto(webOrigin + '/flights/book?' + new URLSearchParams({ out: flight.id, cabin: 'Economy', count: '2' }));
+          await travellerPage.goto(webOrigin + '/flights/book?' + new URLSearchParams({ out: flight.id, cabin: 'Economy', count: '2' }), coldRouteNavigation);
           await travellerPage.getByRole('region', { name: 'Flight 1', exact: true }).waitFor();
           await travellerPage.locator('input[name="name"]').fill('First Traveller');
           await travellerPage.locator('input[name="birth"]').fill(futureDate(30));
@@ -1359,7 +1362,7 @@ try {
         });
         assert.equal(createdDay.status(), 201);
         const day = await createdDay.json();
-        await authorPage.goto(webOrigin + '/itineraries/' + trip.id);
+        await authorPage.goto(webOrigin + '/itineraries/' + trip.id, coldRouteNavigation);
         await authorPage.getByRole('button', { name: 'New activity', exact: true }).click();
         const activityForm = authorPage.locator('#studio-activity-inspector').getByRole('form', { name: 'Add activity', exact: true });
         await activityForm.locator('input[name="name"]').fill('Validation activity');
@@ -1379,7 +1382,7 @@ try {
         console.log('GEN-02 planner validation passed: nested cost feedback and real activity creation');
 
         const storyId = await createStory('GEN02 media regression', [], 'Draft');
-        await authorPage.goto(webOrigin + '/posts/' + storyId + '/edit');
+        await authorPage.goto(webOrigin + '/posts/' + storyId + '/edit', coldRouteNavigation);
         const imageField = authorPage.locator('#story-image');
         await imageField.setInputFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
         const upload = authorPage.getByRole('button', { name: 'Upload image', exact: true });
@@ -1407,7 +1410,7 @@ try {
       const recoveryContext = await browser.newContext();
       try {
         const recoveryPage = await recoveryContext.newPage();
-        await recoveryPage.goto(webOrigin + '/account/forgot-password');
+        await recoveryPage.goto(webOrigin + '/account/forgot-password', coldRouteNavigation);
         const recoveryEmail = recoveryPage.locator('input[name="email"]');
         await recoveryEmail.fill('gen02@example');
         assert.ok(await recoveryEmail.evaluate(input => input.validity.valid), 'native email input accepts a single-label domain');
@@ -1423,7 +1426,7 @@ try {
 
         // Bypass native constraints only in this test to exercise the authoritative reset DTO.
         // The synthetic token cannot reset any account. No external email is sent.
-        await recoveryPage.goto(webOrigin + '/reset-password?token=' + 'a'.repeat(43));
+        await recoveryPage.goto(webOrigin + '/reset-password?token=' + 'a'.repeat(43), coldRouteNavigation);
         const resetForm = recoveryPage.locator('form');
         await resetForm.evaluate(form => { form.noValidate = true; });
         const resetPassword = resetForm.locator('input[name="newPassword"]');
