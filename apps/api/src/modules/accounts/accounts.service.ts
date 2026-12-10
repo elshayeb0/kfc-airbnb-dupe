@@ -1,3 +1,9 @@
+import {
+  OAuthCompletionService,
+  type OAuthFinalizationInput,
+} from './external-auth/oauth-completion.service';
+import type { ExternalIdentityRecord } from './persistence/external-identity.schema';
+import { registrationConsentAt } from './registration-consent';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { JwtService } from '@nestjs/jwt';
@@ -61,9 +67,17 @@ function refreshIdentity(token: string): Types.ObjectId {
   if (!id || !Types.ObjectId.isValid(id) || !secret || secret.length !== 43 || extra !== undefined) throw new ApiException(401, 'INVALID_SESSION', 'A valid refresh session is required');
   return new Types.ObjectId(id);
 }
+export interface AuthenticationMethods {
+  readonly hasPassword: boolean;
+  readonly connectedProviders: readonly 'google'[];
+}
+
 @Injectable()
 export class AccountsService implements AccountReadOperations, EmailRecipientDirectory {
-  constructor(@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader, private readonly statusAudit: AuditService, private readonly notifications: NotificationService, private readonly identity: IdentityService) {}
+  constructor(
+    private readonly oauthCompletions: OAuthCompletionService,
+    @InjectModel('ExternalIdentity')
+    private readonly externalIdentities: Model<ExternalIdentityRecord>,@InjectModel('User') private readonly users: Model<UserRecord>, @InjectModel('AuthSession') private readonly sessions: Model<SessionRecord>, @InjectModel('AccountRequestKey') private readonly requests: Model<AccountRequestRecord>, @InjectConnection() private readonly connection: Connection, private readonly jwt: JwtService, private readonly audit: AccountAuditWriter, private readonly airlines: AirlineAssignmentService, private readonly hotels: HotelAssignmentService, private readonly reference: ReferenceService, private readonly auditReader: AuditReader, private readonly statusAudit: AuditService, private readonly notifications: NotificationService, private readonly identity: IdentityService) {}
 
   /** ACC-15: revoke the moderator's sessions and record the change without modifying the provider. */
   async suspendModerator(input: ModeratorStatusAction): Promise<UserProfileDto> {
@@ -221,6 +235,77 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
     }
   }
 
+  /** Revoke a browser-bound Google authentication and its correlated session. */
+  async invalidateGoogleAuthentication(
+    browserBinding: string,
+  ): Promise<void> {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(browserBinding)) {
+      return;
+    }
+
+    const bindingDigest = hashCredential(browserBinding);
+
+    await runDatabaseTransaction(
+      this.connection,
+      async (scope: TransactionScope): Promise<void> => {
+        const session = transactionSession(
+          this.connection,
+          scope,
+        );
+
+        await this.oauthCompletions.invalidate(
+          browserBinding,
+          scope,
+        );
+
+        await this.sessions.updateOne({
+          oauthBindingDigest: bindingDigest,
+          revokedAt: null,
+        }, {
+          $set: { revokedAt: new Date() },
+          $inc: { revision: 1 },
+        }, { session }).exec();
+      },
+    );
+  }
+
+  /** Return authentication capabilities, never credential material. */
+  async readAuthenticationMethods(
+    accountId: string,
+  ): Promise<AuthenticationMethods> {
+    if (!Types.ObjectId.isValid(accountId)) {
+      throw new BadRequestException('Invalid account identity');
+    }
+
+    const user = requireActive(
+      await this.users.findById(accountId)
+        .select('+passwordHash')
+        .exec(),
+    );
+
+    const hasPassword =
+      typeof user.passwordHash === 'string' &&
+      user.passwordHash.length > 0;
+
+    if (!hasPassword && user.passwordHash !== null) {
+      throw new Error('Invalid persisted authentication configuration');
+    }
+
+    if (user.mustChangePassword && !hasPassword) {
+      throw new Error('Mandatory password replacement requires a password');
+    }
+
+    const googleConnected = await this.externalIdentities.exists({
+      userId: user._id,
+      provider: 'google',
+    }).exec();
+
+    return {
+      hasPassword,
+      connectedProviders: googleConnected ? ['google'] : [],
+    };
+  }
+
   /** ACC-09: return only the authenticated account's safe profile. */
   async readProfile(accountId: string): Promise<UserProfileDto> {
     if (!Types.ObjectId.isValid(accountId)) throw new BadRequestException('Invalid account identity');
@@ -271,7 +356,7 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
     const now: Date = new Date();
     const fields = { eligibilityEpoch: 0, eligibilityChangedAt: now, name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
       preferredCurrency: 'USD', role: 'RegisteredUser' as const, status: 'Active' as const, moderatorAssignment: null,
-      registrationConsent: { acceptedAt: now, termsVersion: '2026-11-10', privacyVersion: '2026-11-10' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: null, revision: 0 };
+      registrationConsent: registrationConsentAt(now), mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: null, revision: 0 };
     if (!this.identity.enabled) return actorOf(await this.users.create(fields));
     // ACC-02: with the bonus enabled the account and its verification email commit together.
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<Actor> => {
@@ -287,10 +372,11 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
     if (!isEmail(email.trim()) || password.length < 1 || password.length > 128) throw new BadRequestException('Email/password input is invalid');
     const now: Date = new Date();
     const found = await this.users.findOne({ emailNormalized: email.trim().toLowerCase() }).select('+passwordHash').exec();
-    if (!found) { await hashPassword(password); throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password'); }
+    const passwordHash = found?.passwordHash;
+    if (!found || typeof passwordHash !== 'string') { await hashPassword(password); throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password'); }
     const user = found;
     if (user.status === 'Active' && user.lockedUntil && user.lockedUntil > now) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
-    if (!await verifyPassword(password, user.passwordHash)) {
+    if (!await verifyPassword(password, passwordHash)) {
       if (user.status !== 'Active') throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
       const count = { $add: [{ $cond: [{ $and: [{ $ne: ['$lockedUntil', null] }, { $lte: ['$lockedUntil', now] }] }, 0, '$failedLoginCount'] }, 1] };
       const updated = await this.users.findOneAndUpdate({ _id: user._id, status: 'Active', $or: [{ lockedUntil: null }, { lockedUntil: { $lte: now } }] }, [{ $set: { failedLoginCount: count, lockedUntil: { $cond: [{ $gte: [count, 5] }, new Date(now.getTime() + 15 * 60 * 1000), null] }, revision: { $add: ['$revision', 1] } } }], { returnDocument: 'after', updatePipeline: true }).exec();
@@ -302,15 +388,257 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
       if (updated.failedLoginCount >= 5) throw new ApiException(423, 'ACCOUNT_LOCKED', 'Account locked for 15 minutes');
       throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
     }
+    return this.issueSession(user, now);
+  }
+
+  /**
+   * Issue application credentials only after the owning authentication
+   * operation has established the account's identity.
+   */
+  private async issueSession(
+    user: UserRecord,
+    now: Date,
+    google?: {
+      readonly scope: TransactionScope;
+      readonly bindingDigest: string;
+    },
+  ): Promise<SessionResult> {
     requireActive(user);
+
+    if (user.lockedUntil && user.lockedUntil > now) {
+      throw new ApiException(
+        423,
+        'ACCOUNT_LOCKED',
+        'Account locked for 15 minutes',
+      );
+    }
+
     const sid = new Types.ObjectId();
     const refresh: string = `${sid.toHexString()}.${randomBytes(32).toString('base64url')}`;
-    await this.connection.transaction(async (session): Promise<void> => {
+    if (google && !/^[a-f0-9]{64}$/.test(google.bindingDigest)) {
+      throw new Error('Invalid Google session correlation digest');
+    }
+
+    const persist = async (
+      session: import('mongoose').ClientSession,
+    ): Promise<void> => {
       const guard = await this.users.updateOne({ _id: user._id, revision: user.revision, status: 'Active' }, { $set: { failedLoginCount: 0, lockedUntil: null }, $inc: { revision: 1 } }, { session }).exec();
       if (guard.modifiedCount !== 1) throw new ApiException(409, 'ACCOUNT_CHANGED', 'Account changed during sign-in; retry');
-      await this.sessions.create([{ _id: sid, userId: user._id, refreshTokenHash: hashCredential(refresh), lastAuthenticatedAt: now, expiresAt: new Date(now.getTime() + IDLE_MS), revokedAt: null, revision: 0 }], { session });
-    });
+      await this.sessions.create([{
+        _id: sid,
+        userId: user._id,
+        refreshTokenHash: hashCredential(refresh),
+        lastAuthenticatedAt: now,
+        expiresAt: new Date(now.getTime() + IDLE_MS),
+        revokedAt: null,
+        revision: 0,
+        ...(google
+          ? { oauthBindingDigest: google.bindingDigest }
+          : {}),
+      }], { session });
+    };
+
+    if (google) {
+      await persist(
+        transactionSession(this.connection, google.scope),
+      );
+    } else {
+      await this.connection.transaction(persist);
+    }
     return { actor: actorOf(user), credentials: { access: await this.signAccess(user._id, sid), refresh } };
+  }
+
+  /**
+   * Complete a browser-bound Google authentication transaction.
+   * Provider identity is established internally, never supplied
+   * directly by an HTTP client.
+   */
+  async finalizeGoogleSignIn(
+    input: OAuthFinalizationInput,
+  ): Promise<SessionResult & { returnTo: string | null }> {
+    return runDatabaseTransaction(
+      this.connection,
+      async (scope: TransactionScope): Promise<
+        SessionResult & { returnTo: string | null }
+      > => {
+        const session = transactionSession(
+          this.connection,
+          scope,
+        );
+
+        const completed = await this.oauthCompletions.consume(
+          input,
+          scope,
+        );
+
+        const { identity, registrationConsent } = completed;
+
+        if (
+          typeof input.browserBinding !== 'string' ||
+          !/^[A-Za-z0-9_-]{43}$/.test(input.browserBinding)
+        ) {
+          throw new ApiException(
+            400,
+            'GOOGLE_COMPLETION_INVALID',
+            'Google authentication expired or was superseded; please try again',
+          );
+        }
+
+        const google = {
+          scope,
+          bindingDigest: hashCredential(input.browserBinding),
+        };
+
+        const now = new Date();
+
+        const linked = await this.externalIdentities.findOne({
+          provider: identity.provider,
+          providerSubject: identity.providerSubject,
+        }).session(session).exec();
+
+        if (linked) {
+          const user = await this.users.findById(
+            linked.userId,
+          ).session(session).exec();
+
+          if (
+            !user ||
+            user.role !== 'RegisteredUser' ||
+            user.mustChangePassword
+          ) {
+            throw new ApiException(
+              403,
+              'GOOGLE_ACCOUNT_NOT_ELIGIBLE',
+              'This account cannot use Google sign-in',
+            );
+          }
+
+          return {
+            ...await this.issueSession(user, now, google),
+            returnTo: completed.returnTo ?? null,
+          };
+        }
+
+        // Unknown identities require explicit registration consent.
+        if (!registrationConsent) {
+          throw new ApiException(
+            409,
+            'GOOGLE_REGISTRATION_REQUIRED',
+            'Registration is required before Google sign-in',
+          );
+        }
+
+        const currentConsent = registrationConsentAt(
+          registrationConsent.acceptedAt,
+        );
+
+        if (
+          registrationConsent.termsVersion !== currentConsent.termsVersion ||
+          registrationConsent.privacyVersion !== currentConsent.privacyVersion
+        ) {
+          throw new ApiException(
+            409,
+            'REGISTRATION_CONSENT_INVALID',
+            'Please accept the current registration policies',
+          );
+        }
+
+        const email = identity.email;
+
+        if (
+          !email ||
+          !isEmail(email) ||
+          !identity.emailVerified ||
+          !identity.authoritativeEmail
+        ) {
+          throw new ApiException(
+            403,
+            'GOOGLE_EMAIL_NOT_ELIGIBLE',
+            'Google registration requires an eligible verified email',
+          );
+        }
+
+        const emailNormalized = email.trim().toLowerCase();
+
+        const existing = await this.users.exists({
+          emailNormalized,
+        }).session(session).exec();
+
+        if (existing) {
+          throw new ApiException(
+            409,
+            'GOOGLE_ACCOUNT_LINK_REQUIRED',
+            'Use your existing sign-in method to access this account',
+          );
+        }
+
+        const [created] = await this.users.create([{
+          name: identity.name || 'Traveller',
+          email: email.trim(),
+          emailNormalized,
+          passwordHash: null,
+          phone: null,
+          preferredCurrency: 'USD',
+          role: 'RegisteredUser',
+          status: 'Active',
+          moderatorAssignment: null,
+          registrationConsent,
+          mustChangePassword: false,
+          failedLoginCount: 0,
+          lockedUntil: null,
+          emailVerifiedAt: now,
+          eligibilityEpoch: 0,
+          eligibilityChangedAt: now,
+          revision: 0,
+        }], { session });
+
+        if (!created) {
+          throw new Error(
+            'Google registration did not create an account',
+          );
+        }
+
+        await this.externalIdentities.create([{
+          provider: identity.provider,
+          providerSubject: identity.providerSubject,
+          userId: created._id,
+        }], { session });
+
+        return {
+          ...await this.issueSession(created, now, google),
+          returnTo: completed.returnTo ?? null,
+        };
+      },
+    ).catch((error: unknown) => {
+      if (
+        error instanceof mongo.MongoServerError &&
+        error.code === 11000
+      ) {
+        const pattern: unknown = error.keyPattern;
+
+        if (typeof pattern === 'object' && pattern !== null) {
+          const keys = Object.keys(pattern).sort().join(',');
+
+          if (keys === 'emailNormalized') {
+            throw new ApiException(
+              409,
+              'GOOGLE_ACCOUNT_LINK_REQUIRED',
+              'Use your existing sign-in method to access this account',
+            );
+          }
+
+          if (keys === 'provider,providerSubject') {
+            throw new ApiException(
+              409,
+              'ACCOUNT_CHANGED',
+              'Account changed during sign-in; retry',
+            );
+          }
+        }
+      }
+
+      throw error;
+    });
   }
 
   /** ACC-19: signed access still checks current account/session and slides only a live session. */
@@ -360,7 +688,7 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
     const candidate: ChangePasswordDto = plainToInstance(ChangePasswordDto, input);
     if (!Types.ObjectId.isValid(accountId) || validateSync(candidate, { whitelist: true, forbidNonWhitelisted: true }).length) throw new BadRequestException('Password change input is invalid');
     const user = requireActive(await this.users.findById(accountId).select('+passwordHash').exec());
-    if (!await verifyPassword(candidate.currentPassword, user.passwordHash)) throw new ApiException(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
+    if (typeof user.passwordHash !== 'string' || !await verifyPassword(candidate.currentPassword, user.passwordHash)) throw new ApiException(401, 'INVALID_CREDENTIALS', 'Current password is incorrect');
     const passwordHash: string = await hashPassword(candidate.newPassword);
     const now: Date = new Date();
     await this.connection.transaction(async (session): Promise<void> => {

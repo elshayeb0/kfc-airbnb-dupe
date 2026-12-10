@@ -20,6 +20,20 @@ export interface IdentityConfig {
   readonly smtp: SmtpConfig | null;
   readonly payloadKey: Buffer | null;
 }
+export type GoogleAuthConfig =
+  | {
+      readonly enabled: false;
+      readonly clientId: null;
+      readonly clientSecret: null;
+      readonly redirectUri: null;
+    }
+  | {
+      readonly enabled: true;
+      readonly clientId: string;
+      readonly clientSecret: string;
+      readonly redirectUri: string;
+    };
+
 export interface AppConfig {
   readonly environment: 'development' | 'test' | 'production';
   readonly port: number; readonly apiOrigin: string; readonly webOrigin: string;
@@ -31,6 +45,7 @@ export interface AppConfig {
   readonly fxRatesApiKey: string | null;
   /** ACC-02/ACC-07/GEN-01-B: BONUS_IDENTITY_ENABLED with its SMTP and EMAIL_PAYLOAD_KEY settings. */
   readonly identity: IdentityConfig;
+  readonly googleAuth: GoogleAuthConfig;
 }
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value: string | undefined = env[key];
@@ -67,6 +82,47 @@ function identityConfig(env: NodeJS.ProcessEnv): IdentityConfig {
   if (!/^[A-Za-z0-9+/]{43}=$/.test(rawKey) || payloadKey.length !== 32) throw new ConfigurationError('EMAIL_PAYLOAD_KEY must be 32 random bytes encoded as base64 (44 characters)');
   return { enabled: true, smtp: { host, port, secure: secureFlag === 'true', user, pass, from }, payloadKey };
 }
+/** Optional Google authentication; credentials remain server-side. */
+function googleAuthConfig(
+  env: NodeJS.ProcessEnv,
+  webOrigin: string,
+): GoogleAuthConfig {
+  const flag = env['GOOGLE_AUTH_ENABLED']?.trim() ?? '';
+
+  if (flag !== '' && flag !== 'true' && flag !== 'false') {
+    throw new ConfigurationError(
+      'GOOGLE_AUTH_ENABLED must be true or false',
+    );
+  }
+
+  if (flag !== 'true') {
+    return {
+      enabled: false,
+      clientId: null,
+      clientSecret: null,
+      redirectUri: null,
+    };
+  }
+
+  const clientId = required(env, 'GOOGLE_CLIENT_ID').trim();
+  const clientSecret = required(env, 'GOOGLE_CLIENT_SECRET');
+
+  if (!/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/.test(clientId)) {
+    throw new ConfigurationError('GOOGLE_CLIENT_ID is invalid');
+  }
+
+  if (!/^[\x21-\x7e]{1,512}$/.test(clientSecret)) {
+    throw new ConfigurationError('GOOGLE_CLIENT_SECRET is invalid');
+  }
+
+  return {
+    enabled: true,
+    clientId,
+    clientSecret,
+    redirectUri: `${webOrigin}/api/auth/google/callback`,
+  };
+}
+
 /** Validate explicit configuration without logging credential values. */
 export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   const environment: string = required(env, 'NODE_ENV');
@@ -102,5 +158,17 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   if (fxRatesApiKey !== null && !/^[\x21-\x7E]{8,512}$/.test(fxRatesApiKey)) throw new ConfigurationError('FX_RATES_API_KEY must be a single printable token of 8 to 512 characters without spaces');
   const identity: IdentityConfig = identityConfig(env);
   if (identity.enabled && database === null) throw new ConfigurationError('BONUS_IDENTITY_ENABLED requires DATABASE_ENABLED=true');
-  return { environment, port, apiOrigin, webOrigin, database, authSecret, stripeWebhookSecret, stripeSecretKey, fxRatesApiKey, identity };
+  const googleAuth = googleAuthConfig(env, webOrigin);
+
+  if (googleAuth.enabled && database === null) {
+    throw new ConfigurationError(
+      'GOOGLE_AUTH_ENABLED requires DATABASE_ENABLED=true',
+    );
+  }
+
+  return {
+    environment, port, apiOrigin, webOrigin, database,
+    authSecret, stripeWebhookSecret, stripeSecretKey,
+    fxRatesApiKey, identity, googleAuth,
+  };
 }

@@ -1,23 +1,62 @@
 'use client';
 
 import Link from 'next/link';
+import { GoogleAuthButton } from './google-auth-button';
 import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
-import { ApiError, currentActor, register, signIn, signOut, type Actor, type ApiFieldError } from '../../lib/api';
+import { ApiError, currentActor, register, signIn, signOut, startGoogleAuth, type Actor, type ApiFieldError } from '../../lib/api';
 import { ErrorMessage, FieldErrorMessage, errorMessage, fieldErrors, fieldMessage } from './error-message';
-import { Input, Checkbox } from '../../components/ui/form-controls';
 import { Button } from '../../components/ui/button';
+import { Input, Checkbox } from '../../components/ui/form-controls';
 
 interface SignInFormProps {
   onSignedIn: (actor: Actor) => void;
+  returnTo?: string | null;
 }
 
-export function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
+export function SignInForm({
+  onSignedIn,
+  returnTo = null,
+}: SignInFormProps): ReactElement {
   const [pending, setPending] = useState<boolean>(false);
+  const [googlePending, setGooglePending] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [errors, setErrors] = useState<readonly ApiFieldError[]>([]);
 
+  useEffect(() => {
+    function restore(): void {
+      setGooglePending(false);
+    }
+
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
+
+  async function startGoogle(): Promise<void> {
+    if (pending || googlePending) return;
+
+    setError('');
+    setErrors([]);
+
+    setGooglePending(true);
+
+    try {
+      const destination = await startGoogleAuth(
+        'sign-in',
+        false,
+        returnTo,
+      );
+
+      window.location.assign(destination);
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+      setGooglePending(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+
+    if (pending || googlePending) return;
     const form: HTMLFormElement = event.currentTarget;
     const fields: FormData = new FormData(form);
     setPending(true);
@@ -37,7 +76,7 @@ export function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
 
   return <form onSubmit={submit} aria-labelledby="sign-in-title">
     <h3 id="sign-in-title">Welcome back</h3>
-    <fieldset disabled={pending}>
+    <fieldset disabled={pending || googlePending}>
       <legend className="sr-only">Sign in details</legend>
       <label htmlFor="login-email">Email</label><Input appearance="product" id="login-email" name="email" type="email" maxLength={254} autoComplete="username" aria-invalid={Boolean(fieldMessage(errors, 'email'))} aria-describedby={fieldMessage(errors, 'email') ? 'login-email-error' : undefined} required />
       <FieldErrorMessage id="login-email-error" errors={errors} field="email" />
@@ -45,18 +84,67 @@ export function SignInForm({ onSignedIn }: SignInFormProps): ReactElement {
       <FieldErrorMessage id="login-password-error" errors={errors} field="password" />
       <ErrorMessage message={error} />
       <Button appearance="product" tone="primary" type="submit">{pending ? 'Signing in…' : 'Sign in'}</Button>
+      <GoogleAuthButton
+        intent="sign-in"
+        pending={googlePending}
+        disabled={pending}
+        onStart={() => { void startGoogle(); }}
+      />
     </fieldset>
   </form>;
 }
 
-export function RegistrationForm(): ReactElement {
+export function RegistrationForm({
+  returnTo = null,
+}: { returnTo?: string | null } = {}): ReactElement {
   const [pending, setPending] = useState<boolean>(false);
+  const [googlePending, setGooglePending] = useState<boolean>(false);
+  const [consentAccepted, setConsentAccepted] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const [message, setMessage] = useState<string>('');
   const [errors, setErrors] = useState<readonly ApiFieldError[]>([]);
 
+  useEffect(() => {
+    function restore(): void {
+      setGooglePending(false);
+    }
+
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
+
+  async function startGoogle(): Promise<void> {
+    if (pending || googlePending) return;
+
+    setError('');
+    setErrors([]);
+    setMessage('');
+
+    if (!consentAccepted) {
+      setError('Accept the terms and privacy policy to register.');
+      return;
+    }
+
+    setGooglePending(true);
+
+    try {
+      const destination = await startGoogleAuth(
+        'register',
+        consentAccepted,
+        returnTo,
+      );
+
+      window.location.assign(destination);
+    } catch (cause: unknown) {
+      setError(errorMessage(cause));
+      setGooglePending(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+
+    if (pending || googlePending) return;
     const form: HTMLFormElement = event.currentTarget;
     const fields: FormData = new FormData(form);
     setPending(true);
@@ -67,6 +155,7 @@ export function RegistrationForm(): ReactElement {
       if (fields.get('consent') !== 'on') throw new Error('Accept the terms and privacy consent to register.');
       const actor: Actor = await register(String(fields.get('name')), String(fields.get('email')), String(fields.get('password')), true);
       form.reset();
+      setConsentAccepted(false);
       setMessage(`Account created for ${actor.name}. Sign in above to start your session.`);
     } catch (cause: unknown) {
       setError(errorMessage(cause));
@@ -78,7 +167,7 @@ export function RegistrationForm(): ReactElement {
 
   return <form className="registration-form" onSubmit={submit} aria-labelledby="register-title">
     <h3 id="register-title">New here?</h3><p className="muted">Create your traveler account.</p>
-    <fieldset disabled={pending}>
+    <fieldset disabled={pending || googlePending}>
       <legend className="sr-only">Registration details</legend>
       <label htmlFor="register-name">Name</label><Input appearance="product" id="register-name" name="name" autoComplete="name" maxLength={100} aria-invalid={Boolean(fieldMessage(errors, 'name'))} aria-describedby={fieldMessage(errors, 'name') ? 'register-name-error' : undefined} required />
       <FieldErrorMessage id="register-name-error" errors={errors} field="name" />
@@ -87,11 +176,19 @@ export function RegistrationForm(): ReactElement {
       <label htmlFor="register-password">Password</label><Input appearance="product" id="register-password" name="password" type="password" maxLength={128} autoComplete="new-password" minLength={8} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" aria-invalid={Boolean(fieldMessage(errors, 'password'))} aria-describedby={fieldMessage(errors, 'password') ? 'password-hint register-password-error' : 'password-hint'} required />
       <p id="password-hint" className="hint">At least 8 characters, including a letter and a number.</p>
       <FieldErrorMessage id="register-password-error" errors={errors} field="password" />
-      <label className="consent" htmlFor="register-consent"><Checkbox appearance="product" id="register-consent" name="consent" aria-invalid={Boolean(fieldMessage(errors, 'consent'))} aria-describedby={fieldMessage(errors, 'consent') ? 'register-consent-error' : undefined} required /><span>I accept the terms and privacy policy.</span></label>
+      <label className="consent" htmlFor="register-consent"><Checkbox appearance="product" id="register-consent" name="consent"
+        checked={consentAccepted}
+        onChange={event => setConsentAccepted(event.currentTarget.checked)} aria-invalid={Boolean(fieldMessage(errors, 'consent'))} aria-describedby={fieldMessage(errors, 'consent') ? 'register-consent-error' : undefined} required /><span>I accept the terms and privacy policy.</span></label>
       <FieldErrorMessage id="register-consent-error" errors={errors} field="consent" />
       <ErrorMessage message={error} />
       {message && <p className="notice success" role="status">{message}</p>}
       <Button appearance="product" tone="secondary" type="submit" className="secondary">{pending ? 'Creating account…' : 'Register'}</Button>
+      <GoogleAuthButton
+        intent="register"
+        pending={googlePending}
+        disabled={pending || !consentAccepted}
+        onStart={() => { void startGoogle(); }}
+      />
     </fieldset>
   </form>;
 }

@@ -11,6 +11,15 @@ import { UserSchema } from './persistence/user.schema';
 import { SessionSchema } from './persistence/session.schema';
 import { AccountRequestSchema } from './persistence/account-request.schema';
 import { IdentityTokenSchema } from './persistence/identity-token.schema';
+import { ExternalIdentitySchema } from './persistence/external-identity.schema';
+import { OAuthTransactionSchema } from './persistence/oauth-transaction.schema';
+import { OAuthCompletionSchema } from './persistence/oauth-completion.schema';
+import { OAuthCompletionService } from './external-auth/oauth-completion.service';
+import { GoogleAuthProvider } from './external-auth/google-auth.provider';
+import { AuthCapabilitiesController } from './external-auth/auth-capabilities.controller';
+import { GoogleAuthController, GOOGLE_AUTH_WEB_ORIGIN } from './external-auth/google-auth.controller';
+import { GoogleAuthRateLimiter } from './external-auth/google-auth-rate-limiter';
+import { GOOGLE_AUTH_PROVIDER, OAuthTransactionService } from './external-auth/oauth-transaction.service';
 import { IDENTITY_SETTINGS, IdentityService, type IdentitySettings } from './identity.service';
 import { SharedModule } from '../shared/shared.module';
 import { AirlineAssignmentModule } from '../flights/airline-assignment.service';
@@ -21,6 +30,9 @@ export const accountDefinitions: ModelDefinition[] = [
   { name: 'AuthSession', schema: SessionSchema, collection: 'authSessions' },
   { name: 'AccountRequestKey', schema: AccountRequestSchema, collection: 'accountRequestKeys' },
   { name: 'IdentityToken', schema: IdentityTokenSchema, collection: 'identityTokens' },
+  { name: 'ExternalIdentity', schema: ExternalIdentitySchema, collection: 'externalIdentities' },
+  { name: 'OAuthTransaction', schema: OAuthTransactionSchema, collection: 'oauthTransactions' },
+  { name: 'OAuthCompletion', schema: OAuthCompletionSchema, collection: 'oauthCompletions' },
 ];
 
 @Module({})
@@ -55,8 +67,32 @@ export class AccountsModule {
           },
         }),
       ],
-      providers: [AccountsService, IdentityService, AuthGuard, OptionalAuthGuard, RolesGuard, { provide: IDENTITY_SETTINGS, useValue: identity }],
-      controllers: [AccountsController, ProfileController, FoundationAdminController],
+      providers: [
+        AccountsService,
+        IdentityService,
+        AuthGuard,
+        OptionalAuthGuard,
+        RolesGuard,
+        OAuthTransactionService,
+        OAuthCompletionService,
+        GoogleAuthRateLimiter,
+        {
+          provide: GOOGLE_AUTH_WEB_ORIGIN,
+          useValue: config.webOrigin,
+        },
+        {
+          provide: GOOGLE_AUTH_PROVIDER,
+          useValue: config.googleAuth.enabled
+            ? new GoogleAuthProvider(config.googleAuth)
+            : null,
+        }, { provide: IDENTITY_SETTINGS, useValue: identity }],
+      controllers: [
+        AccountsController,
+        ProfileController,
+        FoundationAdminController,
+        AuthCapabilitiesController,
+        ...(config.googleAuth.enabled ? [GoogleAuthController] : []),
+      ],
       exports: [AccountsService, AuthGuard, OptionalAuthGuard, RolesGuard],
     };
   }
