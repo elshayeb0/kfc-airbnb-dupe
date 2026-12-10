@@ -30,7 +30,7 @@ function SelectFilter({ label, name, values }: { label: string; name: string; va
 }
 function Filters({ label, children, submit, feedback }: { label: string; children: ReactNode; submit: (query: string) => void; feedback: ReturnType<typeof useQueryFeedback> }): ReactElement {
   return <ValidationScope errors={feedback.fields}><form aria-label={label} className="planner-form" onChange={feedback.clear} onSubmit={event => {
-    event.preventDefault(); feedback.clear();
+    event.preventDefault(); feedback.begin();
     const data = new FormData(event.currentTarget);
     for (const [from, to] of [['fromDate', 'toDate'], ['from', 'to']]) {
       if (field(data, from) && field(data, to) && field(data, from) > field(data, to)) {

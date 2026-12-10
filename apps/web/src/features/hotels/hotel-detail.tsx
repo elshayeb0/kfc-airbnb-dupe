@@ -1,10 +1,11 @@
 'use client';
 
-import { ValidatedInput, validationFailure } from '../foundation/validation-scope';
+import { ValidationScope, ValidatedInput, validationFailure } from '../foundation/validation-scope';
 
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Check, MapPin, ShieldCheck, UserRound } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import type { ApiFieldError } from '../../lib/api';
 import { useRouter } from 'next/navigation';
 import { displayUsd, hotelAction, propertyPath, type Booking, type Hotel, type HotelPolicies, type Page, type Preview, type Room, type RoomGuests, type RoomQuote, type Stay } from '../../lib/hotels-api';
 import { saveFavourite } from '../../lib/accounts-api';
@@ -40,6 +41,7 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
   const [page, setPage] = useState(1);
   const [chosen, setChosen] = useState<Assignment[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [previewPending, setPreviewPending] = useState(false);
   const actor = useActor();
   const query = new URLSearchParams({...stay, page: String(page)});
   const list = useProductRead<Page<Room>>(propertyPath(id) + '/rooms/available?' + query, 0);
@@ -65,13 +67,13 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
       <p className={discovery.roomFacts}><span><BedDouble size={16} aria-hidden="true" />{room.bedCount} {room.bedCount === 1 ? 'bed' : 'beds'}</span><span><UserRound size={16} aria-hidden="true" /> Sleeps {room.maxOccupancy}</span></p>
       {insufficient && <p className={workspace.capacityNote}>This room alone cannot accommodate {requestedGuests} guests.</p>}
       <div className={workspace.roomFare}><strong>{displayUsd(room.nightlyPriceUsdMinor)}</strong><span>per room, per night</span>{room.stayTotalUsdMinor !== undefined && <p>{displayUsd(room.stayTotalUsdMinor)} for your stay</p>}</div>
-      {canBook && <Button appearance="product" tone="secondary" className={workspace.roomSelect} aria-pressed={active} onClick={() => change(active ? chosen.filter(a => a.room.id !== room.id) : [...chosen,{room, adults:'1',ages:''}])}><span>{active ? 'Remove room ' : 'Select room '}{room.roomNumber}</span>{active ? <Check size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</Button>}
+      {canBook && <Button appearance="product" tone="secondary" className={workspace.roomSelect} aria-pressed={active} disabled={previewPending} onClick={() => change(active ? chosen.filter(a => a.room.id !== room.id) : [...chosen,{room, adults:'1',ages:''}])}><span>{active ? 'Remove room ' : 'Select room '}{room.roomNumber}</span>{active ? <Check size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</Button>}
       </article>;
     })}</div><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>}
     {actor.kind === 'signedOut' && <Link className="hero-link" href={'/account?returnTo=' + encodeURIComponent(propertyPath(id) + '?' + new URLSearchParams({...stay}) + '#rooms')}>Sign in to reserve rooms</Link>}
     {actor.kind === 'failed' && <p className="notice error" role="alert">{actor.message}</p>}
     {actor.kind === 'signedIn' && actor.actor.mustChangePassword && <Link href="/account">Change your temporary password to continue</Link>}
-    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm key={chosen.map(a => a.room.id).join(",")} label="Preview reservation" submit={async () => {
+    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm key={chosen.map(a => a.room.id).join(",")} label="Preview reservation" onPendingChange={setPreviewPending} submit={async () => {
       const rooms: RoomGuests[] = chosen.map((a,i) => {
         const parts = a.ages.trim() === '' ? [] : a.ages.split(',').map(x => x.trim());
         if (parts.some(x => !/^(?:[0-9]|1[0-7])$/.test(x))) throw validationFailure(`rooms.${i}.childrenAges`, 'Enter each child’s age from 0 to 17, separated by commas.');
@@ -80,6 +82,7 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
         if (adultCount + parts.length > a.room.maxOccupancy) throw validationFailure('rooms.' + i + '.adultCount', 'The assigned guests exceed this room’s maximum occupancy.');
         return {roomId:a.room.id, adultCount, childrenAges: parts.map(Number)};
       });
+      if (!rooms.some(room => room.adultCount > 0)) throw validationFailure('rooms.0.adultCount', 'A reservation needs at least one adult.');
       setPreview(await hotelAction<Preview>('POST','/hotel-bookings/preview',{hotelId:id, checkInDate:stay.checkInDate,checkOutDate:stay.checkOutDate,rooms},null));
     }}>{chosen.map((a,i) => <fieldset key={a.room.id}><legend>{a.room.type} · {a.room.roomNumber}</legend><div className="domain-grid">
       <label>Adults<ValidatedInput validationField={`rooms.${i}.adultCount`} appearance="product" type="number" min={0} max={a.room.maxOccupancy} value={a.adults} onChange={e => update(a.room.id,{adults:e.target.value})} required /></label>
@@ -93,11 +96,19 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
       {!preview && <p className={workspace.muted}>Final charges are calculated by the booking service when you preview your reservation.</p>}
     </aside></div></section>;
 }
+const stayErrors = { HOTEL_STAY_DATES_INVALID: 'checkOutDate', HOTEL_STAY_IN_PAST: 'checkInDate' } as const;
+function StayForm({id, stay, errors = []}: {id: string; stay: Stay; errors?: readonly ApiFieldError[]}): ReactElement {
+  const [edited, setEdited] = useState(false);
+  return <ValidationScope errors={edited ? [] : errors}><form action={propertyPath(id) + '#rooms'} method="get" className={workspace.stayForm} onChange={() => setEdited(true)}>
+    <StayFields stay={stay} onEdit={() => setEdited(true)} /><Button appearance="product" tone="primary" type="submit">Check availability <ArrowRight size={16} aria-hidden="true" /></Button>
+  </form></ValidationScope>;
+}
 export function HotelDetail({id,query}: {id: string; query: string}): ReactElement {
   const stay = readStay(new URLSearchParams(query));
   const dated = Boolean(stay.checkInDate && stay.checkOutDate);
-  const state = useProductRead<Hotel>(propertyPath(id) + (dated ? '?' + new URLSearchParams({...stay}) : ''), 0);
+  const state = useProductRead<Hotel>(propertyPath(id) + (dated ? '?' + new URLSearchParams({...stay}) : ''), 0, stayErrors);
   const actor = useActor();
+  if (state.phase === 'error' && state.fields.length > 0) return <div className={workspace.page}><Link href="/hotels">Hotel search</Link><section id="rooms" className={workspace.stayPanel}><h1>Check your stay details</h1><StayForm key={query} id={id} stay={stay} errors={state.fields} /><Loading state={state} /></section></div>;
   if (state.phase !== 'ready') return <Loading state={state} />;
   const hotel = state.data;
   const backQuery = new URLSearchParams({cityId: hotel.cityId, ...stay});
@@ -111,6 +122,6 @@ export function HotelDetail({id,query}: {id: string; query: string}): ReactEleme
       {actor.kind === 'signedIn' && actor.actor.role === 'RegisteredUser' && !actor.actor.mustChangePassword && <div className={workspace.favourite}><ActionForm label="Save to favourites" submit={async (_d,key) => {await saveFavourite('Hotel',id,key); return 'Hotel saved to your favourites.';}} /></div>}
     </section></div>
     <section id="rooms" tabIndex={-1} className={workspace.stayPanel}><header className={workspace.sectionHeading}><div><p className={workspace.kicker}><CalendarDays size={16} aria-hidden="true" /> Your stay</p><h2>Dates and guests</h2></div><p className={workspace.muted}>Choose dates and occupancy to see available rooms.</p></header>
-      <form key={query} action={propertyPath(id) + '#rooms'} method="get" className={workspace.stayForm}><StayFields stay={stay} /><Button appearance="product" tone="primary" type="submit">Check availability <ArrowRight size={16} aria-hidden="true" /></Button></form></section>
+      <StayForm key={query} id={id} stay={stay} /></section>
     {dated && <Availability key={query} id={id} stay={stay} />}<Reviews id={id} actor={actor} /></div>;
 }

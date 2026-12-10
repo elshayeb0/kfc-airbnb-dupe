@@ -30,7 +30,7 @@ function FlightSearch({ trip }: { trip: Itinerary }): ReactElement {
       title={`Flights to ${city(trip.days[0]!.cityId)}`}
       description="Find a flight for your itinerary"
       icon={<Plane />}
-    ><ValidationScope errors={feedback.fields}><form className={product.fieldGrid} onChange={feedback.clear} onSubmit={event => { event.preventDefault(); feedback.clear(); const data = new FormData(event.currentTarget); if (type === 'RoundTrip' && field(data, 'returnDate') < field(data, 'outboundDate')) { feedback.invalid('returnDate', 'Return date cannot be before the outbound date.'); return; } setPage(1); setQuery(filterQuery(data)); }}>
+    ><ValidationScope errors={feedback.fields}><form className={product.fieldGrid} onChange={feedback.clear} onSubmit={event => { event.preventDefault(); feedback.begin(); const data = new FormData(event.currentTarget); if (type === 'RoundTrip' && field(data, 'returnDate') < field(data, 'outboundDate')) { feedback.invalid('returnDate', 'Return date cannot be before the outbound date.'); return; } setPage(1); setQuery(filterQuery(data)); }}>
     <RefSelect appearance="product" kind="airports" name="originAirportCode" label="Fly from" required /><label>Trip type<ValidatedSelect appearance="product" name="trip" value={type} onChange={event => setType(event.target.value)}><option value="OneWay">One way</option><option value="RoundTrip">Round trip</option></ValidatedSelect></label>
     <label>Outbound date<ValidatedInput appearance="product" type="date" name="outboundDate" defaultValue={trip.startDate} required /></label>{type === 'RoundTrip' && <label>Return date<ValidatedInput appearance="product" type="date" name="returnDate" defaultValue={trip.days.at(-1)?.date} required /></label>}
     <label>Passengers<ValidatedInput appearance="product" type="number" name="passengerCount" min={1} defaultValue={1} required /></label><label>Cabin<ValidatedSelect appearance="product" name="cabinClass"><option value="">Any cabin</option>{cabinClasses.map(value => <option value={value} key={value}>{readable(value)}</option>)}</ValidatedSelect></label>
@@ -58,7 +58,7 @@ function HotelSearch({ trip }: { trip: Itinerary }): ReactElement {
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    feedback.clear();
+    feedback.begin();
     const data: FormData = new FormData(event.currentTarget);
     const groupId: string = field(data, 'groupFirstDayId');
     const groupIndex: number = groupStarts.findIndex(day => day.id === groupId);

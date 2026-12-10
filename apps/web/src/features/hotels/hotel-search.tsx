@@ -19,21 +19,21 @@ import workspace from './hotel-discovery.module.css';
 export function readStay(params: URLSearchParams): Stay {
   return {checkInDate: params.get('checkInDate') ?? '', checkOutDate: params.get('checkOutDate') ?? '', guests: params.get('guests') || '1', rooms: params.get('rooms') || '1'};
 }
-function StayDates({ stay, fieldClass }: { stay: Stay; fieldClass: string | undefined }): ReactElement {
+function StayDates({ stay, fieldClass, onEdit }: { stay: Stay; fieldClass: string | undefined; onEdit?: () => void }): ReactElement {
   const [arrival, setArrival] = useState(stay.checkInDate);
   const [departure, setDeparture] = useState(stay.checkOutDate);
   const nextDay: Date = new Date(arrival + 'T00:00:00Z');
   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
   const minimum: string = Number.isFinite(nextDay.getTime()) ? nextDay.toISOString().slice(0, 10) : '';
   return <>
-    <div className={fieldClass}><ValidatedDateField name="checkInDate" label="Check-in" value={arrival} minimum="" onChange={setArrival} /></div>
-    <div className={fieldClass}><ValidatedDateField name="checkOutDate" label="Check-out" value={departure} minimum={minimum} onChange={setDeparture} /></div>
+    <div className={fieldClass}><ValidatedDateField name="checkInDate" label="Check-in" value={arrival} minimum="" onChange={value => { onEdit?.(); setArrival(value); }} /></div>
+    <div className={fieldClass}><ValidatedDateField name="checkOutDate" label="Check-out" value={departure} minimum={minimum} onChange={value => { onEdit?.(); setDeparture(value); }} /></div>
   </>;
 }
 
-export function StayFields({ stay }: { stay: Stay }): ReactElement {
+export function StayFields({ stay, onEdit }: { stay: Stay; onEdit?: () => void }): ReactElement {
   return <div className={styles.fields}>
-    <StayDates stay={stay} fieldClass={undefined} />
+    <StayDates stay={stay} fieldClass={undefined} onEdit={onEdit} />
     <label>Guests<ValidatedInput appearance="product" name="guests" type="number" min={1} step={1} defaultValue={stay.guests} required /></label>
     <label>Rooms<ValidatedInput appearance="product" name="rooms" type="number" min={1} step={1} defaultValue={stay.rooms} required /></label>
   </div>;
@@ -47,12 +47,12 @@ export function PropertyRating({hotel}: {hotel: Pick<Hotel, 'averageRating' | 'r
     </>}
   </span>;
 }
-function StayCounter({name, label, initial}: {name: 'guests' | 'rooms'; label: string; initial: string}): ReactElement {
+function StayCounter({name, label, initial, onEdit}: {name: 'guests' | 'rooms'; label: string; initial: string; onEdit?: () => void}): ReactElement {
   const [value, setValue] = useState(initial);
   const feedback = useScopedValidation(name);
   const count = Number(value);
   function step(delta: number): void {
-    setValue(String(Math.max(1, (Number.isSafeInteger(count) && count >= 1 ? count : 1) + delta)));
+    onEdit?.(); setValue(String(Math.max(1, (Number.isSafeInteger(count) && count >= 1 ? count : 1) + delta)));
   }
   return <div className={workspace.control}>
     <label htmlFor={'hotel-' + name}>{name === 'guests' ? <UsersRound size={15} aria-hidden="true" /> : <BedDouble size={15} aria-hidden="true" />}{label}</label>
@@ -64,11 +64,11 @@ function StayCounter({name, label, initial}: {name: 'guests' | 'rooms'; label: s
   </div>;
 }
 
-function DiscoveryStay({stay}: {stay: Stay}): ReactElement {
+function DiscoveryStay({stay, onEdit}: {stay: Stay; onEdit: () => void}): ReactElement {
   return <div className={workspace.stayFields}>
-    <StayDates stay={stay} fieldClass={workspace.control} />
-    <StayCounter name="guests" label="Guests" initial={stay.guests} />
-    <StayCounter name="rooms" label="Rooms" initial={stay.rooms} />
+    <StayDates stay={stay} fieldClass={workspace.control} onEdit={onEdit} />
+    <StayCounter name="guests" label="Guests" initial={stay.guests} onEdit={onEdit} />
+    <StayCounter name="rooms" label="Rooms" initial={stay.rooms} onEdit={onEdit} />
   </div>;
 }
 
@@ -174,7 +174,7 @@ export function HotelSearch({query}: {query: string}): ReactElement {
       </div>
       <div className={workspace.searchRow}>
         <div className={`${workspace.control} ${workspace.destination}`}><MapPin size={17} aria-hidden="true" /><ReferenceSelect key={kind} kind={kind} label={kind === 'cities' ? 'City' : 'Country'} name={kind === 'cities' ? 'cityId' : 'countryCode'} initial={params.get(kind === 'cities' ? 'cityId' : 'countryCode') ?? ''} required /></div>
-        <DiscoveryStay stay={stay} />
+        <DiscoveryStay stay={stay} onEdit={edited} />
         <Button appearance="product" tone="primary" className={workspace.searchButton} type="submit"><Search size={19} aria-hidden="true" />Search hotels</Button>
       </div>
       {error && <p role="alert" className="notice error">{error}</p>}

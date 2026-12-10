@@ -73,6 +73,8 @@ function PolicyForm({id,policies}: {id:string;policies: HotelPolicies | null}): 
   const [tiers,setTiers] = useState<{days:string;percentage:string}[]>(policies?.tiers.map(t => ({days:String(t.daysBefore),percentage:String(t.refundPercentage)})) ?? []);
   return <ActionForm label="Save stay policies" submit={async data => {
     const submitted: PolicyTier[] = tiers.map(t => ({daysBefore:Number(t.days),refundPercentage:Number(t.percentage)}));
+    const repeated = submitted.findIndex((tier, i) => submitted.slice(0, i).some(previous => previous.daysBefore === tier.daysBefore));
+    if (repeated >= 0) throw validationFailure('tiers.' + repeated + '.daysBefore', 'Cancellation thresholds must be unique.');
     const hotel = await setPolicies(id,{checkInTime:formText(data,'checkInTime'),checkOutTime:formText(data,'checkOutTime'),tiers:submitted});
     return 'Saved policy version ' + hotel.policies?.version + '.';
   }}><div className="domain-grid"><label>Check-in time<ValidatedInput appearance="product" name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<ValidatedInput appearance="product" name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>

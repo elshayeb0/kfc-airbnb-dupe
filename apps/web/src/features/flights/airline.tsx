@@ -1,6 +1,6 @@
 'use client';
 
-import { ValidationScope, ValidatedInput, ValidationNotice, associateMediaFailure } from '../foundation/validation-scope';
+import { ValidationScope, ValidatedInput, ValidationNotice, associateMediaFailure, validationFailure } from '../foundation/validation-scope';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -41,7 +41,7 @@ function CancellationEditor({airline,change}:{airline:Airline;change:()=>void}):
   function submit(e:FormEvent<HTMLFormElement>):void {
     e.preventDefault();const form=new FormData(e.currentTarget);
     const tiers:Tier[]=rows.map(r=>({daysBefore:Number(form.get('days'+r.key)), refundPercentage:Number(form.get('percent'+r.key))}));
-    void action.run('tiers',async()=>{await setAirlinePolicy('/airlines/'+airline.id+'/cancellation-policy',{tiers});change();}, { fieldsByCode: { DUPLICATE_TIER_THRESHOLD: 'tiers' } });
+    void action.run('tiers',async()=>{const repeated = tiers.findIndex((tier, i) => tiers.slice(0, i).some(previous => previous.daysBefore === tier.daysBefore)); if (repeated >= 0) throw validationFailure('tiers.' + repeated + '.daysBefore', 'Cancellation thresholds must be unique.'); await setAirlinePolicy('/airlines/'+airline.id+'/cancellation-policy',{tiers});change();}, { fieldsByCode: { DUPLICATE_TIER_THRESHOLD: 'tiers' } });
   }
   return <form className="panel" onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}><h2>Cancellation tiers</h2><ValidationNotice field="tiers" exact />{rows.map((r,i)=><fieldset key={r.key}><legend>Tier {i+1}</legend><div className="domain-grid">
     <label>Days before departure<ValidatedInput validationField={`tiers.${i}.daysBefore`} appearance="product" name={'days'+r.key} type="number" min="0" step="1" required defaultValue={r.tier?.daysBefore}/></label>

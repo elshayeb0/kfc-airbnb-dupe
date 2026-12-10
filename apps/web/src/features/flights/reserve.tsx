@@ -78,7 +78,16 @@ function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}
     setPassengers(next);
     action.clear();
     if (index+1<count) { moveFocus.current=true; setIndex(index+1); return; }
-    void action.run('preview', async () => { const quote=await changeTravel<Preview>('POST','/flight-bookings',{segments,passengers:next},null); moveFocus.current=true; setPreview(quote); }, { onFailure: cause => {
+    const dates = reads.flatMap(state => state.data ? [state.data.departureLocal.date] : []);
+    const badBirth = next.findIndex(p => dates.some(date => p.birthDate > date));
+    const weights = segments.flatMap((segment, i) => { const cabin = reads[i]?.data?.cabins.find(value => value.cabinClass === segment.cabinClass); return cabin ? [cabin.maxBagWeightKg] : []; });
+    const badWeight = next.findIndex(p => p.extraBags > 0 && (p.bagWeightKg <= 0 || weights.some(weight => p.bagWeightKg > weight)));
+    const badBags = next.findIndex(p => maxBags !== undefined && p.extraBags > maxBags);
+    const fieldsByCode: Record<string, string> = {};
+    if (badBirth >= 0) fieldsByCode.BIRTH_DATE_AFTER_TRAVEL = 'passengers.' + badBirth + '.birthDate';
+    if (badWeight >= 0) fieldsByCode.INVALID_BAG_WEIGHT = 'passengers.' + badWeight + '.bagWeightKg';
+    if (badBags >= 0) fieldsByCode.TOO_MANY_EXTRA_BAGS = 'passengers.' + badBags + '.extraBags';
+    void action.run('preview', async () => { const quote=await changeTravel<Preview>('POST','/flight-bookings',{segments,passengers:next},null); moveFocus.current=true; setPreview(quote); }, { fieldsByCode, onFailure: cause => {
       if (!(cause instanceof ApiError)) return;
       const field = cause.fieldErrors.find(item => /^passengers\.\d+\./.test(item.field));
       const invalidIndex = field ? Number(field.field.split('.')[1]) : -1;
