@@ -1099,7 +1099,7 @@ try {
       const rangeForm = inventory.locator('form').filter({
         has: roomPage.getByRole('button', { name: 'Add bookable dates', exact: true })
       });
-      await inventory.getByText('Add bookable dates', { exact: true }).click();
+      await inventory.locator('summary').filter({ hasText: /^Add bookable dates$/ }).click();
       await rangeForm.locator('input[name="start"]').fill(stayStart);
       const rangeEnd = rangeForm.locator('input[name="end"]');
       await rangeEnd.fill(futureDate(9));
@@ -1308,6 +1308,7 @@ try {
           console.log('GEN-02 flight schedule validation passed: real same-airport rejection and successful correction');
 
           await travellerPage.goto(webOrigin + '/flights/book?' + new URLSearchParams({ out: flight.id, cabin: 'Economy', count: '2' }));
+          await travellerPage.getByRole('region', { name: 'Flight 1', exact: true }).waitFor();
           await travellerPage.locator('input[name="name"]').fill('First Traveller');
           await travellerPage.locator('input[name="birth"]').fill(futureDate(30));
           await travellerPage.locator('input[name="document"]').fill('TEST-DOC-1');
