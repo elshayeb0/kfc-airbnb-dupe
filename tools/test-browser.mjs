@@ -709,6 +709,140 @@ try {
   await page.goto(webOrigin);
   await page.getByText('Egypt', { exact: true }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+
+  // ACC-08 / GEN-02: password rejection, field association and recovery.
+  const securityContext = await browser.newContext();
+
+  try {
+    const securityPage = await securityContext.newPage();
+    await securityPage.goto(`${webOrigin}/account`);
+
+    await securityPage.locator(
+      'details.aero-account-register > summary'
+    ).click();
+
+    await securityPage.locator('#register-name').fill('Security Traveller');
+    await securityPage.locator('#register-email').fill('security-test@example.com');
+    await securityPage.locator('#register-password').fill('Security12345');
+    await securityPage.locator('#register-consent').check();
+
+    await securityPage.getByRole('button', {
+      name: 'Register', exact: true
+    }).click();
+
+    await securityPage.getByText(
+      'Account created for Security Traveller.'
+    ).waitFor();
+
+    await securityPage.locator('#login-email').fill('security-test@example.com');
+    await securityPage.locator('#login-password').fill('Security12345');
+
+    await securityPage.getByRole('button', {
+      name: 'Sign in', exact: true
+    }).click();
+
+    await securityPage.getByRole('heading', {
+      level: 1, name: 'Security Traveller', exact: true
+    }).waitFor();
+
+    const securityPanel = securityPage.locator('.aero-account-security');
+
+    await securityPanel.locator('summary').filter({
+      hasText: /^Change password$/
+    }).click();
+
+    const current = securityPanel.locator('input[name="currentPassword"]');
+    const next = securityPanel.locator('input[name="newPassword"]');
+
+    const submitPassword = securityPanel.getByRole('button', {
+      name: 'Change password', exact: true
+    });
+
+    await current.fill('Incorrect12345');
+    await next.fill('UpdatedSecurity12345');
+
+    const [rejectedPassword] = await Promise.all([
+      securityPage.waitForResponse(response =>
+        response.url() === `${webOrigin}/api/auth/change-password` &&
+        response.request().method() === 'PATCH'
+      ),
+      submitPassword.click()
+    ]);
+
+    assert.equal(rejectedPassword.status(), 401);
+    const rejection = await rejectedPassword.json();
+    assert.equal(rejection.code, 'INVALID_CREDENTIALS');
+
+    await securityPanel.locator(
+      'input[name="currentPassword"][aria-invalid="true"]'
+    ).waitFor();
+
+    const associated = await current.evaluate(input =>
+      (input.getAttribute('aria-describedby') || '')
+        .split(/\s+/)
+        .map(id => document.getElementById(id))
+        .filter(Boolean)
+        .map(element => ({
+          text: element.textContent,
+          role: element.getAttribute('role')
+        }))
+    );
+
+    assert.ok(associated.some(error =>
+      error.text.includes('Current password is incorrect') &&
+      error.role === 'alert'
+    ));
+
+    assert.equal(await current.inputValue(), 'Incorrect12345');
+    assert.equal(await next.inputValue(), 'UpdatedSecurity12345');
+
+    assert.equal(
+      (await securityContext.request.get(
+        `${webOrigin}/api/auth/me`
+      )).status(),
+      200
+    );
+
+    await current.fill('Security12345');
+    assert.notEqual(await current.getAttribute('aria-invalid'), 'true');
+
+    const [acceptedPassword] = await Promise.all([
+      securityPage.waitForResponse(response =>
+        response.url() === `${webOrigin}/api/auth/change-password` &&
+        response.request().method() === 'PATCH'
+      ),
+      submitPassword.click()
+    ]);
+
+    assert.ok(acceptedPassword.ok());
+
+    await securityPage.getByText(
+      'Password changed. Sign in again with your new password.',
+      { exact: true }
+    ).waitFor();
+
+    await securityPage.goto(`${webOrigin}/account`);
+
+    await securityPage.locator('#login-email').fill('security-test@example.com');
+    await securityPage.locator('#login-password').fill('UpdatedSecurity12345');
+
+    await securityPage.getByRole('button', {
+      name: 'Sign in', exact: true
+    }).click();
+
+    await securityPage.getByRole('heading', {
+      level: 1, name: 'Security Traveller', exact: true
+    }).waitFor();
+
+    console.log(
+      'GEN-02 password validation passed: rejection, inline feedback, ' +
+      'retained inputs, session preservation and successful password change'
+    );
+  } finally {
+    await securityContext.close();
+  }
+
+
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
 } catch (error) {
   console.error(logs.join('').slice(-7000)); throw error;

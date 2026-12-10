@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useState, type ReactElement } from 'react';
-import { signOut, type Actor } from '../../lib/api';
+import { ApiError, signOut, type Actor, type ApiFieldError } from '../../lib/api';
 import { changePassword, deactivate, removeFavourite, resendVerification, updateProfile, type Favourite, type Profile } from '../../lib/accounts-api';
 import type { Page } from '../../lib/hotels-api';
 import { RegistrationForm, SignInForm } from '../foundation/account-panel';
@@ -11,9 +11,16 @@ import { useActor } from '../community/use-actor';
 import { ActionForm, Loading, Pager, ReferenceSelect, formText, useProductRead } from './product-data';
 import { Input, Checkbox } from '../../components/ui/form-controls';
 
-export function NewPassword(): ReactElement {
-  return <label>New password<Input appearance="product" type="password" name="newPassword" autoComplete="new-password" required minLength={8} maxLength={128} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" />
-    <span className="hint">At least 8 characters, including a letter and a number.</span></label>;
+export function NewPassword({ errors = [] }: {
+  errors?: readonly ApiFieldError[];
+}): ReactElement {
+  const id = useId();
+  const invalid = Boolean(fieldMessage(errors, 'newPassword'));
+  return <><label>New password<Input appearance="product" type="password" name="newPassword" autoComplete="new-password" required minLength={8} maxLength={128} pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}"
+    aria-invalid={invalid || undefined}
+    aria-describedby={invalid ? id + '-hint ' + id + '-error' : id + '-hint'} />
+    <span id={id + '-hint'} className="hint">At least 8 characters, including a letter and a number.</span></label>
+    <FieldErrorMessage id={id + '-error'} errors={errors} field="newPassword" /></>;
 }
 function ProfileForm({ onSaved }: { onSaved: (name: string) => void }): ReactElement {
   const validationId = useId();
@@ -59,6 +66,7 @@ function Favourites(): ReactElement {
     </li>)}</ul>}<Pager page={page} total={list.data.total} size={list.data.pageSize} change={change} /></>}</section>;
 }
 function AccountHome({ actor }: {actor: Actor}): ReactElement {
+  const passwordErrorId = useId();
   const [signedOut, setSignedOut] = useState('');
   const [name, setName] = useState(actor.name);
   if (signedOut) return <section className="panel"><h1>Your account</h1><p role="status">{signedOut}</p><a className="hero-link" href="/account">Sign in</a></section>;
@@ -75,8 +83,38 @@ function AccountHome({ actor }: {actor: Actor}): ReactElement {
     <div className="aero-account-stack">
     <section className="panel aero-account-security"><h2>Account security</h2><details open={actor.mustChangePassword}><summary>Change password</summary>
       <ActionForm label="Change password" submit={async data => {
-        await changePassword(String(data.get('currentPassword')), String(data.get('newPassword'))); setSignedOut('Password changed. Sign in again with your new password.');
-      }}><label>Current password<Input appearance="product" name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required /></label><NewPassword /></ActionForm>
+        try {
+          await changePassword(String(data.get('currentPassword')), String(data.get('newPassword')));
+        } catch (cause: unknown) {
+          if (cause instanceof ApiError &&
+              cause.status === 401 &&
+              cause.code === 'INVALID_CREDENTIALS' &&
+              cause.message === 'Current password is incorrect') {
+            throw new ApiError(cause.status, {
+              code: cause.code,
+              message: cause.message,
+              requestId: cause.requestId,
+              details: cause.details,
+              fieldErrors: [...cause.fieldErrors, {
+                field: 'currentPassword',
+                code: cause.code,
+                message: cause.message
+              }]
+            });
+          }
+          throw cause;
+        }
+        setSignedOut('Password changed. Sign in again with your new password.');
+      }} fieldFeedback={{
+        names: ['currentPassword', 'newPassword'],
+        render: errors => <>
+          <label>Current password<Input appearance="product" name="currentPassword" type="password" autoComplete="current-password" maxLength={128} required
+            aria-invalid={Boolean(fieldMessage(errors, 'currentPassword')) || undefined}
+            aria-describedby={fieldMessage(errors, 'currentPassword') ? passwordErrorId : undefined} /></label>
+          <FieldErrorMessage id={passwordErrorId} errors={errors} field="currentPassword" />
+          <NewPassword errors={errors} />
+        </>
+      }} />
     </details>{!actor.mustChangePassword && role === 'RegisteredUser' && <details><summary>Email verification</summary><ActionForm label="Resend verification email" submit={async () => { await resendVerification(); return 'Verification request received. Check your inbox.'; }} /></details>}
     <ActionForm label="Sign out" submit={async () => { await signOut(); setSignedOut('You have signed out.'); }} /></section>
     {role === 'RegisteredUser' && !actor.mustChangePassword && <section className="panel aero-account-lifecycle"><h2>Account lifecycle</h2><details><summary>Deactivate account</summary>
