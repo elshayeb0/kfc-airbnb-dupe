@@ -88,6 +88,64 @@ test('reference seed preserves source records, reruns safely and exposes stable 
   }
 });
 
+test('GEN-12 every seeded reference record links to existing records and every city can host a hotel', async () => {
+  const database = await startTestDatabase();
+  const connection = await mongoose.createConnection(database.uri, {
+    dbName: database.databaseName, autoIndex: false, autoCreate: false,
+  }).asPromise();
+  try {
+    for (const definition of referenceDefinitions) {
+      const model = connection.model(definition.name, definition.schema, definition.collection);
+      await model.createCollection();
+      await model.createIndexes();
+    }
+    await seedReferenceData(connection, sourcePath);
+    const reference = new ReferenceService(...['Country', 'City', 'Airport', 'Attraction', 'SupportedCurrency'].map((name) => connection.model(name)), connection);
+    const seeded = async (kind) => {
+      const items = [];
+      for (let page = 1; ; page += 1) {
+        const result = await reference.list(kind, page);
+        items.push(...result.items);
+        if (result.items.length === 0 || items.length >= result.total) {
+          assert.equal(items.length, result.total, `every seeded ${kind} record is collected across pages`);
+          assert.equal(new Set(items.map((item) => item.id)).size, items.length, `no seeded ${kind} record repeats across pages`);
+          return items;
+        }
+      }
+    };
+    const cities = await seeded('cities');
+
+    for (const row of cities) {
+      const city = await reference.cityFacts(row.id, null);
+      await reference.countryFacts(city.countryCode, null);
+      const hotelCity = await reference.hotelCityFacts(row.id, null);
+      assert.equal(hotelCity.countryCode, city.countryCode);
+      assert.ok(hotelCity.timeZone.length > 0, `${row.id} resolves exactly one airport time zone`);
+    }
+    for (const row of await seeded('airports')) {
+      const airport = await reference.airportFacts(row.id, null);
+      const city = await reference.cityFacts(airport.cityId, null);
+      assert.equal(airport.countryCode, city.countryCode, `${airport.airportCode} lies in its city's country`);
+      assert.equal((await reference.hotelCityFacts(airport.cityId, null)).timeZone, airport.timeZone);
+    }
+    for (const row of await seeded('attractions')) {
+      const attraction = await reference.attractionFacts(row.id, null);
+      await reference.cityFacts(attraction.cityId, null);
+    }
+    const countryCurrencies = new Set();
+    for (const row of await seeded('countries')) {
+      const country = await reference.countryFacts(row.id, null);
+      assert.equal((await reference.supportedCurrencyFacts(country.currencyCode, null)).currencyCode, country.currencyCode);
+      assert.ok(cities.some((city) => city.countryCode === country.countryCode), `${country.countryCode} has at least one city`);
+      countryCurrencies.add(country.currencyCode);
+    }
+    assert.deepEqual((await seeded('currencies')).map((item) => item.id).sort(), [...countryCurrencies].sort(), 'every supported currency belongs to a country');
+  } finally {
+    await connection.close();
+    await database.server.stop();
+  }
+});
+
 test('invalid reference snapshots reject before any upsert', async () => {
   const database = await startTestDatabase();
   const connection = await mongoose.createConnection(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }).asPromise();
@@ -100,6 +158,8 @@ test('invalid reference snapshots reject before any upsert', async () => {
       { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, time_zone: 'Invalid/Zone' } : row) },
       { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, country_code: 'US' } : row) },
       { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, time_zone: '+01:00' } : row) },
+      { ...source, airports: source.airports.map((row, index) => index === 0 ? { ...row, city_id: 'atlantis' } : row) },
+      { ...source, attractions: source.attractions.map((row, index) => index === 0 ? { ...row, city_id: 'atlantis' } : row) },
       { ...source, attractions: [...source.attractions, source.attractions[0]] },
       { ...source, countries: [{ code: 'EG' }] },
       { ...source, cities: source.cities.map((row, index) => index === 0 ? { ...row, surprise: true } : row) },
