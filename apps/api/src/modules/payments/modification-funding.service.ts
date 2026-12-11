@@ -6,8 +6,9 @@ import { ApiException } from '../../platform/http';
 import { allocateBookingRefund, refundableBalance, type CapturedPaymentBalance, type RefundAllocation } from './modification-balance.rules';
 import { PAYMENT_BOOKING_SOURCE, type PaymentBookingSource } from './payment-booking-source';
 import { providerCreateKey } from './payment-rules';
+import { policyRefundUsdMinor } from './settlement-rules';
 import { PAYMENT_CLOCK, type PaymentClock } from './payments.service';
-import type { ModificationPaymentTerms, PaymentRecord, PaymentIntentAttemptRecord, PendingPaymentActionRecord, RefundRecord } from './payment.types';
+import type { ModificationPaymentTerms, PaymentRecord, PaymentIntentAttemptRecord, PendingPaymentActionRecord, RefundRecord, RefundPolicyBasis } from './payment.types';
 
 type Stored<T> = T & { readonly _id: Types.ObjectId };
 
@@ -27,6 +28,16 @@ export interface ModificationFundingPlan {
   readonly differenceUsdMinor: number;
   readonly capturedAvailableUsdMinor: number;
   readonly refundAllocations: readonly RefundAllocation[];
+}
+
+/** Supplied only by the owning cancellation transaction after closing its booking. */
+export interface AdjustedCancellationRequest {
+  readonly bookingId: string;
+  readonly ownerId: string;
+  readonly bookingTotalUsdMinor: number;
+  readonly amountUsdMinor: number;
+  readonly reason: 'UserCancellation' | 'ProviderCancellation';
+  readonly policyBasis: RefundPolicyBasis;
 }
 
 export interface ReservedFareRefund {
@@ -209,13 +220,89 @@ export class ModificationFundingService {
     return reserved.sort((a, b): number => a.paymentId < b.paymentId ? -1 : a.paymentId > b.paymentId ? 1 : 0);
   }
 
+  /**
+   * Reserve the cancellation refund against the remaining captured funds after
+   * all prior obligations. The owning Flights transaction must close the booking
+   * and release any active replacement journal before calling this operation.
+   * Unsettled adjustment payments do not fund cancellation; a later verified
+   * capture on a released journal is compensated by the modification owner.
+   */
+  async reserveAdjustedCancellation(request: AdjustedCancellationRequest, scope: TransactionScope): Promise<readonly ReservedFareRefund[]> {
+    const bookingId: Types.ObjectId = id(request.bookingId);
+    const payerId: Types.ObjectId = id(request.ownerId);
+    const facts = await this.bookings.readPaymentBookingFacts('Flight', request.bookingId, scope);
+    if (!facts || facts.bookingKind !== 'Flight' || facts.bookingId !== request.bookingId ||
+        facts.ownerId !== request.ownerId || facts.status !== 'Cancelled' || facts.totalUsdMinor !== request.bookingTotalUsdMinor ||
+        !facts.policyAcceptedAt || !facts.bookingReference) fail('Closed booking funding facts changed');
+    const policy = request.policyBasis;
+    if (!Number.isFinite(policy.quotedAt.getTime()) || policy.quotedAt > this.clock.now()) fail('Invalid cancellation policy evidence');
+    if (request.reason === 'ProviderCancellation') {
+      if (policy.refundPercentage !== 100 || policy.policyVersion !== null || policy.remainingDays !== null) fail('Provider cancellation requires full refund of the current booking total');
+    } else if (request.reason === 'UserCancellation') {
+      if (policy.policyVersion === null || !Number.isSafeInteger(policy.policyVersion) || policy.policyVersion < 1 ||
+          policy.remainingDays === null || !Number.isSafeInteger(policy.remainingDays) || policy.remainingDays < 0) fail('Missing accepted cancellation tier evidence');
+    } else fail('Invalid cancellation refund reason');
+    let expected: number;
+    try { expected = policyRefundUsdMinor(request.bookingTotalUsdMinor, policy.refundPercentage); }
+    catch { fail('Invalid cancellation refund amount or policy'); }
+    if (!Number.isSafeInteger(request.amountUsdMinor) || request.amountUsdMinor <= 0 || request.amountUsdMinor !== expected) fail('Cancellation refund does not match the current booking policy');
+    const session: ClientSession = transactionSession(this.connection, scope);
+    // A terminal cancellation has one refund slot per captured payment; adjustment
+    // refunds use separate modification identities and never occupy this slot.
+    const earlier: Stored<RefundRecord>[] = await this.refunds.find({ bookingKind: 'Flight', bookingId, modificationId: null }).sort({ paymentId: 1 }).session(session).lean<Stored<RefundRecord>[]>().exec();
+    if (earlier.length > 0) {
+      let sum: bigint = 0n;
+      for (const refund of earlier) {
+        if (!refund.recipientId.equals(payerId) || refund.reason !== request.reason || refund.currency !== 'USD' ||
+            refund.invalidationCause !== null || refund.policyBasis.policyVersion !== policy.policyVersion ||
+            refund.policyBasis.remainingDays !== policy.remainingDays || refund.policyBasis.refundPercentage !== policy.refundPercentage ||
+            refund.policyBasis.quotedAt.getTime() !== policy.quotedAt.getTime() ||
+            !Number.isSafeInteger(refund.amountUsdMinor) || refund.amountUsdMinor <= 0 ||
+            !await this.actions.exists({ kind: 'IssueRefund', refundId: refund._id, paymentId: refund.paymentId,
+              paymentIntentAttemptId: refund.paymentIntentAttemptId, operationKey: 'issue-refund:' + refund._id.toHexString() }).session(session).exec()) fail('Existing cancellation refund conflicts with frozen terms');
+        sum += BigInt(refund.amountUsdMinor);
+      }
+      if (sum !== BigInt(expected)) fail('Existing cancellation allocation does not match the policy refund');
+      return earlier.map((refund: Stored<RefundRecord>): ReservedFareRefund => ({
+        refundId: refund._id.toHexString(), paymentId: refund.paymentId.toHexString(), amountUsdMinor: refund.amountUsdMinor,
+      }));
+    }
+    const captures = await this.readCaptures(bookingId, payerId, session, true);
+    if (refundableBalance(captures.balances) !== request.bookingTotalUsdMinor) fail('Captured balance does not reconcile to the current booking total');
+    const allocations: readonly RefundAllocation[] = allocateBookingRefund(captures.balances, expected);
+    // Serialize against a concurrent success webhook, including pending
+    // modification payments which have not contributed to the refund balance.
+    for (const payment of captures.payments) {
+      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: payment.state }, { $inc: { revision: 1 } }, { session }).exec();
+      if (guard.matchedCount !== 1) fail('Payment changed during cancellation; retry');
+    }
+    const reserved: ReservedFareRefund[] = [];
+    for (const allocation of allocations) {
+      const payment: Stored<PaymentRecord> | undefined = captures.payments.find((row: Stored<PaymentRecord>): boolean => row._id.toHexString() === allocation.paymentId);
+      if (!payment || payment.state !== 'Succeeded' || !payment.successfulAttemptId) fail('Cancellation allocation lacks captured payment evidence');
+      const refundId: Types.ObjectId = new Types.ObjectId();
+      await this.refunds.create([{ _id: refundId, paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId,
+        bookingKind: 'Flight', bookingId, recipientId: payerId, operationKey: 'refund:' + payment._id.toHexString(),
+        amountUsdMinor: allocation.amountUsdMinor, currency: 'USD', reason: request.reason, invalidationCause: null, policyBasis: policy,
+        status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
+      }], { session });
+      await this.actions.create([{ paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, refundId,
+        kind: 'IssueRefund', operationKey: 'issue-refund:' + refundId.toHexString(), state: 'Pending',
+        attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
+        correlationId: 'cancellation-' + bookingId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
+      }], { session });
+      reserved.push({ refundId: refundId.toHexString(), paymentId: allocation.paymentId, amountUsdMinor: allocation.amountUsdMinor });
+    }
+    return reserved.sort((a, b): number => a.paymentId < b.paymentId ? -1 : a.paymentId > b.paymentId ? 1 : 0);
+  }
+
   private async assertBooking(request: ModificationFundingRequest, scope: TransactionScope): Promise<void> {
     const facts = await this.bookings.readPaymentBookingFacts('Flight', request.bookingId, scope);
     if (!facts || facts.bookingKind !== 'Flight' || facts.bookingId !== request.bookingId || facts.ownerId !== request.ownerId ||
       facts.status !== 'Confirmed' || facts.invalidated || facts.totalUsdMinor !== request.originalTotalUsdMinor || !facts.policyAcceptedAt || !facts.bookingReference) fail('Confirmed booking funding facts changed');
   }
 
-  private async readCaptures(bookingId: Types.ObjectId, payerId: Types.ObjectId, session: ClientSession): Promise<{
+  private async readCaptures(bookingId: Types.ObjectId, payerId: Types.ObjectId, session: ClientSession, allowPendingAdjustment: boolean = false): Promise<{
     readonly payments: readonly Stored<PaymentRecord>[]; readonly balances: readonly CapturedPaymentBalance[];
   }> {
     const payments: Stored<PaymentRecord>[] = await this.payments.find({ bookingKind: 'Flight', bookingId }).sort({ _id: 1 }).session(session).lean<Stored<PaymentRecord>[]>().exec();
@@ -223,7 +310,14 @@ export class ModificationFundingService {
     const refunds: Stored<RefundRecord>[] = await this.refunds.find({ bookingKind: 'Flight', bookingId }).session(session).lean<Stored<RefundRecord>[]>().exec();
     const balances: CapturedPaymentBalance[] = [];
     for (const payment of payments) {
-      if (!payment.payerId.equals(payerId) || payment.currency !== 'USD' || payment.state !== 'Succeeded' || !payment.successfulAttemptId) fail('A payment is unresolved or belongs to a different payer');
+      if (!payment.payerId.equals(payerId) || payment.currency !== 'USD') fail('A payment is unresolved or belongs to a different payer');
+      if (allowPendingAdjustment && payment.modificationId && payment.state === 'Pending' && payment.successfulAttemptId === null) {
+        if (!payment.activeAttemptId || !payment.modificationTerms || refunds.some((row: Stored<RefundRecord>): boolean => row.paymentId.equals(payment._id))) fail('Unresolved adjustment has inconsistent capture evidence');
+        const pendingAttempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+        if (!pendingAttempt || !pendingAttempt.paymentId.equals(payment._id) || pendingAttempt.stripeStatus === 'succeeded' || pendingAttempt.succeededAt !== null) fail('Unresolved adjustment has inconsistent attempt evidence');
+        continue;
+      }
+      if (payment.state !== 'Succeeded' || !payment.successfulAttemptId) fail('A payment is unresolved or belongs to a different payer');
       const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.successfulAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
       if (!attempt || !attempt.paymentId.equals(payment._id) || attempt.stripeStatus !== 'succeeded' || !attempt.stripePaymentIntentId || !attempt.succeededAt) fail('Successful capture evidence is incomplete');
       let obligated: bigint = 0n;

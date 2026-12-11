@@ -307,9 +307,15 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
     if (actorId === null || bookingId === null) throw new ApiException(400, 'HTTP_400', 'Refund lookup requires valid payer and booking IDs');
     const session: ClientSession = transactionSession(this.connection, scope);
-    const refunds: RefundStatusRecord[] = await this.refunds.find({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, status: 'Refunded' })
+    const refunds: RefundStatusRecord[] = await this.refunds.find({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, status: 'Refunded',
+      // The current booking total already incorporates fare differences. Do not subtract them or unapplied-capture compensation again.
+      reason: { $nin: ['FlightFareDifference', 'UnappliedFlightModification'] } })
       .select('_id bookingKind bookingId amountUsdMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
-    return refunds.reduce((total: number, refund: RefundStatusRecord): number => total + refund.amountUsdMinor, 0);
+    return refunds.reduce((total: number, refund: RefundStatusRecord): number => {
+      const next: number = total + refund.amountUsdMinor;
+      if (!Number.isSafeInteger(next) || next < 0) throw new RangeError('Refunded booking amount exceeds safe integer cents');
+      return next;
+    }, 0);
   }
 
   /** ACC-17/PAY-03: current refund states for the administrator's selected booking page. */

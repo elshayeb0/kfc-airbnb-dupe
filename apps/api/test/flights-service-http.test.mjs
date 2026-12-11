@@ -759,4 +759,29 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 1);
   assert.equal((await flightDoc(invalidatedTarget)).cabins[0].heldSeats, 0);
   assert.deepEqual(await runDatabaseTransaction(connection, scope => settlement.expireCancelledIntent(lastIdentity, scope)), { outcome: 'AlreadyFinal' });
+  // Actual HTTP cancellation of the adjusted booking, including the unresolved
+  // invalidated top-up. The current price, not the original/gross, sets the refund.
+  const cancelQuote = await call('GET', '/flight-bookings/' + id + '/cancellation-quote', traveler);
+  assert.equal(cancelQuote.status, 200, await cancelQuote.clone().text());
+  const cancellation = await cancelQuote.json();
+  assert.equal(cancellation.refundUsdMinor, 19000);
+  const cancel = () => call('POST', '/flight-bookings/' + id + '/cancel', traveler,
+    { confirmed: true, quoteFingerprint: cancellation.fingerprint }, { 'Idempotency-Key': randomUUID() });
+  const cancelled = await cancel();
+  assert.equal(cancelled.status, 200, await cancelled.clone().text());
+  const final = await bookingDoc(id);
+  assert.equal(final.status, 'Cancelled');
+  assert.equal(final.cancellation.refundUsdMinor, 19000);
+  assert.equal(final.reference, before.reference);
+  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 0);
+  const cancellationRows = await model('Refund').find({ bookingId, modificationId: null }).lean();
+  assert.equal(cancellationRows.length, 1);
+  assert.equal(cancellationRows[0].amountUsdMinor, 19000);
+  assert.equal(cancellationRows[0].paymentId.toHexString(), originalPaymentId.toHexString());
+  assert.equal(cancellationRows[0].reason, 'UserCancellation');
+  assert.equal(await model('Refund').countDocuments({ bookingId }), 3);
+  assert.equal(await model('Refund').countDocuments({ paymentId: new Types.ObjectId(lastPayment.paymentId) }), 0);
+  assert.equal((await cancel()).status, 200);
+  assert.equal(await model('Refund').countDocuments({ bookingId }), 3);
+  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 0);
 });

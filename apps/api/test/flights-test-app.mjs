@@ -57,6 +57,10 @@ export function createRecordingPorts() {
       assert.ok(funding, 'modification funding must be explicitly composed');
       return funding.prepareAdditionalPayment(request, scope);
     },
+    reserveAdjustedCancellation(request, scope) {
+      assert.ok(funding, 'modification funding must be explicitly composed');
+      return funding.reserveAdjustedCancellation(request, scope);
+    },
     reserveFareDifference(request, scope) {
       assert.ok(funding, 'modification funding must be explicitly composed');
       return funding.reserveFareDifference(request, scope);

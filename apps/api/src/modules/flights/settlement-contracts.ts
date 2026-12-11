@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { TransactionScope } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
-import type { ModificationFundingRequest, PreparedModificationPayment, ReservedFareRefund } from '../payments/modification-funding.service';
+import type { ModificationFundingRequest, PreparedModificationPayment, ReservedFareRefund, AdjustedCancellationRequest } from '../payments/modification-funding.service';
 import type { RefundOperations, RefundRead, RefundStatusRead } from '../payments/payment.contracts';
 import type { NotificationWriter, RequiredNotification } from '../shared/shared.contracts';
 
@@ -22,10 +22,14 @@ export const FLIGHT_MODIFICATION_FUNDING: unique symbol = Symbol('FLIGHT_MODIFIC
 export interface FlightModificationFunding {
   prepareAdditionalPayment(request: ModificationFundingRequest, scope: TransactionScope): Promise<PreparedModificationPayment>;
   reserveFareDifference(request: ModificationFundingRequest, scope: TransactionScope): Promise<readonly ReservedFareRefund[]>;
+  reserveAdjustedCancellation(request: AdjustedCancellationRequest, scope: TransactionScope): Promise<readonly ReservedFareRefund[]>;
 }
 @Injectable()
 export class UnavailableFlightModificationFunding implements FlightModificationFunding {
   prepareAdditionalPayment(): Promise<PreparedModificationPayment> {
+    return Promise.reject(new ApiException(503, 'MODIFICATION_FUNDING_UNAVAILABLE', 'Modification funding is not connected'));
+  }
+  reserveAdjustedCancellation(): Promise<readonly ReservedFareRefund[]> {
     return Promise.reject(new ApiException(503, 'MODIFICATION_FUNDING_UNAVAILABLE', 'Modification funding is not connected'));
   }
   reserveFareDifference(): Promise<readonly ReservedFareRefund[]> {

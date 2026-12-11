@@ -121,5 +121,34 @@ test('FLT-27 financial preparation uses validated capture evidence, preserves or
       refundAllocations: [{ paymentId: originalId.toHexString(), amountUsdMinor: 1000 }],
     });
     assert.equal(await m('Refund').countDocuments({}), 4);
+    // The booking owner closes the booking in its transaction before requesting
+    // cancellation allocations. The earlier price-adjustment obligations remain.
+    const pendingAdjustment = await tx(scope => service.prepareAdditionalPayment({ ...next, replacementTotalUsdMinor: 22000 }, scope));
+    facts.status = 'Cancelled';
+    const cancel = { bookingId: facts.bookingId, ownerId: facts.ownerId, bookingTotalUsdMinor: 19000,
+      amountUsdMinor: 9500, reason: 'UserCancellation', policyBasis: { policyVersion: 1, remainingDays: 5, refundPercentage: 50, quotedAt: now } };
+    const cancellationBefore = await m('Refund').countDocuments({});
+    await assert.rejects(tx(scope => service.reserveAdjustedCancellation({ ...cancel, amountUsdMinor: 9501 }, scope)), /does not match/);
+    await assert.rejects(tx(scope => service.reserveAdjustedCancellation({ ...cancel, ownerId: oid().toHexString() }, scope)), /funding facts changed/);
+    await assert.rejects(tx(async scope => {
+      const rows = await service.reserveAdjustedCancellation(cancel, scope);
+      assert.equal(rows.reduce((sum, row) => sum + row.amountUsdMinor, 0), 9500);
+      throw new Error('cancellation rollback');
+    }), /cancellation rollback/);
+    assert.equal(await m('Refund').countDocuments({}), cancellationBefore);
+    const cancelled = await tx(scope => service.reserveAdjustedCancellation(cancel, scope));
+    assert.deepEqual(await tx(scope => service.reserveAdjustedCancellation(cancel, scope)), cancelled);
+    assert.equal(cancelled.length, 1);
+    assert.equal(cancelled[0].paymentId, originalId.toHexString());
+    assert.equal(cancelled[0].amountUsdMinor, 9500);
+    assert.equal(await m('Refund').countDocuments({}), cancellationBefore + 1);
+    assert.equal(await m('Refund').countDocuments({ paymentId: new mongoose.Types.ObjectId(pendingAdjustment.paymentId) }), 0);
+    assert.equal((await m('Payment').findById(pendingAdjustment.paymentId).lean()).state, 'Pending');
+    const cancellationRefund = await m('Refund').findById(cancelled[0].refundId).lean();
+    assert.equal(cancellationRefund.reason, 'UserCancellation');
+    assert.equal(cancellationRefund.status, 'Pending');
+    assert.equal(cancellationRefund.policyBasis.refundPercentage, 50);
+    assert.equal(cancellationRefund.modificationId, undefined);
+    await assert.rejects(tx(scope => service.reserveAdjustedCancellation({ ...cancel, amountUsdMinor: 19000, reason: 'ProviderCancellation', policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now } }, scope)), /conflicts/);
   } finally { await connection.close(); await database.server.stop(); }
 });

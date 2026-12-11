@@ -12,11 +12,12 @@ import { FlightBookingPresenter, FlightBookingView } from './flight-booking.pres
 import { FlightBookingRecord, StoredCancellation, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { cancellationRefund, fingerprintOf, RefundQuote } from './flight-booking.rules';
 import { FlightHoldsService } from './flight-holds.service';
+import type { FlightModificationRecord } from './flight-modification.records';
 import { moveSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { FlightSearchService } from './flight-search.service';
 import { FlightSeatsService } from './flight-seats.service';
 import type { FlightRecord, FlightView } from './flight-views';
-import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FlightNotificationWriter, FlightRefundOperations } from './settlement-contracts';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FlightNotificationWriter, FlightRefundOperations, FLIGHT_MODIFICATION_FUNDING, FlightModificationFunding } from './settlement-contracts';
 
 export interface CancellationQuoteView {
   readonly bookingId: string; readonly status: FlightBookingRecord['status']; readonly refundUsdMinor: number; readonly currency: 'USD';
@@ -40,12 +41,14 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
+    @InjectModel('FlightModification') private readonly modifications: Model<FlightModificationRecord>,
     private readonly holds: FlightHoldsService,
     private readonly presenter: FlightBookingPresenter,
     private readonly search: FlightSearchService,
     private readonly seats: FlightSeatsService,
     @Inject(FLIGHT_REFUND_OPERATIONS) private readonly refunds: FlightRefundOperations,
     @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
+    @Inject(FLIGHT_MODIFICATION_FUNDING) private readonly funding: FlightModificationFunding,
   ) {}
 
   /** PAY-01/03 (FlightBookingReadOperations): frozen booking facts read in the caller's transaction. */
@@ -81,7 +84,8 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
         const session: ClientSession = transactionSession(this.connection, transaction);
         const claims: StoredClaim[] = booking.inventoryClaims.map((claim: StoredClaim): StoredClaim => claim.disposition === 'Booked' ? { ...claim, disposition: 'Consumed', consumedAt: now } : claim);
         // No match means another pass or a cancellation already moved this booking on; there is nothing left to complete.
-        await this.bookings.updateOne({ _id: booking._id, revision: booking.revision, status: 'Confirmed' }, { $set: { status: 'Completed', completedAt: now, inventoryClaims: claims }, $inc: { revision: 1 } }, { session }).exec();
+        const completed = await this.bookings.updateOne({ _id: booking._id, revision: booking.revision, status: 'Confirmed' }, { $set: { status: 'Completed', completedAt: now, inventoryClaims: claims }, $inc: { revision: 1 } }, { session }).exec();
+        if (completed.matchedCount === 1) await this.holds.invalidateUnpaidModifications({ bookingId: booking._id }, now, transaction);
       });
     }
   }
@@ -201,6 +205,17 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
   /** PAY-03: Payments resolves the booking's succeeded payment and records the refund with the frozen facts, in this transaction. */
   private async requestCancellationRefund(booking: FlightBookingRecord, amountUsdMinor: number, reason: Extract<RefundReason, 'UserCancellation' | 'ProviderCancellation'>, policyBasis: RefundPolicyBasis, scope: TransactionScope): Promise<void> {
     const bookingId: string = booking._id.toHexString();
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const adjusted = await this.modifications.exists({ bookingId: booking._id, $or: [
+      { paymentAcceptance: { $ne: null } }, { 'application.financialKind': 'FareRefund' },
+    ] }).session(session).exec();
+    if (adjusted) {
+      const reserved = await this.funding.reserveAdjustedCancellation({ bookingId, ownerId: booking.ownerId.toHexString(),
+        bookingTotalUsdMinor: booking.totalUsdMinor, amountUsdMinor, reason, policyBasis }, scope);
+      if (!reserved.length || reserved.some(row => !Number.isSafeInteger(row.amountUsdMinor) || row.amountUsdMinor <= 0) ||
+          reserved.reduce((sum: bigint, row): bigint => sum + BigInt(row.amountUsdMinor), 0n) !== BigInt(amountUsdMinor)) throw new Error('Cancellation allocations do not reconcile to the accepted refund');
+      return;
+    }
     const payment: SucceededBookingPayment | null = await this.refunds.findSucceededBookingPayment({ bookingKind: 'Flight', bookingId }, scope);
     if (payment === null) throw new ApiException(409, 'PAYMENT_NOT_FOUND', 'The booking has no succeeded payment to refund');
     if (payment.payerId !== booking.ownerId.toHexString()) throw new ApiException(409, 'PAYER_MISMATCH', 'The booking payment was not made by the booking owner');
