@@ -51,7 +51,7 @@ function notificationsFor(recipientId) {
     { subject: 'Your GIU Airbnb flight booking was modified', request: { recipientId, sourceEventId: 'modification:' + randomUUID(), subjectKind: 'FlightBooking', subjectId: bookingId, message: { kind: 'FlightModification', bookingReference: 'FLT-<B1>', originalFlightNumber: 'GA101', replacementFlightNumber: 'GA102', departureAt: new Date('2030-02-02T08:00:00Z'), arrivalAt: new Date('2030-02-02T10:00:00Z'), originalTotalUsdMinor: 20000, replacementTotalUsdMinor: 19000 } } },
     { subject: 'Your flight schedule changed', request: { recipientId, sourceEventId: `schedule:${randomUUID()}`, subjectKind: 'Flight', subjectId: id(), message: { kind: 'FlightScheduleChange', flightNumber: 'GA101', departureAt: new Date('2030-02-01T08:00:00Z'), arrivalAt: new Date('2030-02-01T10:00:00Z') } } },
     { subject: 'Your GIU Airbnb account status changed', request: { recipientId, sourceEventId: `account:${randomUUID()}`, subjectKind: 'User', subjectId: recipientId, message: { kind: 'AccountStatusChange', status: 'Suspended', reason: 'Policy review' } } },
-    { subject: 'A provider you manage changed status', request: { recipientId, sourceEventId: `provider:${randomUUID()}`, subjectKind: 'Hotel', subjectId: id(), message: { kind: 'ProviderStatusChange', status: 'Deactivated', reason: 'Closed' } } },
+    { subject: 'Provider status update', request: { recipientId, sourceEventId: `provider:${randomUUID()}`, subjectKind: 'Hotel', subjectId: id(), message: { kind: 'ProviderStatusChange', status: 'Deactivated', reason: 'Closed' } } },
   ];
 }
 
@@ -103,6 +103,8 @@ test('GEN-01-B: every GEN-01 notification kind gets one email copy with its subj
   }
   const confirmation = sent.find(message => message.raw.includes('booking is confirmed'));
   assert.match(confirmation.text, /FLT-&lt;B1&gt;/, 'values are HTML-escaped');
+  assert.ok(sent.some(message => message.text.includes('The hotel associated with this notification has been deactivated. Reason: Closed')),
+    'the provider-status email names the hotel, not the reader');
   assert.ok((await outboxOf(connection, user.id)).every(row => row.state === 'Sent' && row.payload === null));
 });
 
