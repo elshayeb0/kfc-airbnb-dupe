@@ -1,5 +1,7 @@
 'use client';
 
+import { TransactionHeading, TransactionSectionHeading, TransactionLedger } from '../../components/ui/product-workflow';
+
 import { PaginatedList } from '../../components/ui/paginated-list';
 
 import { ValidationScope, ValidatedInput, ValidationNotice } from '../foundation/validation-scope';
@@ -31,7 +33,7 @@ function PassengerForm({ initial, index, count, save, back, busy, maxBags, edite
   return <form className={reservation.form} onSubmit={submit} onChange={edited}>
     <fieldset disabled={busy} className={reservation.fields}>
       <legend className="sr-only">Passenger {index+1} of {count}</legend>
-      <div className={reservation.sectionHeading}><span className={reservation.marker}><UserRound size={20} aria-hidden="true"/></span><div><h2>Traveller {index+1} of {count}</h2><p>Use the details exactly as shown on the travel document.</p></div></div>
+      <TransactionSectionHeading icon={<UserRound size={20}/>} title={`Traveller ${index+1} of ${count}`} description="Use the details exactly as shown on the travel document."/>
       <div className={reservation.identity}>
         <label>Full name as on travel document<ValidatedInput validationField={`passengers.${index}.fullName`} appearance="product" name="name" required maxLength={120} defaultValue={initial?.fullName} autoComplete="off"/></label>
         <label>Date of birth<ValidatedInput validationField={`passengers.${index}.birthDate`} appearance="product" name="birth" type="date" required defaultValue={initial?.birthDate}/></label>
@@ -39,7 +41,7 @@ function PassengerForm({ initial, index, count, save, back, busy, maxBags, edite
       </div>
       <p className={reservation.note}>Each booking needs an adult aged 12 or older.</p>
       <section className={reservation.baggage} aria-label="Extra baggage">
-        <div className={reservation.sectionHeading}><span className={reservation.marker}><Luggage size={20} aria-hidden="true"/></span><div><h2>Extra baggage</h2><p>Your included allowance is shown in the journey summary.</p></div></div>
+        <TransactionSectionHeading icon={<Luggage size={20}/>} title="Extra baggage" description="Your included allowance is shown in the journey summary."/>
         <div className={reservation.bagRow}><div><strong>Extra bags</strong><p>{maxBags === undefined ? 'Add bags if needed. Airline limits apply.' : `Up to ${maxBags} per traveller.`}</p></div><div className={reservation.counter}><button type="button" className="secondary" aria-label="Remove an extra bag" disabled={bags === 0} onClick={()=>{edited();setBags(n=>Math.max(0,n-1));}}><Minus size={16} aria-hidden="true"/></button><output aria-live="polite" aria-label="Extra bag count">{bags}</output><button type="button" className="secondary" aria-label="Add an extra bag" disabled={maxBags !== undefined && bags >= maxBags} onClick={()=>{edited();setBags(n=>n+1);}}><Plus size={16} aria-hidden="true"/></button><input type="hidden" name="bags" value={bags}/></div></div><ValidationNotice field={`passengers.${index}.extraBags`} />
         {bags > 0 ? <label className={reservation.weight}>Weight per extra bag (kg)<ValidatedInput validationField={`passengers.${index}.bagWeightKg`} appearance="product" name="weight" type="number" required min="0" step="any" value={weight} onChange={event=>setWeight(event.target.value)}/></label> : <input type="hidden" name="weight" value="0"/>}
       </section>
@@ -116,23 +118,26 @@ function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}
         </section> : <ValidationScope errors={action.fields}><PassengerForm key={index} initial={passengers[index]} index={index} count={count} save={save} back={()=>{moveFocus.current=true;setIndex(index-1);}} busy={action.busy} maxBags={maxBags} edited={action.clear}/></ValidationScope>}
         <ReadNotice pending={action.busy} error={action.error}/>
       </div>
-      <aside className={reservation.summary} aria-label="Journey summary">
+      <TransactionLedger className={reservation.summary} aria-label="Journey summary">
         <h2>Your journey</h2><p className={reservation.note}>{count} {count===1?'traveller':'travellers'} · {segments.length===1?'One way':'Round trip'}</p>
         {segments.map((choice,i)=>{
           const state=reads[i]; const flight=preview?.segments.find(s=>s.flight.id===choice.flightId)?.flight ?? state?.data;
           return flight ? <SummarySegment key={choice.flightId} flight={flight} choice={choice} index={i}/> : <ReadNotice key={choice.flightId} pending={state?.pending ?? false} error={state?.error ?? ''}/>;
         })}
         {preview ? <div className={reservation.total}><span>Booking total</span><strong>{usd(preview.totalUsdMinor)}</strong></div> : <p className={reservation.note}>Listed fares are per adult. Your final quote includes traveller-specific fares and extra baggage.</p>}
-      </aside>
+      </TransactionLedger>
     </div>
     <Link className={reservation.back} href="/flights/bookings">Check existing flight bookings <ArrowRight size={15} aria-hidden="true"/></Link>
   </>;
 }
 
 export function Reservation({ segments, count }: {segments: SegmentChoice[]; count: number}): ReactElement {
-  return <main id="main" tabIndex={-1} data-aero-flight-journey="" className={`community-main ${styles.page} ${reservation.page}`}>
-    <Link className={reservation.back} href="/flights"><ArrowLeft size={16} aria-hidden="true"/> Back to flight search</Link>
-    <header className={reservation.header}><p><Plane size={15} aria-hidden="true"/> Flight reservation</p><h1>Your <em>reservation.</em></h1></header>
+  return <main id="main" tabIndex={-1} data-aero-flight-journey="" data-aero-optics="actions" className={`community-main ${styles.page} ${reservation.page}`}>
+    <TransactionHeading
+      ancestors={[{label:'Back to flight search',href:'/flights'}]}
+      current="Reservation"
+      title={<>Your <em>reservation.</em></>}
+    />
     <TravelGate roles={['RegisteredUser']}>{()=><Reserve segments={segments} count={count}/>}</TravelGate>
   </main>;
 }

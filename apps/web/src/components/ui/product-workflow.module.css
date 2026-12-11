@@ -1,4 +1,3 @@
-
 /* Aero shared operational product primitives.
  * Geometry is canonical; materials are theme-aware.
  */
@@ -420,5 +419,136 @@ button[type="submit"]:not([data-aero-button="product"]) {
     grid-area: save;
     align-self: start;
     justify-self: end;
+  }
+}
+
+.compact {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.compact .summary {
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: var(--aero-control-standard);
+  gap: var(--aero-space-2);
+  border-radius: var(--aero-radius-control);
+}
+
+.compact .summary .chevron { margin-inline-start: auto; }
+
+.compact .summaryTitle {
+  font-size: var(--aero-type-control);
+}
+
+.compact .disclosureContent {
+  display: grid;
+  gap: var(--aero-space-2);
+  margin-block-start: var(--aero-space-2);
+}
+
+.compact .summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Shared consumer transaction composition. */
+.transactionHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--aero-space-3);
+  min-width: 0;
+}
+
+.transactionHeadingCopy {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.transactionHeadingCopy > h1 {
+  font: var(--aero-heading-workspace);
+  letter-spacing: -.035em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.transactionHeadingCopy > h1 em {
+  color: var(--primary);
+  font-weight: 400;
+}
+
+.transactionHeadingAction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--aero-space-2);
+  min-width: 0;
+}
+
+.transactionDescription {
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+  margin-top: var(--aero-space-2);
+}
+
+.transactionDescription p { margin: 0; }
+
+.transactionSectionHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--aero-space-3);
+  min-width: 0;
+}
+
+.transactionSectionHeading > div {
+  min-width: 0;
+}
+
+.transactionSectionHeading h2 {
+  margin: 0;
+  font: var(--aero-weight-heading) 1.25rem/1.3 var(--font-ui);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.transactionSectionHeading p {
+  margin: var(--aero-space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+}
+
+.transactionMarker {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--aero-control-standard);
+  height: var(--aero-control-standard);
+  border-radius: var(--radius-control);
+  background: var(--aero-product-glass-control);
+  color: var(--primary);
+}
+
+:is(aside, section).transactionLedger[data-aero-transaction="ledger"] {
+  min-width: 0;
+  padding: var(--aero-panel-padding);
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--aero-product-ledger, var(--surface));
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  :is(aside, section).transactionLedger[data-aero-transaction="ledger"] {
+    background: Canvas;
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .transactionMarker {
+    background: Canvas;
+    color: CanvasText;
   }
 }

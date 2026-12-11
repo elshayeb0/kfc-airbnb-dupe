@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
-import { X, ArrowUpRight } from 'lucide-react';
+import { X, ArrowUpRight, ArrowLeft } from 'lucide-react';
 import { Button } from './button';
 import styles from './floating-review.module.css';
 
@@ -10,13 +10,17 @@ interface FloatingReviewProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
+  presentation?: 'floating' | 'inline';
+  layout?: 'summary' | 'progression';
 }
 
 export function FloatingReview({
   title,
   open,
   onOpenChange,
-  children
+  children,
+  presentation = 'floating',
+  layout = 'summary'
 }: FloatingReviewProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const launcher = useRef<HTMLButtonElement>(null);
@@ -27,7 +31,7 @@ export function FloatingReview({
   useEffect(() => {
     const element = ref.current;
 
-    if (!element || typeof element.showPopover !== 'function') return;
+    if (presentation === 'inline' || !element || typeof element.showPopover !== 'function') return;
 
     element.showPopover();
 
@@ -36,7 +40,7 @@ export function FloatingReview({
         element.hidePopover();
       }
     };
-  }, []);
+  }, [presentation]);
 
   useEffect(() => {
     if (!open && restoreLauncher.current) {
@@ -57,12 +61,26 @@ export function FloatingReview({
     onOpenChange(false);
   }
 
+  const closeControl = (
+    <Button
+      ref={closeButton}
+      appearance="product"
+      tone="quiet"
+      aria-label="Close selection review"
+      onClick={dismiss}
+      className={styles.close}
+    >
+      <X aria-hidden="true"/>
+    </Button>
+  );
+
   return (
     <div
       ref={ref}
-      popover="manual"
+      popover={presentation === 'floating' ? 'manual' : undefined}
       className={styles.floating}
       data-aero-floating-review=""
+      data-presentation={presentation}
       data-expanded={open}
       role="region"
       aria-label={title}
@@ -74,20 +92,12 @@ export function FloatingReview({
       }}
     >
       {open ? (
-        <div className={styles.panel}>
+        <div className={[styles.panel, presentation === 'inline' ? 'aero-optical' : ''].filter(Boolean).join(' ')}
+          data-review-layout={layout}
+          data-aero-material={presentation === 'inline' ? 'review' : undefined}>
           <header className={styles.heading}>
             <h2>{title}</h2>
-
-            <Button
-              ref={closeButton}
-              appearance="product"
-              tone="quiet"
-              aria-label="Close selection review"
-              onClick={dismiss}
-              className={styles.close}
-            >
-              <X aria-hidden="true"/>
-            </Button>
+            {presentation === 'floating' && closeControl}
           </header>
 
           <div className={styles.content}>
@@ -96,12 +106,14 @@ export function FloatingReview({
 
           <Button
             appearance="product"
-            tone="quiet"
+            tone={presentation === 'inline' ? 'secondary' : 'quiet'}
             onClick={dismiss}
             className={styles.compare}
           >
+            {presentation === 'inline' && <ArrowLeft aria-hidden="true"/>}
             Keep comparing
           </Button>
+          {presentation === 'inline' && closeControl}
         </div>
       ) : (
         <Button

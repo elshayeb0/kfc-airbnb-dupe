@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { getJson, type PostPage } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
@@ -48,6 +49,7 @@ export function AuthorProfile({ id }: { id: string }): ReactElement {
   const itinerariesPending: boolean = profile.itineraries.page !== itinerariesPage;
   return <section className="community-author">
     <header className="community-section-heading">
+      <Breadcrumb ancestors={[{label: "Community", href: "/posts"}]} current="Author profile"/>
       <h1 className="page-title">{profile.author.name}</h1>
       <p className="muted">Joined <time dateTime={profile.joinedAt}>{formatDate(profile.joinedAt)}</time></p>
     </header>

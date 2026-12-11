@@ -1,4 +1,3 @@
-
 /* Aero semantic action system.
  * Opt-in product appearance; legacy consumers unaffected.
  */
@@ -229,20 +228,7 @@
   }
 }
 
-@media (forced-colors: active) {
-  :is(button, a).product[data-aero-button="product"][data-aero-tone] {
-    background: ButtonFace;
-    color: ButtonText;
-    border-color: ButtonText;
-    filter: none;
-  }
 
-  :is(button, a).product[data-aero-button="product"]:disabled {
-    color: GrayText;
-    border-color: GrayText;
-    opacity: 1;
-  }
-}
 
 
 
@@ -262,10 +248,43 @@
     color: ButtonText;
     border-color: ButtonText;
     box-shadow: none;
+    filter: none;
   }
 
   :is(button, a).product[data-aero-button="product"]:disabled {
     color: GrayText;
     border-color: GrayText;
+    opacity: 1;
   }
+}
+
+
+/* Shared optical action family, enabled explicitly by a product workspace. */
+@media (forced-colors: none) {
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="primary"] {
+    background: var(--aero-product-glass-action);
+    color: var(--aero-product-glass-action-ink);
+    border-color: transparent;
+    box-shadow: inset 0 1px 1px var(--aero-product-glass-glint);
+  }
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="secondary"] {
+    background: var(--aero-product-glass-control);
+    color: var(--ink);
+    border-color: transparent;
+    box-shadow: inset 0 1px 0 var(--aero-product-glass-glint);
+  }
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="quiet"] {
+    color: var(--primary);
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="primary"]:hover:not(:disabled) { filter: brightness(1.10); border-color: transparent; box-shadow: inset 0 1px 1px var(--aero-product-glass-glint); }
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="secondary"]:hover:not(:disabled),
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="quiet"]:hover:not(:disabled) { background: var(--aero-product-glass-control-hover); border-color: transparent; box-shadow: none; }
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="primary"]:focus-visible,
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="secondary"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-color: transparent; }
+}
+@media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
+  :is(:global([data-aero-optics="product"]), :global([data-aero-optics="actions"])) :is(button, a).product[data-aero-tone="secondary"] { background: var(--quiet); }
 }

@@ -22,3 +22,24 @@
   .accountRow { grid-template-columns: minmax(0, 1fr); }
   .status { justify-self: start; }
 }
+
+
+.identity {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity h3 {
+  font-size: var(--aero-type-item);
+  font-weight: var(--aero-weight-heading);
+}
+
+.identity > p {
+  font-size: var(--aero-type-body);
+}
+
+.status {
+  border-radius: var(--aero-radius-pill);
+  font-size: var(--aero-type-meta);
+  white-space: normal;
+}

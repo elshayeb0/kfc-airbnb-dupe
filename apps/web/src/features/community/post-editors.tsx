@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import Link from 'next/link';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
 import { useRouter } from 'next/navigation';
 import { ApiError, type Actor } from '../../lib/api';
 import { createPost, getPost, updatePost, type PostChanges, type PostDetail, type PostInput } from '../../lib/community-api';
@@ -30,7 +31,7 @@ export function NewPost(): ReactElement {
   }
 
   return <section className="form-panel community-editor" aria-labelledby="new-title">
-    <header className="community-section-heading"><h1 id="new-title" className="page-title">Write a story</h1></header>
+    <header className="community-section-heading"><Breadcrumb ancestors={[{label: "Community", href: "/posts"}]} current="Write story"/><h1 id="new-title" className="page-title">Write a story</h1></header>
     <PostForm initial={{ title: '', body: '', tags: '' }} save={save} explain={explain} />
   </section>;
 }
@@ -95,7 +96,7 @@ export function EditPost({ id, actor }: { id: string; actor: Actor }): ReactElem
 
   return <section className="form-panel community-editor" aria-labelledby="edit-title">
     <header className="community-section-heading">
-      <Link className="back-link" href={`/posts/${id}`}>← Back to the story</Link>
+      <Breadcrumb ancestors={[{label: "Community", href: "/posts"}, {label: "Story", href: `/posts/${id}`}]} current="Edit story"/>
       <h1 id="edit-title" className="page-title">Edit story</h1>
     </header>
     {post.summary.moderationState === 'Hidden' && <p className="notice">Hidden by moderation: editing does not make it visible again.</p>}

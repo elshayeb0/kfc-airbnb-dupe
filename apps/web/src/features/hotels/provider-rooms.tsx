@@ -1,5 +1,7 @@
 'use client';
 
+import { Button } from '../../components/ui/button';
+
 import { ValidatedInput, ValidationNotice, validationFailure, IndexedFields } from '../foundation/validation-scope';
 
 import { useState, type ReactElement } from 'react';
@@ -95,8 +97,8 @@ function RangeInputs({items,change,label,prefix}: {items: DateRange[];change: (r
   return <fieldset><legend>{label}</legend><ValidationNotice field={prefix} exact /><IndexedFields items={items} label={`${label} ranges`} prefix={prefix} rowKey={(_,i) => i}>{(range,i) => <div key={i} className="domain-grid">
     {(['startDate','endDate'] as const).map(field => <label key={field}>{field === 'startDate' ? 'From' : 'Until (exclusive)'}
       <ValidatedInput validationField={`${prefix}.${i}.${field}`} appearance="product" type="date" value={range[field]} required onChange={e => change(items.map((r,j) => i === j ? {...r,[field]:e.target.value} : r))} /></label>)}
-    <button className="secondary" type="button" data-validation-edit onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</button></div>}</IndexedFields>
-    <button type="button" className="secondary" data-validation-edit onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</button></fieldset>;
+    <Button appearance="product" tone="secondary" type="button" data-validation-edit onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</Button></div>}</IndexedFields>
+    <Button appearance="product" tone="secondary" type="button" data-validation-edit onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</Button></fieldset>;
 }
 function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:string;updated: () => void;removed: () => void}): ReactElement {
   const [known,setKnown] = useState<Availability | null>(null);
@@ -134,7 +136,7 @@ function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:str
         received(await hotelAction<Availability>('PATCH',path + '/availability',{bookableRanges:bookable,blockedRanges:blocked},null)); return 'Calendar updated.';
       }}><RangeInputs prefix="bookableRanges" label="Bookable" items={bookable} change={setBookable} /><RangeInputs prefix="blockedRanges" label="Blocked" items={blocked} change={setBlocked} />
         <label className="consent"><Checkbox appearance="product" required />Replace all existing ranges for this room.</label></ActionForm></details>
-    <details><summary>Delete room</summary><ActionForm label="Delete room" submit={async () => {await hotelAction('DELETE',path,{confirmed:true},null); removed();}}>
+    <details><summary>Delete room</summary><ActionForm tone="danger" label="Delete room" submit={async () => {await hotelAction('DELETE',path,{confirmed:true},null); removed();}}>
       <label className="consent"><Checkbox appearance="product" required />Permanently delete this room.</label></ActionForm></details></div>;
 }
 function Calendar({id,range,revision,select}: {id:string;range:DateRange;revision:number;select: (id:string) => void}): ReactElement {
@@ -145,7 +147,7 @@ function Calendar({id,range,revision,select}: {id:string;range:DateRange;revisio
   return <>{list.data.total === 0 && <p>No rooms are configured.</p>}<ul className="reference-list">{list.data.items.map(cell => <li key={cell.roomId + cell.date}><div>
     <strong>{cell.date} · {cell.status}</strong><span>{cell.roomId}</span>{cell.reservationReference && <p>Reference {cell.reservationReference}</p>}
     {cell.holdExpiresAt && <p>Held until {new Date(cell.holdExpiresAt).toLocaleString()}</p>}</div>
-    <button className="secondary" onClick={() => select(cell.roomId)}>Manage room</button></li>)}</ul><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>;
+    <Button appearance="product" tone="secondary" onClick={() => select(cell.roomId)}>Manage room</Button></li>)}</ul><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>;
 }
 export function ProviderRooms({id}: {id:string}): ReactElement {
   const [selected,select] = useState('');

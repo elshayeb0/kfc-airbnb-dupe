@@ -39,9 +39,9 @@
   gap: .7rem 1.2rem;
   min-width: 0;
   padding: clamp(.95rem, 2.2vi, 1.4rem);
-  border: 1px solid var(--line);
+  border: 1px solid var(--aero-product-edge);
   border-radius: var(--radius-surface);
-  background: var(--surface);
+  background: var(--aero-product-panel, var(--surface));
   overflow-wrap: anywhere;
 }
 
@@ -58,11 +58,7 @@
   .recordTotal { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 }
 
-.bookingDetail {
-  background: var(--aero-product-ledger, var(--surface));
-  border-color: var(--aero-product-edge);
-  padding: clamp(1.3rem, 3vw, 2.5rem);
-}
+.bookingDetail { overflow-wrap: anywhere; }
 
 .receiptHeader {
   display: flex;

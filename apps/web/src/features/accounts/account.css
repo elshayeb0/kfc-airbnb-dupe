@@ -173,3 +173,45 @@
 .aero-account-home {
   gap: var(--aero-page-gap);
 }
+
+
+/* Compact account composition; retain solid identity fields. */
+.aero-account :is(.aero-account-auth, .aero-account-home) {
+  gap: var(--aero-space-5);
+}
+
+.aero-account .aero-account-workspace {
+  gap: var(--aero-space-2);
+}
+
+.aero-account .aero-account-layout {
+  gap: var(--aero-space-5);
+}
+
+.aero-account .aero-account-stack {
+  gap: var(--aero-space-4);
+}
+
+.aero-account .aero-account-favourites {
+  margin-block: var(--aero-space-3);
+}
+
+.aero-account .aero-account-favourites > li {
+  padding-block: var(--aero-space-4);
+}
+
+.aero-account .aero-account-security > details,
+.aero-account .aero-account-lifecycle > details {
+  padding-block: var(--aero-space-2);
+}
+
+.aero-account-recovery {
+  width: min(var(--aero-page-rail), var(--reading));
+  padding-inline: 0;
+  margin-inline: auto;
+}
+
+.aero-account .aero-account-register > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}

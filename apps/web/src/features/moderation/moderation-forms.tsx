@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/form-controls';
+
 import { useId, useState, type ReactElement } from 'react';
 import type { ApiFieldError } from '../../lib/api';
 import { resolveReport, type ModerationReport, type Resolution } from '../../lib/moderation-api';
@@ -26,7 +29,7 @@ function ReasonField({ label, value, error, onChange }: ReasonFieldProps): React
   const message: string = reasonErrors(error);
   return <>
     <label htmlFor={id}>{label}</label>
-    <input id={id} value={value} maxLength={maximumReasonLength} aria-invalid={message !== ''} aria-describedby={message ? `${id}-error` : `${id}-hint`} onChange={(event): void => onChange(event.target.value)} />
+    <Input appearance="product" id={id} value={value} maxLength={maximumReasonLength} aria-invalid={message !== ''} aria-describedby={message ? `${id}-error` : `${id}-hint`} onChange={(event): void => onChange(event.target.value)} />
     {message ? <p id={`${id}-error`} className="notice error" role="alert">{message}</p> : <p id={`${id}-hint`} className="hint">Recorded in the audit log. Up to {maximumReasonLength} characters.</p>}
   </>;
 }
@@ -68,15 +71,15 @@ export function ReportResolution({ report, resolutions, onResolved, hidden = fal
           {error !== null && reasonErrors(error) === '' && <ErrorMessage message={errorMessage(error)} />}
           {confirming === null
             ? <div className="action-row">
-              <button type="button" className="secondary" onClick={(): void => { void resolve('Dismissed'); }}>Dismiss</button>
-              {resolutions.includes('Hidden') && <button ref={hideTriggerRef} type="button" className="secondary danger" onClick={(): void => setConfirming('Hidden')}>Hide content</button>}
-              {resolutions.includes('Deleted') && <button ref={deleteTriggerRef} type="button" className="secondary danger" onClick={(): void => setConfirming('Deleted')}>Delete content</button>}
+              <Button appearance="product" type="button" tone="secondary" onClick={(): void => { void resolve('Dismissed'); }}>Dismiss</Button>
+              {resolutions.includes('Hidden') && <Button appearance="product" ref={hideTriggerRef} type="button" tone="danger" onClick={(): void => setConfirming('Hidden')}>Hide content</Button>}
+              {resolutions.includes('Deleted') && <Button appearance="product" ref={deleteTriggerRef} type="button" tone="danger" onClick={(): void => setConfirming('Deleted')}>Delete content</Button>}
             </div>
             : <div className="confirm-delete" role="group" aria-label="Confirm the resolution">
               <p>{confirming === 'Hidden' ? 'Hide this content from everyone except its author and administrators? There is no unhide.' : 'Delete this content permanently? This cannot be undone.'}</p>
               <div className="action-row">
-                <button type="button" className="danger" autoFocus onClick={(): void => { void resolve(confirming); }}>{confirming === 'Hidden' ? 'Yes, hide content' : 'Yes, delete content'}</button>
-                <button type="button" className="secondary" onClick={(): void => { if (confirming === 'Hidden') requestHideTrigger(); else requestDeleteTrigger(); setConfirming(null); }}>Cancel</button>
+                <Button appearance="product" type="button" tone="danger" autoFocus onClick={(): void => { void resolve(confirming); }}>{confirming === 'Hidden' ? 'Yes, hide content' : 'Yes, delete content'}</Button>
+                <Button appearance="product" type="button" tone="secondary" onClick={(): void => { if (confirming === 'Hidden') requestHideTrigger(); else requestDeleteTrigger(); setConfirming(null); }}>Cancel</Button>
               </div>
             </div>}
         </fieldset>
@@ -120,14 +123,14 @@ export function ContentActions({ hidden, onHide, onDelete }: ContentActionsProps
       {error !== null && reasonErrors(error) === '' && <ErrorMessage message={errorMessage(error)} />}
       {confirming === null
         ? <div className="action-row">
-          {!hidden && <button ref={hideTriggerRef} type="button" className="secondary danger" onClick={(): void => setConfirming('hide')}>Hide</button>}
-          <button ref={deleteTriggerRef} type="button" className="danger" onClick={(): void => setConfirming('delete')}>Delete permanently</button>
+          {!hidden && <Button appearance="product" ref={hideTriggerRef} type="button" tone="danger" onClick={(): void => setConfirming('hide')}>Hide</Button>}
+          <Button appearance="product" ref={deleteTriggerRef} type="button" tone="danger" onClick={(): void => setConfirming('delete')}>Delete permanently</Button>
         </div>
         : <div className="confirm-delete" role="group" aria-label="Confirm the moderation action">
           <p>{confirming === 'hide' ? 'Hide this content from public view? There is no unhide.' : 'Delete this content permanently? Reports are kept. This cannot be undone.'}</p>
           <div className="action-row">
-            <button type="button" className="danger" autoFocus onClick={(): void => { void run(confirming === 'hide' ? onHide : onDelete); }}>{confirming === 'hide' ? 'Yes, hide' : 'Yes, delete permanently'}</button>
-            <button type="button" className="secondary" onClick={(): void => { if (confirming === 'hide') requestHideTrigger(); else requestDeleteTrigger(); setConfirming(null); }}>Cancel</button>
+            <Button appearance="product" type="button" tone="danger" autoFocus onClick={(): void => { void run(confirming === 'hide' ? onHide : onDelete); }}>{confirming === 'hide' ? 'Yes, hide' : 'Yes, delete permanently'}</Button>
+            <Button appearance="product" type="button" tone="secondary" onClick={(): void => { if (confirming === 'hide') requestHideTrigger(); else requestDeleteTrigger(); setConfirming(null); }}>Cancel</Button>
           </div>
         </div>}
     </fieldset>

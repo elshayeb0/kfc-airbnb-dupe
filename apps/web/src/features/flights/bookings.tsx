@@ -1,5 +1,7 @@
 'use client';
 
+import { TransactionLedger } from '../../components/ui/product-workflow';
+
 import { PaginatedList } from '../../components/ui/paginated-list';
 
 import Link from 'next/link';
@@ -38,7 +40,7 @@ function History(): ReactElement {
     <ReadNotice {...result}/>{result.data && <><BookingRows items={result.data.items}/><Pager result={result.data} change={setPage}/></>}</section>;
 }
 export function FlightHistory(): ReactElement {
-  return <TravelFrame title="My flight bookings"
+  return <TravelFrame title="My flight bookings" trail={{ancestors:[{label:"Flights",href:"/flights"}],current:"Bookings"}}
     headingAction={<ButtonLink tone="secondary" href="/flights">
       Find a flight
     </ButtonLink>}><TravelGate roles={['RegisteredUser']}>{()=><History/>}</TravelGate></TravelFrame>;
@@ -76,7 +78,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
   const action=useTravelAction();
   const b=result.data;
   const modification = useTravelRead<ModificationAvailability>(traveler && b?.summary.status === 'Confirmed' ? '/flight-bookings/'+encodeURIComponent(id)+'/modifications' : null, version);
-  return <><ReadNotice {...result}/>{b && <><section className={`panel ${history.bookingDetail}`}>
+  return <><ReadNotice {...result}/>{b && <><TransactionLedger as="section" className={`panel ${history.bookingDetail}`}>
     <div className={history.receiptHeader}>
       <div>
         {b.summary.reference && <p>Booking reference</p>}
@@ -114,7 +116,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
           setVersion(value => value + 1);
         })}>Confirm cancellation</Button>
     </ProductDialog>}
-    <ReadNotice pending={false} error={action.error}/><button className="secondary" disabled={action.busy} onClick={()=>{setQuote(null);setVersion(v=>v+1);}}>Refresh booking status</button></section>
+    <ReadNotice pending={false} error={action.error}/><button className="secondary" disabled={action.busy} onClick={()=>{setQuote(null);setVersion(v=>v+1);}}>Refresh booking status</button></TransactionLedger>
     {traveler && b.summary.status==='Confirmed' && <SeatForm booking={b} changed={()=>setVersion(v=>v+1)}/>}</>}</>;
 }
 export function FlightBookingDetail({id}: {id:string}): ReactElement {

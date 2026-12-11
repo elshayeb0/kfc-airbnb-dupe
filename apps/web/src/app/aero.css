@@ -465,3 +465,296 @@ main[data-aero-product-journey] :where(.panel) {
   }
 
 }
+
+/* Product optical materials: opt-in, shared across consumer workspaces.
+   The homepage keeps its existing cinematic scene and interaction finish. */
+:root {
+  --aero-product-glass-base: light-dark(
+    color-mix(in srgb, var(--surface) 95%, var(--aero-afterglow-2)),
+    color-mix(in srgb, var(--paper) 85%, var(--aero-afterglow-1)));
+  --aero-product-glass-edge: light-dark(rgb(59 84 124 / 28%), rgb(184 220 254 / 19%));
+  --aero-product-glass-glint: light-dark(rgb(255 255 255 / 82%), rgb(244 246 250 / 23%));
+  --aero-product-glass-control: light-dark(
+    color-mix(in srgb, var(--aero-afterglow-2) 11%, transparent),
+    color-mix(in srgb, var(--aero-horizon-4) 12%, transparent));
+  --aero-product-glass-control-hover: light-dark(
+    color-mix(in srgb, var(--aero-afterglow-2) 20%, transparent),
+    color-mix(in srgb, var(--aero-horizon-4) 20%, transparent));
+  --aero-product-glass-selected: linear-gradient(115deg,
+    color-mix(in srgb, var(--aero-horizon-3) 27%, transparent),
+    color-mix(in srgb, var(--aero-opal-3) 15%, transparent)),
+    var(--aero-product-glass-control);
+  --aero-product-glass-action: radial-gradient(ellipse at 15% 0%,
+    color-mix(in srgb, var(--aero-horizon-4) 34%, transparent), transparent 75%),
+    var(--aero-afterglow-1);
+  --aero-product-glass-action-ink: var(--aero-scene-ink);
+}
+
+/* Surface recipe: translucent fill, directional illumination, neutral rim.
+   Keep every colored layer inside the surface, not in its perimeter. */
+.aero-optical[data-aero-material] {
+  --optical-density: 53%;
+  --optical-warm: 24%;
+  --optical-blue: 20%;
+  --optical-violet: 16%;
+  --optical-blur: 12px;
+  color: var(--ink);
+  border: 1px solid var(--aero-product-glass-edge);
+  background: var(--surface);
+  box-shadow: none;
+}
+.aero-optical[data-aero-material="console"] {
+  --optical-density: 57%;
+  --optical-warm: 32%;
+  --optical-blue: 34%;
+  --optical-violet: 20%;
+  --optical-blur: 12px;
+  border-radius: var(--aero-radius-dock);
+}
+.aero-optical[data-aero-material="panel"] {
+  --optical-density: 51%;
+  --optical-warm: 24%;
+  --optical-blur: 12px;
+  border-radius: var(--radius-surface);
+}
+.aero-optical[data-aero-material="ticket"] {
+  --optical-density: 49%;
+  --optical-warm: 30%;
+  --optical-blue: 24%;
+  --optical-violet: 22%;
+  --optical-blur: 10px;
+  border-radius: var(--radius-surface);
+}
+.aero-optical[data-aero-material="review"] {
+  --optical-density: 54%;
+  --optical-warm: 21%;
+  border-radius: var(--radius-surface);
+}
+/* Daybreak uses more tint density to keep dark text readable over artwork. */
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material] {
+  --optical-density: 80%; --optical-warm: 8%; --optical-blue: 9%; --optical-violet: 7%;
+}
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material="console"] { --optical-density: 79%; --optical-warm: 12%; }
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material="ticket"] { --optical-density: 84%; }
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material="review"] { --optical-density: 86%; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-aero-theme]) .aero-optical[data-aero-material] { --optical-density: 80%; --optical-warm: 8%; --optical-blue: 9%; --optical-violet: 7%; }
+}
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    .aero-optical[data-aero-material] {
+      background:
+        radial-gradient(ellipse 48% 135% at 0% 0%, color-mix(in srgb, var(--aero-horizon-2) var(--optical-warm), transparent), transparent 86%),
+        radial-gradient(ellipse 62% 120% at 100% 0%, color-mix(in srgb, var(--aero-horizon-3) var(--optical-blue), transparent), transparent 87%),
+        radial-gradient(ellipse 58% 120% at 100% 100%, color-mix(in srgb, var(--aero-opal-3) var(--optical-violet), transparent), transparent 88%),
+        color-mix(in srgb, var(--aero-product-glass-base) var(--optical-density), transparent);
+      backdrop-filter: blur(var(--optical-blur)) saturate(125%);
+      box-shadow: inset 0 1px 1px var(--aero-product-glass-glint), inset 0 -1px 0 color-mix(in srgb, var(--aero-horizon-4) 8%, transparent);
+    }
+    .aero-optical[data-aero-material="console"] {
+      background:
+        radial-gradient(ellipse 5rem 3rem at 0% 0%, color-mix(in srgb, var(--aero-horizon-1) 28%, transparent), transparent 100%),
+        radial-gradient(ellipse 12rem 6rem at 0% 0%, color-mix(in srgb, var(--aero-horizon-2) var(--optical-warm), transparent), transparent 100%),
+        radial-gradient(ellipse 16rem 7rem at 100% 55%, color-mix(in srgb, var(--aero-horizon-4) 22%, transparent), transparent 100%),
+        radial-gradient(ellipse 55% 130% at 18% 0%, color-mix(in srgb, var(--aero-afterglow-1) var(--optical-blue), transparent), transparent 90%),
+        color-mix(in srgb, var(--aero-product-glass-base) var(--optical-density), transparent);
+    }
+    .aero-optical[data-aero-material="ticket"][data-selected="true"] {
+      --optical-blue: 29%;
+      border-color: color-mix(in srgb, var(--aero-horizon-4) 42%, var(--line));
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .aero-optical[data-aero-material] { background: var(--surface); backdrop-filter: none; box-shadow: none; }
+}
+@media (forced-colors: active) {
+  .aero-optical[data-aero-material] { background: Canvas; color: CanvasText; border-color: CanvasText; backdrop-filter: none; box-shadow: none; }
+  .aero-optical[data-aero-material][data-selected="true"] { border-color: Highlight; }
+}
+
+/* Reusable static environmental scene, derived from the homepage capture.
+   A single decorative layer; no live renderer and no screenshot script at runtime. */
+body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { isolation: isolate; }
+body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: 39rem;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/art/aero-product-orbit.webp') center -11.5rem / 100% auto no-repeat;
+  mask-image: linear-gradient(black 0%, black 45%, transparent 100%);
+}
+/* Daybreak is a separate illumination profile, not a white overlay on Dusk. */
+:root {
+  --aero-product-daylight-field:
+    radial-gradient(ellipse 75% 32rem at 92% 0%, color-mix(in srgb, var(--aero-horizon-4) 65%, transparent), transparent 100%),
+    radial-gradient(ellipse 60% 28rem at 0% 0%, color-mix(in srgb, var(--aero-opal-2) 18%, transparent), transparent 100%),
+    var(--paper);
+}
+:root[data-aero-theme="daybreak"] body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { background: var(--aero-product-daylight-field); }
+:root[data-aero-theme="daybreak"] body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before {
+  opacity: .22;
+  filter: brightness(1.45) saturate(.85);
+  mask-image: linear-gradient(black 0%, black 18%, transparent 90%);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-aero-theme]) body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { background: var(--aero-product-daylight-field); }
+  :root:not([data-aero-theme]) body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before {
+    opacity: .22;
+    filter: brightness(1.45) saturate(.85);
+    mask-image: linear-gradient(black 0%, black 18%, transparent 90%);
+  }
+}
+@media (max-width: 63.99rem) {
+  body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before { block-size: 30rem; background-size: auto 32rem; background-position: center -1rem; }
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before { display: none; }
+}
+@media (forced-colors: active) {
+  body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { background: Canvas; }
+}
+
+/* Consumer transaction selections retain a solid readable base. */
+[data-aero-transaction-option][data-selected="true"] {
+  --aero-transaction-option-fill:
+    var(--aero-product-glass-selected), var(--surface);
+  --aero-transaction-option-edge: var(--primary);
+}
+
+@media (forced-colors: active) {
+  [data-aero-transaction-option][data-selected="true"] {
+    --aero-transaction-option-fill: Canvas;
+    --aero-transaction-option-edge: Highlight;
+  }
+}
+
+
+/* Operational composition shared by identity, inbox and staff screens.
+   No independent palette or decorative backdrop. */
+
+:is(.aero-account, [data-aero-operational]) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.aero-account, [data-aero-operational]) .panel {
+  min-inline-size: 0;
+  padding: var(--aero-panel-padding);
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+}
+
+:is(.aero-account, [data-aero-operational]) .panel h2 {
+  font-family: var(--font-ui);
+  font-weight: var(--aero-weight-heading);
+  letter-spacing: -.025em;
+}
+
+:is(.aero-account, [data-aero-operational]) summary {
+  min-block-size: var(--aero-control-standard);
+  align-content: center;
+  cursor: pointer;
+}
+
+:is(.aero-account, [data-aero-operational]) summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+[data-aero-operational="admin"] {
+  display: grid;
+  align-content: start;
+  gap: var(--aero-space-5);
+}
+
+[data-aero-operational="admin"] .planner-form > fieldset > .domain-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--aero-space-3);
+  align-items: end;
+}
+
+[data-aero-operational="admin"] .domain-grid > label {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+[data-aero-operational="admin"] .planner-rows > li {
+  padding-block: var(--aero-space-4);
+}
+
+[data-aero-operational="moderation"] > .panel {
+  display: grid;
+  gap: var(--aero-space-4);
+}
+
+[data-aero-operational="moderation"] .post-detail {
+  width: 100%;
+  max-width: var(--reading);
+}
+
+[data-aero-operational="moderation"] .post-results {
+  min-height: 0;
+  margin-block-start: 0;
+}
+
+[data-aero-operational="moderation"] .report-queue > li {
+  min-inline-size: 0;
+  padding-block: var(--aero-space-4);
+}
+
+[data-aero-operational="moderation"] .evidence-text {
+  margin: 0;
+  border-color: var(--aero-product-edge);
+  border-radius: var(--aero-radius-control);
+  background: var(--quiet);
+}
+
+[data-aero-operational="moderation"] .action-row {
+  align-items: center;
+  gap: var(--aero-space-2);
+}
+
+[data-aero-operational="moderation"] .confirm-delete {
+  padding: var(--aero-space-4);
+  border-radius: var(--aero-radius-card);
+}
+
+[data-aero-operational="moderation"] .planner-form {
+  margin: var(--aero-space-2) 0;
+}
+
+[data-aero-operational="notifications"] {
+  gap: var(--aero-space-5);
+}
+
+[data-aero-operational="notifications"] .aero-notification-row {
+  min-inline-size: 0;
+  background: var(--surface);
+}
+
+@media (max-width: 36rem) {
+  [data-aero-operational="moderation"] .card-heading {
+    flex-wrap: wrap;
+  }
+
+  [data-aero-operational="moderation"] .pagination {
+    flex-wrap: wrap;
+  }
+
+  [data-aero-operational="admin"] .planner-form fieldset > button {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.aero-account, [data-aero-operational]) .panel {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}

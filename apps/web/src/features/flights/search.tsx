@@ -4,14 +4,19 @@ import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedDateField, v
 
 import Link from 'next/link';
 import { AirportPicker } from './airport-picker';
+import { FilterRail, FilterGroup, FilterApply, ResultsHeading, SearchSummary, SearchCounter } from '../../components/ui/discovery-patterns';
+import patterns from '../../components/ui/discovery-patterns.module.css';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
+import { TicketSurface } from '../../components/ui/ticket-surface';
+import { ProductDisclosure, TransactionHeading, TransactionLedger } from '../../components/ui/product-workflow';
 import { FloatingReview } from '../../components/ui/floating-review';
 import { Button, ButtonLink } from '../../components/ui/button';
-import { SelectionGroup } from '../../components/ui/form-controls';
+import { SelectionGroup, SelectionOption } from '../../components/ui/form-controls';
 import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-control';
 import atmosphere from '../../components/aero-atmosphere.module.css';
 import Image from 'next/image';
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Luggage, Minus, Plane, Plus, ShieldCheck, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { ArrowLeftRight, ArrowRight, Check, Luggage, Plane, ShieldCheck, Ticket } from 'lucide-react';
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type FormEvent, type ReactElement } from 'react';
 import type { ReferenceItem, ApiFieldError } from '../../lib/api';
 import { airportDirectory, cabinClasses, flightError, readable, usd, type Flight, type Page, type SearchResults, type SegmentChoice } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
@@ -45,12 +50,12 @@ interface FlightSelection extends SegmentChoice { flightNumber: string; fareUsdM
 
 function Carrier({ flight, headingId }: { flight: Flight; headingId: string }): ReactElement {
   return <div className={discovery.carrier}>
-    <span className={discovery.carrierMark} aria-hidden="true">
+    <span className={`${discovery.carrierMark}${flight.airline.logo ? '' : ` ${workspace.carrierFallback}`}`} aria-hidden="true">
       {flight.airline.logo ? <Image src={flight.airline.logo.url} alt="" width={34} height={34} unoptimized /> : <Plane size={20} />}
     </span>
     <div className={discovery.carrierName}>
       <h3 id={headingId}><Link href={'/flights/' + flight.id}>{flight.airline.name} · {flight.flightNumber}</Link></h3>
-      <p>{flight.departureAirport.name} to {flight.arrivalAirport.name}</p>
+
     </div>
   </div>;
 }
@@ -62,78 +67,154 @@ function JourneyTimeline({ flight }: { flight: Flight }): ReactElement {
     <div className={discovery.endpoint}>
       <time dateTime={departure.date + 'T' + departure.time + departure.utcOffset}>{departure.time}</time>
       <strong>{flight.departureAirport.id}</strong>
-      <span>{departure.date}</span>
+      <span className="sr-only">{departure.date}</span>
     </div>
     <DetailTrajectory flight={flight}/>
       <div className={discovery.endpoint}>
       <time dateTime={arrival.date + 'T' + arrival.time + arrival.utcOffset}>{arrival.time}</time>
       <strong>{flight.arrivalAirport.id}</strong>
-      <span>{arrival.date}</span>
+      {arrival.date !== departure.date
+        ? <span>{arrival.date}</span>
+        : <span className="sr-only">{arrival.date}</span>}
     </div>
   </div>;
 }
 
-function Options({ title, headingId, page, choice, select }: { title: string; headingId: string; page: Page<Flight>; choice: FlightSelection | null; select: (choice: FlightSelection) => void }): ReactElement {
-  return <section className={`${styles.resultSection} ${workspace.resultSection}`}>
-    <div className={workspace.resultHeading}><h2 id={headingId} tabIndex={-1}>{title}</h2><p className="muted" role="status">{page.total} matching {page.total === 1 ? 'flight' : 'flights'}</p></div>
-    {page.items.length ? <SelectionGroup appearance="product" className={styles.stack}>
-      <legend className="sr-only">Select {title.toLowerCase()} and cabin</legend>
-      {page.items.map(f => <article key={f.id} className={`${styles.result} ${discovery.flightOption} ${workspace.flightCard}`} data-selected={choice?.flightId === f.id}>
-        <div>
-          <Carrier flight={f} headingId={headingId + '-' + f.id} />
-          <JourneyTimeline flight={f} />
 
+function Options({
+  title, headingId, page, choice, select, review
+}: {
+  title: string;
+  headingId: string;
+  page: Page<Flight>;
+  choice: FlightSelection | null;
+  select: (choice: FlightSelection) => void;
+  review?: ReactNode;
+}): ReactElement {
+  return (
+    <section className={`${styles.resultSection} ${workspace.resultSection}`}>
+      <ResultsHeading title={title} id={headingId} count={`${page.total} matching ${page.total === 1 ? 'flight' : 'flights'}`}/>
+
+      {page.items.length ? (
+        <SelectionGroup appearance="product" className={styles.stack}>
+          <legend className="sr-only">
+            Select {title.toLowerCase()} and cabin
+          </legend>
+
+          {page.items.map(f => (
+            <Fragment key={f.id}>
+              <TicketSurface
+                className={workspace.ticket}
+                selected={choice?.flightId === f.id}
+                journey={<>
+                  <Carrier flight={f} headingId={headingId + '-' + f.id}/>
+                  <JourneyTimeline flight={f}/>
+
+                  <ProductDisclosure
+                    title="Flight details"
+                    summaryLabel="Details: airports and time zones"
+                    variant="compact"
+                    className={workspace.resultDetails}
+                  >
+                    <div className={workspace.airportDetailsGrid}>
+                      {[
+                        {
+                          airport: f.departureAirport,
+                          local: f.departureLocal,
+                          label: 'Departure'
+                        },
+                        {
+                          airport: f.arrivalAirport,
+                          local: f.arrivalLocal,
+                          label: 'Arrival'
+                        }
+                      ].map(({ airport, local, label }) => (
+                        <div key={airport.id}>
+                          <span>{label} · {airport.id}</span>
+                          <strong>{airport.name}</strong>
+                          <time dateTime={
+                            local.date + 'T' + local.time + local.utcOffset
+                          }>
+                            {local.date} · {local.time}
+                          </time>
+                          <small>
+                            {airport.timeZone} · UTC{local.utcOffset}
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                  </ProductDisclosure>
+                </>}
+                stub={
+                  <div className={`${discovery.fareList} ${workspace.fares}`}>
+                    {f.cabins.map(c => (
+                      <SelectionOption key={c.cabinClass}>
+                        <input
+                          type="radio"
+                          name={title}
+                          aria-describedby={headingId + '-' + f.id}
+                          checked={
+                            choice?.flightId === f.id &&
+                            choice.cabinClass === c.cabinClass
+                          }
+                          onChange={() => select({
+                            flightId: f.id,
+                            flightNumber: f.flightNumber,
+                            cabinClass: c.cabinClass,
+                            fareUsdMinor: c.fareUsdMinor
+                          })}
+                        />
+                        <span>
+                          {readable(c.cabinClass)}
+                          <small>
+                            {c.availableSeats} {c.availableSeats === 1
+                              ? 'seat' : 'seats'} available
+                          </small>
+                        </span>
+                        <span className={workspace.farePrice}>
+                          <strong>{usd(c.fareUsdMinor)}</strong>
+                          <small>per adult</small>
+                        </span>
+                      </SelectionOption>
+                    ))}
+                  </div>
+                }
+              />
+              {choice?.flightId === f.id && review}
+            </Fragment>
+          ))}
+        </SelectionGroup>
+      ) : (
+        <div className={workspace.empty}>
+          <Plane size={28} aria-hidden="true"/>
+          <h3>No matching flights</h3>
+          <p>Try a different date, route or fare range, then search again.</p>
         </div>
-        <div className={`${discovery.fareList} ${workspace.fares}`}>
-          {f.cabins.map(c => <label key={c.cabinClass}><input type="radio" name={title} aria-describedby={headingId + '-' + f.id} checked={choice?.flightId===f.id && choice.cabinClass===c.cabinClass} onChange={() => select({flightId:f.id, flightNumber:f.flightNumber, cabinClass:c.cabinClass, fareUsdMinor:c.fareUsdMinor})}/>
-            <span>{readable(c.cabinClass)}<small>{c.availableSeats} {c.availableSeats === 1 ? 'seat' : 'seats'} available</small></span>
-            <span className={workspace.farePrice}><strong>{usd(c.fareUsdMinor)}</strong><small>per adult</small></span>
-          </label>)}
-        </div>
-
-        <details className={workspace.resultDetails}>
-          <summary aria-label="Details: airports and time zones">
-            <Plus className={workspace.detailExpand} aria-hidden="true"/>
-            <Minus className={workspace.detailCollapse} aria-hidden="true"/>
-            <span>Details</span>
-          </summary>
-          <div className={workspace.airportDetailsGrid}>
-            {[
-              {
-                airport: f.departureAirport,
-                local: f.departureLocal,
-                label: 'Departure'
-              },
-              {
-                airport: f.arrivalAirport,
-                local: f.arrivalLocal,
-                label: 'Arrival'
-              }
-            ].map(({ airport, local, label }) => (
-              <div key={airport.id}>
-                <span>{label} · {airport.id}</span>
-                <strong>{airport.name}</strong>
-                <time dateTime={
-                  local.date + 'T' + local.time + local.utcOffset
-                }>
-                  {local.date} · {local.time}
-                </time>
-                <small>
-                  {airport.timeZone} · UTC{local.utcOffset}
-                </small>
-              </div>
-            ))}
-          </div>
-        </details>
-      </article>)}
-
-    </SelectionGroup> : <div className={workspace.empty}><Plane size={28} aria-hidden="true"/><h3>No matching flights</h3><p>Try a different date, route or fare range, then search again.</p></div>}
-  </section>;
+      )}
+    </section>
+  );
 }
+
+function summaryDate(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value + 'T00:00:00Z');
+
+  return Number.isNaN(date.valueOf())
+    ? value
+    : new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'UTC'
+    }).format(date);
+}
+
 const flightSearchFields = { SAME_AIRPORTS: 'arrivalAirportCode', INVALID_RETURN_DATE: 'returnDate', INVALID_PASSENGER_COUNT: 'passengerCount', INVALID_PRICE_RANGE: 'maxPriceUsdMinor' } as const;
 export function FlightSearch({ initial }: { initial: string }): ReactElement {
   const [query, setQuery] = useState(() => searchQuery(initial));
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewDirection, setReviewDirection] =
+    useState<'outbound' | 'return'>('outbound');
+  const [searchExpanded, setSearchExpanded] = useState(false);
   const [outbound, setOutbound] = useState<FlightSelection | null>(null);
   const [inbound, setInbound] = useState<FlightSelection | null>(null);
   const [error, setError] = useState('');
@@ -188,9 +269,12 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
       if (key === 'minPrice' || key === 'maxPrice') next.set(key + 'UsdMinor', String(Math.round(Number(value) * 100)));
       else next.set(key, key.endsWith('AirportCode') ? value.toUpperCase() : value);
     }
-    if (next.has('minPriceUsdMinor') && next.has('maxPriceUsdMinor') && Number(next.get('minPriceUsdMinor')) > Number(next.get('maxPriceUsdMinor'))) { invalid('maxPriceUsdMinor', 'Minimum fare must be less than or equal to maximum fare.'); setFiltersOpen(true); return; }
+    if (next.has('minPriceUsdMinor') && next.has('maxPriceUsdMinor') && Number(next.get('minPriceUsdMinor')) > Number(next.get('maxPriceUsdMinor'))) { invalid('maxPriceUsdMinor', 'Minimum fare must be less than or equal to maximum fare.');
+      const group = document.querySelector('[name="maxPrice"]')?.closest('details');
+      if (group) group.open = true;
+      setFiltersOpen(true); return; }
     if (next.get('departureAirportCode') === next.get('arrivalAirportCode')) { invalid('arrivalAirportCode', 'Choose two different airports for your journey.'); return; }
-    setError(''); setLocalFields([]); setReadFeedback(true); setSearchGeneration(value => value + 1); setOutbound(null); setInbound(null); update(next);
+    setError(''); setLocalFields([]); setReadFeedback(true); setSearchGeneration(value => value + 1); setOutbound(null); setInbound(null); setSearchExpanded(false); update(next);
   }
   const selected = new URLSearchParams({ count: query.get('passengerCount') || '1' });
   if (outbound) { selected.set('out',outbound.flightId); selected.set('cabin',outbound.cabinClass); }
@@ -239,17 +323,51 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
     </>;
   }
 
+  const outboundVisible = Boolean(
+    outbound && page?.items.some(f => f.id === outbound.flightId)
+  );
+  const inboundVisible = Boolean(
+    inbound && back?.items.some(f => f.id === inbound.flightId)
+  );
+
+  const reviewLocation =
+    reviewDirection === 'return' && inboundVisible ? 'return' :
+    reviewDirection === 'outbound' && outboundVisible ? 'outbound' :
+    outboundVisible ? 'outbound' :
+    inboundVisible ? 'return' : null;
+
+  const reviewNode = (outbound || inbound) ? (
+    <div data-aero-flight-selection="">
+      <FloatingReview
+        title="Your selection"
+        presentation="inline"
+        layout="progression"
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+      >
+        {renderSelection()}
+      </FloatingReview>
+    </div>
+  ) : null;
+
   return <ValidationScope errors={localFields.length ? localFields : readFeedback ? results.fields : []}><main onChange={edited} id="main" tabIndex={-1} className={`community-main aero-discovery-page aero-discovery-layout ${styles.page} ${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`}
-      data-aero-flight-search="" data-aero-flight-journey="">
-    <header className={`aero-discovery-heading ${workspace.heading}`}>
+      data-aero-flight-search="" data-aero-flight-journey=""
+      data-aero-optics="product"
+      data-aero-scene="orbital"
+      data-aero-layout="compact"
+      data-results={ready}
+      data-search-expanded={searchExpanded}>
+    <header className={`aero-discovery-heading ${workspace.heading}`} data-aero-heading-density={ready ? 'compact' : undefined}>
       <div>
-        <p className="aero-discovery-kicker"><Plane size={15} aria-hidden="true"/> Flights</p>
-        <h1>{ready ? <>{fromCode} <ArrowRight className={workspace.headingArrow} aria-label="to"/> <em>{toCode}</em></> : <>Find your <em>flight.</em></>}</h1>
+        <Breadcrumb ancestors={ready ? [{ label: 'Flights', href: '/flights' }] : []} current={ready ? 'Search results' : 'Flights'}/>
+        <h1>{ready ? <>{fromCode} <ArrowRight className={workspace.headingArrow} aria-label="to"/> <em>{toCode}</em></> : <>Beyond the <em>horizon.</em></>}</h1>
       </div>
-      <Link className={workspace.bookingLink} href="/flights/bookings">My flight bookings <ArrowRight size={16} aria-hidden="true"/></Link>
+      <ButtonLink tone="secondary" className={workspace.bookingLink} href="/flights/bookings"><Ticket aria-hidden="true"/> My flight bookings <ArrowRight aria-hidden="true"/></ButtonLink>
     </header>
 
-    <form id="flight-search-form" className={`aero-search-console ${workspace.console}`} onSubmit={search} aria-label="Flight search">
+    {ready && <SearchSummary title={`${fromCode} → ${toCode}`} description={<>{summaryDate(query.get('departureDate'))}{returnRequired && ' – ' + summaryDate(query.get('returnDate'))}{' · '}{query.get('passengerCount') || '1'} {Number(query.get('passengerCount') || '1') === 1 ? 'passenger' : 'passengers'}</>} expanded={searchExpanded} controlsId="flight-search-form" onToggle={() => setSearchExpanded(value => !value)}/>}
+
+    <form id="flight-search-form" onInvalidCapture={() => setSearchExpanded(true)} className={`aero-search-console aero-optical ${workspace.console}`} data-aero-material="console" data-aero-console-density="compact" onSubmit={search} aria-label="Flight search">
       <div className={workspace.tripRow}>
         <OpticalSegmentedControl<'one' | 'round'>
           label="Trip type"
@@ -277,14 +395,9 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
           value={departureDate} minimum="" onChange={value => { edited(); setDepartureDate(value); }} /></div>
         {roundTrip && <div className={`aero-console-field ${workspace.searchField}`}><ValidatedDateField name="returnDate" label="Return date"
           value={returnDate} minimum={departureDate} onChange={value => { edited(); setReturnDate(value); }} /></div>}
-        <div className={`aero-console-field ${workspace.searchField} ${workspace.passengerField}`}>
-          <label htmlFor="flight-passenger-count">Passengers</label>
-          <div className="aero-search-counter">
-            <Button appearance="product" tone="secondary" aria-label="Remove a passenger" disabled={Number(passengers) <= 1} onClick={() => stepPassengers(-1)}><Minus aria-hidden="true"/></Button>
-            <ValidatedInput id="flight-passenger-count" name="passengerCount" type="number" min="1" step="1" required value={passengers} onChange={event => setPassengers(event.target.value)}/>
-            <Button appearance="product" tone="secondary" aria-label="Add a passenger" onClick={() => stepPassengers(1)}><Plus aria-hidden="true"/></Button>
-          </div>
-        </div>
+        <SearchCounter id="flight-passenger-count" label="Passengers" className={`${workspace.searchField} ${workspace.passengerField}`} decrementLabel="Remove a passenger" incrementLabel="Add a passenger" atMinimum={Number(passengers) <= 1} onStep={stepPassengers}>
+          <ValidatedInput id="flight-passenger-count" name="passengerCount" type="number" min="1" step="1" required value={passengers} onChange={event => setPassengers(event.target.value)}/>
+        </SearchCounter>
         <Button appearance="product" tone="primary"
           density="large" type="submit"
           className={`aero-search-action ${workspace.searchButton}`}>
@@ -293,31 +406,24 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
       </div>
     </form>
 
-    <div className={workspace.columns} data-ready={ready}>
-      <aside className={workspace.filters} aria-label="Flight filters" hidden={!ready}>
-        <div className={workspace.filterHeading}><h2><SlidersHorizontal size={18} aria-hidden="true"/> Filters</h2>{hasFilters && <span>Applied</span>}<button type="button" className={`secondary ${workspace.filterToggle}`} aria-expanded={filtersOpen} aria-controls="flight-filter-controls" onClick={() => setFiltersOpen(value => !value)}>{filtersOpen ? 'Hide' : 'Show'} filters</button></div>
-        <div key={filterVersion} id="flight-filter-controls" className={workspace.filterControls} data-open={filtersOpen} onInvalid={() => setFiltersOpen(true)}>
-        <div className={workspace.filterGroup}>
-          <label>Cabin<ValidatedSelect appearance="product" form="flight-search-form" name="cabinClass" defaultValue={query.get('cabinClass') || ''}><option value="">All cabins</option>{cabinClasses.map(c=><option key={c} value={c}>{readable(c)}</option>)}</ValidatedSelect></label>
-        </div>
-        <div className={workspace.filterGroup}>
-          <h3>Adult fare <span>USD</span></h3>
-          <label>Minimum<ValidatedInput validationField="minPriceUsdMinor" appearance="product" form="flight-search-form" type="number" min="0" step="0.01" name="minPrice" placeholder="No minimum" defaultValue={query.has('minPriceUsdMinor') ? Number(query.get('minPriceUsdMinor')) / 100 : ''}/></label>
-          <label>Maximum<ValidatedInput validationField="maxPriceUsdMinor" appearance="product" form="flight-search-form" type="number" min="0" step="0.01" name="maxPrice" placeholder="No maximum" defaultValue={query.has('maxPriceUsdMinor') ? Number(query.get('maxPriceUsdMinor')) / 100 : ''}/></label>
-        </div>
-        <div className={workspace.filterGroup}>
-          <label>Sort by<ValidatedSelect appearance="product" form="flight-search-form" name="sort" defaultValue={query.get('sort') || 'DepartureAsc'}><option value="DepartureAsc">Earliest departure</option><option value="PriceAsc">Lowest fare</option><option value="PriceDesc">Highest fare</option><option value="DurationAsc">Shortest duration</option></ValidatedSelect></label>
-        </div>
-        <Button appearance="product" tone="secondary"
-          type="submit" form="flight-search-form"
-          className={workspace.apply}>
-          Apply filters <ArrowRight aria-hidden="true"/>
-        </Button>
+    <div className={patterns.columns} data-ready={ready}>
+      <FilterRail label="Flight filters" hidden={!ready} applied={hasFilters} expanded={filtersOpen} controlsId="flight-filter-controls" revision={filterVersion} onExpandedChange={setFiltersOpen}>
+        <FilterGroup title="Cabin class" defaultOpen>
+          <label><span className="sr-only">Cabin</span><ValidatedSelect appearance="product" form="flight-search-form" name="cabinClass" defaultValue={query.get('cabinClass') || ''}><option value="">All cabins</option>{cabinClasses.map(c=><option key={c} value={c}>{readable(c)}</option>)}</ValidatedSelect></label>
+        </FilterGroup>
+        <FilterGroup title="Adult fare · USD" defaultOpen columns="pair">
+          <label>Minimum<ValidatedInput validationField="minPriceUsdMinor" appearance="product" form="flight-search-form" type="number" min="0" step="0.01" name="minPrice" placeholder="Any" defaultValue={query.has('minPriceUsdMinor') ? Number(query.get('minPriceUsdMinor')) / 100 : ''}/></label>
+          <label>Maximum<ValidatedInput validationField="maxPriceUsdMinor" appearance="product" form="flight-search-form" type="number" min="0" step="0.01" name="maxPrice" placeholder="Any" defaultValue={query.has('maxPriceUsdMinor') ? Number(query.get('maxPriceUsdMinor')) / 100 : ''}/></label>
+        </FilterGroup>
+        <FilterGroup title="Sort by" defaultOpen={query.has('sort')}>
+          <label><span className="sr-only">Sort by</span><ValidatedSelect appearance="product" form="flight-search-form" name="sort" defaultValue={query.get('sort') || 'DepartureAsc'}><option value="DepartureAsc">Earliest departure</option><option value="PriceAsc">Lowest fare</option><option value="PriceDesc">Highest fare</option><option value="DurationAsc">Shortest duration</option></ValidatedSelect></label>
+        </FilterGroup>
+        <FilterApply form="flight-search-form"/>
         {hasFilters && <Button appearance="product" tone="quiet" onClick={clearFilters}>Clear filters</Button>}
-        </div>
-      </aside>
+      </FilterRail>
 
       <div className={workspace.results}>
+        {!reviewLocation && reviewNode}
         <div
           className={workspace.resultsViewport}
           data-aero-flight-results-list=""
@@ -329,11 +435,17 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
           <h2>Available departures</h2>
           <p>Choose your airports and travel dates to compare available flights.</p>
         </div>}
-        {page && <><Options title="Outbound flights" headingId="outbound-flights" page={page} choice={outbound} select={choice => {
+        {page && <><Options title="Outbound flights" headingId="outbound-flights" page={page} choice={outbound}
+          review={reviewLocation === 'outbound' ? reviewNode : undefined}
+          select={choice => {
+            setReviewDirection('outbound');
             setOutbound(choice);
             setReviewOpen(true);
           }}/>
-          {back && <Options title="Return flights" headingId="return-flights" page={back} choice={inbound} select={choice => {
+          {back && <Options title="Return flights" headingId="return-flights" page={back} choice={inbound}
+          review={reviewLocation === 'return' ? reviewNode : undefined}
+          select={choice => {
+            setReviewDirection('return');
             setInbound(choice);
             setReviewOpen(true);
           }}/>}
@@ -345,22 +457,8 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
           }}/>
         </>}
         </div>
-        {(outbound || inbound) && <section
-          data-aero-flight-selection=""
-          className={workspace.selection} aria-labelledby="selected-flights">
-          {renderSelection("selected-flights")}
-        </section>}
       </div>
     </div>
-    {(outbound || inbound) && (
-      <FloatingReview
-        title="Your selection"
-        open={reviewOpen}
-        onOpenChange={setReviewOpen}
-      >
-        {renderSelection()}
-      </FloatingReview>
-    )}
   </main></ValidationScope>;
 }
 
@@ -435,19 +533,18 @@ export function FlightDetail({id}: {id:string}): ReactElement {
     return city ? city.split(/[_-]+/).filter(Boolean).map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ') : code;
   };
   const available = f && bookable ? f.cabins.filter(c => c.availableSeats > 0).length : 0;
-  return <main id="main" tabIndex={-1} data-aero-flight-journey="" className={`community-main ${styles.page} ${detail.page}`}>
-    <Link href="/flights" className={detail.back}><ArrowLeft size={16} aria-hidden="true"/> Search flights</Link>
-    <header className={detail.heading}>
-      <div>
-        <p className={detail.kicker}><Plane size={15} aria-hidden="true"/> Flight details</p>
-        <h1>{f ? <>{cityLabel(from?.id)} <ArrowRight className={detail.headingArrow} aria-label="to"/> <em>{cityLabel(to?.id)}.</em></> : 'Your flight'}</h1>
-        {f && <p className={detail.lede}>{from?.name} to {to?.name} · {f.departureLocal.date}</p>}
-      </div>
-      {f && <div className={detail.identity}>
+  return <main id="main" tabIndex={-1} data-aero-flight-journey="" data-aero-optics="actions" data-aero-scene="orbital" className={`community-main ${styles.page} ${detail.page}`}>
+    <TransactionHeading
+      ancestors={[{label:'Search flights',href:'/flights'}]}
+      current="Flight details"
+      titleClassName={detail.routeTitle}
+      title={f ? <>{cityLabel(from?.id)} <ArrowRight className={detail.headingArrow} aria-label="to"/> <em>{cityLabel(to?.id)}.</em></> : 'Your flight'}
+      description={f && <p>{from?.name} to {to?.name} · {f.departureLocal.date}</p>}
+      action={f && <div className={detail.identity}>
         <div className={detail.carrierIcon}>{f.airline.logo ? <Image src={f.airline.logo.url} alt="" width={40} height={40} unoptimized/> : <Plane size={23} aria-hidden="true"/>}</div>
         <div><Link href={'/flights/airlines/'+f.airline.id}>{f.airline.name}</Link><p>{f.flightNumber} · {readable(f.status)}</p></div>
       </div>}
-    </header>
+    />
     <ReadNotice {...result}/>
     {f && <>
       <div className={detail.columns}>
@@ -469,7 +566,7 @@ export function FlightDetail({id}: {id:string}): ReactElement {
               {f.cabins.map(c => {
                 const enabled = Boolean(bookable && c.availableSeats > 0);
                 const checked = selected?.cabinClass === c.cabinClass;
-                return <label key={c.cabinClass} className={detail.cabin} data-selected={checked} data-available={enabled}>
+                return <label key={c.cabinClass} className={detail.cabin} data-aero-transaction-option="" data-selected={checked} data-available={enabled}>
                   <span className={detail.cabinTop}><span className={detail.cabinName}>{readable(c.cabinClass)}</span><input type="radio" name="detail-cabin" checked={checked} disabled={!enabled} onChange={() => setChoice({flightId:f.id,cabinClass:c.cabinClass})}/></span>
                   <span className={detail.cabinPrice}>{usd(c.fareUsdMinor)}</span>
                   <span className={detail.caption}>Adult fare</span>
@@ -481,7 +578,7 @@ export function FlightDetail({id}: {id:string}): ReactElement {
             {!available && <p role="status" className={detail.unavailable}>This flight is not currently available for booking.</p>}
           </section>
         </div>
-        <aside className={detail.summary} aria-labelledby="flight-selection-title">
+        <TransactionLedger className={detail.summary} aria-labelledby="flight-selection-title">
           <h2 id="flight-selection-title">Your selection</h2>
           <DetailOrbit flight={f}/>
           <p className={detail.railRoute}>{from?.id} <ArrowRight size={19} aria-label="to"/> {to?.id}</p>
@@ -495,7 +592,7 @@ export function FlightDetail({id}: {id:string}): ReactElement {
           {selected ? <ButtonLink tone="primary" className={detail.continue} href={'/flights/book?' + new URLSearchParams({out:f.id,cabin:selected.cabinClass,count:'1'}).toString()}>Continue <ArrowRight size={17} aria-hidden="true"/></ButtonLink>
             : <><button type="button" className={`secondary ${detail.continue}`} disabled>Continue <ArrowRight size={17} aria-hidden="true"/></button><p className={detail.summaryHint}>{available ? 'Select a cabin to continue.' : 'Search for another available flight.'}</p></>}
           <p className={detail.caption}>Final pricing is calculated when you review your booking. Times are local to each airport.</p>
-        </aside>
+        </TransactionLedger>
       </div>
       <section className={detail.policies} aria-labelledby="flight-policies-title">
         <h2 id="flight-policies-title">Before you fly</h2>

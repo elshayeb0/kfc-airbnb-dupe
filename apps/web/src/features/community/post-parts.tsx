@@ -32,7 +32,7 @@ export function PostMeta({ post }: { post: PostSummary }): ReactElement {
 }
 
 export function PostCard({ post }: { post: PostSummary }): ReactElement {
-  return <article className="post-card">
+  return <article className="post-card aero-optical" data-aero-material="panel">
     <h3><Link href={`/posts/${post.id}`}>{post.title}</Link></h3>
     <PostMeta post={post} />
     <p className="post-excerpt">{post.excerpt}</p>

@@ -10,7 +10,7 @@ interface CommunityShellProps {
 }
 
 export function CommunityShell({ children, current, hideNavigation = false }: CommunityShellProps): ReactElement {
-  return <main id="main" data-aero-product-journey="" className={current === undefined ? 'community-main' : 'community-main aero-community'} tabIndex={-1}>
+  return <main id="main" data-aero-product-journey="" data-aero-optics={current === undefined ? undefined : "actions"} className={current === undefined ? 'community-main' : 'community-main aero-community'} tabIndex={-1}>
     {!hideNavigation && <CommunityNavigation current={current} />}
     {children}
   </main>;
