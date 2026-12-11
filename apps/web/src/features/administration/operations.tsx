@@ -37,6 +37,9 @@ function Filters({ label, children, submit, feedback }: { label: string; childre
         feedback.invalid(to, 'The end date cannot be before the start date.'); return;
       }
     }
+    if (field(data, 'actorId') && !/^[a-fA-F0-9]{24}$/.test(field(data, 'actorId'))) {
+      feedback.invalid('actorId', 'Enter a 24-character actor ID using only the digits 0-9 and the letters a-f.'); return;
+    }
     submit(filterQuery(data));
   }}><fieldset><div className="domain-grid">{children}</div><Button appearance="product" tone="primary" type="submit">{label}</Button></fieldset></form></ValidationScope>;
 }
@@ -111,9 +114,9 @@ function AuditLog(): ReactElement {
   const feedback = useQueryFeedback();
   const [query, setQuery] = useState('');
   return <section className="panel"><h2>Administrative audit log</h2><Filters feedback={feedback} label="Filter audit log" submit={input => { const params = new URLSearchParams(input); if (params.has('from')) params.set('from', `${params.get('from')}T00:00:00.000Z`); if (params.has('to')) params.set('to', `${params.get('to')}T23:59:59.999Z`); setQuery(params.toString()); }}>
-    <label>Actor ID<ValidatedInput appearance="product" name="actorId" pattern="[a-fA-F0-9]{24}" /></label><SelectFilter label="Action" name="action" values={actions} /><SelectFilter label="Target type" name="targetKind" values={targets} />
+    <label>Actor ID<ValidatedInput appearance="product" name="actorId" /></label><SelectFilter label="Action" name="action" values={actions} /><SelectFilter label="Target type" name="targetKind" values={targets} />
     <label>From (UTC)<ValidatedInput appearance="product" type="date" name="from" /></label><label>Through (UTC)<ValidatedInput appearance="product" type="date" name="to" /></label></Filters>
-    <Paged<Audit> key={query} path={`/admin/audit-logs?${query}`} revision={0} onFailure={feedback.capture} name="Audit log" empty="No audit records match these filters.">{entry => <li key={entry.id}><h3>{readable(entry.action)}</h3><p>{entry.reason}</p><p>{entry.occurredAt} · {entry.targetKind} {entry.targetId}</p><small>Actor {entry.actorId} · Request {entry.correlationId}</small></li>}</Paged></section>;
+    <Paged<Audit> key={query} path={`/admin/audit-logs?${query}`} revision={0} onFailure={feedback.capture} name="Audit log" empty="No audit records match these filters.">{entry => <li key={entry.id}><h3>{readable(entry.action)}</h3><p>{entry.reason === entry.action ? readable(entry.reason) : entry.reason}</p><p>{entry.occurredAt} · {entry.targetKind} {entry.targetId}</p><small>Actor {entry.actorId} · Request {entry.correlationId}</small></li>}</Paged></section>;
 }
 export function Administration(): ReactElement {
   const [area, setArea] = useState<Area>('accounts');

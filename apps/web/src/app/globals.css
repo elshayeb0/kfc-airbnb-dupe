@@ -205,6 +205,7 @@ button:disabled { opacity: .62; }
   border-radius: 100vw;
 }
 .aero-account-nav .account-link { padding-inline: .9rem; }
+.aero-unread-count { min-width: 1.4rem; padding: .1rem .45rem; border-radius: 999px; font-size: .75rem; font-weight: 720; line-height: 1.3; text-align: center; color: var(--primary); background: var(--accent); }
 .aero-nav a:hover, .aero-account-nav a:hover, .aero-search-link:hover, .aero-footer nav a:hover { color: var(--primary); }
 
 /* Shared appearance selector. */

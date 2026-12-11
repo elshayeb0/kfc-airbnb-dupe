@@ -236,6 +236,42 @@
   grid-column: 1 / -1;
 }
 
+/* BLG-10: one photo per view in a native scroll-snap track; the arrow controls scroll by one track width. */
+.aero-community .community-reading-gallery {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+}
+
+.aero-community .community-gallery-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-control);
+}
+
+.aero-community .community-gallery-frame {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.aero-community .community-gallery-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+}
+
+.aero-community .community-gallery-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
 .aero-community .community-related {
   padding: 1rem 1.25rem;
   border: 1px solid var(--line);
