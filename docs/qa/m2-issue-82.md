@@ -6,7 +6,7 @@ Related issue: #82
 
 ## Scope and evidence labels
 
-- **Tested SHA:** `develop` at `b19d78e5` (merge of PR #92; the baseline `bb2d0d2` is an ancestor) plus this branch's commits. The browser runs below used the working tree of this branch (tests and this report only; no product code changed).
+- **Tested SHA:** `develop` at `b19d78e5` (merge of PR #92; the baseline `bb2d0d2` is an ancestor) plus this branch's commits. The browser runs below used the working tree of this branch; the final SHA is the head of this PR (tests, the walkthrough and this report only; no product code changed).
 - **Environment:** Windows 11, Node v24.22.2, npm 11.21.2, Playwright Chromium 1.65.0 (headless), disposable MongoDB replica sets created by the test harness (`giu_airbnb_test_<32 hex>` names), Next.js development server and the built API. No shared Atlas data, no production access, no real payments, no live Stripe or SMTP, no secrets. Provider settings are blanked by `isolatedProviderEnvironment`.
 - **REAL** = the real browser drives the real Next.js UI against the real API and database. **SIMULATED** = a stand-in replaces an external provider or a time/payment event (payment confirmation, stay completion and forced 500/delay responses are written or injected by the test). **GENUINE** = a live external provider. Nothing in this report is GENUINE.
 - **Status values:** PASS, FAIL, BLOCKED, NOT RUN. BLOCKED is not PASS. "Reported" means a finding is recorded and escalated, not fixed here.
@@ -16,7 +16,7 @@ Related issue: #82
 
 - `apps/api/test/hotel-bookings-http.test.mjs`: "HTL-05/16 a room price change leaves held and confirmed reservations at their accepted price and applies to new holds".
 - `apps/api/test/hotel-reservations-http.test.mjs`: "HTL-23/24 reviews list newest first, ten per page, and the average is the mean of the visible ratings".
-- `tools/test-browser-hotels.mjs`: standalone hotel walkthrough (`node tools/test-browser-hotels.mjs <output-directory>`, after the API build). It starts its own disposable database, API and web server and records PASS/FAIL/OBSERVED per check with screenshots on failure. It is not wired into `npm run test:browser`, like the #86 walkthrough.
+- `tools/test-browser-hotels.mjs`: standalone hotel walkthrough (`node tools/test-browser-hotels.mjs <output-directory>`, after the API build). It starts its own disposable database, API and web server and records PASS/FAIL/OBSERVED per check with screenshots on failure. A defect already escalated to the owner (H5b, N1b) is recorded as `FAIL (known, escalated)` and does not change the exit code. The review round added checks N1 to N7 (see [Review round](#review-round-remaining-scenarios)). It is not wired into `npm run test:browser`, like the #86 walkthrough.
 - `docs/qa/m2-issue-82/*.png`: sanitized screenshots (synthetic users at `example.com`, no cookies or tokens).
 
 Both new API tests were also run against deliberately wrong expectations (accepted price, new price, page-2 content, average); all four copies failed as expected and were deleted.
@@ -29,7 +29,8 @@ Both new API tests were also run against deliberately wrong expectations (accept
 | `npm ci` | Exit 0 (only a `core-js` install-script warning); no lockfile change |
 | Six hotel API suites at `b19d78e` (before the new tests) | 56 tests, 56 pass |
 | The two changed suites with the new tests | 18 tests, 18 pass |
-| `node tools/test-browser-hotels.mjs <dir>` (run 6) | 17 PASS, 0 FAIL, 2 OBSERVED, exit 0 |
+| `node tools/test-browser-hotels.mjs <dir>` (run 6, first submission) | 17 PASS, 0 FAIL, 2 OBSERVED, exit 0 |
+| `node tools/test-browser-hotels.mjs <dir>` (run 12, review round) | 29 PASS, 0 FAIL, 2 FAIL (known, escalated: H5b, N1b), 1 OBSERVED (N5b), exit 0. The phone-menu observation became the explicit check N6c (PASS) |
 | `npm run lint --workspace @giu/api`, typecheck (API; web with `API_INTERNAL_URL=http://localhost:4000` because the fresh clone has no `.env.local`) | Exit 0 |
 | `npm test` (full API suite, this branch) | 805 tests, 805 pass, 0 fail, 0 cancelled, 0 skipped |
 | `npm run test:browser` (this branch, with `API_INTERNAL_URL` set inline) | Exit 0 |
@@ -57,8 +58,8 @@ Earlier walkthrough runs 1 to 5 failed for script reasons only (a stand-in viola
 | Search, sort, price and rating filters, whole-stay free rooms (HTL-11, HTL-12) | API: "HTL-11/12/15 search counts whole-stay free rooms…", "HTL-12 price is the cheapest room…". Browser H1 | PASS (REAL) |
 | No-match and invalid dates (HTL-11, GEN-02, GEN-04) | Browser H2: "No stays match this search."; reversed dates give an error at the field | PASS (REAL) |
 | Twelve rooms page 10 then 2, selection kept across pages, keyboard use (HTL-15, GEN-05) | Browser H4 | PASS (REAL) |
-| Guests and total equal nights x price; preview reserves nothing (HTL-16) | Browser H5, API "HTL-16/18 preview reserves nothing…" | PASS (REAL) |
-| Over-capacity feedback at the field (GEN-02, HTL-16) | Browser H5b, see [Finding](#finding-h5b) | FAIL (reported, not fixed) |
+| A valid single-room assignment totals nights x price; preview reserves nothing (HTL-16) | Browser H5 (this check no longer claims the over-capacity feedback), API "HTL-16/18 preview reserves nothing…" | PASS (REAL) |
+| Over-capacity feedback at the field (GEN-02, HTL-16) | Browser H5b, see [Finding H5b](#finding-h5b) | FAIL (known, escalated; not fixed) |
 | Guest is offered sign-in and returns to the same hotel and dates (ACC-10) | Browser H6 (password sign-in) | PASS (REAL) |
 
 ### 3. Holds, confirmation, expiry (HTL-17, HTL-18)
@@ -97,8 +98,8 @@ Earlier walkthrough runs 1 to 5 failed for script reasons only (a stand-in viola
 | Error state (GEN-04, GEN-16) | Browser H14: a forced 500 shows its message in an alert | PASS (SIMULATED response) |
 | Loading state (GEN-16) | Browser H14: a forced delay shows "Loading…" until results arrive | PASS (SIMULATED delay) |
 | Layout at 1440, 768, 390 px, no horizontal overflow for search, details and reservations (GEN-14, GEN-15, GEN-17) | Browser H15; screenshots below | PASS (REAL) |
-| Phone menu | Browser H15: after Escape the toggle has `aria-expanded=false` (observation, no fail criterion) | OBSERVED |
-| Visual consistency with the Aero tokens | Screenshots reviewed by eye only | NOT RUN (manual) |
+| Phone menu keyboard behavior | Browser N6c, see [Review round](#review-round-remaining-scenarios) | PASS (REAL) |
+| Visual consistency with the Aero tokens | Manual review of the screenshots, see [GEN-17 review](#gen-17-manual-aero-review) | PASS with documented deviations |
 | Natural 10-minute hold expiry and real stay completion | Covered by backend tests with past timestamps; no real-time wait was run | NOT RUN |
 
 ## Finding H5b
@@ -107,6 +108,34 @@ Earlier walkthrough runs 1 to 5 failed for script reasons only (a stand-in viola
 
 - **Impact:** the value is kept and the rule is enforced (the backend rejects it: "HTL-16/18 invalid parties, roles, stale previews and taken nights are rejected with nothing held"), but the inline message and field error semantics expected by GEN-02 are missing.
 - **Status:** reported, not fixed here. It is a product-code change in `apps/web/src/features/hotels/`, outside this QA issue. Escalated to Ziad. The walkthrough records it as OBSERVED so the run stays green until the owner decides.
+
+## Review round: remaining scenarios
+
+Added after the owner's review. All checks are in `tools/test-browser-hotels.mjs` (run 12, REAL browser against the real API and a disposable database unless noted).
+
+| Assigned scenario | Check and evidence | Status |
+|---|---|---|
+| HTL-01 / GEN-08 moderator profile and photos | **N1**: the assigned moderator edits name, description and amenities, reloads (persisted), uploads a file that is not an image (refused with an alert at the field, count stays 0/5), uploads five PNGs (the upload form disappears at 5/5), removes four with the confirmation tick (a submit without the tick is blocked by the form). The public page shows the new name, description, an amenity, the photo gallery ("Photo 1 of 5") and a hotel without photos reads "No property photos available." | PASS (REAL) |
+| HTL-01 profile round trip | **N1b**: saving the profile form with the amenities field untouched corrupts the amenities, see [Finding N1b](#finding-n1b) | FAIL (known, escalated; not fixed) |
+| HTL-05 / HTL-06 room management | **N2**: the moderator edits a room (type), then tries to block a night that has a confirmed reservation (rejected with the overlapping date in an alert) and to deactivate the confirmed room and the pending-hold room (both rejected: "The room has confirmed or pending reservations"); the calendar is unchanged afterwards. On a free room the same UI blocks a night (calendar shows Blocked) and deactivates it (the guest page then lists 11 rooms). The delete safeguard stays in H8 | PASS (REAL) |
+| HTL-05 / HTL-16 price preservation in the UI | **N3**: the moderator reprices rooms 101 (confirmed reservation) and 102 (pending hold) from $100 to $300 in the UI. The traveller's reservation details still show "nights at $100.00" and $200.00 for both; a new search for other dates quotes room 101 at $300.00 per night, $600.00 for the stay, and the preview total is $600.00. The API test remains the backend evidence | PASS (REAL) |
+| HTL-09 booking summary | **N4**: "Check-in 14:00 · Check-out 11:00 (Africa/Cairo)" appears in the reservation preview, on the reservation details page and on the checkout page of a pending hold | PASS (REAL) |
+| HTL-16 / GEN-02 guest assignment | **N5**: zero adults gives "A reservation needs at least one adult." at the Adults field (`aria-invalid`), values kept; children ages `abc` and `18` give the age message at their field with the typed values kept; two rooms with zero adults in the first and one adult in the second is accepted (the rule is per reservation, not per room). **N5b** (OBSERVED): a negative adult count never reaches the form's own message, because the browser's native `min` check blocks the submit first (same cause as H5b; the browser's own bubble is the only feedback) | PASS (REAL), N5b OBSERVED |
+| GEN-14 / GEN-16 keyboard, focus, dialog, mobile navigation | **N6a**: 35 Tab presses on the search page (at least 10 distinct stops required), every focused control shows an outline or box shadow. **N6b**: the cancellation dialog takes focus, Tab and Shift+Tab never reach the page behind it (native modal; focus may pass to the browser's own UI), Escape closes it and focus returns to "Review cancellation". **N6c**: at 390 px the menu opens from the keyboard, the first Tab lands in the menu, Escape closes it (`aria-expanded=false`) and focus returns to the toggle. Earlier: H4 keyboard room selection, H10 Escape | PASS (REAL) |
+| GEN-17 Aero consistency | **N7** captures the moderator workspace and the reservation preview at 1440, 768 and 390 px (no horizontal overflow); manual review below | PASS with deviations |
+
+### Finding N1b
+
+**HTL-01: the profile form corrupts the amenities when it is saved without editing them.** The amenities textarea is pre-filled with the list joined by a literal backslash and `n` (`apps/web/src/features/hotels/provider.tsx`, `defaultValue={hotel?.amenities.join('\\n')}`), but the submit handler splits the field on a real newline. Saving the form with only the hotel name changed therefore stores "WiFi\nPool\nSpa" as one amenity. Evidence: after the revert save in N1, the textarea shows `WiFi\nPool\nSpa` on one line and the public page lists a single amenity `"WiFi\\nPool\\nSpa"` (screenshot `moderator-1440.png` shows the textarea). The data written by the test is restored afterwards. Reported, not fixed here: it is a product-code change for the owner to schedule.
+
+### GEN-17 manual Aero review
+
+Method: the screenshots in this folder were reviewed by the report's author, assisted by an AI model that viewed them, at 1440, 768 and 390 px for hotel search, hotel details, the reservation preview, the reservation history and the moderator workspace. This is a visual inspection of full-page captures, not a pixel comparison with the design source. The shared tokens, the glass navigation bar, gradient background, rounded white panels, serif display headings, blue links and pill buttons are used consistently across these screens, and the layouts reflow without horizontal overflow (also asserted by H15 and N7). Deviations, documented and not redesigned:
+
+1. **"Report review" renders as a dark-blue pill with white underlined text and no padding**, so the label looks clipped, on every guest review (hotel details, all widths). It differs from the other secondary buttons.
+2. **The moderator calendar and "Manage room" panel identify rooms by their 24-character database id**, not by room number. The id wraps over several lines at 390 px.
+3. **The amenities textarea shows `WiFi\nPool\nSpa` on one line** (N1b).
+4. **Two capture artifacts, not defects:** the "Skip to content" link appears in the middle of the full-page captures because keyboard focus was on it when the page was captured, and the photo preview in the moderator workspace is stretched to the panel width because the test photo is a 1x1 PNG. A real photo was not reviewed.
 
 ## Screenshots
 
@@ -118,10 +147,17 @@ Sanitized, synthetic data. Search results, hotel details and the traveller's res
 | Hotel details | ![Hotel 1440](m2-issue-82/hotel-1440.png) | ![Hotel 768](m2-issue-82/hotel-768.png) | ![Hotel 390](m2-issue-82/hotel-390.png) |
 | Reservations | ![Reservations 1440](m2-issue-82/reservations-1440.png) | ![Reservations 768](m2-issue-82/reservations-768.png) | ![Reservations 390](m2-issue-82/reservations-390.png) |
 
+Moderator workspace (profile and photos open, room editor open) and the reservation preview:
+
+| | 1440 px | 768 px | 390 px |
+|---|---|---|---|
+| Moderator | ![Moderator 1440](m2-issue-82/moderator-1440.png) | ![Moderator 768](m2-issue-82/moderator-768.png) | ![Moderator 390](m2-issue-82/moderator-390.png) |
+| Preview | ![Preview 1440](m2-issue-82/preview-1440.png) | ![Preview 768](m2-issue-82/preview-768.png) | ![Preview 390](m2-issue-82/preview-390.png) |
+
 Phone menu open: ![Menu open 390](m2-issue-82/menu-open-390.png)
 
 ## Follow-ups
 
 - Real Stripe payment, refund and webhook evidence for hotel reservations: needs Stripe test keys from Ziad (#85). BLOCKED here.
-- H5b (GEN-02 inline over-capacity message): decision and fix belong to Ziad.
+- H5b (GEN-02 inline over-capacity message), N1b (amenities corrupted by an unchanged profile save), and the visual deviations above: decision and fixes belong to Ziad.
 - Natural hold expiry and stay completion in real time: not run; simulated by timestamps.
