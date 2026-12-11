@@ -270,7 +270,7 @@ export class FlightHoldsService {
           sourceBookingRevision: facts.booking.revision, ownerEligibilityEpoch: facts.eligibility.eligibilityEpoch, segmentIndex: input.segmentIndex,
           original: facts.original, replacement, originalPolicy: facts.booking.policySnapshot, replacementPolicy: facts.policy,
           originalTotalUsdMinor: facts.booking.totalUsdMinor, replacementTotalUsdMinor: facts.view.replacementTotalUsdMinor,
-          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, releaseReason: null, revision: 0,
+          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, releaseReason: null, application: null, revision: 0,
         };
         await this.modifications.create([record], { session });
         return record;
@@ -289,12 +289,13 @@ export class FlightHoldsService {
    * decrement commit together. No TTL deletion; repeated or racing expiry is safe.
    * Future payment integration must add reconciliation before invoking this operation.
    */
-  async expireUnpaidModification(id: Types.ObjectId, clock: FlightClock): Promise<'Released' | 'AlreadyReleased' | 'NotYetDue'> {
-    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<'Released' | 'AlreadyReleased' | 'NotYetDue'> => {
+  async expireUnpaidModification(id: Types.ObjectId, clock: FlightClock): Promise<'Released' | 'AlreadyReleased' | 'AlreadyApplied' | 'NotYetDue'> {
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<'Released' | 'AlreadyReleased' | 'AlreadyApplied' | 'NotYetDue'> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const journal: FlightModificationRecord | null = await this.modifications.findById(id).session(session).lean<FlightModificationRecord>().exec();
       if (!journal) throw new ApiException(404, 'NOT_FOUND', 'Modification not found');
       if (journal.status === 'Released') return 'AlreadyReleased';
+      if (journal.status === 'Applied') return 'AlreadyApplied';
       const now: Date = clock.now();
       if (now < journal.deadline) return 'NotYetDue';
       await this.releaseUnpaidClaim(journal, now, 'Expired', session);

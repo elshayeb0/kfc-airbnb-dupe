@@ -132,7 +132,8 @@ const bookingSchema = new Schema({
     ownerId: objectId, reference: {
         type: String, match: /^FLT-\S+$/, default: undefined
     }, status: { ...text, enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }, segments: {
-        type: [segmentSchema], required: true, default: undefined, immutable: true, validate: (segments: SegmentSnapshot[]): boolean => segments.length >= 1 && segments.length <= 2 && new Set(segments.map(segment => segment.flightId.toString())).size === segments.length && segments.every(hasConsistentSegmentAmounts)
+        // Active segments may change only through the owning FLT-27 settlement transaction; the journal retains prior evidence.
+        type: [segmentSchema], required: true, default: undefined, validate: (segments: SegmentSnapshot[]): boolean => segments.length >= 1 && segments.length <= 2 && new Set(segments.map(segment => segment.flightId.toString())).size === segments.length && segments.every(hasConsistentSegmentAmounts)
     }, passengers: {
         type: [passengerSchema], required: true, default: undefined, immutable: true, validate: (passengers: {
             passengerId: Types.ObjectId;
@@ -215,7 +216,11 @@ const seatAssignmentSchema = new Schema({
 seatAssignmentSchema.index({ flightId: 1, cabinClass: 1, seatCode: 1 }, { unique: true });
 seatAssignmentSchema.index({ bookingId: 1, flightId: 1, passengerId: 1 }, { unique: true });
 
-/** FLT-27: isolated, durable replacement reservation evidence. No settlement path is enabled yet. */
+/** FLT-27: isolated, durable replacement reservation and internal application evidence. */
+const modificationApplicationSchema = new Schema({
+    appliedAt: { type: Date, required: true }, priorBookingRevision: integer,
+    originalMembership: { type: membershipSchema, required: true }, replacementConfirmedRevision: positiveInteger
+}, { _id: false, strict: 'throw' });
 const modificationSchema = new Schema({
     bookingId: { ...objectId, immutable: true }, ownerId: { ...objectId, immutable: true },
     requestKey: { type: String, required: true, match: /^[\x21-\x7e]{1,128}$/, immutable: true },
@@ -233,7 +238,8 @@ const modificationSchema = new Schema({
     originalDepartureAt: { type: Date, required: true, immutable: true },
     heldAt: { type: Date, required: true, immutable: true },
     deadline: { type: Date, required: true, immutable: true },
-    status: { ...text, enum: ['Held', 'Released'] },
+    status: { ...text, enum: ['Held', 'Released', 'Applied'] },
+    application: { type: modificationApplicationSchema, default: null },
     releasedAt: { type: Date, default: null },
     releaseReason: { type: String, enum: ['Expired', 'BookingClosed', 'FlightChanged', 'AccountInvalidated', 'ProviderInvalidated', null], default: null },
     revision: integer
@@ -251,7 +257,17 @@ modificationSchema.pre('validate', function (): void {
         if (this.deadline > replacement.selectedDepartureAt) this.invalidate('deadline', 'Hold cannot extend beyond replacement departure.');
     }
     if (this.deadline <= this.heldAt || this.deadline.getTime() - this.heldAt.getTime() > 600000 || this.deadline > this.originalDepartureAt) this.invalidate('deadline', 'Invalid modification deadline.');
-    if (this.status === 'Held' ? this.releasedAt !== null || this.releaseReason !== null : !(this.releasedAt instanceof Date) || this.releasedAt < this.heldAt || !this.releaseReason || (this.releaseReason === 'Expired' && this.releasedAt < this.deadline)) this.invalidate('releasedAt', 'Release evidence must match the lifecycle.');
+    if (this.status === 'Released' ? !(this.releasedAt instanceof Date) || this.releasedAt < this.heldAt || !this.releaseReason || (this.releaseReason === 'Expired' && this.releasedAt < this.deadline) : this.releasedAt !== null || this.releaseReason !== null) this.invalidate('releasedAt', 'Release evidence must match the lifecycle.');
+    const application = this.application;
+    if (this.status === 'Applied') {
+        if (!application || application.appliedAt < this.heldAt || application.appliedAt >= this.deadline ||
+            application.priorBookingRevision !== this.sourceBookingRevision + 1 ||
+            !application.originalMembership.flightId.equals(this.original.flightId) ||
+            application.originalMembership.confirmedFromRevision === null || application.originalMembership.confirmedUntilRevision === null ||
+            application.originalMembership.confirmedUntilRevision <= application.originalMembership.confirmedFromRevision ||
+            application.replacementConfirmedRevision <= this.replacement.flightRevision ||
+            this.originalTotalUsdMinor !== this.replacementTotalUsdMinor) this.invalidate('application', 'Invalid equal-fare application evidence.');
+    } else if (application !== null) this.invalidate('application', 'Only Applied modifications carry application evidence.');
 });
 modificationSchema.index({ ownerId: 1, requestKey: 1 }, { unique: true });
 modificationSchema.index({ bookingId: 1 }, { unique: true, partialFilterExpression: { status: 'Held' } });
@@ -287,7 +303,22 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
         { $lte: [{ $subtract: ['$deadline', '$heldAt'] }, 600000] },
         { $lte: ['$deadline', '$originalDepartureAt'] },
         { $lte: ['$deadline', '$replacement.selectedDepartureAt'] },
-        { $cond: [{ $eq: ['$status', 'Held'] }, { $and: [{ $eq: ['$releasedAt', null] }, { $eq: ['$releaseReason', null] }] }, { $and: [{ $eq: [{ $type: '$releasedAt' }, 'date'] }, { $gte: ['$releasedAt', '$heldAt'] }, { $ne: ['$releaseReason', null] }, { $or: [{ $ne: ['$releaseReason', 'Expired'] }, { $gte: ['$releasedAt', '$deadline'] }] }] }] },
+        { $cond: [{ $eq: ['$status', 'Released'] }, { $and: [{ $eq: [{ $type: '$releasedAt' }, 'date'] }, { $gte: ['$releasedAt', '$heldAt'] }, { $ne: ['$releaseReason', null] }, { $or: [{ $ne: ['$releaseReason', 'Expired'] }, { $gte: ['$releasedAt', '$deadline'] }] }] }, { $and: [{ $eq: ['$releasedAt', null] }, { $eq: ['$releaseReason', null] }] }] },
+        { $cond: [{ $eq: ['$status', 'Applied'] }, { $and: [
+            { $eq: [{ $type: '$application' }, 'object'] },
+            { $gte: ['$application.appliedAt', '$heldAt'] }, { $lt: ['$application.appliedAt', '$deadline'] },
+            { $eq: ['$application.priorBookingRevision', { $add: ['$sourceBookingRevision', 1] }] },
+            { $eq: ['$application.originalMembership.flightId', '$original.flightId'] },
+            { $ne: ['$application.originalMembership.heldUntilRevision', null] },
+            { $gt: ['$application.originalMembership.heldUntilRevision', '$application.originalMembership.heldFromRevision'] },
+            { $gte: ['$application.originalMembership.confirmedFromRevision', '$application.originalMembership.heldUntilRevision'] },
+            { $ne: ['$application.originalMembership.confirmedFromRevision', null] },
+            { $gt: ['$application.originalMembership.confirmedUntilRevision', '$application.originalMembership.confirmedFromRevision'] },
+            { $gt: ['$application.replacementConfirmedRevision', '$replacement.flightRevision'] },
+            { $eq: ['$originalTotalUsdMinor', '$replacementTotalUsdMinor'] },
+            { $eq: ['$original.airlineId', '$replacement.airlineId'] },
+            { $eq: ['$originalPolicy', '$replacementPolicy'] },
+        ] }, { $eq: ['$application', null] }] },
     ] } },
     FlightBooking: { $expr: { $and: [bookingClockExpression(),
         { $gt: [{ $size: '$passengers' }, 0] },

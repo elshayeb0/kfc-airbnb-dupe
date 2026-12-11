@@ -1,5 +1,5 @@
 import type { Types } from 'mongoose';
-import type { StoredPolicySnapshot, StoredSegment } from './flight-booking.records';
+import type { StoredMembership, StoredPolicySnapshot, StoredSegment } from './flight-booking.records';
 
 /** FLT-27 internal journal; only owning transaction code may create/release claims. */
 export type ModificationReleaseReason = 'Expired' | 'BookingClosed' | 'FlightChanged' | 'AccountInvalidated' | 'ProviderInvalidated';
@@ -23,8 +23,17 @@ export interface FlightModificationRecord {
   readonly originalDepartureAt: Date;
   readonly heldAt: Date;
   readonly deadline: Date;
-  readonly status: 'Held' | 'Released';
+  readonly status: 'Held' | 'Released' | 'Applied';
+  readonly application: ModificationApplicationEvidence | null;
   readonly releasedAt: Date | null;
   readonly releaseReason: ModificationReleaseReason | null;
   readonly revision: number;
+}
+
+/** Frozen evidence of an applied change; no original membership interval is discarded. */
+export interface ModificationApplicationEvidence {
+  readonly appliedAt: Date;
+  readonly priorBookingRevision: number;
+  readonly originalMembership: StoredMembership;
+  readonly replacementConfirmedRevision: number;
 }
