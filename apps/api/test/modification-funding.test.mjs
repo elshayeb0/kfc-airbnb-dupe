@@ -67,8 +67,10 @@ test('FLT-27 financial preparation uses validated capture evidence, preserves or
       reason: 'FlightFareDifference', invalidationCause: null, policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now },
       stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, status: 'Pending', revision: 0, createdAt: now, updatedAt: now, __v: 0 };
     // Raw fixture inserts deliberately exercise the strict database validator, not a relaxed test schema.
-    await connection.collection('refunds').insertOne({ ...refundBase, _id: oid(), modificationId: oid(), operationKey: 'fixture-partial-1', amountUsdMinor: 1000 });
-    await connection.collection('refunds').insertOne({ ...refundBase, _id: oid(), modificationId: oid(), operationKey: 'fixture-partial-2', amountUsdMinor: 500 });
+    await connection.collection('refunds').insertOne({ ...refundBase, _id: oid(), modificationId: oid(), operationKey: 'fixture-partial-1', amountUsdMinor: 1000,
+      modificationTerms: { originalTotalUsdMinor: 25000, replacementTotalUsdMinor: 24000, quoteFingerprint: 'b'.repeat(64), deadline } });
+    await connection.collection('refunds').insertOne({ ...refundBase, _id: oid(), modificationId: oid(), operationKey: 'fixture-partial-2', amountUsdMinor: 500,
+      modificationTerms: { originalTotalUsdMinor: 24000, replacementTotalUsdMinor: 23500, quoteFingerprint: 'c'.repeat(64), deadline } });
     facts.totalUsdMinor = 23500;
     const later = { ...request, modificationId: oid().toHexString(), originalTotalUsdMinor: 23500, replacementTotalUsdMinor: 19000 };
     assert.deepEqual(await tx(scope => service.plan(later, scope)), {
@@ -77,5 +79,47 @@ test('FLT-27 financial preparation uses validated capture evidence, preserves or
     });
     assert.equal(await m('Refund').countDocuments({}), 2, 'refund allocation does not issue a third refund');
     assert.equal(await m('Payment').countDocuments({}), 2);
+    const beforeActions = await m('PendingPaymentAction').countDocuments({});
+    const beforePayments = await m('Payment').find({}).sort({ _id: 1 }).lean();
+    // Owning-domain failure must roll back every newly reserved obligation and revision guard.
+    await assert.rejects(tx(async scope => {
+      const rows = await service.reserveFareDifference(later, scope);
+      assert.equal(rows.length, 2);
+      throw new Error('simulated owning transaction failure');
+    }), /simulated owning transaction failure/);
+    assert.equal(await m('Refund').countDocuments({}), 2);
+    assert.equal(await m('PendingPaymentAction').countDocuments({}), beforeActions);
+    assert.deepEqual(await m('Payment').find({}).sort({ _id: 1 }).lean(), beforePayments);
+    await assert.rejects(tx(scope => service.reserveFareDifference({ ...later, ownerId: oid().toHexString() }, scope)), /funding facts changed/);
+    const reserved = await tx(scope => service.reserveFareDifference(later, scope));
+    assert.deepEqual(await tx(scope => service.reserveFareDifference(later, scope)), reserved);
+    assert.equal(reserved.reduce((sum, row) => sum + row.amountUsdMinor, 0), 4500);
+    assert.equal(reserved.find(row => row.paymentId === prepared.paymentId).amountUsdMinor, 3500);
+    assert.equal(reserved.find(row => row.paymentId === originalId.toHexString()).amountUsdMinor, 1000);
+    assert.equal(await m('Refund').countDocuments({}), 4);
+    assert.equal(await m('PendingPaymentAction').countDocuments({}), beforeActions + 2);
+    for (const row of reserved) {
+      const refund = await m('Refund').findById(row.refundId).lean();
+      assert.equal(refund.status, 'Pending');
+      assert.equal(refund.stripeRefundId, null);
+      assert.equal(refund.modificationTerms.quoteFingerprint, later.quoteFingerprint);
+      const action = await m('PendingPaymentAction').findOne({ refundId: refund._id }).lean();
+      assert.equal(action.kind, 'IssueRefund');
+      assert.equal(action.firstSubmittedAt, null);
+      assert.equal(action.state, 'Pending');
+      await assert.rejects(connection.collection('refunds').updateOne({ _id: refund._id }, { $set: { amountUsdMinor: 4501 } }), error => error.code === 121);
+      await assert.rejects(connection.collection('refunds').updateOne({ _id: refund._id }, { $set: { 'policyBasis.remainingDays': 1.5 } }), error => error.code === 121);
+    }
+    await assert.rejects(tx(scope => service.reserveFareDifference({ ...later, quoteFingerprint: 'd'.repeat(64) }, scope)), /identity conflicts/);
+    await assert.rejects(tx(scope => service.reserveFareDifference({ ...later, modificationId: oid().toHexString() }, scope)), /balance does not reconcile/);
+    // Simulate the owning domain's eventual committed price update; the next
+    // calculation must see pending obligations, not just completed refunds.
+    facts.totalUsdMinor = 19000;
+    const next = { ...later, modificationId: oid().toHexString(), originalTotalUsdMinor: 19000, replacementTotalUsdMinor: 18000 };
+    assert.deepEqual(await tx(scope => service.plan(next, scope)), {
+      differenceUsdMinor: -1000, capturedAvailableUsdMinor: 19000,
+      refundAllocations: [{ paymentId: originalId.toHexString(), amountUsdMinor: 1000 }],
+    });
+    assert.equal(await m('Refund').countDocuments({}), 4);
   } finally { await connection.close(); await database.server.stop(); }
 });

@@ -53,6 +53,8 @@ export interface RefundPolicyBasis {
 export interface RefundRecord {
     /** One fare-difference refund allocation per modification and captured payment. */
     modificationId?: Types.ObjectId;
+    /** Frozen lower-fare terms; not present on cancellation or compensation refunds. */
+    modificationTerms?: ModificationPaymentTerms;
     paymentId: Types.ObjectId;
     paymentIntentAttemptId: Types.ObjectId;
     bookingKind: BookingKind;

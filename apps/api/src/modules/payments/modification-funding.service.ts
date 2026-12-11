@@ -29,6 +29,12 @@ export interface ModificationFundingPlan {
   readonly refundAllocations: readonly RefundAllocation[];
 }
 
+export interface ReservedFareRefund {
+  readonly refundId: string;
+  readonly paymentId: string;
+  readonly amountUsdMinor: number;
+}
+
 export interface PreparedModificationPayment {
   readonly paymentId: string;
   readonly attemptId: string;
@@ -132,6 +138,75 @@ export class ModificationFundingService {
       state: 'Pending', attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
       correlationId: 'modification-' + modificationId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false }], { session });
     return { paymentId: paymentId.toHexString(), attemptId: attemptId.toHexString(), amountUsdMinor: delta, deadline: request.deadline };
+  }
+
+  /**
+   * Reserve the full lower-fare obligation in the same transaction in which the
+   * Flights owner will apply the replacement. Never call from a quote, a browser,
+   * or an independent transaction in production. Dispatch remains disabled
+   * until the owning-domain application and cancellation paths are connected.
+   * The original booking total must still match on entry; the outer owner is
+   * responsible for replay of an already-applied modification.
+   */
+  async reserveFareDifference(request: ModificationFundingRequest, scope: TransactionScope): Promise<readonly ReservedFareRefund[]> {
+    const now: Date = this.clock.now();
+    const delta: number = validTerms(request, now);
+    if (delta >= 0) fail('Only a lower fare creates a fare-difference refund');
+    const modificationId: Types.ObjectId = id(request.modificationId);
+    const bookingId: Types.ObjectId = id(request.bookingId);
+    const payerId: Types.ObjectId = id(request.ownerId);
+    await this.assertBooking(request, scope);
+    const session: ClientSession = transactionSession(this.connection, scope);
+    if (await this.payments.exists({ modificationId }).session(session).exec()) fail('Modification already has an additional payment identity');
+    const earlier: Stored<RefundRecord>[] = await this.refunds.find({ modificationId }).sort({ paymentId: 1 }).session(session).lean<Stored<RefundRecord>[]>().exec();
+    if (earlier.length > 0) {
+      let amount: bigint = 0n;
+      for (const refund of earlier) {
+        if (refund.reason !== 'FlightFareDifference' || refund.bookingKind !== 'Flight' ||
+            !refund.bookingId.equals(bookingId) || !refund.recipientId.equals(payerId) ||
+            refund.currency !== 'USD' || !sameTerms(refund.modificationTerms, request)) fail('Modification refund identity conflicts with existing terms');
+        if (!Number.isSafeInteger(refund.amountUsdMinor) || refund.amountUsdMinor <= 0 ||
+            !await this.actions.exists({ kind: 'IssueRefund', refundId: refund._id, paymentId: refund.paymentId,
+              paymentIntentAttemptId: refund.paymentIntentAttemptId, operationKey: 'issue-refund:' + refund._id.toHexString() }).session(session).exec()) fail('Stored refund allocation is incomplete');
+        amount += BigInt(refund.amountUsdMinor);
+      }
+      if (amount !== BigInt(-delta)) fail('Stored refund allocations do not match the fare difference');
+      return earlier.map((refund: Stored<RefundRecord>): ReservedFareRefund => ({
+        refundId: refund._id.toHexString(), paymentId: refund.paymentId.toHexString(), amountUsdMinor: refund.amountUsdMinor,
+      }));
+    }
+    const captures = await this.readCaptures(bookingId, payerId, session);
+    if (refundableBalance(captures.balances) !== request.originalTotalUsdMinor) fail('Captured balance does not reconcile to the current booking total');
+    const allocations: readonly RefundAllocation[] = allocateBookingRefund(captures.balances, -delta);
+    // Guard every capture in stable order, not merely the allocated ones.
+    // Concurrent cancellation or a second adjustment must re-read the balance.
+    for (const payment of captures.payments) {
+      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Succeeded' }, { $inc: { revision: 1 } }, { session }).exec();
+      if (guard.matchedCount !== 1) fail('Captured payment changed during refund reservation');
+    }
+    const terms: ModificationPaymentTerms = { originalTotalUsdMinor: request.originalTotalUsdMinor, replacementTotalUsdMinor: request.replacementTotalUsdMinor,
+      quoteFingerprint: request.quoteFingerprint, deadline: request.deadline };
+    const reserved: ReservedFareRefund[] = [];
+    for (const allocation of allocations) {
+      const payment: Stored<PaymentRecord> | undefined = captures.payments.find((row: Stored<PaymentRecord>): boolean => row._id.toHexString() === allocation.paymentId);
+      if (!payment || !payment.successfulAttemptId) fail('Refund allocation lacks captured payment evidence');
+      const refundId: Types.ObjectId = new Types.ObjectId();
+      await this.refunds.create([{ _id: refundId, modificationId, modificationTerms: terms,
+        paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, bookingKind: 'Flight', bookingId, recipientId: payerId,
+        operationKey: 'refund:modification:' + modificationId.toHexString() + ':' + allocation.paymentId,
+        amountUsdMinor: allocation.amountUsdMinor, currency: 'USD', reason: 'FlightFareDifference', invalidationCause: null,
+        policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now },
+        status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
+      }], { session });
+      await this.actions.create([{ paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, refundId,
+        kind: 'IssueRefund', operationKey: 'issue-refund:' + refundId.toHexString(), state: 'Pending',
+        attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
+        correlationId: 'modification-' + modificationId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
+      }], { session });
+      reserved.push({ refundId: refundId.toHexString(), paymentId: allocation.paymentId, amountUsdMinor: allocation.amountUsdMinor });
+    }
+    // Return the same order on first execution and replay.
+    return reserved.sort((a, b): number => a.paymentId < b.paymentId ? -1 : a.paymentId > b.paymentId ? 1 : 0);
   }
 
   private async assertBooking(request: ModificationFundingRequest, scope: TransactionScope): Promise<void> {

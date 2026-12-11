@@ -39,11 +39,12 @@ attemptSchema.index({ providerCreateKey: 1 }, { unique: true });
 attemptSchema.index({ stripePaymentIntentId: 1 }, { unique: true, partialFilterExpression: { stripePaymentIntentId: { $type: 'string' } } });
 
 const policyBasisSchema = new Schema<RefundPolicyBasis>({
-    policyVersion: { ...integer, required: false, default: null }, remainingDays: { ...integer, required: false, default: null },
+    policyVersion: { ...integer, required: false, default: null, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value) },
+    remainingDays: { ...integer, required: false, default: null, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value) },
     refundPercentage: { type: Number, required: true, min: 0, max: 100 }, quotedAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
 const refundSchema = new Schema<RefundRecord>({
-    modificationId,
+    modificationId, modificationTerms: { type: modificationTermsSchema, immutable: true, default: undefined },
     paymentId: objectId, paymentIntentAttemptId: objectId, bookingKind, bookingId: objectId, recipientId: objectId,
     operationKey: { ...text, immutable: true }, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
     reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference', 'UnappliedFlightModification'] },
@@ -119,6 +120,14 @@ export const paymentCollectionRules: Readonly<Record<string, Record<string, unkn
     Refund: { $expr: { $and: [
         { $eq: [{ $in: ['$reason', ['FlightFareDifference', 'UnappliedFlightModification']] }, { $eq: [{ $type: '$modificationId' }, 'objectId'] }] },
         { $or: [{ $not: [{ $in: ['$reason', ['FlightFareDifference', 'UnappliedFlightModification']] }] }, { $eq: ['$bookingKind', 'Flight'] }] },
+        { $eq: [{ $eq: ['$reason', 'FlightFareDifference'] }, { $eq: [{ $type: '$modificationTerms' }, 'object'] }] },
+        { $cond: [{ $eq: ['$reason', 'FlightFareDifference'] }, { $and: [
+            { $gt: ['$modificationTerms.originalTotalUsdMinor', '$modificationTerms.replacementTotalUsdMinor'] },
+            { $lte: ['$amountUsdMinor', { $subtract: ['$modificationTerms.originalTotalUsdMinor', '$modificationTerms.replacementTotalUsdMinor'] }] },
+            { $eq: ['$policyBasis.policyVersion', null] }, { $eq: ['$policyBasis.remainingDays', null] },
+        ] }, { $in: [{ $type: '$modificationTerms' }, ['missing', 'null']] }] },
+        { $cond: [{ $eq: ['$policyBasis.policyVersion', null] }, true, { $eq: ['$policyBasis.policyVersion', { $trunc: '$policyBasis.policyVersion' }] }] },
+        { $cond: [{ $eq: ['$policyBasis.remainingDays', null] }, true, { $eq: ['$policyBasis.remainingDays', { $trunc: '$policyBasis.remainingDays' }] }] },
         { $eq: [{ $eq: ['$reason', 'InvalidatedBookingPayment'] }, { $ne: ['$invalidationCause', null] }] },
         { $or: [{ $eq: ['$status', 'Pending'] }, { $and: [{ $ne: ['$providerStatusVerifiedAt', null] }, { $ne: ['$stripeRefundId', null] }] }] },
         { $eq: [{ $eq: ['$status', 'Refunded'] }, { $ne: ['$completedAt', null] }] },
