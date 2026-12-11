@@ -1,46 +1,38 @@
 /* Hotel discovery — a photo-led product workspace using the approved aero roles. */
 .page {
-  display: grid; gap: clamp(1.5rem, 3vw, 2.6rem); min-width: 0; position: relative; isolation: isolate;
-  padding-block: clamp(1.4rem, 3vw, 2.8rem) var(--space-5);
+  display: grid; min-width: 0; position: relative; isolation: isolate;
   --hotel-action: var(--aero-afterglow-1); --hotel-action-ink: var(--aero-scene-ink);
 }
 .heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
 .heading > div { min-width: 0; }
 .kicker { display: flex; align-items: center; gap: .45rem; margin: 0 0 .6rem; color: var(--primary); font-size: .8rem; font-weight: 750; }
-.heading h1 { margin: 0; font: 400 clamp(3rem, 6vw, 5.4rem)/1.04 var(--font-editorial); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.heading h1 { margin: 0;  letter-spacing: -.035em; overflow-wrap: anywhere; }
 .heading h1 em { color: var(--primary); font-weight: 400; }
 .lede { color: var(--muted); margin: .65rem 0 0; max-width: 62ch; }
 .history, .empty a { display: inline-flex; align-items: center; gap: .55rem; color: var(--primary); min-height: 44px; font-size: .86rem; font-weight: 750; text-decoration: none; }
 .history:hover, .empty a:hover { text-decoration: underline; text-underline-offset: .2em; }
-.console {
-  display: grid; gap: 1rem; position: relative; min-width: 0; margin: 0;
-  padding: clamp(1rem, 2vw, 1.5rem); border: 1px solid var(--aero-product-edge); border-radius: var(--radius-surface);
-  background: var(--aero-acrylic-shell-background), var(--aero-product-panel);
-  border-color: var(--aero-acrylic-shell-edge);
-  box-shadow: var(--aero-acrylic-shell-shadow);
-}
+
 .consoleTop { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; }
 .consoleTop label { display: flex; align-items: center; gap: .6rem; margin: 0; font-size: .82rem; }
 .consoleTop select { width: auto; min-height: 44px; margin: 0; }
 .consoleTop > span { color: var(--muted); font-size: .8rem; }
-.searchRow, .stayFields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; min-width: 0; align-items: stretch; }
-.page .control {
-  display: grid; align-content: center; gap: .4rem; padding: .75rem; margin: 0; min-width: 0;
-  background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
-}
-.control > span, .control > label { display: flex; align-items: center; gap: .35rem; margin: 0; font-size: .79rem; font-weight: 700; color: var(--muted); }
+.searchRow, .stayFields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--aero-console-field-gap); min-width: 0; align-items: stretch; }
+
+
 .control svg { color: var(--primary); flex-shrink: 0; }
-.page .control :is(input, select) { min-width: 0; width: 100%; min-height: 44px; margin: 0; padding: .35rem .2rem; color: var(--ink); background: transparent; border: 1px solid transparent; font-size: .9rem; font-weight: 700; }
-.page .control :is(input, select):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.control:focus-within { border-color: var(--primary); }
+
+
+
 .page .destination { grid-template-columns: auto minmax(0,1fr); align-items: center; }
-.destination > label { display: grid; min-width: 0; width: 100%; gap: .35rem; }
+.destination > label { display: grid; min-width: 0; width: 100%; gap: var(--aero-space-1); }
 .destination > :global(.notice) { grid-column: 1 / -1; }
-.page .destination select { background: var(--aero-product-panel); }
-.counter { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; gap: .15rem; align-items: center; }
-.page .counter button { display: grid; place-items: center; min-height: 44px; width: 44px; padding: 0; margin: 0;  }
-.page .counter input { appearance: textfield; text-align: center; font-variant-numeric: tabular-nums; padding-inline: 0; }
-.counter input::-webkit-inner-spin-button, .counter input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+
+
+
+
+
+
 .resultsLayout { display: grid; gap: clamp(1.5rem, 2.8vw, 2.5rem); min-width: 0; align-items: start; }
 .filterRail { min-width: 0; }
 .filters { border: 0; }
@@ -118,3 +110,5 @@
 }
 
 .searchButton { justify-self: stretch; align-self: center; }
+
+.console { min-width: 0; }

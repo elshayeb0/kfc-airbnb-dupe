@@ -2599,3 +2599,126 @@ Relevant documentation checkpoint:
 ca060cc - Milestone 2 verification and security evidence
 
 --- end aero functional acceptance and controlled demonstration data ---
+
+--- begin aero unified design-system refinement ---
+
+Date: 2026-12-11
+Tool: ChatGPT
+Workstream: Frontend creative refinement and design governance
+Branch: refactor/aero-unified-design-system
+Baseline: 754e2f7
+
+Owner direction (paraphrased)
+
+Preserve the approved cinematic homepage while extending its
+visual identity throughout the application. Establish global
+System, Daybreak and Dusk appearance, shared navigation and search
+geometry, consistent product boundaries, natural scrolling and
+coherent typography.
+
+Avoid independent visual systems, decorative clutter, nested
+rectangular controls and unnecessary sticky forms.
+
+Treat the implemented homepage as the primary creative reference.
+Preserve functional behavior and coordinate final acceptance with
+the separate academic and integration workstream.
+
+AI-assisted contributions
+
+- Global appearance resolution, persistence and selection.
+- Shared navigation and acrylic discovery-console composition.
+- Reusable airport picker and travel-calendar components.
+- Responsive homepage search and keyboard interaction refinements.
+- Shared product content rails, heading roles and spacing tokens.
+- Community and public itinerary editorial composition.
+- Account, booking-history and notification workspace refinement.
+- Removal of unnecessary sticky transaction layouts.
+- Limited texture-loading and redundant layout-write optimization.
+- Source-level CSS governance, duplicate styling cleanup and
+  design-system documentation.
+
+Execution and approval boundaries
+
+The assistant proposed source transformations and local verification
+commands. The owner executed them in the isolated creative worktree
+and supplied terminal evidence and browser screenshots.
+
+The assistant did not independently execute the local implementation,
+commit, push or merge these changes.
+
+No backend security changes, shared database population, payment
+operations or dependency additions were included in this creative
+workstream.
+
+Additional targeted OS high-contrast compatibility rules were
+introduced during shared-control implementation despite the owner's
+earlier preference against additional forced-colors rules. Their
+retention was recommended to preserve accessibility behavior;
+the distinction and deviation were disclosed during governance
+review.
+
+Verification
+
+Reported evidence included 10 appearance checks, 12 Flight/Hotel
+discovery checks, responsive homepage search interactions,
+18 content-rail checks, eight heading-hierarchy checks and
+12 Community/Itinerary discovery checks.
+
+The CSS governance audit inspected 22 changed stylesheets,
+reported no newly unresolved tokens within its detection coverage
+and no net increase in important declarations.
+
+The final surgical CSS cleanup passed TypeScript, ESLint and
+diff-integrity verification.
+
+The owner visually reviewed the homepage, public discovery and
+representative authenticated traveler workspaces. The owner
+confirmed authentication after returning the frontend to the
+configured trusted origin.
+
+Evidence limitations
+
+The reported checks overlap and must not be combined into an
+inflated total of distinct accepted requirements.
+
+Populated booking details, checkout, administrator and moderator
+visual acceptance remain incomplete.
+
+Comprehensive accessibility conformance, cross-browser acceptance,
+quantified performance improvement and final production regression
+acceptance are not claimed by this record.
+
+Final integration and release approval remain with the owner.
+
+No credentials or private execution logs are included.
+
+Final production verification addendum
+
+Optimized compilation and TypeScript passed, with 24 of 24
+static pages generated and the production frontend started
+on the configured trusted origin.
+
+The initial targeted browser regression passed 46 of 50 checks.
+Four calendar locators timed out because the test incorrectly
+assumed every accessible calendar label contained "date".
+
+The corrected semantic test passed six route-theme combinations
+and eight individual controls without application changes.
+
+Reconciled targeted production evidence:
+
+- Global appearance: 8/8.
+- Responsive geometry: 36/36.
+- Shared calendar route-theme checks: 6/6.
+- Uncaught browser errors: 0.
+- Live Earth scene and intended optical materials verified.
+- Live Dusk runtime verification was reported; complete subjective
+  visual acceptance in both appearances was not explicitly recorded.
+
+These are reported owner-executed checks, not independently
+executed assistant tests or comprehensive requirement acceptance.
+
+The exact creative revision remains subject to owner-authorized
+checkpoint creation and integration verification.
+
+--- end aero unified design-system refinement ---

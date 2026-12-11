@@ -18,9 +18,9 @@
     --atlas-stipple: light-dark(#a0523f, #ffd299);
     --atlas-icon-filter: invert(1);
   }
-  .atlasPalette[data-atlas-theme="daybreak"] { --atlas-icon-filter: none; }
+  :global([data-aero-theme="daybreak"]) .atlasPalette { --atlas-icon-filter: none; }
   @media (prefers-color-scheme: light) {
-    .atlasPalette[data-atlas-theme="system"] { --atlas-icon-filter: none; }
+    :global(html:not([data-aero-theme])) .atlasPalette { --atlas-icon-filter: none; }
   }
 
   .desktopCairo, .desktopCredit { display: inline; }

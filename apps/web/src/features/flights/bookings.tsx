@@ -23,17 +23,24 @@ export function BookingRows({ items }: {items: Booking[]}): ReactElement {
     </div>
     <div className={history.recordTotal}><span className={styles.bookingStatus} data-confirmed={booking.summary.status === 'Confirmed'}>{readable(booking.summary.status)}</span>
       <strong>{usd(booking.summary.totalUsdMinor)}</strong></div>
-  </li>)}</ul> : <p className="empty-state">No bookings in this group.</p>;
+  </li>)}</ul> : <div className={history.empty}>
+      <h2>No flight bookings</h2>
+      <p>No bookings in this group.</p>
+    </div>;
 }
 function History(): ReactElement {
   const [group,setGroup]=useState('');
   const [page,setPage]=useState(1);
   const result = useTravelRead<Page<Booking>>('/flight-bookings?page='+page+(group?'&group='+group:''),0);
-  return <section aria-label="Flight booking history" className={history.history}><label className={history.filter}>Booking group<Select appearance="product" value={group} onChange={e=>{setGroup(e.target.value);setPage(1);}}><option value="">All bookings</option>{bookingGroups.map(g=><option key={g} value={g}>{readable(g)}</option>)}</Select></label>
+  return <section aria-label="Flight booking history" className={history.history}><label className={`aero-search-console ${history.filter}`}>
+      Booking group<Select appearance="product" className="aero-optical-select" value={group} onChange={e=>{setGroup(e.target.value);setPage(1);}}><option value="">All bookings</option>{bookingGroups.map(g=><option key={g} value={g}>{readable(g)}</option>)}</Select></label>
     <ReadNotice {...result}/>{result.data && <><BookingRows items={result.data.items}/><Pager result={result.data} change={setPage}/></>}</section>;
 }
 export function FlightHistory(): ReactElement {
-  return <TravelFrame title="My flight bookings"><div><Link href="/flights" className={styles.backLink}>Find a flight</Link></div><TravelGate roles={['RegisteredUser']}>{()=><History/>}</TravelGate></TravelFrame>;
+  return <TravelFrame title="My flight bookings"
+    headingAction={<ButtonLink tone="secondary" href="/flights">
+      Find a flight
+    </ButtonLink>}><TravelGate roles={['RegisteredUser']}>{()=><History/>}</TravelGate></TravelFrame>;
 }
 function SeatForm({ booking, changed }: { booking: Booking; changed: () => void }): ReactElement | null {
   const [segment, setSegment] = useState(0);

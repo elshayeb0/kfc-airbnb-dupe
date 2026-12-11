@@ -33,10 +33,12 @@ function InboxNotice({ notice, refresh }: { notice: Notification; refresh: () =>
 export function Inbox(): ReactElement {
   const actor = useActor(); const [revision, setRevision] = useState(0);
   return <main id="main" data-aero-product-journey="" className="planner-workspace domain-stack aero-notification-workspace" tabIndex={-1}>
-    <header className="aero-notification-masthead"><h1>Notifications</h1></header>
+    <header className="aero-workspace-heading">
+      <h1>Notifications</h1>
+    </header>
     {actor.kind === 'checking' && <p role="status">Checking your session…</p>}{actor.kind === 'failed' && <p role="alert">{actor.message}</p>}
     {actor.kind === 'signedOut' && <section className="panel"><h2>Sign in to see your notifications</h2><ButtonLink tone="secondary" href="/account?returnTo=%2Fnotifications">Sign in or register</ButtonLink></section>}
-    {actor.kind === 'signedIn' && <section className="panel"><div className="aero-notification-summary"><Resource<{ unreadCount: number }> path="/notifications/unread-count" revision={revision}>{count => <p role="status">{count.unreadCount} unread</p>}</Resource></div>
+    {actor.kind === 'signedIn' && <section className="panel aero-notification-inbox"><div className="aero-notification-summary"><Resource<{ unreadCount: number }> path="/notifications/unread-count" revision={revision}>{count => <p role="status">{count.unreadCount} unread</p>}</Resource></div>
       <Paged<Notification> path="/notifications" revision={revision} name="Notifications" empty="Your inbox is empty.">{notice =>
         <InboxNotice key={notice.id} notice={notice} refresh={() => setRevision(value => value + 1)} />
       }</Paged></section>}

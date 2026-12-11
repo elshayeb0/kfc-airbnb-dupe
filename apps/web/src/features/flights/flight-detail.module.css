@@ -1,7 +1,7 @@
 /* Flight detail: a route-led decision workspace, using the existing aero product roles. */
 .page {
   display: grid;
-  gap: clamp(1.5rem, 3vw, 2.5rem);
+  gap: var(--aero-page-gap);
   min-width: 0;
   position: relative;
   isolation: isolate;
@@ -12,7 +12,7 @@
 .heading { display: flex; align-items: end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .heading > div { min-width: 0; }
 .kicker { display: flex; align-items: center; gap: .45rem; color: var(--primary); font-size: .79rem; font-weight: 750; margin: 0 0 .6rem; }
-.heading h1 { display: flex; align-items: center; flex-wrap: wrap; gap: .12em .22em; margin: 0; font: 400 clamp(3rem, 6vw, 5.4rem)/1.03 var(--font-editorial); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.heading h1 { display: flex; align-items: center; flex-wrap: wrap; gap: .12em .22em; margin: 0; font: var(--aero-heading-editorial); letter-spacing: -.035em; overflow-wrap: anywhere; }
 .heading h1 em { color: var(--aero-product-editorial, var(--primary)); font-weight: 400; padding-inline-end: .12em; }
 .headingArrow { width: .57em; height: .57em; color: var(--primary); }
 .lede { color: var(--muted); margin: .45rem 0 0; overflow-wrap: anywhere; }
@@ -87,7 +87,7 @@
 .policyGrid p { margin: .5rem 0 0; }
 .policyGrid ul { margin: .4rem 0; padding-inline-start: 1.3rem; }
 @media (min-width: 48rem) { .cabinGrid { grid-template-columns: repeat(2,minmax(0,1fr)); } .policyGrid { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); } .policyGrid > div + div { padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--line); } }
-@media (min-width: 64rem) { .columns { grid-template-columns: minmax(0,1fr) minmax(19rem,23rem); } .summary { position: sticky; top: var(--space-3); } }
+@media (min-width: 64rem) { .columns { grid-template-columns: minmax(0,1fr) minmax(19rem,23rem); } }
 @media (hover: hover) { .page .cabin[data-available='true']:not([data-selected='true']):hover { border-color: var(--primary); background: var(--quiet); } }
 @media (max-width: 47.99rem) {
   .mainColumn { padding: 1rem; }

@@ -207,43 +207,796 @@ button:disabled { opacity: .62; }
 .aero-account-nav .account-link { padding-inline: .9rem; }
 .aero-nav a:hover, .aero-account-nav a:hover, .aero-search-link:hover, .aero-footer nav a:hover { color: var(--primary); }
 
-/* Product navigation: the welcome shell's geometry, using theme-relative materials. */
-@media (min-width: 1101px) {
-  body:not(:has(> main.aero-home)) > .aero-header {
-    width: calc(100% - 2 * var(--gutter));
-    max-width: calc(var(--container) - 2 * var(--gutter));
-    min-height: 3.6rem;
-    margin-block-start: 1.25rem;
-    padding: .35rem clamp(.85rem, 1.8vi, 1.75rem);
-    border: 1px solid var(--line);
-    border-radius: var(--aero-acrylic-pill-radius);
-    background:
-      radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--aero-horizon-4) 13%, transparent), transparent 48%),
-      radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--aero-horizon-2) 7%, transparent), transparent 36%),
-      var(--surface);
+/* Shared appearance selector. */
+/* Compact optical appearance control */
+
+.aero-appearance {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+
+  --appearance-panel: var(--surface);
+  --appearance-ink: var(--ink);
+  --appearance-muted: var(--muted);
+  --appearance-line: var(--control-border);
+  --appearance-selection: var(--accent);
+}
+
+body:has(> main.aero-home) .aero-appearance {
+  --appearance-panel: var(--aero-scene-surface);
+  --appearance-ink: var(--aero-scene-ink);
+  --appearance-muted: var(--aero-scene-muted);
+  --appearance-line: var(--aero-acrylic-shell-edge);
+  --appearance-selection: var(--aero-acrylic-selected-background);
+}
+
+.aero-header .aero-appearance-control {
+  display: grid;
+  place-items: center;
+  flex: none;
+
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+
+  margin: 0;
+  padding: 0;
+
+  color: var(--aero-nav-ink, var(--ink));
+  border: 1px solid var(--aero-acrylic-quiet-edge);
+  border-radius: 50%;
+
+  background: var(--aero-acrylic-quiet-background);
+  box-shadow: var(--aero-acrylic-quiet-shadow);
+  cursor: pointer;
+}
+
+.aero-header .aero-appearance-control:is(
+  :hover, [aria-expanded="true"]
+) {
+  border-color: var(--aero-nav-focus, var(--focus));
+  box-shadow: var(--aero-acrylic-hover-shadow);
+}
+
+/* Shared selection-surface material */
+
+.aero-appearance-menu,
+.aero-option-surface,
+.aero-optical-select {
+  --aero-option-background:
+    radial-gradient(
+      ellipse at 0% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 12%, transparent),
+      transparent 72%
+    ),
+    color-mix(
+      in srgb,
+      var(--appearance-panel, var(--surface)) 99%,
+      transparent
+    );
+}
+
+/* Progressive enhancement for native select controls.
+   The browser retains keyboard interaction and validation. */
+
+@supports (appearance: base-select) and
+          selector(select::picker(select)) {
+
+  select.aero-optical-select,
+  select.aero-optical-select::picker(select) {
+    appearance: base-select;
   }
-  body:not(:has(> main.aero-home)) .aero-header .aero-nav a {
-    padding-inline: .8rem;
+
+  select.aero-optical-select {
+    cursor: pointer;
+  }
+
+  select.aero-optical-select::picker(select) {
+    color: var(--ink);
+    background: var(--aero-option-background);
+
+    border: 1px solid var(--aero-acrylic-quiet-edge);
+    border-radius: var(--radius-surface);
+
+    min-inline-size: 13rem;
+    max-inline-size: calc(100vw - 2rem);
+    max-block-size: min(22rem, 65dvh);
+
+    margin-block-start: .5rem;
+    padding: .45rem;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    box-shadow:
+      var(--aero-acrylic-quiet-shadow),
+      var(--elevation);
+  }
+
+  select.aero-optical-select::picker-icon {
+    color: var(--muted);
+  }
+
+  select.aero-optical-select option {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+
+    min-block-size: var(--aero-control-standard);
+    padding: .65rem .75rem;
+
+    border: 1px solid transparent;
+    border-radius: var(--aero-radius-control);
+
+    color: var(--ink);
+    background: transparent;
+
+    font-family: var(--font-ui);
+    font-size: var(--aero-type-control);
     font-weight: 650;
   }
-  body:not(:has(> main.aero-home)) .aero-header .aero-nav a[aria-current] {
+
+  select.aero-optical-select option:checked {
     background: var(--aero-product-selection);
-    color: var(--ink);
-    box-shadow: inset 0 0 0 1px var(--aero-product-edge);
-  }
-  body:not(:has(> main.aero-home)) .aero-header :is(.account-link, .aero-search-link) {
-    background: var(--aero-product-surface);
     border-color: var(--aero-product-edge);
   }
-  @media (prefers-reduced-motion: no-preference) {
-    body:not(:has(> main.aero-home)) .aero-header a {
-      transition: color var(--aero-motion-hover) var(--ease-out),
-        background-color var(--aero-motion-hover) var(--ease-out),
-        scale var(--aero-motion-press) var(--ease-out);
+
+  select.aero-optical-select option:is(:hover, :focus-visible) {
+    background: var(--accent);
+  }
+
+  select.aero-optical-select option:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+
+  select.aero-optical-select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
+
+  @media (forced-colors: active) {
+    select.aero-optical-select::picker(select) {
+      background: Canvas;
+      color: CanvasText;
+      border-color: CanvasText;
+      box-shadow: none;
     }
-    body:not(:has(> main.aero-home)) .aero-header a:active { scale: .97; }
+
+    select.aero-optical-select option:checked {
+      color: HighlightText;
+      background: Highlight;
+    }
   }
 }
+
+
+.aero-appearance-menu,
+.aero-option-surface {
+  border: 1px solid var(
+    --appearance-line,
+    var(--aero-acrylic-quiet-edge)
+  );
+
+  border-radius: var(--radius-surface);
+
+  background: var(--aero-option-background);
+
+  backdrop-filter: var(--aero-acrylic-shell-filter);
+
+  box-shadow:
+    var(--aero-acrylic-quiet-shadow),
+    var(--elevation);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .aero-appearance-menu,
+  .aero-option-surface {
+    background: var(--appearance-panel, var(--surface));
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .aero-option-surface {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+.aero-appearance-menu {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + .65rem);
+  inset-inline-end: 0;
+
+  display: grid;
+  gap: .2rem;
+  width: 12.5rem;
+  padding: .45rem;
+
+  color: var(--appearance-ink);
+
+
+}
+
+.aero-appearance-menu[hidden] {
+  display: none;
+}
+
+.aero-appearance-heading {
+  padding: .4rem .7rem .25rem;
+  font-size: .72rem;
+  font-weight: 650;
+  color: var(--appearance-muted);
+}
+
+.aero-appearance-menu .aero-appearance-option {
+  display: grid;
+  grid-template-columns: 18px 1fr 16px;
+  align-items: center;
+  gap: .65rem;
+
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .7rem;
+  margin: 0;
+
+  border: 1px solid transparent;
+  border-radius: .75rem;
+
+  background: transparent;
+  color: var(--appearance-ink);
+
+  text-align: left;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.aero-appearance-menu .aero-appearance-option:is(
+  :hover, [aria-pressed="true"]
+) {
+  background: var(--appearance-selection);
+  border-color: var(--aero-acrylic-quiet-edge);
+}
+
+.aero-appearance :is(button):focus-visible {
+  outline-color: var(--aero-nav-focus, var(--focus));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aero-appearance-menu {
+    animation: aero-popover-arrival 140ms var(--ease-out);
+  }
+
+  .aero-appearance-control {
+    transition:
+      scale var(--aero-motion-press) var(--ease-out),
+      border-color var(--aero-motion-hover) var(--ease-out);
+  }
+
+  .aero-appearance-control:active {
+    scale: .96;
+  }
+}
+
+@keyframes aero-popover-arrival {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 780px) {
+  .aero-appearance {
+    position: static;
+  }
+
+  .aero-appearance-menu {
+    inset-inline-end: .65rem;
+    inset-block-start: calc(100% + .35rem);
+  }
+}
+
+@media (forced-colors: active) {
+  .aero-appearance-menu {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .aero-appearance-option[aria-pressed="true"] {
+    outline: 1px solid Highlight;
+  }
+}
+
+/* Shared travel discovery layout */
+
+/* Canonical product-page rail.
+   The outer frame owns width and page spacing.
+   Features own only their internal compositions. */
+
+body > main:not(.aero-home):not(:where(
+  .aero-account-recovery,
+  .aero-missing-page,
+  :has([data-aero-immersive])
+)) {
+  box-sizing: border-box;
+  width: var(--aero-page-rail);
+  max-width: var(--container);
+  min-inline-size: 0;
+
+  margin-inline: auto;
+  padding-inline: 0;
+
+  padding-block:
+    clamp(1.4rem, 3vw, 2.8rem)
+    var(--space-5);
+}
+
+main.aero-discovery-layout,
+main.aero-discovery-page .aero-discovery-layout {
+  display: grid;
+  align-content: start;
+  gap: var(--aero-space-5);
+  min-inline-size: 0;
+}
+
+.aero-discovery-layout .aero-discovery-heading h1 {
+  font: var(--aero-heading-editorial);
+
+  letter-spacing: -.035em;
+  margin: 0;
+}
+
+/* Shared integrated search-field composition */
+
+.aero-search-console {
+  --aero-console-label-height: 1.25rem;
+  --aero-console-field-gap: var(--aero-space-2);
+}
+
+.aero-search-console .aero-console-field {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+
+  margin: 0;
+  padding: var(--aero-space-2);
+  gap: var(--aero-space-1);
+
+  border: 1px solid transparent;
+  border-radius: var(--aero-radius-control);
+  background: transparent;
+}
+
+.aero-search-console .aero-console-field:focus-within {
+  background: radial-gradient(
+    ellipse at 45% 60%,
+    color-mix(in srgb, var(--primary) 8%, transparent),
+    transparent 78%
+  );
+}
+
+.aero-search-console .aero-console-field label {
+  margin: 0;
+  min-block-size: var(--aero-console-label-height);
+  line-height: var(--aero-console-label-height);
+
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-meta);
+  font-weight: var(--aero-weight-strong);
+  color: var(--muted);
+}
+
+.aero-search-console .aero-console-field
+:is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--aero-control-standard);
+
+  margin: 0;
+  padding: var(--aero-space-1);
+
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-strong);
+  color: var(--ink);
+
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--aero-radius-control);
+  box-shadow: none;
+}
+
+.aero-search-console .aero-console-field
+select.aero-optical-select[data-aero-field="product"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.aero-search-console .aero-console-field
+:is(input, select):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.aero-search-console .aero-console-field
+:is(input, select)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.aero-search-console .aero-console-field
+input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+
+
+/* Search-field alignment */
+
+.aero-search-console .aero-console-field
+> label:not(:has(select)) {
+  display: flex;
+  align-items: center;
+  gap: var(--aero-space-1);
+}
+
+.aero-search-console .aero-console-field
+> label > svg {
+  flex: none;
+}
+
+@media (min-width: 80rem) {
+  .aero-search-console .aero-console-field {
+    min-block-size: 6.75rem;
+  }
+}
+
+/* Aero search controls: shared geometry and materials. */
+
+.aero-search-counter {
+  display: grid;
+  grid-template-columns:
+    var(--aero-control-standard)
+    minmax(0, 1fr)
+    var(--aero-control-standard);
+  align-items: center;
+  gap: var(--aero-space-1);
+  min-inline-size: 0;
+}
+
+.aero-search-console .aero-search-counter
+> button[data-aero-button] {
+  display: grid;
+  place-items: center;
+
+  inline-size: var(--aero-control-standard);
+  block-size: var(--aero-control-standard);
+  min-block-size: var(--aero-control-standard);
+
+  margin: 0;
+  padding: 0;
+
+  border-radius: 50%;
+  background: var(--aero-acrylic-quiet-background);
+  border-color: var(--aero-acrylic-quiet-edge);
+  box-shadow: var(--aero-acrylic-quiet-shadow);
+  color: var(--ink);
+}
+
+.aero-search-console .aero-search-counter
+> button:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+}
+
+.aero-search-console .aero-search-counter
+> input[type="number"] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--aero-control-standard);
+
+  margin: 0;
+  padding-inline: 0;
+
+  appearance: textfield;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--aero-radius-control);
+  box-shadow: none;
+
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.aero-search-counter input::-webkit-inner-spin-button,
+.aero-search-counter input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.aero-search-console button.aero-search-action[data-aero-button] {
+  justify-content: center;
+  gap: var(--aero-space-3);
+  margin: 0;
+
+  padding-inline: var(--aero-space-5);
+  border-radius: var(--aero-radius-pill);
+
+  background: var(--aero-acrylic-selected-background);
+  border-color: var(--aero-acrylic-shell-edge);
+  box-shadow: var(--aero-acrylic-selected-shadow);
+
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+@media (hover: hover) and
+       (prefers-reduced-motion: no-preference) {
+  .aero-search-action > svg {
+    transition: transform 180ms var(--ease-out);
+  }
+
+  .aero-search-action:hover > svg {
+    transform: translateX(3px);
+  }
+}
+
+@media (forced-colors: active) {
+  .aero-search-counter > button,
+  .aero-search-console button.aero-search-action[data-aero-button] {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+    box-shadow: none;
+  }
+
+  .aero-search-counter > button:disabled {
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
+/* Shared Aero search instrument.
+   Domain workflows own their fields; the shell owns its material. */
+
+.aero-search-console {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+
+  gap: var(--aero-space-4);
+  padding: var(--aero-space-5);
+
+  border: 1px solid var(--aero-acrylic-shell-edge);
+  border-radius: var(--aero-acrylic-radius);
+
+  background: var(--aero-acrylic-shell-background);
+  box-shadow: var(--aero-acrylic-shell-shadow);
+  backdrop-filter: var(--aero-acrylic-shell-filter);
+}
+
+.aero-search-console:focus-within {
+  z-index: 5;
+}
+
+@media (max-width: 780px) {
+  .aero-search-console {
+    padding: var(--aero-space-3);
+    gap: var(--aero-space-3);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .aero-search-console {
+    background: var(--surface);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .aero-search-console {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Canonical optical navigation.
+   Geometry originates from the implemented welcome shell. */
+
+.aero-header {
+  --aero-nav-ink: var(--aero-scene-ink);
+  --aero-nav-accent: var(--aero-horizon-4);
+  --aero-nav-focus: var(--aero-scene-focus);
+}
+
+/* Daybreak is an optical variant, not a different navbar.
+   Keep its material properties scoped to navigation. */
+
+:root[data-aero-theme="daybreak"]
+body:not(:has(> main.aero-home))
+:is(.aero-header, .aero-search-console) {
+  --aero-nav-ink: var(--ink);
+  --aero-nav-accent: var(--primary);
+  --aero-nav-focus: var(--focus);
+
+  --aero-acrylic-shell-background:
+    radial-gradient(
+      ellipse 38% 150% at 0% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 42%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 28% 125% at 100% 8%,
+      color-mix(in srgb, var(--aero-horizon-2) 22%, transparent),
+      transparent 78%
+    ),
+    linear-gradient(
+      155deg,
+      rgb(255 255 255 / 62%),
+      rgb(255 255 255 / 14%) 24%,
+      transparent 68%
+    ),
+    color-mix(in srgb, var(--surface) 30%, transparent);
+
+  --aero-acrylic-shell-edge:
+    color-mix(in srgb, var(--primary) 32%, transparent);
+
+  --aero-acrylic-shell-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 95%),
+    inset 1px 0 2px rgb(255 255 255 / 55%),
+    inset 0 -1px 2px rgb(74 112 193 / 14%),
+    0 6px 24px rgb(19 26 39 / 8%);
+
+  --aero-acrylic-quiet-background:
+    radial-gradient(
+      ellipse at 15% 0%,
+      rgb(255 255 255 / 46%),
+      transparent 72%
+    ),
+    color-mix(in srgb, var(--surface) 20%, transparent);
+
+  --aero-acrylic-quiet-edge: var(--aero-acrylic-shell-edge);
+
+  --aero-acrylic-quiet-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 80%),
+    0 2px 8px rgb(19 26 39 / 5%);
+
+  --aero-acrylic-selected-background:
+    radial-gradient(
+      ellipse at 20% 100%,
+      color-mix(in srgb, var(--aero-horizon-3) 23%, transparent),
+      transparent 72%
+    ),
+    color-mix(in srgb, var(--surface) 35%, transparent);
+
+  --aero-acrylic-selected-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 80%),
+    inset 0 0 0 1px var(--aero-acrylic-shell-edge);
+}
+
+@media (min-width: 781px) {
+  .aero-header {
+    position: relative;
+    z-index: 5;
+    margin-block-start: 1.25rem;
+
+    width: var(--aero-page-rail);
+    max-width: var(--container);
+    min-height: 3.6rem;
+
+    padding: .35rem clamp(1rem, 1.8vi, 1.75rem);
+
+    color: var(--aero-nav-ink);
+    background: var(--aero-acrylic-shell-background);
+
+    border: 1px solid var(--aero-acrylic-shell-edge);
+    border-radius: var(--aero-acrylic-pill-radius);
+
+    backdrop-filter: blur(var(--aero-material-blur)) saturate(var(--aero-acrylic-shell-saturation));
+
+    box-shadow: var(--aero-acrylic-shell-shadow);
+  }
+
+  .aero-header .aero-wordmark span {
+    color: var(--aero-nav-accent);
+  }
+
+  .aero-header :is(.aero-nav a, .aero-account-nav a) {
+    position: relative;
+    isolation: isolate;
+    color: var(--aero-nav-ink);
+    border-radius: 100vw;
+  }
+
+  .aero-header .aero-nav a {
+    font-size: .875rem;
+    font-weight: 600;
+    padding-inline: .65rem;
+  }
+
+  .aero-header :is(.aero-nav a, .aero-account-nav a)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(ellipse at 30% 0%, var(--aero-acrylic-rim), transparent 72%),
+      var(--aero-material-optical);
+    box-shadow: inset 0 1px 1px var(--aero-acrylic-glint);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .aero-header :is(.aero-nav a, .aero-account-nav a):is(:hover, :focus-visible)::before {
+    opacity: 1;
+  }
+
+  .aero-header .aero-account-nav a:not(.account-link) {
+    padding-inline: .55rem;
+  }
+
+  .aero-header :is(.account-link, .aero-search-link, .aero-appearance-control) {
+    background: var(--aero-acrylic-quiet-background);
+    border-color: var(--aero-acrylic-quiet-edge);
+    box-shadow: var(--aero-acrylic-quiet-shadow);
+    color: var(--aero-nav-ink);
+  }
+
+  .aero-header a:focus-visible {
+    outline-color: var(--aero-nav-accent);
+  }
+
+
+  .aero-header .aero-nav a[aria-current] {
+    color: var(--aero-nav-ink);
+    background: var(--aero-acrylic-selected-background);
+    box-shadow: var(--aero-acrylic-selected-shadow);
+  }
+
+  .aero-header .aero-header-actions {
+    justify-self: end;
+  }
+
+  .aero-header .aero-appearance-control {
+    color: var(--aero-nav-ink);
+    border-radius: var(--aero-acrylic-pill-radius);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aero-header a {
+    transition:
+      color var(--aero-motion-hover) var(--ease-out),
+      background-color var(--aero-motion-hover) var(--ease-out),
+      scale var(--aero-motion-press) var(--ease-out);
+  }
+
+  .aero-header a:active {
+    scale: .96;
+  }
+}
+
 @media (forced-colors: active) {
   body:not(:has(> main.aero-home)) .aero-header .aero-nav a[aria-current] {
     border: 1px solid Highlight;
@@ -343,10 +1096,111 @@ button:disabled { opacity: .62; }
   display: grid; align-items: center; gap: .65rem .8rem; grid-template-columns: auto minmax(5.5rem,1fr) auto minmax(5.5rem,1fr) auto minmax(9rem,1.1fr) auto;
   background: var(--surface); border: 1px solid var(--line); box-shadow: var(--elevation); border-radius: var(--radius-surface); padding: .85rem;
 }
-.aero-quick-search label, .aero-quick-search button, .aero-quick-search p { margin: 0; }
-.aero-quick-search button { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; white-space: nowrap; }
+.aero-quick-search label, .aero-quick-search button:not(:where(dialog *)), .aero-quick-search p { margin: 0; }
+.aero-quick-search button:not(:where(dialog *)) { width: auto; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; white-space: nowrap; }
 .aero-quick-search p { grid-column: 1/-1; }
 @media (max-width: 780px) {
   .aero-quick-search { grid-template-columns: auto minmax(0,1fr); }
-  .aero-quick-search button { grid-column: 1/-1; }
+  .aero-quick-search button:not(:where(dialog *)) { grid-column: 1/-1; }
+}
+
+/* Shared discovery heading rhythm and focus */
+
+.aero-discovery-layout
+.aero-discovery-heading p.aero-discovery-kicker {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+
+  margin: 0 0 .6rem;
+  color: var(--primary);
+
+  font-size: .8rem;
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+.aero-discovery-kicker svg {
+  flex: none;
+}
+
+.aero-discovery-layout
+.aero-discovery-heading p.aero-discovery-description {
+  margin: var(--aero-space-2) 0 0;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+/* Aero compact discovery search */
+
+.aero-compact-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--aero-space-3);
+  min-inline-size: 0;
+}
+
+.aero-compact-search-field {
+  display: grid;
+  gap: var(--aero-space-1);
+  min-inline-size: 0;
+}
+
+.aero-compact-search .aero-compact-search-field label {
+  margin: 0;
+  min-height: 1.25rem;
+  color: var(--muted);
+  font-size: var(--aero-type-meta);
+  font-weight: var(--aero-weight-strong);
+}
+
+.aero-search-console.aero-compact-search
+.aero-compact-search-field input[type="search"] {
+  min-inline-size: 0;
+  min-height: var(--aero-control-large);
+  padding: var(--aero-space-2);
+  margin: 0;
+
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--aero-radius-control);
+
+  color: var(--ink);
+  font-size: var(--aero-type-body);
+}
+
+.aero-compact-search .aero-search-action {
+  justify-self: end;
+  margin: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .aero-compact-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aero-compact-search .aero-search-action {
+    width: 100%;
+    justify-self: stretch;
+  }
+}
+
+/* Shared authenticated workspace heading */
+
+.aero-workspace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aero-space-3);
+  min-inline-size: 0;
+}
+
+.aero-workspace-heading h1 {
+  margin: 0;
+  font: var(--aero-heading-workspace);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
 }

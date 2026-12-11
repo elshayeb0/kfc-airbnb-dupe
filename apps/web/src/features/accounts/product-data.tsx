@@ -91,9 +91,9 @@ export function ActionForm({ children, submit, label, busyLabel, tone, onPending
     {message && <p className="notice success" role="status">{message}</p>}{error && <p className="notice error" role="alert">{error}</p>}
   </form>;
 }
-export function ReferenceSelect({ kind, label, name, initial, required, validationMessage }: {
+export function ReferenceSelect({ kind, label, name, initial, required, validationMessage, optical = false }: {
   kind: ReferenceKind; label: string; name: string; initial: string;
-  required: boolean; validationMessage?: string;
+  required: boolean; validationMessage?: string; optical?: boolean;
 }): ReactElement {
   const validationId = useId();
   const feedback = useScopedValidation(name);
@@ -116,9 +116,11 @@ export function ReferenceSelect({ kind, label, name, initial, required, validati
     void load().catch((cause: unknown) => { if (!controller.signal.aborted) setError(explain(cause)); });
     return () => controller.abort();
   }, [kind]);
-  return <label>{label}<Select appearance="product" key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}
+  return <label>{label}<Select appearance="product"
+    className={optical ? 'aero-optical-select' : undefined}
+    key={items.length + ':' + initial} name={name} required={required} defaultValue={initial}
     aria-invalid={Boolean(validation) || undefined}
     aria-describedby={validation ? validationId : undefined}>
-    <option value="">Select {label.toLowerCase()}</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.id}</option>)}
+    <option value="">Select {label.toLowerCase()}</option>{items.map(item => <option key={item.id} value={item.id}>{optical ? item.name : `${item.name} · ${item.id}`}</option>)}
   </Select>{validation && <span id={validationId} role="alert" className="notice error">{validation}</span>}{error && <span role="alert" className="notice error">{error}</span>}</label>;
 }

@@ -21,9 +21,18 @@ export function TravelGate({ roles, children }: { roles: readonly Actor['role'][
   if (!roles.includes(state.actor.role) || state.actor.status !== 'Active' || state.actor.mustChangePassword) return <p className="panel">This action is unavailable for your account. <Link href="/account">View account</Link></p>;
   return <>{children(state.actor)}</>;
 }
-export function TravelFrame({ title, children }: { title: string; children: ReactNode }): ReactElement {
+export function TravelFrame({
+  title, children, headingAction
+}: {
+  title: string;
+  children: ReactNode;
+  headingAction?: ReactNode;
+}): ReactElement {
   return <main id="main" tabIndex={-1} data-aero-flight-journey="" className={`community-main ${styles.page} ${styles.workspace}`}>
-    <header className={styles.header}><h1 className="page-title">{title}</h1></header>
+    <header className={`${styles.header}${headingAction ? ' aero-workspace-heading' : ''}`}>
+      <h1 className="page-title">{title}</h1>
+      {headingAction}
+    </header>
     {children}
   </main>;
 }

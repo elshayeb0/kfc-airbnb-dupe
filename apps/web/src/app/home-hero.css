@@ -264,75 +264,10 @@
 @media (min-width: 781px) {
   body:has(> main.aero-home) > .aero-header {
     position: absolute;
-    z-index: 5;
     top: 1.25rem;
     left: 0;
     right: 0;
-
-    width: calc(100% - 2 * var(--gutter));
-    max-width: none;
-    min-height: 3.6rem;
-
-    padding: .35rem clamp(1rem, 1.8vi, 1.75rem);
-
-    color: #f4f7ff;
-    background: var(--aero-acrylic-shell-background);
-
-    border: 1px solid var(--aero-acrylic-shell-edge);
-    border-radius: var(--aero-acrylic-pill-radius);
-
-    backdrop-filter: blur(var(--aero-material-blur)) saturate(var(--aero-acrylic-shell-saturation));
-
-    box-shadow: var(--aero-acrylic-shell-shadow);
-  }
-
-  body:has(> main.aero-home) .aero-wordmark span {
-    color: #b8dcfe;
-  }
-
-  body:has(> main.aero-home) .aero-header :is(.aero-nav a, .aero-account-nav a) {
-    position: relative;
-    isolation: isolate;
-    color: var(--aero-scene-ink);
-    border-radius: 100vw;
-  }
-
-  body:has(> main.aero-home) .aero-header .aero-nav a {
-    font-size: .875rem;
-    font-weight: 600;
-    padding-inline: .65rem;
-  }
-
-  body:has(> main.aero-home) .aero-header :is(.aero-nav a, .aero-account-nav a)::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: radial-gradient(ellipse at 30% 0%, var(--aero-acrylic-rim), transparent 72%),
-      var(--aero-material-optical);
-    box-shadow: inset 0 1px 1px var(--aero-acrylic-glint);
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  body:has(> main.aero-home) .aero-header :is(.aero-nav a, .aero-account-nav a):is(:hover, :focus-visible)::before {
-    opacity: 1;
-  }
-
-  body:has(> main.aero-home) .aero-header .aero-account-nav a:not(.account-link) {
-    padding-inline: .55rem;
-  }
-
-  body:has(> main.aero-home) .aero-header :is(.account-link, .aero-search-link) {
-    background: var(--aero-acrylic-quiet-background);
-    border-color: var(--aero-acrylic-quiet-edge);
-    box-shadow: var(--aero-acrylic-quiet-shadow);
-    color: var(--aero-scene-ink);
-  }
-
-  body:has(> main.aero-home) .aero-header a:focus-visible {
-    outline-color: #b8dcfe;
+    margin-block-start: 0;
   }
 
   .aero-home .aero-hero-inner {
@@ -370,6 +305,19 @@
     border-color: var(--aero-acrylic-rim);
     backdrop-filter: blur(var(--aero-material-blur)) saturate(150%);
   }
+}
+
+/* Appearance control over the intentionally dark welcome scene. */
+body:has(> main.aero-home) .aero-header .aero-appearance-control {
+  color-scheme: dark;
+  color: var(--aero-scene-ink);
+  background: var(--aero-acrylic-quiet-background);
+  border-color: var(--aero-acrylic-quiet-edge);
+  box-shadow: var(--aero-acrylic-quiet-shadow);
+}
+
+body:has(> main.aero-home) .aero-header .aero-appearance-control:focus-visible {
+  outline-color: var(--aero-scene-focus);
 }
 
 /* aero — premium search console */
@@ -526,7 +474,7 @@
   opacity: 1;
 }
 
-.aero-home .aero-quick-search button {
+.aero-home .aero-quick-search button:not(:where(dialog *)) {
   align-self: stretch;
   min-height: 58px;
   padding-inline: 1.5rem;
@@ -541,7 +489,7 @@
   border: 1px solid var(--aero-acrylic-glint);
 }
 
-.aero-home .aero-quick-search button:hover {
+.aero-home .aero-quick-search button:not(:where(dialog *)):hover {
   background: var(--aero-acrylic-action-background);
   box-shadow: var(--aero-acrylic-action-shadow), 0 0 1.25rem color-mix(in srgb, var(--aero-horizon-3) 24%, transparent);
 }
@@ -567,7 +515,7 @@
     border-left: 0;
   }
 
-  .aero-home .aero-quick-search button {
+  .aero-home .aero-quick-search button:not(:where(dialog *)) {
     grid-column: auto;
   }
 }
@@ -617,7 +565,7 @@
     padding-block: .1rem;
   }
 
-  .aero-home .aero-quick-search button {
+  .aero-home .aero-quick-search button:not(:where(dialog *)) {
     min-height: 48px;
     margin-top: .2rem;
   }
@@ -1254,7 +1202,7 @@ body:not(:has(> main.aero-home)) .aero-footer-horizon {
   body:has(> main.aero-home) .aero-header :is(.aero-nav a, .aero-account-nav a),
   .aero-search-modes a,
   .aero-search-field,
-  .aero-home .aero-quick-search button,
+  .aero-home .aero-quick-search button:not(:where(dialog *)),
   .aero-destination-controls button {
     transition: scale var(--aero-motion-press) var(--aero-ease-tactile),
       background-color var(--aero-motion-hover) ease,
@@ -1268,7 +1216,7 @@ body:not(:has(> main.aero-home)) .aero-footer-horizon {
 
   body:has(> main.aero-home) .aero-header :is(.aero-nav a, .aero-account-nav a):active,
   .aero-search-modes a:active,
-  .aero-home .aero-quick-search button:active,
+  .aero-home .aero-quick-search button:not(:where(dialog *)):active,
   .aero-destination-controls button[aria-disabled="false"]:active {
     scale: .96;
   }
@@ -1301,13 +1249,13 @@ body:not(:has(> main.aero-home)) .aero-footer-horizon {
     transform: translate(3px, -3px);
   }
 
-  .aero-home .aero-quick-search button svg {
+  .aero-home .aero-quick-search button:not(:where(dialog *)) svg {
     transition:
       transform 260ms cubic-bezier(.22, 1, .36, 1);
   }
 
-  .aero-home .aero-quick-search button:hover svg,
-  .aero-home .aero-quick-search button:focus-visible svg {
+  .aero-home .aero-quick-search button:not(:where(dialog *)):hover svg,
+  .aero-home .aero-quick-search button:not(:where(dialog *)):focus-visible svg {
     transform: translateX(4px);
   }
 }
@@ -1808,7 +1756,6 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
 .aero-hero-kicker,
 .aero-headline-orbit,
 .aero-chapter-nav,
-.aero-home .aero-quick-search .aero-route-swap,
 .aero-journey-trace,
 .aero-desktop-chapter,
 .aero-carousel-slide.aero-desktop-slide,
@@ -2065,7 +2012,7 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
       font-weight: 570;
     }
 
-    .aero-home .aero-quick-search button[type="submit"] {
+    .aero-home .aero-quick-search button:not(:where(dialog *))[type="submit"] {
       align-self: center;
       min-height: 51px;
       padding-inline: clamp(.65rem, 1.8vi, 1.6rem);
@@ -2692,7 +2639,7 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
     opacity: .9;
   }
 
-  #travel-search .aero-quick-search button[type="submit"] {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"] {
     position: relative;
     isolation: isolate;
     overflow: visible;
@@ -2718,12 +2665,12 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
     align-self: center;
   }
 
-  #travel-search .aero-quick-search button[type="submit"]::before, #travel-search .aero-quick-search button[type="submit"]::after {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"]::before, #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"]::after {
     content: none;
     display: none;
   }
 
-  #travel-search .aero-quick-search button[type="submit"]:is( :hover, :focus-visible, :active ) {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"]:is( :hover, :focus-visible, :active ) {
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -2732,12 +2679,12 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
     transform: none;
   }
 
-  #travel-search .aero-quick-search button[type="submit"]:is( :hover, :focus-visible ) {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"]:is( :hover, :focus-visible ) {
     scale: 1.08;
     color: #ffffff;
   }
 
-  #travel-search .aero-quick-search button[type="submit"]:active {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"]:active {
     transform: scale(.975);
     filter: brightness(.97);
     opacity: .9;
@@ -2753,11 +2700,11 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
     --aero-cta-energy: .58;
   }
 
-  #travel-search .aero-quick-search button[type="submit"] > svg {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"] > svg {
     transition: transform 440ms cubic-bezier(.18, 1.65, .45, 1);
   }
 
-  #travel-search .aero-quick-search button[type="submit"]:hover > svg {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"]:hover > svg {
     transform: translateX(6px);
   }
 
@@ -2769,8 +2716,7 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
   #travel-search .aero-search-field:focus-within {
     border-radius: 13px;
     background: radial-gradient( ellipse at 45% 65%, rgb(184 220 254 / 16%), rgb(184 220 254 / 0%) 78% );
-    outline: 1px solid var(--aero-horizon-4);
-    outline-offset: -3px;
+    /* The focused control owns the focus indicator. */
   }
 
   #travel-search .aero-quick-search .aero-route-swap:enabled:is( :hover, :focus-visible ) {
@@ -3077,11 +3023,9 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
   #travel-search .aero-search-field:focus-within {
     background: rgb(184 220 254 / 8%);
     border-radius: .7rem;
-    outline: 1px solid var(--aero-scene-focus);
-    outline-offset: -1px;
   }
 
-  #travel-search .aero-quick-search button[type="submit"] {
+  #travel-search .aero-quick-search button:not(:where(dialog *))[type="submit"] {
     margin-top: .5rem;
     min-height: 46px;
     font-size: .9rem;
@@ -3090,5 +3034,263 @@ body:has(.aero-globe-layer[data-ready="false"]) > .aero-header,
 
   .aero-home .aero-passage-ribbon {
     opacity: .45;
+  }
+}
+
+
+/* Homepage airport picker integration */
+
+.aero-home .aero-home-airport {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.aero-home .aero-home-airport[data-open="true"] {
+  z-index: 8;
+}
+
+.aero-home-airport-hint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.aero-home .aero-home-airport .aero-airport-popup {
+  --ink: var(--aero-scene-ink);
+  --muted: var(--aero-scene-muted);
+  --primary: var(--aero-horizon-4);
+  --surface: var(--aero-scene-surface, #131a27);
+
+  --aero-product-selection:
+    color-mix(in srgb, var(--aero-horizon-4) 12%, transparent);
+
+  --aero-product-edge: var(--aero-acrylic-quiet-edge);
+
+  color-scheme: dark;
+  text-align: start;
+  max-block-size: min(24rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.aero-home .aero-quick-search
+.aero-airport-popup button[role="option"] {
+  min-height: 44px;
+  margin: 0;
+  padding: .55rem;
+
+  border-radius: var(--aero-radius-control);
+  border-color: transparent;
+
+  background: transparent;
+  box-shadow: none;
+  color: var(--aero-scene-ink);
+
+  text-align: start;
+  font-weight: 650;
+}
+
+.aero-home .aero-quick-search
+.aero-airport-popup button[role="option"]:is(
+  :hover, [aria-selected="true"]
+) {
+  background: var(--aero-product-selection);
+  border-color: var(--aero-product-edge);
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .aero-home .aero-home-airport .aero-airport-popup {
+    inset-inline: 0;
+    width: 100%;
+  }
+}
+
+
+/* Homepage shared calendar integration */
+
+/* Raise the arrival layer only while an airport picker is open.
+   Leave the normal cinematic stacking order unchanged. */
+
+.aero-discovery-stage > .aero-hero:has(
+  .aero-home-airport[data-open="true"]
+) {
+  z-index: 4;
+}
+
+/* Readable selection surface, even over editorial lettering. */
+
+.aero-home .aero-home-airport .aero-airport-popup {
+  --aero-option-background:
+    radial-gradient(
+      ellipse at 0% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 12%, transparent),
+      transparent 72%
+    ),
+    var(--aero-scene-surface);
+}
+
+/* Preserve the original icon / label / value arrangement. */
+
+#travel-search .aero-home-date-entry {
+  display: grid;
+  grid-column: 2;
+  grid-row: 2;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--aero-space-1);
+  min-inline-size: 0;
+}
+
+#travel-search .aero-home-date-entry input {
+  grid-column: 1;
+  grid-row: 1;
+  min-inline-size: 0;
+  color-scheme: dark;
+}
+
+#travel-search .aero-home-date-entry
+button.aero-home-date-trigger {
+  display: grid;
+  place-items: center;
+  align-self: center;
+
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  color: var(--aero-scene-ink);
+}
+
+#travel-search .aero-home-date-entry
+button.aero-home-date-trigger:hover {
+  background: color-mix(
+    in srgb, var(--aero-horizon-4) 12%, transparent
+  );
+}
+
+/* The calendar inherits the cinematic scene's semantic colors,
+   independently of the selected product-page appearance. */
+
+.aero-home .aero-home-date
+dialog[data-aero-dialog-variant="calendar"] {
+  --surface: var(--aero-scene-surface);
+  --ink: var(--aero-scene-ink);
+  --muted: var(--aero-scene-muted);
+  --primary: var(--aero-horizon-4);
+  --focus: var(--aero-scene-focus);
+  --line: var(--aero-acrylic-quiet-edge);
+
+  --aero-product-selection:
+    color-mix(in srgb, var(--aero-horizon-4) 15%, transparent);
+
+  --aero-product-edge: var(--aero-acrylic-quiet-edge);
+
+  color-scheme: dark;
+}
+
+/* Responsive homepage route composition */
+
+@media (max-width: 900px) {
+  #travel-search .aero-search-fields {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1fr) 44px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--aero-space-2);
+  }
+
+  #travel-search .aero-home-airport:has(#quick-departure) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #travel-search .aero-home-airport:has(#quick-arrival) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  #travel-search .aero-quick-search .aero-route-swap {
+    display: grid;
+    place-items: center;
+
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+
+    margin: 0;
+    padding: 0;
+
+    border-radius: 50%;
+    border: 1px solid var(--aero-acrylic-quiet-edge);
+    background: var(--aero-acrylic-quiet-background);
+    box-shadow: var(--aero-acrylic-quiet-shadow);
+
+    color: var(--aero-scene-ink);
+  }
+
+  #travel-search .aero-route-swap:disabled {
+    opacity: .38;
+  }
+
+  #travel-search .aero-home-date {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  #travel-search .aero-search-fields > button[type="submit"] {
+    grid-column: 3;
+    grid-row: 2;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  #travel-search .aero-search-fields {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  #travel-search .aero-home-airport:has(#quick-departure) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  #travel-search .aero-home-airport:has(#quick-arrival) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  #travel-search .aero-quick-search .aero-route-swap {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  #travel-search .aero-route-swap > svg {
+    rotate: 90deg;
+  }
+
+  #travel-search .aero-home-date {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  #travel-search .aero-search-fields > button[type="submit"] {
+    grid-column: 1 / -1;
+    grid-row: 4;
   }
 }

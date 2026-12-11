@@ -67,10 +67,18 @@ export default function GlobeEnhancement(): ReactElement {
       const height = hero.getBoundingClientRect().height;
 
       if (height > 0) {
-        track.style.setProperty(
-          '--aero-arrival-height',
-          height + 'px'
-        );
+        const value = height + 'px';
+
+        if (
+          track.style.getPropertyValue(
+            '--aero-arrival-height'
+          ) !== value
+        ) {
+          track.style.setProperty(
+            '--aero-arrival-height',
+            value
+          );
+        }
       }
     };
 
