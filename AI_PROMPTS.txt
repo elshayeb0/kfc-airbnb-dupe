@@ -2722,3 +2722,16 @@ The exact creative revision remains subject to owner-authorized
 checkpoint creation and integration verification.
 
 --- end aero unified design-system refinement ---
+
+--- begin Aero release candidate packaging ---
+
+Owner request: combine the Aero base, PR #78 and creative checkpoint on an
+isolated branch, fix the two Docker gaps, run one combined CI cycle, and
+check Google sign-in before deployment. Keep FLT-27 separate.
+
+The production Docker build accepts the frontend's public Stripe test key
+from Render at compile time. The runtime stage includes Next.js public
+assets for the homepage and product routes. The deployment runbook names
+the required build input. Google OAuth behavior is inherited from the base.
+
+--- end Aero release candidate packaging ---
