@@ -6,6 +6,7 @@ const viewKinds: Readonly<Record<NotificationMessage['kind'], NotificationViewKi
     BookingCancellation: 'BookingCancelled',
     Refund: 'RefundStatus',
     FlightScheduleChange: 'FlightScheduleChanged',
+    FlightModification: 'FlightBookingModified',
     AccountStatusChange: 'AccountStatusChanged',
     ProviderStatusChange: 'ProviderStatusChanged',
 };
@@ -38,6 +39,13 @@ export function notificationText(message: NotificationMessage): string {
             const target: string = message.bookingReference === null ? `a ${booking}` : `${booking} ${message.bookingReference}`;
             const outcome: string = message.status === 'Refunded' ? 'was completed' : 'failed';
             return `Your refund of ${usd(message.amountUsdMinor)} for ${target} ${outcome}.`;
+        }
+        case 'FlightModification': {
+            const difference: number = message.replacementTotalUsdMinor - message.originalTotalUsdMinor;
+            const financial: string = difference > 0 ? ' The additional payment was ' + usd(difference) + '.'
+                : difference < 0 ? ' A fare refund of ' + usd(-difference) + ' is owed; check your refund status.' : ' No fare difference was charged.';
+            return 'Booking ' + message.bookingReference + ' changed from flight ' + message.originalFlightNumber + ' to ' + message.replacementFlightNumber +
+                ', departing ' + message.departureAt.toISOString() + ' (UTC). New total: ' + usd(message.replacementTotalUsdMinor) + '.' + financial;
         }
         case 'FlightScheduleChange':
             return `Flight ${message.flightNumber} now departs at ${message.departureAt.toISOString()} and arrives at ${message.arrivalAt.toISOString()} (UTC).`;

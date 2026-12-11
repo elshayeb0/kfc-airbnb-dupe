@@ -4,7 +4,7 @@ import { IsInt, Max, Min, ValidateIf } from 'class-validator';
 import type { NotificationView, NotificationViewKind } from './shared.contracts';
 
 const maximumPage: number = Number.MAX_SAFE_INTEGER;
-const viewKinds: readonly NotificationViewKind[] = ['BookingConfirmed', 'BookingCancelled', 'RefundStatus', 'FlightScheduleChanged', 'AccountStatusChanged', 'ProviderStatusChanged'];
+const viewKinds: readonly NotificationViewKind[] = ['BookingConfirmed', 'BookingCancelled', 'RefundStatus', 'FlightScheduleChanged', 'FlightBookingModified', 'AccountStatusChanged', 'ProviderStatusChanged'];
 const viewSubjectKinds: readonly NotificationView['subjectKind'][] = ['FlightBooking', 'HotelBooking', 'Flight', 'Account', 'Airline', 'Hotel'];
 
 function isSupplied(_object: object, value: unknown): boolean {

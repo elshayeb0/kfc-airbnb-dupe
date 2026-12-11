@@ -53,6 +53,10 @@ export function createRecordingPorts() {
   // funding service to this isolated connection. It otherwise fails closed.
   let funding;
   const modificationFunding = {
+    guardEqualFare(request, scope) {
+      assert.ok(funding, 'modification funding must be explicitly composed');
+      return funding.guardEqualFare(request, scope);
+    },
     prepareAdditionalPayment(request, scope) {
       assert.ok(funding, 'modification funding must be explicitly composed');
       return funding.prepareAdditionalPayment(request, scope);

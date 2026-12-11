@@ -16,7 +16,7 @@ import { moveSeats } from './flight-inventory';
 import type { FlightModificationRecord, ModificationApplicationEvidence } from './flight-modification.records';
 import { FlightSeatsService } from './flight-seats.service';
 import type { CabinRecord, FlightRecord } from './flight-views';
-import { FLIGHT_REFUND_OPERATIONS, FlightRefundOperations, FLIGHT_MODIFICATION_FUNDING, FlightModificationFunding } from './settlement-contracts';
+import { FLIGHT_REFUND_OPERATIONS, FlightRefundOperations, FLIGHT_MODIFICATION_FUNDING, FlightModificationFunding, FLIGHT_NOTIFICATION_WRITER, FlightNotificationWriter } from './settlement-contracts';
 
 interface ReplacementFacts {
   readonly booking: FlightBookingRecord;
@@ -46,6 +46,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
     private readonly seats: FlightSeatsService,
     @Inject(FLIGHT_REFUND_OPERATIONS) private readonly payments: FlightRefundOperations,
     @Inject(FLIGHT_MODIFICATION_FUNDING) private readonly funding: FlightModificationFunding,
+    @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
   ) {}
 
   async applyEqualFare(actor: Actor, modificationId: string, acceptedFingerprint: string, confirmed: boolean, clock: FlightClock): Promise<FlightModificationRecord> {
@@ -67,8 +68,15 @@ export class FlightModificationSettlementService implements ModificationPaymentO
           !journal.original.airlineId.equals(journal.replacement.airlineId) ||
           fingerprintOf(journal.originalPolicy) !== fingerprintOf(journal.replacementPolicy)) conflict('This replacement requires the full financial settlement integration');
       const facts = await this.validateReplacement(journal, now, scope);
-      const paid: SucceededBookingPayment | null = await this.payments.findSucceededBookingPayment({ bookingKind: 'Flight', bookingId: facts.booking._id.toHexString() }, scope);
-      if (!paid || paid.payerId !== actor.id || paid.currency !== 'USD' || paid.amountUsdMinor !== facts.booking.totalUsdMinor) conflict('Original verified payment could not be reconciled');
+      const adjusted = await this.modifications.exists({ bookingId: facts.booking._id, $or: [
+        { paymentAcceptance: { $ne: null } }, { 'application.financialKind': 'FareRefund' },
+      ] }).session(session).exec();
+      if (adjusted) {
+        await this.funding.guardEqualFare(this.fundingRequest(journal), scope);
+      } else {
+        const paid: SucceededBookingPayment | null = await this.payments.findSucceededBookingPayment({ bookingKind: 'Flight', bookingId: facts.booking._id.toHexString() }, scope);
+        if (!paid || paid.payerId !== actor.id || paid.currency !== 'USD' || paid.amountUsdMinor !== facts.booking.totalUsdMinor) conflict('Original verified payment could not be reconciled');
+      }
       return this.applyReplacement(journal, facts, now, { financialKind: 'EqualFare', financialAmountUsdMinor: 0, paymentId: null, refundIds: [] }, scope);
     });
   }
@@ -317,6 +325,15 @@ export class FlightModificationSettlementService implements ModificationPaymentO
         $set: { status: 'Applied', application }, $inc: { revision: 1 },
       }, { session, returnDocument: 'after', runValidators: true }).lean<FlightModificationRecord>().exec();
       if (!applied) conflict('Replacement journal changed');
+      if (!booking.reference) throw new Error('Confirmed booking reference is missing');
+      await this.notifications.append({
+        recipientId: booking.ownerId.toHexString(), sourceEventId: 'flight-modification:' + journal._id.toHexString() + ':applied',
+        subjectKind: 'FlightBooking', subjectId: booking._id.toHexString(),
+        message: { kind: 'FlightModification', bookingReference: booking.reference,
+          originalFlightNumber: original.flightNumber, replacementFlightNumber: journal.replacement.flightNumber,
+          departureAt: journal.replacement.selectedDepartureAt, arrivalAt: journal.replacement.selectedArrivalAt,
+          originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor },
+      }, scope);
       return applied;
   }
 }

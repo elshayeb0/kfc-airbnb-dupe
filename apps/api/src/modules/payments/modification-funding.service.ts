@@ -98,6 +98,20 @@ export class ModificationFundingService {
     @Inject(PAYMENT_CLOCK) private readonly clock: PaymentClock,
   ) {}
 
+  /** Equal-fare replacement after financial adjustments: reconcile and guard the whole ledger. */
+  async guardEqualFare(request: ModificationFundingRequest, scope: TransactionScope): Promise<void> {
+    if (validTerms(request, this.clock.now()) !== 0) fail('Equal-fare funding requires an unchanged total');
+    id(request.modificationId);
+    await this.assertBooking(request, scope);
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const captures = await this.readCaptures(id(request.bookingId), id(request.ownerId), session);
+    if (refundableBalance(captures.balances) !== request.originalTotalUsdMinor) fail('Captured balance does not reconcile to the current booking total');
+    for (const payment of captures.payments) {
+      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: payment.state }, { $inc: { revision: 1 } }, { session }).exec();
+      if (guard.matchedCount !== 1) fail('Payment changed during equal-fare settlement');
+    }
+  }
+
   /** Read-only plan. Allocations are NOT yet durable refund obligations. */
   async plan(request: ModificationFundingRequest, scope: TransactionScope): Promise<ModificationFundingPlan> {
     const delta: number = validTerms(request, this.clock.now());

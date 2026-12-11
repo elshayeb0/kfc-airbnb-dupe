@@ -8,6 +8,9 @@ import { ModificationFundingService, type ModificationFundingRequest, type Prepa
 @Injectable()
 export class AppModificationFundingAdapter implements FlightModificationFunding {
   constructor(private readonly modules: ModuleRef) {}
+  guardEqualFare(request: ModificationFundingRequest, scope: TransactionScope): Promise<void> {
+    return this.modules.get(ModificationFundingService, { strict: false }).guardEqualFare(request, scope);
+  }
   prepareAdditionalPayment(request: ModificationFundingRequest, scope: TransactionScope): Promise<PreparedModificationPayment> {
     return this.modules.get(ModificationFundingService, { strict: false }).prepareAdditionalPayment(request, scope);
   }

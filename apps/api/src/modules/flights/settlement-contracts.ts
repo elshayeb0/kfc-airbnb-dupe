@@ -20,12 +20,16 @@ export const FLIGHT_REFUND_OPERATIONS: unique symbol = Symbol('FLIGHT_REFUND_OPE
 
 export const FLIGHT_MODIFICATION_FUNDING: unique symbol = Symbol('FLIGHT_MODIFICATION_FUNDING');
 export interface FlightModificationFunding {
+  guardEqualFare(request: ModificationFundingRequest, scope: TransactionScope): Promise<void>;
   prepareAdditionalPayment(request: ModificationFundingRequest, scope: TransactionScope): Promise<PreparedModificationPayment>;
   reserveFareDifference(request: ModificationFundingRequest, scope: TransactionScope): Promise<readonly ReservedFareRefund[]>;
   reserveAdjustedCancellation(request: AdjustedCancellationRequest, scope: TransactionScope): Promise<readonly ReservedFareRefund[]>;
 }
 @Injectable()
 export class UnavailableFlightModificationFunding implements FlightModificationFunding {
+  guardEqualFare(): Promise<void> {
+    return Promise.reject(new ApiException(503, 'MODIFICATION_FUNDING_UNAVAILABLE', 'Modification funding is not connected'));
+  }
   prepareAdditionalPayment(): Promise<PreparedModificationPayment> {
     return Promise.reject(new ApiException(503, 'MODIFICATION_FUNDING_UNAVAILABLE', 'Modification funding is not connected'));
   }

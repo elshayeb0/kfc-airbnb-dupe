@@ -652,6 +652,8 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   const higher = await scheduled('AT911', 'CAI', 'LHR', cairoDate(76), '10:00', '14:30', 2);
   const lower = await scheduled('AT912', 'CAI', 'LHR', cairoDate(77), '10:00', '14:30', 2);
   const invalidatedTarget = await scheduled('AT913', 'CAI', 'LHR', cairoDate(78), '10:00', '14:30', 2);
+  const equalTarget = await scheduled('AT914', 'CAI', 'LHR', cairoDate(79), '10:00', '14:30', 2);
+  assert.equal((await call('PATCH', '/flights/' + equalTarget + '/cabins/Economy', moderator, { fareUsdMinor: 19000 })).status, 200);
   assert.equal((await call('PATCH', '/flights/' + higher + '/cabins/Economy', moderator, { fareUsdMinor: 25000 })).status, 200);
   assert.equal((await call('PATCH', '/flights/' + lower + '/cabins/Economy', moderator, { fareUsdMinor: 19000 })).status, 200);
   assert.equal((await call('PATCH', '/flights/' + invalidatedTarget + '/cabins/Economy', moderator, { fareUsdMinor: 22000 })).status, 200);
@@ -744,6 +746,21 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.deepEqual(await bookingDoc(id), afterLower);
   await assert.rejects(connection.collection('flightModifications').updateOne({ _id: cheaper._id }, { $set: { 'application.financialAmountUsdMinor': 1 } }), error => error.code === 121);
 
+  const equal = await reserve(equalTarget);
+  const equalResult = await settlement.applyEqualFare(actor, equal._id.toHexString(), equal.quoteFingerprint, true, clock);
+  assert.equal(equalResult.application.financialKind, 'EqualFare');
+  assert.equal(equalResult.application.financialAmountUsdMinor, 0);
+  assert.equal((await bookingDoc(id)).segments[0].flightId.toHexString(), equalTarget);
+  assert.equal((await bookingDoc(id)).totalUsdMinor, 19000);
+  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 0);
+  assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 1);
+  assert.equal(await model('Payment').countDocuments({ bookingId }), 2);
+  assert.equal(await model('Refund').countDocuments({ bookingId }), 2);
+  assert.deepEqual(await settlement.applyEqualFare(actor, equal._id.toHexString(), equal.quoteFingerprint, true, clock), equalResult);
+  const modificationNotices = ports.notices.filter(notice => notice.subjectId === id && notice.message.kind === 'FlightModification');
+  assert.equal(modificationNotices.length, 3);
+  assert.deepEqual(modificationNotices.map(notice => notice.message.replacementTotalUsdMinor), [25000, 19000, 19000]);
+  assert.equal(new Set(modificationNotices.map(notice => notice.sourceEventId)).size, 3);
   const invalidated = await reserve(invalidatedTarget);
   const lastPayment = await settlement.prepareHigherFare(actor, invalidated._id.toHexString(), invalidated.quoteFingerprint, true, clock);
   const lastIdentity = identityFor(invalidated, lastPayment);
@@ -756,7 +773,7 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   // The payment-side compensation regression independently verifies the refund
   // issuance. Do not manufacture a succeeded payment/refund in this owner test.
   assert.deepEqual(await bookingDoc(id), beforeCompensation);
-  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 1);
+  assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 1);
   assert.equal((await flightDoc(invalidatedTarget)).cabins[0].heldSeats, 0);
   assert.deepEqual(await runDatabaseTransaction(connection, scope => settlement.expireCancelledIntent(lastIdentity, scope)), { outcome: 'AlreadyFinal' });
   // Actual HTTP cancellation of the adjusted booking, including the unresolved
@@ -773,7 +790,7 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.equal(final.status, 'Cancelled');
   assert.equal(final.cancellation.refundUsdMinor, 19000);
   assert.equal(final.reference, before.reference);
-  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 0);
+  assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 0);
   const cancellationRows = await model('Refund').find({ bookingId, modificationId: null }).lean();
   assert.equal(cancellationRows.length, 1);
   assert.equal(cancellationRows[0].amountUsdMinor, 19000);
@@ -783,5 +800,5 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.equal(await model('Refund').countDocuments({ paymentId: new Types.ObjectId(lastPayment.paymentId) }), 0);
   assert.equal((await cancel()).status, 200);
   assert.equal(await model('Refund').countDocuments({ bookingId }), 3);
-  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 0);
+  assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 0);
 });

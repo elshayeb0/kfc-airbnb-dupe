@@ -75,3 +75,26 @@ test('GEN-01 append rejects an invalid recipient id and a message the real schem
     assert.equal(await model.countDocuments(), 0);
   });
 });
+
+
+test('FLT-27 applied modification notice is typed, recipient-scoped, deduplicated and transactional', async () => {
+  await withNotifications(async (connection, model, notifications) => {
+    const recipientId = id();
+    const request = { recipientId, sourceEventId: 'flight-modification:' + id() + ':applied', subjectKind: 'FlightBooking', subjectId: id(),
+      message: { kind: 'FlightModification', bookingReference: 'FLT-REF001', originalFlightNumber: 'GA101', replacementFlightNumber: 'GA102',
+        departureAt: new Date('2030-02-02T08:00:00Z'), arrivalAt: new Date('2030-02-02T10:00:00Z'), originalTotalUsdMinor: 20000, replacementTotalUsdMinor: 19000 } };
+    const tx = fn => runDatabaseTransaction(connection, fn);
+    await assert.rejects(tx(async scope => { await notifications.append(request, scope); throw new Error('source modification rolled back'); }), /source modification rolled back/);
+    assert.equal(await model.countDocuments(), 0);
+    await assert.rejects(tx(scope => notifications.append({ ...request, subjectKind: 'HotelBooking' }, scope)), error => error.code === 121);
+    const first = await tx(scope => notifications.append(request, scope));
+    assert.equal(await tx(scope => notifications.append(request, scope)), first);
+    const page = await notifications.list({ recipientId, page: 1 });
+    assert.equal(page.total, 1);
+    assert.equal(page.items[0].kind, 'FlightBookingModified');
+    assert.equal(page.items[0].subjectId, request.subjectId);
+    assert.match(page.items[0].message, /GA101 to GA102/);
+    assert.match(page.items[0].message, /refund of USD 10\.00 is owed/);
+    assert.equal((await notifications.list({ recipientId: id(), page: 1 })).total, 0);
+  });
+});
