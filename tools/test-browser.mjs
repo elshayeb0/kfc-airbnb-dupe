@@ -284,13 +284,13 @@ try {
   await guest.goto(webOrigin);
   await guest.getByRole('navigation', { name: 'Explore aero' }).getByRole('link', { name: 'Community', exact: true }).click();
   await guest.waitForURL(`${webOrigin}/posts`);
-  await guest.getByRole('heading', { name: 'Travel stories', exact: true }).waitFor();
+  await guest.getByRole('heading', { name: 'Travel stories.', exact: true }).waitFor();
   await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).waitFor();
   await guest.getByRole('link', { name: 'Alps hike', exact: true }).waitFor();
   assert.equal(await guest.getByText('Secret plans').count(), 0);
   console.log('Browser smoke: guest feed lists published stories only');
   await guest.getByRole('searchbox', { name: 'Search stories' }).fill('nile');
-  await guest.getByRole('button', { name: 'Search', exact: true }).click();
+  await guest.getByRole('button', { name: 'Search stories', exact: true }).click();
   await guest.getByRole('link', { name: 'Alps hike', exact: true }).waitFor({ state: 'detached' });
   await guest.getByRole('link', { name: 'Nile sunrise', exact: true }).waitFor();
   console.log('Browser smoke: keyword search narrows the feed');
@@ -556,7 +556,7 @@ try {
   const isFocused = locator => locator.evaluate(element => element === document.activeElement);
   const keys = await (await browser.newContext()).newPage();
   await keys.goto(`${webOrigin}/posts`);
-  await keys.getByRole('heading', { name: 'Travel stories', exact: true }).waitFor();
+  await keys.getByRole('heading', { name: 'Travel stories.', exact: true }).waitFor();
   await keys.keyboard.press('Tab');
   assert.equal(await keys.evaluate(() => document.activeElement?.textContent), 'Skip to content');
   await keys.keyboard.press('Enter');
@@ -630,7 +630,7 @@ try {
   await moderator.keyboard.press('Enter');
   assert.ok(await isFocused(moderator.locator('.content-actions').getByRole('button', { name: 'Hide', exact: true })), 'focus returns to Hide after cancelling');
   console.log('Browser smoke: story and moderation confirmations move focus in and back out');
-  for (const [view, path, ready] of [[keys, '/posts', 'Travel stories'], [reader, `/posts/${keyboardId}`, 'Keyboard trip'], [othersComment, '/posts/mine', 'My stories'], [moderator, '/admin/moderation', 'Moderation']]) {
+  for (const [view, path, ready] of [[keys, '/posts', 'Travel stories.'], [reader, `/posts/${keyboardId}`, 'Keyboard trip'], [othersComment, '/posts/mine', 'My stories'], [moderator, '/admin/moderation', 'Moderation']]) {
     await view.setViewportSize({ width: 768, height: 1024 });
     await view.goto(`${webOrigin}${path}`);
     await view.getByRole('heading', { name: ready, exact: true }).waitFor();
