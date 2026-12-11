@@ -6952,7 +6952,8 @@
         "POST /api/flight-bookings/:id/modification-quote",
         "POST /api/flight-bookings/:id/modifications",
         "GET /api/flight-bookings/:id/modifications/:modificationId",
-        "POST /api/flight-bookings/:id/modifications/:modificationId/payment"
+        "POST /api/flight-bookings/:id/modifications/:modificationId/payment",
+        "GET /api/flight-bookings/:id/modifications"
       ],
       "backendStatus": "deferred",
       "frontendStatus": "deferred",

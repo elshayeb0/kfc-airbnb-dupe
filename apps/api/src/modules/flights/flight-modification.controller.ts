@@ -7,7 +7,7 @@ import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import type { PaymentSetup } from '../payments/payment.contracts';
 import { PaymentSessionDto } from '../payments/payments.dto';
 import { FlightModificationApiService } from './flight-modification-api.service';
-import { EmptyModificationBodyDto, FlightModificationConfirmDto, FlightModificationReserveDto, FlightModificationViewDto } from './flight-modification.dto';
+import { EmptyModificationBodyDto, FlightModificationAvailabilityDto, FlightModificationConfirmDto, FlightModificationReserveDto, FlightModificationViewDto } from './flight-modification.dto';
 import { FlightBookingDto } from './flight-booking-views.dto';
 import type { FlightBookingView } from './flight-booking.presenter';
 import { requireIdempotencyKey } from './flight-request-keys';
@@ -24,6 +24,14 @@ import { requireIdempotencyKey } from './flight-request-keys';
 @ApiServiceUnavailableResponse({ description: 'FLT-27 acceptance is not enabled for this deployment' })
 export class FlightModificationController {
   constructor(private readonly modifications: FlightModificationApiService) {}
+
+  @Get(':id/modifications')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'FLT-27: read deployment availability and the owned active replacement reservation' })
+  @ApiOkResponse({ type: FlightModificationAvailabilityDto })
+  availability(@ActorParam() actor: Actor, @Param('id') id: string): Promise<FlightModificationAvailabilityDto> {
+    return this.modifications.availability(actor, id);
+  }
 
   @Post(':id/modifications')
   @ApiOperation({ summary: 'FLT-27: reserve replacement inventory without changing the confirmed booking' })

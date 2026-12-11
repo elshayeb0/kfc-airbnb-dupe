@@ -3,7 +3,7 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import type { PaymentSetup } from '../payments/payment.contracts';
 import type { FlightModificationRecord } from './flight-modification.records';
-import type { FlightModificationReserveDto, FlightModificationConfirmDto, FlightModificationViewDto } from './flight-modification.dto';
+import type { FlightModificationAvailabilityDto, FlightModificationReserveDto, FlightModificationConfirmDto, FlightModificationViewDto } from './flight-modification.dto';
 import { FlightHoldsService } from './flight-holds.service';
 import { FlightModificationSettlementService } from './flight-modification-settlement.service';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
@@ -48,6 +48,10 @@ export class FlightModificationApiService {
   ) {}
   private requireEnabled(): void {
     if (!this.enabled) throw new ApiException(503, 'MODIFICATION_SETTLEMENT_UNAVAILABLE', 'Flight modification is not enabled for this deployment');
+  }
+  async availability(actor: Actor, bookingId: string): Promise<FlightModificationAvailabilityDto> {
+    const journal = await this.settlement.readActiveOwnModification(actor, bookingId, this.enabled);
+    return { enabled: this.enabled, active: journal ? view(journal) : null };
   }
   async reserve(actor: Actor, bookingId: string, input: FlightModificationReserveDto, requestKey: string): Promise<FlightModificationViewDto> {
     this.requireEnabled();

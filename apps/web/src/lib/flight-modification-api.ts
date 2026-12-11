@@ -32,3 +32,5 @@ export function readModification(id: string, journal: string, signal: AbortSigna
 export function openModificationPayment(id: string, journal: string): Promise<PaymentSession> {
   return changeTravel('POST', modificationPath(id, journal) + '/payment', {}, null);
 }
+
+export interface ModificationAvailability { enabled: boolean; active: ModificationJournal | null }

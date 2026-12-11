@@ -64,3 +64,8 @@ export class FlightModificationViewDto {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) appliedAt!: string | null;
 }
 export class EmptyModificationBodyDto {}
+
+export class FlightModificationAvailabilityDto {
+  @ApiProperty({ description: 'Whether settlement is enabled for this deployment' }) enabled!: boolean;
+  @ApiProperty({ type: FlightModificationViewDto, nullable: true }) active!: FlightModificationViewDto | null;
+}

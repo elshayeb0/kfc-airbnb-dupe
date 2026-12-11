@@ -58,6 +58,18 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       journal.application.refundIds.some((id: Types.ObjectId): boolean => id.toHexString() === identity.refundId);
   }
 
+  /** Owner-scoped discovery; no booking, inventory or payment mutation. */
+  async readActiveOwnModification(actor: Actor, bookingId: string, enabled: boolean): Promise<FlightModificationRecord | null> {
+    this.assertActor(actor, true);
+    if (![bookingId, actor.id].every(value => /^[a-fA-F0-9]{24}$/.test(value))) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
+    const ownerId = new Types.ObjectId(actor.id);
+    const bookingObjectId = new Types.ObjectId(bookingId);
+    if (!await this.bookings.exists({ _id: bookingObjectId, ownerId })) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
+    if (!enabled) return null;
+    // Held remains active after its deadline until owning lifecycle processing releases it.
+    return this.modifications.findOne({ bookingId: bookingObjectId, ownerId, status: 'Held' }).lean<FlightModificationRecord>().exec();
+  }
+
   async readOwnModification(actor: Actor, bookingId: string, modificationId: string): Promise<FlightModificationRecord> {
     this.assertActor(actor, true);
     if (![bookingId, modificationId, actor.id].every(value => /^[a-fA-F0-9]{24}$/.test(value))) throw new ApiException(404, 'NOT_FOUND', 'Modification not found');

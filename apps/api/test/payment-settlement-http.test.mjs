@@ -141,6 +141,8 @@ test('PAY-01/03 real application: signed webhook, durable receipt, refund route 
     const traveller = await signIn('refund-reader@example.com');
     const disabled = await call('POST', '/api/flight-bookings/' + randomId() + '/modifications', { cookie: traveller.cookie, origin, key: randomUUID(),
       body: { segmentIndex: 0, replacementFlightId: randomId(), quoteFingerprint: 'a'.repeat(64) } });
+    const disabledRead = await call('GET', '/api/flight-bookings/' + randomId() + '/modifications', { cookie: traveller.cookie, origin });
+    assert.equal(disabledRead.status, 404, 'disabled availability must not disclose an unknown booking');
     assert.equal(disabled.status, 503);
     assert.equal((await disabled.json()).code, 'MODIFICATION_SETTLEMENT_UNAVAILABLE');
     assert.equal(await connection.collection('flightModifications').countDocuments(), 0);
@@ -353,7 +355,11 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
       assert.equal((await cabin(target)).heldSeats, 1);
       return journal;
     }
+    assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: null });
+    await request('GET', path + '/modifications', stranger.cookie, undefined, 404);
+    await request('GET', '/flight-bookings/' + randomId() + '/modifications', owner.cookie, undefined, 404);
     const first = await reserve(higher, 5000);
+    assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: first });
     const statusPath = path + '/modifications/' + first.id;
     const change = journal => ({ modificationId: journal.id, quoteFingerprint: journal.quoteFingerprint, confirmed: true });
     await request('GET', statusPath, stranger.cookie, undefined, 404);
@@ -366,6 +372,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const prepared = await request('PATCH', path + '/change-flight', owner.cookie, change(first));
     assert.equal(prepared.summary.totalUsdMinor, 20000);
     const pending = await request('GET', statusPath, owner.cookie);
+    assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: pending });
     assert.ok(pending.paymentId);
     assert.equal(pending.status, 'Held');
     const paymentPath = '/payments/' + pending.paymentId;
@@ -406,6 +413,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.ok(!('clientSecret' in settledRead));
     assert.equal((await cabin(original)).bookedSeats, 0);
     assert.equal((await cabin(higher)).bookedSeats, 1);
+    assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: null });
     const second = await reserve(lower, -6000);
     assert.equal((await request('PATCH', path + '/change-flight', owner.cookie, change(second))).summary.totalUsdMinor, 19000);
     const settlement = app.get(PaymentSettlementService);

@@ -7555,6 +7555,29 @@
         "appliedAt"
       ],
       "additionalProperties": false
+    },
+    "FlightModificationAvailability": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "active": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlightModificationView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "active"
+      ],
+      "additionalProperties": false
     }
   },
   "operations": [
@@ -14045,7 +14068,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Payment owner only; expose normalized operational status without card data/client secret."
+        "Payment owner only; expose normalized operational status without card data/client secret.",
+        "For an adjustment payment, return its frozen modification deadline rather than the original hold deadline."
       ],
       "errors": [
         {
@@ -21106,6 +21130,72 @@
       "idempotency": "The accepted journal and stored provider generation identify the operation; repeat submission reuses its intent and original deadline.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/flight-bookings/:id/modifications/:modificationId/payment",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/flight-bookings/:id/modifications",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationAvailability"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Return deployment availability and the single Held journal, if any, for an owned booking; no claim or payment mutation. Disabled deployments return enabled false and active null only after ownership verification."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        }
+      ],
+      "idempotency": "Read-only; recheck booking ownership every time, including when disabled.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/flight-bookings/:id/modifications",
       "source": "supporting",
       "requirementIds": [
         "FLT-27"

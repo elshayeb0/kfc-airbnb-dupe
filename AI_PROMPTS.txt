@@ -2624,3 +2624,9 @@ FLT-27 follow-up: extended the existing payer-scoped payment read to
 cover adjustment payments using frozen terms; added HTTP owner/status
 and deadline assertions and a synthetic-journal browser workflow test.
 CI evidence remains pending; no shared migration or provider call.
+
+FLT-27 qualification follow-up: owner-scoped availability and active
+journal recovery with fail-closed frontend visibility. Added canonical
+contract and reverse requirement trace; expanded HTTP and synthetic
+browser contract scenarios for all fare directions. Runtime evidence
+pending; no production activation or shared data operations.

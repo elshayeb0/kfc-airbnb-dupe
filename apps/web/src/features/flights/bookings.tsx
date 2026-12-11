@@ -13,6 +13,7 @@ import { ValidationScope, ValidatedInput, ValidatedSelect } from '../foundation/
 import { ProductDialog } from '../../components/ui/product-dialog';
 import { SegmentBreakdown } from './reserve';
 import { Pager, ReadNotice, TravelFrame, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
+import type { ModificationAvailability } from '../../lib/flight-modification-api';
 
 export function BookingRows({ items }: {items: Booking[]}): ReactElement {
   return items.length ? <ul className={history.list}>{items.map(booking => <li className={history.record} key={booking.summary.id}>
@@ -67,6 +68,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
   }, [quote]);
   const action=useTravelAction();
   const b=result.data;
+  const modification = useTravelRead<ModificationAvailability>(traveler && b?.summary.status === 'Confirmed' ? '/flight-bookings/'+encodeURIComponent(id)+'/modifications' : null, version);
   return <><ReadNotice {...result}/>{b && <><section className={`panel ${history.bookingDetail}`}>
     <div className={history.receiptHeader}>
       <div>
@@ -86,7 +88,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
     {b.cancellation && <p>Cancelled by {b.cancellation.cause.toLowerCase()} · {new Date(b.cancellation.occurredAt).toLocaleString()}{b.cancellation.refundUsdMinor!==null?' · Refund amount '+usd(b.cancellation.refundUsdMinor):''}</p>}
     {b.summary.refundSummary ? <section aria-label="Booking refund summary"><h3>Refunds</h3><p>Verified refunded: {usd(b.summary.refundSummary.refundedUsdMinor)} · Pending: {usd(b.summary.refundSummary.pendingUsdMinor)} · Failed: {usd(b.summary.refundSummary.failedUsdMinor)}</p></section> : b.summary.refund && <p>Refund · {usd(b.summary.refund.amountUsdMinor)} · {b.summary.refund.status}</p>}
     {b.summary.status==='Confirmed' && traveler && <div className="action-row"><Button appearance="product" disabled={action.busy} onClick={()=>void action.run('ticket',()=>downloadTravel('/flight-bookings/'+id+'/e-ticket','e-ticket-'+id+'.pdf'))}>Download e-ticket</Button>
-      <ButtonLink tone="secondary" href={'/flights/bookings/'+id+'/change-flight'}>Change flight</ButtonLink>
+      {modification.data?.enabled && <ButtonLink tone="secondary" href={'/flights/bookings/'+id+'/change-flight'}>{modification.data.active ? 'Resume flight change' : 'Change flight'}</ButtonLink>}
       <Button ref={cancellationTrigger} appearance="product" tone="quiet" disabled={action.busy} aria-haspopup="dialog" onClick={()=>void action.run('quote',async()=>setQuote(await readTravel<CancellationQuote>('/flight-bookings/'+id+'/cancellation-quote',new AbortController().signal)))}>Review cancellation</Button></div>}
     {quote && b.summary.status === 'Confirmed' && <ProductDialog
       dialogRef={cancellationDialog}

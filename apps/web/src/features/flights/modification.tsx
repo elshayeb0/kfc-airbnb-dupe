@@ -7,7 +7,7 @@ import { Button, ButtonLink } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/form-controls';
 import { ApiError } from '../../lib/api';
 import { flightError, readable, usd, type Booking, type SearchResults } from '../../lib/flight-api';
-import { confirmModification, openModificationPayment, quoteModification, readModification, reserveModification, type ModificationJournal, type ModificationQuote, type ModificationReservation } from '../../lib/flight-modification-api';
+import { confirmModification, openModificationPayment, quoteModification, readModification, reserveModification, type ModificationAvailability, type ModificationJournal, type ModificationQuote, type ModificationReservation } from '../../lib/flight-modification-api';
 import { readMatchedPayment, type Payment, type PaymentSession } from '../../lib/payment-api';
 import { ValidatedDateField, ValidatedSelect, ValidationScope } from '../foundation/validation-scope';
 import { FlightTimes, Pager, ReadNotice, Tiers, TravelFrame, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
@@ -123,6 +123,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
         if (next.id !== journalId || next.bookingId !== id) throw new Error('Modification does not match this booking.');
         if (abort.signal.aborted) return;
         setJournal(next); setReadError('');
+        if (next.status === 'Held') window.history.replaceState(null, '', '/flights/bookings/' + id + '/change-flight?modification=' + encodeURIComponent(next.id));
         const pastDeadline = Date.parse(next.deadline) <= Date.now();
         setDeadlinePassed(pastDeadline);
         if (next.status !== 'Held' || pastDeadline) setSession(null);
@@ -158,17 +159,18 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
       if (next.segmentIndex !== request.input.segmentIndex || next.replacementFlightId !== request.input.replacementFlightId || next.quoteFingerprint !== request.input.quoteFingerprint) throw new Error('Reserved modification differs from the reviewed quote.');
       rememberJournal(next);
     }, { onFailure: cause => {
+      if (cause instanceof ApiError && cause.code === 'MODIFICATION_IN_PROGRESS') {setReadError('An active reservation exists. Reload this workspace to recover it from the server.');}
       if (cause instanceof ApiError && [400, 403, 404, 409, 503].includes(cause.status) && cause.code !== 'MODIFICATION_IN_PROGRESS') {
         try {savePending(id,null);setPending(null);} catch { /* Preserve the recoverable request if storage is unavailable. */ }
       }
     }});
   }
   async function confirm(): Promise<void> {
-    if (!journal || !consent || journal.status !== 'Held') return;
+    if (!journal || !consent || journal.status !== 'Held' || deadlinePassed || readError) return;
     await action.run('confirm:' + journal.id, async () => {await confirmModification(id, journal);refresh(value => value + 1);});
   }
   async function beginPayment(): Promise<void> {
-    if (!journal?.paymentId || journal.status !== 'Held' || !payment || !['Pending','Failed'].includes(payment.status)) return;
+    if (!journal?.paymentId || journal.status !== 'Held' || deadlinePassed || readError || !payment || !['Pending','Failed'].includes(payment.status)) return;
     await action.run('pay:' + journal.id, async () => {
       const next = await openModificationPayment(id,journal.id);
       if (next.payment.id !== journal.paymentId || next.payment.bookingKind !== 'Flight' || next.payment.bookingId !== id || next.payment.amountUsdMinor !== journal.differenceUsdMinor || next.payment.currency !== 'USD') throw new Error('Payment session does not match the reserved fare difference.');
@@ -195,6 +197,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
       {pending && <section className="panel" aria-label="Recover replacement reservation"><h2>Unresolved reservation request</h2><p>Retry the same request to recover its result. Do not create a second reservation.</p><Button appearance="product" loading={action.busy} onClick={() => void reserve(pending)}>Recover reservation</Button></section>}
       <ReplacementSearch booking={booking} pending={Boolean(pending)} busy={action.busy} onReserve={quote => void reserve({input:{segmentIndex:quote.segmentIndex,replacementFlightId:quote.replacement.flight.id,quoteFingerprint:quote.fingerprint},key:crypto.randomUUID()})}/>
     </>}
+    {!journalId && readError && <><ReadNotice pending={false} error={readError}/><Button appearance="product" tone="secondary" onClick={() => window.location.reload()}>Recover active flight change</Button></>}
     {!journalId && !confirmed && <p role="status">Only confirmed bookings may be changed.</p>}
     {journalId && !journal && <ReadNotice pending={!readError} error={readError}/>}
     {journal && <section className="panel" aria-label="Modification settlement">
@@ -222,7 +225,11 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
 }
 function OwnerWorkspace({id, initialJournal}: {id:string; initialJournal:string|null}): ReactElement {
   const booking = useTravelRead<Booking>('/flight-bookings/'+encodeURIComponent(id),0);
-  return <><ReadNotice pending={booking.pending} error={booking.error}/>{booking.data && <Workflow id={id} booking={booking.data} initialJournal={initialJournal}/>}</>;
+  const availability = useTravelRead<ModificationAvailability>(booking.data ? '/flight-bookings/'+encodeURIComponent(id)+'/modifications' : null,0);
+  return <><ReadNotice pending={booking.pending || availability.pending} error={booking.error || availability.error}/>
+    {availability.error && <Button appearance="product" tone="secondary" onClick={() => window.location.reload()}>Retry availability</Button>}
+    {availability.data && !availability.data.enabled && <p role="status">Flight changes are unavailable in this deployment.</p>}
+    {booking.data && availability.data?.enabled && <Workflow id={id} booking={booking.data} initialJournal={initialJournal ?? availability.data.active?.id ?? null}/>}</>;
 }
 export function FlightModificationWorkspace({id, initialJournal}: {id:string; initialJournal:string|null}): ReactElement {
   return <TravelFrame title="Change flight"><TravelGate roles={['RegisteredUser']}>{() => <OwnerWorkspace key={id} id={id} initialJournal={initialJournal}/>}</TravelGate></TravelFrame>;
