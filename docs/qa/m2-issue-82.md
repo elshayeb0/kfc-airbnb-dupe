@@ -156,6 +156,12 @@ Moderator workspace (profile and photos open, room editor open) and the reservat
 
 Phone menu open: ![Menu open 390](m2-issue-82/menu-open-390.png)
 
+## Owner remediation — implementation pending verification
+
+After the recorded run 12, the owner authorized targeted product corrections on this branch: HTL-01 uses actual newline delimiters when pre-filling amenities; the hotel guest-assignment form opts into application-managed validation (including empty, negative, fractional and over-capacity adult counts); HTL-08 calendar responses include `roomNumber` alongside the unchanged internal `roomId`, and the moderator calendar/editor render the room number; the Review report trigger uses the existing compact secondary Aero Button. The calendar response DTO, closed JSON contract and frontend type are updated together. No database schema, booking/inventory rule, dependency or authorization change.
+
+The dedicated walkthrough now asserts H5b, N1b and N5b as ordinary failures if the expected behavior is absent; calendar labels and report-button appearance/focus are also checked. Historical results and screenshots above describe the pre-remediation revision, not the corrected application. New runtime and visual acceptance have not been executed by the owner through the GitHub connector; do not promote these findings to PASS until the new checks run. Genuine Stripe and natural lifecycle acceptance remain separate.
+
 ## Follow-ups
 
 - Real Stripe payment, refund and webhook evidence for hotel reservations: needs Stripe test keys from Ziad (#85). BLOCKED here.

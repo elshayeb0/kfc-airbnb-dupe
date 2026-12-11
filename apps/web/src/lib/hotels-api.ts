@@ -30,7 +30,7 @@ export interface HotelReview {
   id: string; hotelId: string; bookingId: string; author: {id: string | null; name: string}; rating: number;
   body?: string; reply: {body: string} | null; createdAt: string;
 }
-export interface CalendarCell { roomId: string; date: string; status: string; reservationReference: string | null; holdExpiresAt: string | null }
+export interface CalendarCell { roomId: string; roomNumber: string; date: string; status: string; reservationReference: string | null; holdExpiresAt: string | null }
 export interface DateRange { startDate: string; endDate: string }
 export interface Availability { roomId: string; bookableRanges: DateRange[]; blockedRanges: DateRange[] }
 

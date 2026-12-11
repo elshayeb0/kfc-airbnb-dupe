@@ -28,8 +28,6 @@ const output = resolve(process.argv[2]);
 await mkdir(output, { recursive: true });
 const results = [];
 const record = (id, result, detail) => { results.push({ id, result, detail }); console.log(`${result} ${id}: ${detail}`); };
-// A defect already escalated to the owner: recorded as FAIL in the results, but it does not change the exit code.
-const recordKnownDefect = (id, detail) => { results.push({ id, result: 'FAIL', known: true, detail }); console.log(`FAIL (known, escalated) ${id}: ${detail}`); };
 const ex = expect.configure({ timeout: 15000 });
 
 async function freePort() {
@@ -246,12 +244,14 @@ try {
     const adults = guestsForm.getByLabel('Adults');
     await adults.fill('3');
     await guestsForm.getByRole('button', { name: 'Preview reservation' }).click();
-    const inline = guestsForm.getByText('The assigned guests exceed this room’s maximum occupancy.');
-    const shown = await inline.waitFor({ timeout: 4000 }).then(() => true, () => false);
-    const state = await adults.evaluate(input => ({ value: input.value, rangeOverflow: input.validity.rangeOverflow, ariaInvalid: input.getAttribute('aria-invalid'), describedBy: input.getAttribute('aria-describedby'), nativeMessage: input.validationMessage }));
-    await ex(adults).toHaveValue('3');
-    if (shown) record('H5b-over-capacity-feedback', 'PASS', 'GEN-02: 3 adults in a 2-person room shows the inline message at the field and keeps the value');
-    else recordKnownDefect('H5b-over-capacity-feedback', `GEN-02: no inline message for 3 adults in a 2-person room (the browser's native max check blocks the submit first); value kept; field state ${JSON.stringify(state)}`);
+    await check('H5b-over-capacity-feedback', 'GEN-02: over-capacity input retains the value and shows associated inline feedback', async () => {
+      const message = 'The assigned guests exceed this room’s maximum occupancy.';
+      await ex(adults.locator('..').getByText(message, { exact: true })).toBeVisible();
+      await ex(adults).toHaveValue('3');
+      await ex(adults).toHaveAttribute('aria-invalid', 'true');
+      assert.equal(await adults.evaluate(input => (input.getAttribute('aria-describedby') ?? '').split(' ').some(id => document.getElementById(id)?.textContent === 'The assigned guests exceed this room’s maximum occupancy.')), true);
+      await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toHaveCount(0);
+    });
     await adults.fill('1');
     await guestsForm.getByRole('button', { name: 'Preview reservation' }).click();
     await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toBeVisible();
@@ -276,6 +276,9 @@ try {
     await budgetModerator.getByRole('button', { name: 'View room calendar' }).click();
     for (const text of ['2030-06-10 · Booked', '2030-06-11 · Booked', '2030-06-12 · Available', '2030-06-13 · Held', '2030-06-16 · Blocked', '2030-06-17 · Available']) await ex(budgetModerator.getByText(text)).toBeVisible();
     await ex(budgetModerator.getByText('Reference HTL-QA-0001').first()).toBeVisible();
+    const bookedCell = budgetModerator.locator('li').filter({ hasText: '2030-06-10 · Booked' });
+    await ex(bookedCell.getByText('Room 201', { exact: true })).toBeVisible();
+    await ex(bookedCell).not.toContainText(budgetRoom);
   });
   await check('H8-room-validation-and-safeguards', 'HTL-03/06/GEN-03: a duplicate room number is rejected at its field with values kept; deleting a reserved room needs the confirmation box and is then refused', async () => {
     await budgetModerator.getByText('Add a room').click();
@@ -400,6 +403,15 @@ try {
     await travellerA.goto(`${webOrigin}/hotels/${nile.id}`);
     await ex(travellerA.locator('article.comment').first()).toBeVisible();
     await ex(travellerA.getByText('Reply as the hotel')).toHaveCount(0);
+    const report = travellerA.getByRole('button', { name: 'Report review', exact: true }).first();
+    await ex(report).toHaveAttribute('data-aero-button', 'product');
+    await ex(report).toHaveAttribute('data-aero-tone', 'secondary');
+    assert.ok(await report.evaluate(button => Number.parseFloat(getComputedStyle(button).paddingInlineStart) > 0), 'report action has product padding');
+    await report.click();
+    const reportForm = travellerA.getByRole('form', { name: 'Report review' });
+    await ex(reportForm.getByLabel('Reason')).toBeFocused();
+    await reportForm.getByRole('button', { name: 'Cancel' }).click();
+    await ex(report).toBeFocused();
   });
 
   // H14 forced error and loading states (SIMULATED responses).
@@ -447,17 +459,18 @@ try {
   const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   const laterStay = (from, to, guests) => `checkInDate=${from}&checkOutDate=${to}&guests=${guests}&rooms=1`;
   const editorFor = page => page.locator('div.panel').filter({ has: page.getByRole('heading', { name: 'Manage room' }) });
-  // Opens the moderator's room editor from the calendar cell that carries the room id and the given label.
-  async function manageRoomFromCell(page, startDate, endDate, roomId, label) {
+  // Opens the moderator's room editor using its human-readable room number and status.
+  async function manageRoomFromCell(page, startDate, endDate, roomNumber, label) {
     await page.goto(`${webOrigin}/hotels/manage`);
     await page.getByLabel('Start date').fill(startDate); await page.getByLabel('End date (exclusive)').fill(endDate);
     await page.getByRole('button', { name: 'View room calendar' }).click();
-    const cell = page.locator('li').filter({ hasText: roomId }).filter({ hasText: label });
+    const cell = page.locator('li').filter({ has: page.getByText('Room ' + roomNumber, { exact: true }) }).filter({ hasText: label });
     const pager = page.getByRole('button', { name: 'Next' }).first();
     await ex(page.locator('li').filter({ hasText: /· (Available|Booked|Held|Blocked)/ }).first()).toBeVisible();
     while (!(await cell.count()) && await pager.isEnabled()) { await pager.click(); await page.waitForTimeout(400); }
     await cell.getByRole('button', { name: 'Manage room' }).click();
     await ex(editorFor(page)).toBeVisible();
+    await ex(editorFor(page).getByText('Room ' + roomNumber, { exact: true })).toBeVisible();
     return editorFor(page);
   }
   // Saving remounts parts of the page and collapses its details sections, so each step opens its section only when it is closed.
@@ -522,30 +535,20 @@ try {
     await ex(page.getByRole('heading', { level: 1, name: 'Nile Palace', exact: true })).toBeVisible();
   });
 
-  // N1b: saving the profile form without touching the amenities must keep them (HTL-01). Recorded as a known defect when it does not.
-  {
+  await check('N1b-profile-amenities-roundtrip', 'HTL-01: saving an unrelated property change preserves each amenity', async () => {
     const page = nileModerator;
     await page.goto(`${webOrigin}/hotels/manage`);
     await openSection(page, 'Edit property');
-    const shown = await page.locator('textarea[name="amenities"]').inputValue();
     const expected = 'WiFi\nPool\nSpa';
-    if (shown === expected) record('N1b-profile-amenities-roundtrip', 'PASS', 'HTL-01: the profile form shows the saved amenities one per line, so saving it unchanged keeps them');
-    else {
-      await guest.goto(`${webOrigin}/hotels/${nile.id}`);
-      const amenityList = guest.getByRole('list', { name: 'Amenities' });
-      await ex(amenityList).toBeVisible();
-      const chips = await amenityList.getByRole('listitem').allTextContents();
-      recordKnownDefect('N1b-profile-amenities-roundtrip', `HTL-01: after saving the profile form with the amenities field untouched, the form shows ${JSON.stringify(shown)} instead of one amenity per line and the public page lists ${JSON.stringify(chips)}; the form pre-fills the field with a literal backslash-n (apps/web/src/features/hotels/provider.tsx, join('\\\\n')) but reads it back split on a real newline`);
-      await openSection(page, 'Edit property');
-      await page.locator('textarea[name="amenities"]').fill(expected);
-      await page.getByRole('button', { name: 'Save property' }).click();
-      await ex(page.getByText('Property photography (1/5)')).toBeVisible();
-    }
-  }
+    await ex(page.locator('textarea[name="amenities"]')).toHaveValue(expected);
+    await guest.goto(`${webOrigin}/hotels/${nile.id}`);
+    const amenityList = guest.getByRole('list', { name: 'Amenities' });
+    await ex(amenityList.getByRole('listitem')).toHaveText(['WiFi', 'Pool', 'Spa']);
+  });
 
   await check('N2-room-management-rejections', 'HTL-05/06: the moderator edits a room, blocks nights and deactivates a free room; blocking or deactivating a room with confirmed or pending reservations is rejected and changes nothing', async () => {
     const page = nileModerator;
-    let editor = await manageRoomFromCell(page, '2030-06-20', '2030-06-21', nile.rooms['101'], 'Booked');
+    let editor = await manageRoomFromCell(page, '2030-06-20', '2030-06-21', '101', 'Booked');
     await openSection(editor, 'Edit room details');
     await editor.getByLabel('Room type').fill('Deluxe Suite');
     await editor.getByRole('button', { name: 'Save room changes' }).click();
@@ -564,11 +567,11 @@ try {
     await ex(editor.locator('[role="alert"]').filter({ hasText: 'confirmed or pending reservations' })).toBeVisible();
     await page.getByLabel('Start date').fill('2030-06-20'); await page.getByLabel('End date (exclusive)').fill('2030-06-21');
     await page.getByRole('button', { name: 'View room calendar' }).click();
-    await ex(page.locator('li').filter({ hasText: nile.rooms['101'] }).filter({ hasText: '2030-06-20 · Booked' })).toBeVisible();
-    editor = await manageRoomFromCell(page, '2030-06-25', '2030-06-26', nile.rooms['102'], 'Held');
+    await ex(page.locator('li').filter({ has: page.getByText('Room 101', { exact: true }) }).filter({ hasText: '2030-06-20 · Booked' })).toBeVisible();
+    editor = await manageRoomFromCell(page, '2030-06-25', '2030-06-26', '102', 'Held');
     await saveRoomStatus(editor, 'Deactivated');
     await ex(editor.locator('[role="alert"]').filter({ hasText: 'confirmed or pending reservations' })).toBeVisible();
-    editor = await manageRoomFromCell(page, '2030-06-30', '2030-07-01', nile.rooms['112'], 'Available');
+    editor = await manageRoomFromCell(page, '2030-06-30', '2030-07-01', '112', 'Available');
     await openSection(editor, 'Replace availability and blocks');
     await editor.getByRole('button', { name: 'Add bookable range' }).click();
     const freeBookable = editor.getByRole('group', { name: 'Bookable' });
@@ -579,7 +582,7 @@ try {
     await editor.getByRole('checkbox', { name: /Replace all existing ranges/ }).check();
     await editor.getByRole('button', { name: 'Replace all ranges' }).click();
     await ex(editor.getByText('Calendar updated.')).toBeVisible();
-    await ex(page.locator('li').filter({ hasText: nile.rooms['112'] }).filter({ hasText: '2030-06-30 · Blocked' })).toBeVisible();
+    await ex(page.locator('li').filter({ has: page.getByText('Room 112', { exact: true }) }).filter({ hasText: '2030-06-30 · Blocked' })).toBeVisible();
     await saveRoomStatus(editor, 'Deactivated');
     await ex(editor.getByText('Updated room 112.')).toBeVisible();
     await travellerA.goto(nileDetail('2030-08-10', '2030-08-12', 2));
@@ -589,7 +592,7 @@ try {
   await check('N3-price-preservation-in-the-ui', 'HTL-05/16: after the moderator reprices rooms in the UI, the existing confirmed and pending reservations keep their accepted price while a new quote uses the new price', async () => {
     const page = nileModerator;
     for (const [roomNumber, startDate, endDate, label] of [['101', '2030-06-20', '2030-06-21', 'Booked'], ['102', '2030-06-25', '2030-06-26', 'Held']]) {
-      const editor = await manageRoomFromCell(page, startDate, endDate, nile.rooms[roomNumber], label);
+      const editor = await manageRoomFromCell(page, startDate, endDate, roomNumber, label);
       await openSection(editor, 'Edit room details');
       await editor.getByLabel('Nightly price (USD)').fill('300');
       await editor.getByRole('button', { name: 'Save room changes' }).click();
@@ -659,9 +662,22 @@ try {
     await second.getByLabel('Adults').fill('1');
     await form.getByRole('button', { name: 'Preview reservation' }).click();
     await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toBeVisible();
-    await first.getByLabel('Adults').fill('1');
-    const negative = await first.getByLabel('Adults').evaluate(input => { input.value = '-1'; input.dispatchEvent(new Event('input', { bubbles: true })); return { value: input.value, rangeUnderflow: input.validity.rangeUnderflow, ariaInvalid: input.getAttribute('aria-invalid'), nativeMessage: input.validationMessage }; });
-    record('N5b-negative-adults', 'OBSERVED', `a negative adult count is stopped by the browser's native min check before the form's own message (same cause as H5b): ${JSON.stringify(negative)}`);
+    await check('N5b-invalid-adults', 'GEN-02: negative, fractional and empty counts show associated inline errors and allow recovery', async () => {
+      const input = first.getByLabel('Adults');
+      for (const value of ['-1', '1.5', '']) {
+        await input.fill(value);
+        await form.getByRole('button', { name: 'Preview reservation' }).click();
+        await ex(input.locator('..').getByText('Enter a whole number of adults.', { exact: true })).toBeVisible();
+        await ex(input).toHaveValue(value);
+        await ex(input).toHaveAttribute('aria-invalid', 'true');
+        assert.equal(await input.evaluate(control => (control.getAttribute('aria-describedby') ?? '').split(' ').some(id => document.getElementById(id)?.textContent === 'Enter a whole number of adults.')), true);
+        await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toHaveCount(0);
+      }
+      await input.fill('0');
+      await form.getByRole('button', { name: 'Preview reservation' }).click();
+      await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toBeVisible();
+      await ex(input).not.toHaveAttribute('aria-invalid', 'true');
+    });
   });
 
   await check('N6a-keyboard-focus-visible', 'GEN-14/GEN-16: keyboard Tab order on the hotel search page reaches controls that all show a visible focus indicator', async () => {
@@ -719,8 +735,10 @@ try {
       await moderator.getByText(/^Property photography/).click();
       await moderator.getByLabel('Start date').fill('2030-06-20'); await moderator.getByLabel('End date (exclusive)').fill('2030-06-21');
       await moderator.getByRole('button', { name: 'View room calendar' }).click();
-      await moderator.locator('li').filter({ hasText: nile.rooms['101'] }).getByRole('button', { name: 'Manage room' }).click();
+      await moderator.locator('li').filter({ has: moderator.getByText('Room 101', { exact: true }) }).getByRole('button', { name: 'Manage room' }).click();
       await ex(editorFor(moderator)).toBeVisible();
+      await ex(editorFor(moderator).getByText('Room 101', { exact: true })).toBeVisible();
+      await ex(editorFor(moderator)).not.toContainText(nile.rooms['101']);
       const traveller = await signedInPage(travellers.A.email, password, travellers.A.name, viewport);
       await traveller.goto(nileDetail('2030-11-25', '2030-11-27', 1));
       const region = traveller.getByRole('region', { name: 'Choose your room.', exact: true });
@@ -735,11 +753,10 @@ try {
     });
   }
 
-  const failed = results.filter(result => result.result === 'FAIL' && !result.known).length;
-  const knownDefects = results.filter(result => result.result === 'FAIL' && result.known).length;
+  const failed = results.filter(result => result.result === 'FAIL').length;
   const passed = results.filter(result => result.result === 'PASS').length;
   const observed = results.filter(result => result.result === 'OBSERVED').length;
-  console.log(`DONE ${passed} PASS, ${failed} FAIL, ${knownDefects} known defect FAIL, ${observed} OBSERVED`);
+  console.log(`DONE ${passed} PASS, ${failed} FAIL, ${observed} OBSERVED`);
   await writeFile(join(output, 'results.json'), JSON.stringify({ database: database.databaseName, results }, null, 2));
   if (failed > 0) process.exitCode = 1;
 } catch (error) {

@@ -75,12 +75,12 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
     {actor.kind === 'signedOut' && <Link className="hero-link" href={'/account?returnTo=' + encodeURIComponent(propertyPath(id) + '?' + new URLSearchParams({...stay}) + '#rooms')}>Sign in to reserve rooms</Link>}
     {actor.kind === 'failed' && <p className="notice error" role="alert">{actor.message}</p>}
     {actor.kind === 'signedIn' && actor.actor.mustChangePassword && <Link href="/account">Change your temporary password to continue</Link>}
-    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm key={chosen.map(a => a.room.id).join(",")} label="Preview reservation" onPendingChange={setPreviewPending} submit={async () => {
+    {canBook && chosen.length > 0 && <section id="room-guests" className={workspace.guests}><h2>Guests in each room</h2><p className={workspace.muted}>Assign each traveller to a selected room before requesting your final quote.</p><div className={workspace.primaryForm}><ActionForm key={chosen.map(a => a.room.id).join(",")} label="Preview reservation" noValidate onPendingChange={setPreviewPending} submit={async () => {
       const rooms: RoomGuests[] = chosen.map((a,i) => {
         const parts = a.ages.trim() === '' ? [] : a.ages.split(',').map(x => x.trim());
         if (parts.some(x => !/^(?:[0-9]|1[0-7])$/.test(x))) throw validationFailure(`rooms.${i}.childrenAges`, 'Enter each child’s age from 0 to 17, separated by commas.');
         const adultCount = Number(a.adults);
-        if (!Number.isSafeInteger(adultCount) || adultCount < 0) throw validationFailure('rooms.' + i + '.adultCount', 'Enter a whole number of adults.');
+        if (a.adults.trim() === '' || !Number.isSafeInteger(adultCount) || adultCount < 0) throw validationFailure('rooms.' + i + '.adultCount', 'Enter a whole number of adults.');
         if (adultCount + parts.length > a.room.maxOccupancy) throw validationFailure('rooms.' + i + '.adultCount', 'The assigned guests exceed this room’s maximum occupancy.');
         return {roomId:a.room.id, adultCount, childrenAges: parts.map(Number)};
       });

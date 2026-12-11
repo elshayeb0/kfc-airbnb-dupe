@@ -2451,6 +2451,9 @@
         "roomId": {
           "$ref": "#/$defs/Id"
         },
+        "roomNumber": {
+          "$ref": "#/$defs/Text"
+        },
         "date": {
           "$ref": "#/$defs/LocalDate"
         },
@@ -2487,6 +2490,7 @@
       },
       "required": [
         "roomId",
+        "roomNumber",
         "date",
         "status",
         "reservationReference",
