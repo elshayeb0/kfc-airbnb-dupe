@@ -57,16 +57,19 @@ test('PAY-03/BON-01 booking refund summaries and provider analytics reconcile; p
     await connection.collection('flightBookings').insertOne({ _id: bookingId, ownerId: new Types.ObjectId(traveller.id), clientRequestKey: randomUUID(), status: 'Confirmed', segments: [{ flightId: new Types.ObjectId(), airlineId: new Types.ObjectId(airlineId) }] });
     const paymentId = new Types.ObjectId();
     const attempt = await PaymentIntentAttempt.create({ paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2030-03-05T10:00:00Z'), cancelledAt: null, revision: 0 });
-    await Payment.create({ _id: paymentId, bookingKind: 'Flight', bookingId, payerId: new Types.ObjectId(traveller.id), amountMinor: 10000, currency: 'EGP', state: 'Succeeded', activeAttemptId: attempt._id, successfulAttemptId: attempt._id, revision: 0 });
-    await Refund.create({
+    const payment = await Payment.create({ _id: paymentId, bookingKind: 'Flight', bookingId, payerId: new Types.ObjectId(traveller.id), amountMinor: 10000, currency: 'EGP', state: 'Succeeded', activeAttemptId: attempt._id, successfulAttemptId: attempt._id, revision: 0 });
+    const refund = await Refund.create({
       paymentId, paymentIntentAttemptId: attempt._id, bookingKind: 'Flight', bookingId, recipientId: new Types.ObjectId(traveller.id),
       operationKey: randomUUID(), amountMinor, currency: 'EGP', reason: 'UserCancellation', invalidationCause: null,
       policyBasis: { policyVersion: 1, remainingDays: 10, refundPercentage: 50, quotedAt: new Date('2030-03-01T00:00:00Z') },
       status, stripeRefundId: status === 'Pending' ? null : `re_${randomUUID()}`, providerStatusVerifiedAt: status === 'Pending' ? null : new Date(),
       lastErrorCode: null, completedAt: completedAt ? new Date(completedAt) : null, revision: 0,
     });
+    // Original charges and cancellation refunds occupy the unmodified slot.
+    assert.equal(payment.modificationId, undefined);
+    assert.equal(refund.modificationId, undefined);
     const rows = (await Refund.find({ bookingId }).lean()).map(doc => ({
-      id: String(doc._id), modificationId: doc.modificationId?.toString() ?? null, bookingKind: doc.bookingKind, bookingId: String(doc.bookingId), amountMinor: doc.amountMinor,
+      id: String(doc._id), bookingKind: doc.bookingKind, bookingId: String(doc.bookingId), amountMinor: doc.amountMinor,
       currency: doc.currency, status: doc.status, updatedAt: doc.updatedAt ?? doc.completedAt ?? new Date(),
     }));
     return summarizeRefundRows(rows);
