@@ -263,7 +263,7 @@ modificationSchema.pre('validate', function (): void {
         if (!application || application.appliedAt < this.heldAt || application.appliedAt >= this.deadline ||
             application.priorBookingRevision !== this.sourceBookingRevision + 1 ||
             !application.originalMembership.flightId.equals(this.original.flightId) ||
-            application.originalMembership.confirmedFromRevision == null || application.originalMembership.confirmedUntilRevision == null ||
+            typeof application.originalMembership.confirmedFromRevision !== 'number' || typeof application.originalMembership.confirmedUntilRevision !== 'number' ||
             application.originalMembership.confirmedUntilRevision <= application.originalMembership.confirmedFromRevision ||
             application.replacementConfirmedRevision <= this.replacement.flightRevision ||
             this.originalTotalUsdMinor !== this.replacementTotalUsdMinor) this.invalidate('application', 'Invalid equal-fare application evidence.');

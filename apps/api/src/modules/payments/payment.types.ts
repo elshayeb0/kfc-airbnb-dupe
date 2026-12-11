@@ -5,13 +5,23 @@ export type PaymentState = 'Pending' | 'Succeeded';
 export type PaymentIntentStatus = 'requires_payment_method' | 'requires_confirmation' | 'requires_action' | 'processing' | 'requires_capture' | 'canceled' | 'succeeded';
 export type AttemptOutcome = 'Pending' | 'Succeeded' | 'Failed';
 export type RefundStatus = 'Pending' | 'Refunded' | 'Failed';
-export type RefundReason = 'UserCancellation' | 'ProviderCancellation' | 'ExpiredBookingPayment' | 'InvalidatedBookingPayment' | 'UnconfirmableBookingPayment';
+export type RefundReason = 'UserCancellation' | 'ProviderCancellation' | 'ExpiredBookingPayment' | 'InvalidatedBookingPayment' | 'UnconfirmableBookingPayment' | 'FlightFareDifference';
 export type HoldInvalidationCause = 'FlightCancelled' | 'TravellerIneligible' | 'ProviderDeactivated';
 export type PaymentActionKind = 'CreateIntent' | 'CancelIntent' | 'IssueRefund';
 export type PaymentActionState = 'Pending' | 'Processing' | 'Succeeded' | 'Failed';
 export type StripeReceiptState = 'Received' | 'Processing' | 'Processed' | 'Failed';
 
+/** Additional capture identity; absent for the initial booking payment. */
+export interface ModificationPaymentTerms {
+    readonly originalTotalUsdMinor: number;
+    readonly replacementTotalUsdMinor: number;
+    readonly quoteFingerprint: string;
+    readonly deadline: Date;
+}
+
 export interface PaymentRecord {
+    modificationId?: Types.ObjectId;
+    modificationTerms?: ModificationPaymentTerms;
     bookingKind: BookingKind;
     bookingId: Types.ObjectId;
     payerId: Types.ObjectId;
@@ -41,6 +51,8 @@ export interface RefundPolicyBasis {
     quotedAt: Date;
 }
 export interface RefundRecord {
+    /** One fare-difference refund allocation per modification and captured payment. */
+    modificationId?: Types.ObjectId;
     paymentId: Types.ObjectId;
     paymentIntentAttemptId: Types.ObjectId;
     bookingKind: BookingKind;

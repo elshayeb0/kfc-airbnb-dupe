@@ -1,6 +1,6 @@
 import { ModelDefinition } from '@nestjs/mongoose';
 import { Schema } from 'mongoose';
-import { PaymentRecord, PaymentIntentAttemptRecord, PaymentRequestKeyRecord, RefundPolicyBasis, RefundRecord, StripeEventReceiptRecord, PendingPaymentActionRecord } from '../payment.types';
+import { PaymentRecord, PaymentIntentAttemptRecord, PaymentRequestKeyRecord, RefundPolicyBasis, RefundRecord, StripeEventReceiptRecord, PendingPaymentActionRecord, ModificationPaymentTerms } from '../payment.types';
 
 const text = { type: String, required: true, trim: true, minlength: 1, maxlength: 250 } as const;
 const objectId = { type: Schema.Types.ObjectId, required: true, immutable: true } as const;
@@ -11,11 +11,21 @@ const nullableDate = { type: Date, default: null } as const;
 const nullableText = { type: String, default: null, trim: true, minlength: 1, maxlength: 250 } as const;
 const bookingKind = { ...text, enum: ['Flight', 'Hotel'], immutable: true } as const;
 const currency = { ...text, enum: ['USD'], immutable: true } as const;
+const modificationId = { type: Schema.Types.ObjectId, immutable: true, default: undefined } as const;
+const modificationTermsSchema = new Schema<ModificationPaymentTerms>({
+    originalTotalUsdMinor: { ...positiveInteger, immutable: true },
+    replacementTotalUsdMinor: { ...positiveInteger, immutable: true },
+    quoteFingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/, immutable: true },
+    deadline: { type: Date, required: true, immutable: true },
+}, { _id: false, strict: 'throw' });
 const paymentSchema = new Schema<PaymentRecord>({
+    modificationId, modificationTerms: { type: modificationTermsSchema, immutable: true, default: undefined },
     bookingKind, bookingId: objectId, payerId: objectId, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
     state: { ...text, enum: ['Pending', 'Succeeded'] }, activeAttemptId: nullableObjectId, successfulAttemptId: nullableObjectId, revision: integer
 }, { collection: 'payments', timestamps: true, strict: 'throw' });
-paymentSchema.index({ bookingKind: 1, bookingId: 1 }, { unique: true });
+// Missing modificationId is the original payment slot; each adjustment has its own identity.
+paymentSchema.index({ bookingKind: 1, bookingId: 1, modificationId: 1 }, { unique: true });
+paymentSchema.index({ modificationId: 1 }, { unique: true, partialFilterExpression: { modificationId: { $type: 'objectId' } } });
 paymentSchema.index({ payerId: 1, createdAt: -1, _id: -1 });
 
 const attemptSchema = new Schema<PaymentIntentAttemptRecord>({
@@ -33,14 +43,16 @@ const policyBasisSchema = new Schema<RefundPolicyBasis>({
     refundPercentage: { type: Number, required: true, min: 0, max: 100 }, quotedAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
 const refundSchema = new Schema<RefundRecord>({
+    modificationId,
     paymentId: objectId, paymentIntentAttemptId: objectId, bookingKind, bookingId: objectId, recipientId: objectId,
     operationKey: { ...text, immutable: true }, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
-    reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment'] },
+    reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference'] },
     invalidationCause: { ...nullableText, immutable: true, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] },
     policyBasis: { type: policyBasisSchema, required: true, immutable: true }, status: { ...text, enum: ['Pending', 'Refunded', 'Failed'] },
     stripeRefundId: nullableText, providerStatusVerifiedAt: nullableDate, lastErrorCode: nullableText, completedAt: nullableDate, revision: integer
 }, { collection: 'refunds', timestamps: true, strict: 'throw' });
-refundSchema.index({ paymentId: 1 }, { unique: true });
+refundSchema.index({ paymentId: 1, modificationId: 1 }, { unique: true });
+refundSchema.index({ modificationId: 1, bookingId: 1 });
 refundSchema.index({ operationKey: 1 }, { unique: true });
 refundSchema.index({ stripeRefundId: 1 }, { unique: true, partialFilterExpression: { stripeRefundId: { $type: 'string' } } });
 refundSchema.index({ bookingKind: 1, bookingId: 1 });
@@ -88,13 +100,25 @@ const leaseRule: Record<string, unknown> = { $expr: { $and: [
 ] } };
 /** Explicit setup backstops local invariants; cross-record financial checks remain owning operations. */
 export const paymentCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
-    Payment: { $expr: { $eq: [{ $eq: ['$state', 'Succeeded'] }, { $ne: ['$successfulAttemptId', null] }] } },
+    Payment: { $expr: { $and: [
+        { $eq: [{ $eq: ['$state', 'Succeeded'] }, { $ne: ['$successfulAttemptId', null] }] },
+        { $cond: [{ $eq: [{ $type: '$modificationId' }, 'objectId'] }, { $and: [
+            { $eq: ['$bookingKind', 'Flight'] }, { $eq: [{ $type: '$modificationTerms' }, 'object'] },
+            { $gt: ['$modificationTerms.replacementTotalUsdMinor', '$modificationTerms.originalTotalUsdMinor'] },
+            { $eq: ['$amountUsdMinor', { $subtract: ['$modificationTerms.replacementTotalUsdMinor', '$modificationTerms.originalTotalUsdMinor'] }] },
+        ] }, { $and: [
+            { $in: [{ $type: '$modificationId' }, ['missing', 'null']] },
+            { $in: [{ $type: '$modificationTerms' }, ['missing', 'null']] },
+        ] }] },
+    ] } },
     PaymentIntentAttempt: { $expr: { $and: [
         { $eq: [{ $eq: ['$stripeStatus', 'succeeded'] }, { $ne: ['$succeededAt', null] }] },
         { $eq: [{ $eq: ['$stripeStatus', 'canceled'] }, { $ne: ['$cancelledAt', null] }] },
         { $or: [{ $eq: ['$stripeStatus', null] }, { $ne: ['$stripePaymentIntentId', null] }] }
     ] } },
     Refund: { $expr: { $and: [
+        { $eq: [{ $eq: ['$reason', 'FlightFareDifference'] }, { $eq: [{ $type: '$modificationId' }, 'objectId'] }] },
+        { $or: [{ $ne: ['$reason', 'FlightFareDifference'] }, { $eq: ['$bookingKind', 'Flight'] }] },
         { $eq: [{ $eq: ['$reason', 'InvalidatedBookingPayment'] }, { $ne: ['$invalidationCause', null] }] },
         { $or: [{ $eq: ['$status', 'Pending'] }, { $and: [{ $ne: ['$providerStatusVerifiedAt', null] }, { $ne: ['$stripeRefundId', null] }] }] },
         { $eq: [{ $eq: ['$status', 'Refunded'] }, { $ne: ['$completedAt', null] }] },

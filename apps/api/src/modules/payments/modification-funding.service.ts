@@ -1,0 +1,167 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
+import { transactionSession, type TransactionScope } from '../../database/transaction';
+import { ApiException } from '../../platform/http';
+import { allocateBookingRefund, refundableBalance, type CapturedPaymentBalance, type RefundAllocation } from './modification-balance.rules';
+import { PAYMENT_BOOKING_SOURCE, type PaymentBookingSource } from './payment-booking-source';
+import { providerCreateKey } from './payment-rules';
+import { PAYMENT_CLOCK, type PaymentClock } from './payments.service';
+import type { ModificationPaymentTerms, PaymentRecord, PaymentIntentAttemptRecord, PendingPaymentActionRecord, RefundRecord } from './payment.types';
+
+type Stored<T> = T & { readonly _id: Types.ObjectId };
+
+/** Trusted owning-domain facts only; no controller accepts this shape.
+ * The eventual caller must hold the journal/booking guards in the same scope. */
+export interface ModificationFundingRequest {
+  readonly modificationId: string;
+  readonly bookingId: string;
+  readonly ownerId: string;
+  readonly originalTotalUsdMinor: number;
+  readonly replacementTotalUsdMinor: number;
+  readonly quoteFingerprint: string;
+  readonly deadline: Date;
+}
+
+export interface ModificationFundingPlan {
+  readonly differenceUsdMinor: number;
+  readonly capturedAvailableUsdMinor: number;
+  readonly refundAllocations: readonly RefundAllocation[];
+}
+
+export interface PreparedModificationPayment {
+  readonly paymentId: string;
+  readonly attemptId: string;
+  readonly amountUsdMinor: number;
+  readonly deadline: Date;
+}
+
+function fail(message: string): never {
+  throw new ApiException(409, 'MODIFICATION_FUNDING_CONFLICT', message);
+}
+
+function id(value: string): Types.ObjectId {
+  if (!/^[a-fA-F0-9]{24}$/.test(value)) throw new ApiException(400, 'INVALID_ID', 'Invalid financial identity');
+  return new Types.ObjectId(value);
+}
+
+function validTerms(request: ModificationFundingRequest, now: Date): number {
+  if (!Number.isSafeInteger(request.originalTotalUsdMinor) || request.originalTotalUsdMinor <= 0 ||
+      !Number.isSafeInteger(request.replacementTotalUsdMinor) || request.replacementTotalUsdMinor <= 0 ||
+      !/^[a-f0-9]{64}$/.test(request.quoteFingerprint) ||
+      !Number.isFinite(request.deadline.getTime()) || !Number.isFinite(now.getTime()) || request.deadline <= now) fail('Invalid or expired modification funding terms');
+  return request.replacementTotalUsdMinor - request.originalTotalUsdMinor;
+}
+
+function sameTerms(terms: ModificationPaymentTerms | undefined, request: ModificationFundingRequest): boolean {
+  return terms !== undefined && terms.originalTotalUsdMinor === request.originalTotalUsdMinor &&
+    terms.replacementTotalUsdMinor === request.replacementTotalUsdMinor && terms.quoteFingerprint === request.quoteFingerprint &&
+    terms.deadline.getTime() === request.deadline.getTime();
+}
+
+/**
+ * FLT-27 payment-owned preparation. Reads real persisted successful attempts and
+ * all durable refunds (including uncertain failures). No Stripe call, secret,
+ * public endpoint or production caller. A prepared adjustment must not be
+ * dispatched by the original booking payment or expiry handlers.
+ */
+@Injectable()
+export class ModificationFundingService {
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    @InjectModel('Payment') private readonly payments: Model<PaymentRecord>,
+    @InjectModel('PaymentIntentAttempt') private readonly attempts: Model<PaymentIntentAttemptRecord>,
+    @InjectModel('Refund') private readonly refunds: Model<RefundRecord>,
+    @InjectModel('PendingPaymentAction') private readonly actions: Model<PendingPaymentActionRecord>,
+    @Inject(PAYMENT_BOOKING_SOURCE) private readonly bookings: PaymentBookingSource,
+    @Inject(PAYMENT_CLOCK) private readonly clock: PaymentClock,
+  ) {}
+
+  /** Read-only plan. Allocations are NOT yet durable refund obligations. */
+  async plan(request: ModificationFundingRequest, scope: TransactionScope): Promise<ModificationFundingPlan> {
+    const delta: number = validTerms(request, this.clock.now());
+    id(request.modificationId);
+    const bookingId: Types.ObjectId = id(request.bookingId);
+    const payerId: Types.ObjectId = id(request.ownerId);
+    await this.assertBooking(request, scope);
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const captures = await this.readCaptures(bookingId, payerId, session);
+    const available: number = refundableBalance(captures.balances);
+    if (available !== request.originalTotalUsdMinor) fail('Captured balance does not reconcile to the current booking total');
+    return { differenceUsdMinor: delta, capturedAvailableUsdMinor: available,
+      refundAllocations: delta < 0 ? allocateBookingRefund(captures.balances, -delta) : [] };
+  }
+
+  /** Persist one additional logical payment, generation and stable provider action.
+   * This deliberately stops before provider submission. No modification is applied. */
+  async prepareAdditionalPayment(request: ModificationFundingRequest, scope: TransactionScope): Promise<PreparedModificationPayment> {
+    const delta: number = validTerms(request, this.clock.now());
+    if (delta <= 0) fail('Only a higher fare creates an additional payment');
+    const modificationId: Types.ObjectId = id(request.modificationId);
+    const bookingId: Types.ObjectId = id(request.bookingId);
+    const payerId: Types.ObjectId = id(request.ownerId);
+    await this.assertBooking(request, scope);
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const existing: Stored<PaymentRecord> | null = await this.payments.findOne({ modificationId }).session(session).lean<Stored<PaymentRecord>>().exec();
+    if (existing) {
+      if (existing.bookingKind !== 'Flight' || !existing.bookingId.equals(bookingId) || !existing.payerId.equals(payerId) ||
+        existing.amountUsdMinor !== delta || !sameTerms(existing.modificationTerms, request) ||
+        existing.state !== 'Pending' || !existing.activeAttemptId) fail('Modification payment identity conflicts with existing terms');
+      const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(existing.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (!attempt || !attempt.paymentId.equals(existing._id) || !await this.actions.exists({ paymentId: existing._id, paymentIntentAttemptId: attempt._id, operationKey: attempt.providerCreateKey, kind: 'CreateIntent' }).session(session).exec()) fail('Prepared payment generation is incomplete');
+      return { paymentId: existing._id.toHexString(), attemptId: attempt._id.toHexString(), amountUsdMinor: delta, deadline: request.deadline };
+    }
+    const captures = await this.readCaptures(bookingId, payerId, session);
+    if (refundableBalance(captures.balances) !== request.originalTotalUsdMinor) fail('Captured balance does not reconcile to the current booking total');
+    // Serialize against legacy refunds and other adjustment preparation. The
+    // caller also guards the modification journal; unique indexes fence replay.
+    for (const payment of captures.payments) {
+      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Succeeded' }, { $inc: { revision: 1 } }, { session }).exec();
+      if (guard.matchedCount !== 1) fail('Captured payment changed during funding preparation');
+    }
+    const paymentId: Types.ObjectId = new Types.ObjectId();
+    const attemptId: Types.ObjectId = new Types.ObjectId();
+    const terms: ModificationPaymentTerms = { originalTotalUsdMinor: request.originalTotalUsdMinor, replacementTotalUsdMinor: request.replacementTotalUsdMinor,
+      quoteFingerprint: request.quoteFingerprint, deadline: request.deadline };
+    const key: string = providerCreateKey(paymentId.toHexString(), 1);
+    await this.payments.create([{ _id: paymentId, bookingKind: 'Flight', bookingId, payerId, modificationId, modificationTerms: terms,
+      amountUsdMinor: delta, currency: 'USD', state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: null, revision: 0 }], { session });
+    await this.attempts.create([{ _id: attemptId, paymentId, sequence: 1, stripePaymentIntentId: null, stripeStatus: null, providerCreateKey: key,
+      lastAttemptOutcome: null, lastErrorCode: null, succeededAt: null, cancelledAt: null, revision: 0 }], { session });
+    await this.actions.create([{ paymentId, paymentIntentAttemptId: attemptId, refundId: null, kind: 'CreateIntent', operationKey: key,
+      state: 'Pending', attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
+      correlationId: 'modification-' + modificationId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false }], { session });
+    return { paymentId: paymentId.toHexString(), attemptId: attemptId.toHexString(), amountUsdMinor: delta, deadline: request.deadline };
+  }
+
+  private async assertBooking(request: ModificationFundingRequest, scope: TransactionScope): Promise<void> {
+    const facts = await this.bookings.readPaymentBookingFacts('Flight', request.bookingId, scope);
+    if (!facts || facts.bookingKind !== 'Flight' || facts.bookingId !== request.bookingId || facts.ownerId !== request.ownerId ||
+      facts.status !== 'Confirmed' || facts.invalidated || facts.totalUsdMinor !== request.originalTotalUsdMinor || !facts.policyAcceptedAt || !facts.bookingReference) fail('Confirmed booking funding facts changed');
+  }
+
+  private async readCaptures(bookingId: Types.ObjectId, payerId: Types.ObjectId, session: ClientSession): Promise<{
+    readonly payments: readonly Stored<PaymentRecord>[]; readonly balances: readonly CapturedPaymentBalance[];
+  }> {
+    const payments: Stored<PaymentRecord>[] = await this.payments.find({ bookingKind: 'Flight', bookingId }).sort({ _id: 1 }).session(session).lean<Stored<PaymentRecord>[]>().exec();
+    if (payments.filter((payment: Stored<PaymentRecord>): boolean => !payment.modificationId).length !== 1) fail('Original payment identity is missing or ambiguous');
+    const refunds: Stored<RefundRecord>[] = await this.refunds.find({ bookingKind: 'Flight', bookingId }).session(session).lean<Stored<RefundRecord>[]>().exec();
+    const balances: CapturedPaymentBalance[] = [];
+    for (const payment of payments) {
+      if (!payment.payerId.equals(payerId) || payment.currency !== 'USD' || payment.state !== 'Succeeded' || !payment.successfulAttemptId) fail('A payment is unresolved or belongs to a different payer');
+      const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.successfulAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (!attempt || !attempt.paymentId.equals(payment._id) || attempt.stripeStatus !== 'succeeded' || !attempt.stripePaymentIntentId || !attempt.succeededAt) fail('Successful capture evidence is incomplete');
+      let obligated: bigint = 0n;
+      for (const refund of refunds.filter((row: Stored<RefundRecord>): boolean => row.paymentId.equals(payment._id))) {
+        if (!refund.recipientId.equals(payerId) || refund.currency !== 'USD' || !refund.paymentIntentAttemptId.equals(attempt._id) ||
+          !Number.isSafeInteger(refund.amountUsdMinor) || refund.amountUsdMinor <= 0) fail('Refund evidence does not match its captured payment');
+        // Include failed rows until a deliberate reconciliation resolves the obligation.
+        obligated += BigInt(refund.amountUsdMinor);
+      }
+      if (obligated > BigInt(Number.MAX_SAFE_INTEGER)) fail('Refund obligations exceed safe integer limits');
+      balances.push({ paymentId: payment._id.toHexString(), capturedAt: attempt.succeededAt, capturedUsdMinor: payment.amountUsdMinor, obligatedRefundUsdMinor: Number(obligated) });
+    }
+    if (refunds.some((refund: Stored<RefundRecord>): boolean => !payments.some((payment: Stored<PaymentRecord>): boolean => payment._id.equals(refund.paymentId)))) fail('Refund references an unknown capture');
+    return { payments, balances };
+  }
+}

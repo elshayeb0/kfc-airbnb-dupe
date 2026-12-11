@@ -215,7 +215,7 @@ export class PaymentsService implements PaymentOperations {
     if (paymentId === null || attemptId === null) throw reconciliationRequired();
     const session: ClientSession = transactionSession(this.connection, scope);
     const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-    if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
+    if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) throw notFound();
     const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
     if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
     if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
@@ -245,7 +245,7 @@ export class PaymentsService implements PaymentOperations {
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<PaymentRead | null> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (payment === null || !payment.payerId.equals(actorId)) return null;
+      if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) return null;
       const attemptId: Types.ObjectId | null = payment.successfulAttemptId ?? payment.activeAttemptId;
       const attempt: Stored<PaymentIntentAttemptRecord> | null = attemptId === null ? null
         : await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
@@ -306,7 +306,7 @@ export class PaymentsService implements PaymentOperations {
       if (current === null) throw reconciliationRequired();
       if (current.paymentIntentAttemptId !== null || current.paymentId !== null) return this.prepareReplay(current, actorId, scope);
       const terms: HoldTerms = await this.eligibleTerms(request.bookingKind, request.bookingId, request.actorId, scope);
-      const existing: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId }).session(session).lean<Stored<PaymentRecord>>().exec();
+      const existing: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId, modificationId: null }).session(session).lean<Stored<PaymentRecord>>().exec();
       const plan: AttemptPlan = existing === null
         ? await this.openPayment(request.bookingKind, bookingId, actorId, terms, request.correlationId, session)
         : await this.usableAttempt(existing, actorId, terms, request.correlationId, session);
@@ -322,7 +322,7 @@ export class PaymentsService implements PaymentOperations {
       if (current === null) throw reconciliationRequired();
       if (current.paymentIntentAttemptId !== null || current.paymentId !== null) return this.prepareReplay(current, actorId, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
+      if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) throw notFound();
       const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
       const plan: AttemptPlan = await this.usableAttempt(payment, actorId, terms, correlationId, session);
       await this.bindRequestKey(current, plan, session);

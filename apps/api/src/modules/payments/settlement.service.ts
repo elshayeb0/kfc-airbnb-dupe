@@ -252,8 +252,9 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
     if (bookingId === null) return null;
     const session: ClientSession = transactionSession(this.connection, scope);
-    const payment: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId }).session(session).lean<Stored<PaymentRecord>>().exec();
+    const payment: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId, modificationId: null }).session(session).lean<Stored<PaymentRecord>>().exec();
     if (payment === null || payment.state !== 'Succeeded' || payment.successfulAttemptId === null) return null;
+    await this.assertLegacyFinancialScope(payment, session);
     return {
       paymentId: payment._id.toHexString(), paymentIntentAttemptId: payment.successfulAttemptId.toHexString(), payerId: payment.payerId.toHexString(),
       amountUsdMinor: payment.amountUsdMinor, currency: 'USD',
@@ -275,9 +276,13 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       || payment.bookingKind !== instruction.bookingKind || payment.bookingId.toHexString() !== instruction.bookingId || payment.payerId.toHexString() !== instruction.recipientId) {
       throw new ApiException(409, 'STATE_CONFLICT', 'Only the succeeded payment of this booking can be refunded to its payer');
     }
+    await this.assertLegacyFinancialScope(payment, session);
+    // Coordinate any legacy cancellation refund with the adjustment funding transaction.
+    const guarded = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Succeeded' }, { $inc: { revision: 1 } }, { session }).exec();
+    if (guarded.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Payment changed during refund planning; retry');
     const check = checkRefundInstruction(instruction, payment.amountUsdMinor);
     if (!check.valid) throw new ApiException(409, 'STATE_CONFLICT', check.reason);
-    const existing: Stored<RefundRecord> | null = await this.refunds.findOne({ paymentId }).session(session).lean<Stored<RefundRecord>>().exec();
+    const existing: Stored<RefundRecord> | null = await this.refunds.findOne({ paymentId, modificationId: null }).session(session).lean<Stored<RefundRecord>>().exec();
     if (existing !== null) {
       if (sameInstruction(existing, instruction)) return toRefundRead(existing);
       throw new ApiException(409, 'STATE_CONFLICT', 'A different refund already exists for this payment; reconciliation is required');
@@ -291,7 +296,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
     if (actorId === null || bookingId === null) return null;
-    const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ bookingKind: request.bookingKind, bookingId, recipientId: actorId }).lean<Stored<RefundRecord>>().exec();
+    const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, modificationId: null }).lean<Stored<RefundRecord>>().exec();
     return refund === null ? null : toRefundStatusRead(refund);
   }
 
@@ -349,6 +354,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     if (action === null) return;
     try {
       const refund: Stored<RefundRecord> = await this.requireRefund(refundId);
+      if (refund.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund dispatch is not enabled yet');
       const intentId: string = await this.successfulIntentId(refund);
       if (refund.stripeRefundId === null && !(await this.beginProviderSubmission(action._id))) {
         throw new ProviderReconciliationError('provider_key_retention_elapsed', 'The stored refund idempotency key is past its safe resend window; reconcile the refund instead of resending');
@@ -506,6 +512,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       if (attempt === null || attempt.stripeStatus !== 'canceled') throw new SettlementIntegrityError('hold_expiry_without_cancellation', 'A hold is expired only after a verified Stripe cancellation');
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(action.paymentId).lean<Stored<PaymentRecord>>().exec();
       if (payment === null) throw new SettlementIntegrityError('payment_missing', 'The cancelled intent has no payment');
+      if (payment.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Modification expiry requires the modification settlement owner');
       const expiry: HoldExpiryResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<HoldExpiryResult> =>
         this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope));
       await this.actions.updateOne({ _id: action._id, leaseToken: token }, { $set: {
@@ -542,6 +549,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     }
     const payment: Stored<PaymentRecord> | null = await this.payments.findById(candidate.paymentId).lean<Stored<PaymentRecord>>().exec();
     if (payment === null) throw new SettlementIntegrityError('payment_missing', 'A recorded intent generation has no payment');
+    if (payment.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures require modification-aware settlement');
     if (intent.amountUsdMinor !== payment.amountUsdMinor || intent.currency !== 'USD') throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
     const attempt: Stored<PaymentIntentAttemptRecord> = await this.linkAttempt(candidate, intent);
     // Handoff rule 3: a CreateIntent left uncertain by PAY-INTENT (cached 500, elapsed window) is now resolved.
@@ -593,6 +601,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       const session: ClientSession = transactionSession(this.connection, scope);
       const current: Stored<PaymentRecord> | null = await this.payments.findById(payment._id).session(session).lean<Stored<PaymentRecord>>().exec();
       if (current === null) throw new SettlementIntegrityError('payment_missing', 'Payment disappeared during settlement');
+      if (current.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures cannot confirm the original booking');
       if (current.state === 'Succeeded') {
         if (current.successfulAttemptId?.equals(attempt._id)) return null;
         throw new SettlementIntegrityError('second_successful_intent', 'A second intent succeeded for one payment');
@@ -660,6 +669,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       this.logger.log({ event: 'stripe_refund_unmatched', correlationId });
       return;
     }
+    if (refund.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund reconciliation is not enabled yet');
     const status: RefundStatus = await this.recordRefundOutcome(refund, await this.successfulIntentId(refund), provider, correlationId);
     if (status !== 'Pending') {
       await this.actions.updateOne({ kind: 'IssueRefund', refundId: refund._id, state: { $in: ['Pending', 'Failed'] } }, { $set: { state: 'Succeeded', nextAttemptAt: null, reconciliationRequired: false, lastErrorCode: null } }).exec();
@@ -742,7 +752,16 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     return attempt.stripePaymentIntentId;
   }
 
+  /** Original cancellation/confirmation remains single-payment until the adjustment owner is integrated. */
+  private async assertLegacyFinancialScope(payment: Stored<PaymentRecord>, session: ClientSession): Promise<void> {
+    if (payment.modificationId || await this.payments.exists({ bookingKind: payment.bookingKind, bookingId: payment.bookingId, modificationId: { $type: 'objectId' } }).session(session).exec()
+      || await this.refunds.exists({ bookingKind: payment.bookingKind, bookingId: payment.bookingId, modificationId: { $type: 'objectId' } }).session(session).exec()) {
+      throw new ApiException(409, 'MODIFICATION_SETTLEMENT_REQUIRED', 'This booking requires modification-aware financial settlement');
+    }
+  }
+
   private async requireFacts(payment: Stored<PaymentRecord>, scope: TransactionScope): Promise<PaymentBookingFacts> {
+    if (payment.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional payment facts must come from the modification owner');
     const facts: PaymentBookingFacts | null = await this.bookings.readPaymentBookingFacts(payment.bookingKind, payment.bookingId.toHexString(), scope);
     if (facts === null || facts.bookingKind !== payment.bookingKind || facts.bookingId !== payment.bookingId.toHexString()) throw new SettlementIntegrityError('booking_missing', 'Payment booking facts are missing');
     return facts;

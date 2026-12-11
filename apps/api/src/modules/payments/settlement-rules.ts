@@ -79,6 +79,7 @@ export type RefundInstructionCheck = { readonly valid: true } | { readonly valid
  */
 export function checkRefundInstruction(instruction: TrustedRefundInstruction, paidUsdMinor: number): RefundInstructionCheck {
   const { amountUsdMinor, reason, invalidationCause, policyBasis } = instruction;
+  if (reason === 'FlightFareDifference') return { valid: false, reason: 'Fare differences require the modification funding operation, not cancellation settlement' };
   if (instruction.currency !== 'USD') return { valid: false, reason: 'Refunds use the single USD platform currency' };
   if (!Number.isSafeInteger(amountUsdMinor) || amountUsdMinor <= 0) return { valid: false, reason: 'Only a positive refund amount creates a refund' };
   if (amountUsdMinor > paidUsdMinor) return { valid: false, reason: 'A refund cannot exceed the paid amount' };

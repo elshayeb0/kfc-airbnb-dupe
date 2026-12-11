@@ -5,6 +5,7 @@ import { PAYMENT_BOOKING_SOURCE } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import { ADMIN_BOOKING_REFUND_READER, BOOKING_REFUND_READER, PAYMENT_REVENUE_READER, REFUND_OPERATIONS } from './payment.contracts';
 import { PaymentRevenueReaderService } from './payment-revenue.reader';
+import { ModificationFundingService } from './modification-funding.service';
 import { PaymentsController } from './payments.controller';
 import { PAYMENT_CLOCK, PaymentClock, PaymentsService } from './payments.service';
 import { paymentDefinitions } from './persistence/payments.schemas';
@@ -51,6 +52,7 @@ export class PaymentsModule {
         PaymentSettlementService,
         PaymentRecoveryWorker,
         PaymentRevenueReaderService,
+        ModificationFundingService,
         { provide: REFUND_OPERATIONS, useExisting: PaymentSettlementService },
         { provide: ADMIN_BOOKING_REFUND_READER, useExisting: PaymentSettlementService },
         { provide: BOOKING_REFUND_READER, useExisting: PaymentSettlementService },
