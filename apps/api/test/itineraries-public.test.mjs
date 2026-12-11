@@ -433,3 +433,36 @@ test('BLG-12: author page independently pages real public posts and itineraries'
   await users().updateOne({ _id: objectId(writer.id) }, { $set: { status: 'Deactivated' } });
   assert.equal((await call('GET', `/authors/${writer.id}`)).status, 404);
 });
+
+test('ITN-12/GEN-08 an activity takes five images, rejects the sixth, and only its owner can attach or remove', async () => {
+  const trip = await publicTrip(author, 'Activity image limit trip', ['cairo']);
+  const path = `/itineraries/${trip.id}/days/${trip.days[0].id}/activities`;
+  const publicPath = `/itineraries/public/${trip.id}/days/${trip.days[0].id}/activities`;
+  const activity = await json(await call('POST', path, { name: 'Gallery', description: 'Five photos' }, author, key()), 201);
+  const png = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#405060' } }).png().toBuffer();
+  const upload = user => {
+    const form = new FormData();
+    form.append('file', new Blob([png], { type: 'image/png' }), 'gallery.png');
+    return fetch(`${base}/api/activities/${activity.id}/images`, { method: 'POST', headers: { Cookie: user.cookie, Origin: headers.Origin }, body: form });
+  };
+  const remove = (user, imageId) => call('DELETE', `/activities/${activity.id}/images/${imageId}`, { confirmed: true }, user);
+  const publicImages = async () => (await json(await call('GET', publicPath), 200)).items[0].images;
+  const expectCode = async (response, status, code) => assert.equal((await json(response, status)).code, code);
+
+  const images = [];
+  for (let index = 0; index < 5; index += 1) images.push(await json(await upload(author), 201));
+  assert.equal((await publicImages()).length, 5);
+  await expectCode(await upload(author), 409, 'IMAGE_LIMIT_REACHED');
+  assert.equal((await publicImages()).length, 5, 'a rejected sixth upload attaches nothing');
+
+  await expectCode(await upload(reader), 403, 'MEDIA_FORBIDDEN');
+  await expectCode(await remove(reader, images[0].id), 403, 'MEDIA_FORBIDDEN');
+  assert.deepEqual((await publicImages()).map(image => image.id), images.map(image => image.id), 'a non-owner changes nothing');
+  assert.equal((await fetch(`${base}${images[0].url}`)).status, 200);
+
+  await json(await remove(author, images[0].id), 204);
+  assert.equal((await publicImages()).length, 4);
+  assert.equal((await fetch(`${base}${images[0].url}`)).status, 404);
+  await json(await upload(author), 201);
+  assert.equal((await publicImages()).length, 5, 'removal frees exactly one slot');
+});
