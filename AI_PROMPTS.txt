@@ -2827,3 +2827,11 @@ passed for 705 tracked and untracked files within its limited credential-pattern
 requirement IDs and workbook-source fields, and changed no `requirements.json`
 wording. No application behavior or provider acceptance was run.
 ============================================================
+Date: 11 December 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: [M2 QA] Journey Studio acceptance (#83); ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-20, ITN-21, ITN-25, ITN-26, ITN-27, ITN-28, BON-02, ACC-10, GEN-05
+Entry type: Acceptance tests and evidence report
+Prompt summary: Renad shared issue #83 and asked the assistant to close the remaining Journey Studio acceptance gaps with tests and an evidence report, without new feature work. Renad chose to install the Playwright Chromium test browser locally and asked the assistant to write the expected budget totals.
+Output and review: The assistant read the coverage ledger and the existing browser suite, ran the release baseline (backend 796/796; the first full browser run hit a one-off hotel-review moderation timeout that passed on rerun) and added tools/test-browser-journey-studio.mjs: nine real-browser scenarios run from tools/test-browser.mjs in the harness's disposable database. Selector and timing mistakes in the first runs were fixed in the test, not the application. A deliberate frontend defect (hotel check-out on the group's last day) made only the ITN-25 scenario fail and was restored. docs/qa/m2-issue-83.md records PASS, NOT RUN and BLOCKED per item and labels the synthetic FX snapshot and backend booking fixtures as simulated. No application, schema, dependency or shared-database changes; no secrets.
+============================================================

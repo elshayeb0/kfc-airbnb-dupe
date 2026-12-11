@@ -2219,6 +2219,8 @@ try {
   console.log('Browser smoke passed: real reference seed, registration/login/me, secure HttpOnly cookies, refresh rotation, logout, origin rejection, empty JS credential storage and mobile layout');
   const { verifyReleaseRemediation } = await import('./test-browser-release-remediation.mjs');
   await verifyReleaseRemediation({ browser, connection, database, webOrigin, env, runtimeDirectory });
+  const { verifyJourneyStudio } = await import('./test-browser-journey-studio.mjs');
+  await verifyJourneyStudio({ browser, connection, database, webOrigin, env });
 } catch (error) {
   console.error(logs.join('').slice(-7000)); throw error;
 } finally {
