@@ -78,9 +78,9 @@
 }
 
 .aero-itinerary-public-detail {
-  background:
-    radial-gradient(ellipse at top right, color-mix(in srgb, var(--aero-horizon-3) 20%, transparent), transparent 65%),
-    var(--quiet);
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
 }
 
 .aero-itinerary-header-link {
@@ -134,7 +134,7 @@
   padding-block: var(--space-2);
 }
 
-.aero-itinerary-search > form {
+.aero-itinerary-search > form:not(.aero-search-console) {
   padding: clamp(1rem, 2.6vi, 1.75rem);
   border-radius: var(--radius-surface);
   border: 1px solid var(--line);
@@ -148,7 +148,7 @@
 }
 
 .aero-itinerary-library h1 {
-  font: 400 clamp(2.85rem, 6vi, 5rem)/1 var(--font-editorial);
+  font: var(--aero-heading-workspace);
 }
 
 .aero-itinerary-library-content {
@@ -162,17 +162,27 @@
 .aero-itinerary-library-content > .aero-itinerary-create { align-self: center; min-width: 0; }
 .aero-itinerary-library-content > .aero-itinerary-create[open] { align-self: start; }
 .aero-itinerary-create > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--aero-space-2);
+
   cursor: pointer;
   width: fit-content;
   margin-inline-start: auto;
-  min-height: 44px;
-  align-content: center;
-  padding: .55rem .95rem;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--aero-afterglow-1);
-  background: var(--aero-afterglow-1);
-  color: var(--aero-scene-ink);
-  font-weight: 720;
+  min-height: var(--aero-control-large);
+  padding: var(--aero-space-2) var(--aero-space-4);
+
+  border-radius: var(--aero-radius-pill);
+  border: 1px solid var(--aero-product-edge);
+
+  background: var(
+    --aero-acrylic-selected-background,
+    var(--aero-product-selection, var(--quiet))
+  );
+
+  color: var(--ink);
+  font-weight: var(--aero-weight-strong);
 }
 
 .aero-itinerary-create[open] > form {
@@ -233,7 +243,6 @@
   letter-spacing: -.028em;
 }
 .aero-itinerary-reading { gap: clamp(1.2rem, 4vi, 4rem); }
-.aero-itinerary-reading > :last-child { position: sticky; top: 1rem; }
 .aero-itinerary-days details > summary { color: var(--primary); min-height: 44px; }
 .aero-itinerary-days details .planner-rows { margin: 0; }
 .aero-itinerary-days details .planner-rows > li { border: 0; padding-block: .75rem; }
@@ -405,4 +414,178 @@
 @media (max-width: 480px) { .aero-category-options { grid-template-columns: minmax(0, 1fr); } }
 @media (forced-colors: active) {
   .aero-picker-option:has(input:checked), .aero-category-options label:has(input:checked) { border-color: Highlight; }
+}
+
+/* Shared public itinerary discovery composition */
+
+.aero-itinerary-discovery {
+  display: grid;
+  align-content: start;
+  gap: var(--aero-space-5);
+  min-inline-size: 0;
+}
+
+.aero-itinerary-discovery-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--aero-space-3);
+}
+
+.aero-itinerary-discovery-heading > div {
+  min-inline-size: 0;
+}
+
+.aero-itinerary-discovery-heading p {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--muted);
+}
+
+.aero-itinerary-discovery-heading h1 em {
+  color: var(--primary);
+}
+
+:root[data-aero-theme="dusk"]
+.aero-itinerary-discovery-heading h1 em {
+  background: var(--aero-editorial-emphasis);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.aero-itinerary-discovery-heading
+.aero-itinerary-header-link {
+  justify-self: start;
+}
+
+.aero-itinerary-discovery .aero-itinerary-search {
+  display: grid;
+  gap: var(--aero-space-3);
+  min-inline-size: 0;
+}
+
+.aero-itinerary-discovery .aero-itinerary-search h2 {
+  margin: 0;
+}
+
+.aero-itinerary-discovery .aero-itinerary-search-row {
+  margin: 0;
+}
+
+/* Public journey collection */
+
+.aero-itinerary-discovery .aero-itinerary-search .planner-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--aero-space-4);
+  margin: 0;
+}
+
+.aero-itinerary-discovery .planner-rows > .aero-itinerary-result {
+  display: grid;
+  padding: 0;
+  border: 0;
+}
+
+.aero-itinerary-discovery
+.aero-itinerary-result > .aero-itinerary-result-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  gap: var(--aero-space-4);
+
+  padding: var(--aero-space-5);
+
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--aero-radius-card);
+
+  background: color-mix(
+    in srgb, var(--surface) 52%, transparent
+  );
+}
+
+.aero-itinerary-discovery .aero-itinerary-result h3 {
+  margin: var(--aero-space-2) 0 0;
+
+  font: 400 clamp(1.6rem, 2.5vw, 2.35rem)/1.08
+    var(--font-editorial);
+
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.aero-itinerary-discovery .aero-itinerary-result-meta {
+  grid-column: 1;
+  grid-row: 2;
+  gap: var(--aero-space-1);
+}
+
+.aero-itinerary-discovery .aero-itinerary-result-arrow {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.aero-itinerary-discovery
+.aero-itinerary-result-link:is(:hover, :focus-visible) {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+
+.aero-itinerary-discovery .aero-itinerary-search > h2 {
+  font: 400 clamp(1.8rem, 3vw, 2.5rem)/1.1
+    var(--font-editorial);
+  letter-spacing: -.025em;
+}
+
+@media (min-width: 75rem) {
+  .aero-itinerary-discovery .aero-itinerary-search .planner-rows {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .aero-itinerary-discovery .aero-itinerary-search .planner-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aero-itinerary-discovery
+  .aero-itinerary-result > .aero-itinerary-result-link {
+    padding: var(--aero-space-4);
+  }
+}
+
+.aero-itinerary-masthead.aero-itinerary-public-detail h1 {
+  font: var(--aero-heading-reading);
+  overflow-wrap: anywhere;
+}
+
+/* Shared notification inbox composition */
+
+.aero-notification-workspace {
+  gap: var(--aero-page-gap);
+}
+
+.aero-notification-workspace .aero-notification-inbox {
+  padding: var(--aero-panel-padding);
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+}
+
+.aero-notification-inbox .empty-state {
+  display: grid;
+  place-content: center;
+  min-height: 10rem;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  text-align: center;
+}
+
+.aero-notification-inbox .planner-rows {
+  margin-block: var(--aero-space-3) 0;
 }

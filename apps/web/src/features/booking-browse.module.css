@@ -21,7 +21,7 @@
 
 .header h1 {
   margin: 0;
-  font: 750 2rem/1.13 var(--font-ui);
+  font: var(--aero-heading-workspace);
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
@@ -269,9 +269,7 @@
 }
 
 @media (min-width: 44rem) {
-  .header h1 {
-    font-size: 2.65rem;
-  }
+
 
   .form,
   .detailPanel,
@@ -320,7 +318,7 @@
 
 .workspace h1 {
   margin: 0;
-  font: 750 2rem/1.13 var(--font-ui);
+  font: var(--aero-heading-workspace);
   letter-spacing: -.035em;
 }
 
@@ -507,9 +505,7 @@
 }
 
 @media (min-width: 44rem) {
-  .workspace h1 {
-    font-size: 2.65rem;
-  }
+
 
   .workspace :global(.panel) {
     padding: var(--space-4);
@@ -522,7 +518,21 @@
   }
 }
 .workspace[data-aero-flight-journey] .header h1 {
-  font: 400 clamp(2.75rem, 5vi, 5rem)/1.03 var(--font-editorial);
+  font: var(--aero-heading-workspace);
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
+}
+
+/* Shared booking history composition */
+
+.workspace > :global(.aero-workspace-heading),
+.workspace :global(.aero-history-page) >
+:global(.aero-workspace-heading) {
+  padding: 0;
+  border: 0;
+}
+
+.workspace :global(.aero-history-page),
+.workspace:has(> :global(.aero-workspace-heading)) {
+  gap: var(--aero-page-gap);
 }

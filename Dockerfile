@@ -13,6 +13,8 @@ COPY . .
 # Next.js bakes the /api rewrite destination at build time; the API listens on localhost inside the same container.
 ENV API_INTERNAL_URL=http://127.0.0.1:4000
 ENV NEXT_TELEMETRY_DISABLED=1
+# Next.js embeds this public Stripe test key in the browser bundle at build time.
+ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 RUN npm run build --workspace @giu/api && npm run build --workspace @giu/web
 
 FROM node:24.22.2-bookworm-slim AS runtime
@@ -29,6 +31,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/apps/api/assets apps/api/assets
 COPY --from=build /app/apps/web/.next apps/web/.next
+COPY --from=build /app/apps/web/public apps/web/public
 COPY --from=build /app/apps/web/next.config.ts apps/web/next.config.ts
 COPY deploy/start-production.mjs deploy/start-production.mjs
 USER node

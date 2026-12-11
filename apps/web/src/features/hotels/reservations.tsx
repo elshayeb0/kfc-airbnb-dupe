@@ -19,9 +19,13 @@ export function ReservationList({path}: {path:string}): ReactElement {
   const [group, setGroup] = useState('');
   const [page, setPage] = useState(1);
   const state = useProductRead<Page<Booking>>(path + '?page=' + page + (group ? '&group=' + group : ''), 0);
-  return <section className={history.history} aria-label="Hotel reservation history"><label className={history.filter}>Reservation group<Select appearance="product" value={group} onChange={e => {setGroup(e.target.value); setPage(1);}}>
+  return <section className={history.history} aria-label="Hotel reservation history"><label className={`aero-search-console ${history.filter}`}>
+      Reservation group<Select appearance="product" className="aero-optical-select" value={group} onChange={e => {setGroup(e.target.value); setPage(1);}}>
     <option value="">All reservations</option>{bookedGroups.map(g => <option value={g} key={g}>{g === 'PendingPayment' ? 'Pending payment' : g}</option>)}</Select></label>
-    {state.phase !== 'ready' ? <Loading state={state} /> : <>{!state.data.items.length && <p className="empty-state">No reservations in this group.</p>}
+    {state.phase !== 'ready' ? <Loading state={state} /> : <>{!state.data.items.length && <div className={history.empty}>
+      <h2>No hotel reservations</h2>
+      <p>No reservations in this group.</p>
+    </div>}
       {state.data.items.length > 0 && <ul className={history.list}>{state.data.items.map(booking => {
         const guests: number = booking.rooms.reduce((count, room) => count + room.adultCount + room.childrenAges.length, 0);
         return <li className={history.record} key={booking.summary.id}><div>
@@ -34,7 +38,11 @@ export function ReservationList({path}: {path:string}): ReactElement {
       })}</ul>}<Pager page={page} size={state.data.pageSize} total={state.data.total} change={setPage} /></>}</section>;
 }
 export function MyReservations(): ReactElement {
-  return <RoleAccess roles={['RegisteredUser']} path="/hotels/bookings">{() => <div className="domain-stack"><header><Link className="back-link" href="/account">Your account</Link><h1>Hotel reservations</h1></header>
+  return <RoleAccess roles={['RegisteredUser']} path="/hotels/bookings">{() => <div className="domain-stack aero-history-page">
+    <header className="aero-workspace-heading">
+      <h1>Hotel reservations</h1>
+      <ButtonLink tone="secondary" href="/hotels">Find a stay</ButtonLink>
+    </header>
     <ReservationList path="/hotel-bookings" /></div>}</RoleAccess>;
 }
 function Cancellation({id,refresh}: {id:string;refresh: () => void}): ReactElement {

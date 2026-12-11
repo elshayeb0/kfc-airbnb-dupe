@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ButtonLink } from '../../components/ui/button';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { ApiError, getAuthCapabilities, signOut, type Actor, type ApiFieldError } from '../../lib/api';
 import { changePassword, deactivate, removeFavourite, resendVerification, updateProfile, type AuthenticationMethods, type Favourite, type Profile } from '../../lib/accounts-api';
@@ -48,7 +49,7 @@ function ProfileForm({ onSaved }: { onSaved: (name: string) => void }): ReactEle
           aria-invalid={Boolean(fieldMessage(errors, 'phone')) || undefined}
           aria-describedby={fieldMessage(errors, 'phone') ? validationId + '-phone' : undefined} /></label>
         <FieldErrorMessage id={validationId + '-phone'} errors={errors} field="phone" />
-        <ReferenceSelect label="Preferred currency" name="currency" initial={profile.preferredCurrency} kind="currencies" required
+        <ReferenceSelect optical label="Preferred currency" name="currency" initial={profile.preferredCurrency} kind="currencies" required
           validationMessage={fieldMessage(errors, 'preferredCurrency')} />
       </>
     }} /></section>;
@@ -239,8 +240,8 @@ function AccountHome({ actor }: {actor: Actor}): ReactElement {
     <p className="muted">Your account · {({RegisteredUser:'Traveler', AirlineModerator:'Airline moderator', HotelModerator:'Hotel moderator', Administrator:'Administrator'})[role]} · {actor.status}</p></header>
     {actor.mustChangePassword ? <p className="notice">Change your temporary password before opening your workspace.</p> : <>
       <nav className="aero-account-workspace" aria-label="Your workspace">{role === 'RegisteredUser' ? <>
-        <Link className="hero-link" href="/hotels/bookings">Hotel reservations</Link><Link className="hero-link" href="/flights/bookings">Flight bookings</Link>
-        <Link className="hero-link" href="/itineraries/mine">My itineraries</Link></> : <Link className="hero-link" href={role === 'HotelModerator' ? '/hotels/manage' : role === 'Administrator' ? '/admin' : '/flights/manage'}>Open workspace</Link>}</nav>
+        <ButtonLink tone="secondary" href="/hotels/bookings">Hotel reservations</ButtonLink><ButtonLink tone="secondary" href="/flights/bookings">Flight bookings</ButtonLink>
+        <ButtonLink tone="secondary" href="/itineraries/mine">My itineraries</ButtonLink></> : <ButtonLink tone="secondary" href={role === 'HotelModerator' ? '/hotels/manage' : role === 'Administrator' ? '/admin' : '/flights/manage'}>Open workspace</ButtonLink>}</nav>
     </>}
     <div className="aero-account-layout">
     {!actor.mustChangePassword && <div className="aero-account-stack"><ProfileForm onSaved={setName} />{role === 'RegisteredUser' && <Favourites />}</div>}

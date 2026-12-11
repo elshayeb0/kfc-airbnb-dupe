@@ -93,8 +93,34 @@
   --space-5: 4rem;
   --gutter: clamp(1.125rem, 4.6vw, 4.5rem);
   --container: 84rem;
+
+  /* Shared product-page composition roles */
+
+  --aero-heading-editorial:
+    400 clamp(3rem, 5.7vw, 5.4rem)/1.03
+    var(--font-editorial);
+
+  --aero-heading-workspace:
+    400 clamp(2.5rem, 4.5vw, 4.5rem)/1.06
+    var(--font-editorial);
+
+  --aero-heading-reading:
+    400 clamp(2.75rem, 5vw, 5rem)/1.06
+    var(--font-editorial);
+
+  --aero-page-gap: var(--aero-space-5);
+
+  --aero-panel-padding:
+    clamp(1.15rem, 2.5vw, 2rem);
+
+  --aero-page-rail:
+    min(
+      var(--container),
+      calc(100% - 2 * var(--gutter))
+    );
   --reading: 48rem;
   --radius-control: .625rem;
+  --aero-radius-control: var(--radius-control);
   --radius-surface: 1.125rem;
   --elevation: 0 1.25rem 3rem #0d234115;
   --overlay-z: 8;
@@ -326,8 +352,7 @@
 
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-aero-theme="dusk"] {
     color-scheme: dark;
     --paper: #090d16;
     --surface: #131a27;
@@ -350,6 +375,33 @@
     --danger-hover: #ffc7c1;
     --danger-line: #8e4d4a;
     --danger-bg: #402128;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-aero-theme]) {
+    color-scheme: dark;
+    --paper: #090d16;
+    --surface: #131a27;
+    --line: #293344;
+    --ink: #f4f6fa;
+    --muted: #bbc8dc;
+    --quiet: #1c2738;
+    --accent: #293b56;
+    --primary: #8ab9ff;
+    --primary-hover: #b3d1ff;
+    --primary-text: #0c1a30;
+    --focus: #a6cfff;
+    --control-border: #8292ac;
+    --success: #79d4a0;
+    --success-bg: #163d31;
+    --warning: #ffd088;
+    --warning-bg: #412e16;
+    --error: #ff9e94;
+    --danger: #ffaba4;
+    --danger-hover: #ffc7c1;
+    --danger-line: #8e4d4a;
+    --danger-bg: #402128;
+
   }
 }
 
@@ -370,22 +422,25 @@ body:not(:has(> main.aero-home)) {
   background-repeat: no-repeat;
 }
 
-@media (prefers-color-scheme: dark) {
-  body:not(:has(> main.aero-home)) {
+@media (forced-colors: none) {
+
+  :root[data-aero-theme="dusk"] body:not(:has(> main.aero-home)) {
     --aero-product-editorial: var(--aero-opal-4);
   }
 
-  :where([data-aero-flight-journey]) h1 em {
+  :root[data-aero-theme="dusk"] :where([data-aero-flight-journey]) h1 em {
     background: var(--aero-editorial-emphasis);
     background-clip: text;
     -webkit-text-fill-color: transparent;
   }
+
 }
 
 @media (forced-colors: active) {
   :where([data-aero-flight-journey]) h1 em {
     background: none;
     color: CanvasText;
+    -webkit-text-fill-color: currentColor;
   }
 }
 
@@ -401,10 +456,12 @@ main[data-aero-product-journey] :where(.panel) {
   background-color: var(--aero-product-panel, var(--surface));
 }
 
-@media (prefers-color-scheme: dark) and (forced-colors: none) {
-  main[data-aero-product-journey] h1 em {
+@media (forced-colors: none) {
+
+  :root[data-aero-theme="dusk"] main[data-aero-product-journey] h1 em {
     background: var(--aero-editorial-emphasis);
     background-clip: text;
     -webkit-text-fill-color: transparent;
   }
+
 }

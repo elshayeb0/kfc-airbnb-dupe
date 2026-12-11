@@ -71,8 +71,6 @@
 
 .summary {
   min-width: 0;
-  position: sticky;
-  top: var(--space-3);
   padding: clamp(1.1rem, 3vi, 1.85rem);
   border: 1px solid var(--line);
   border-radius: var(--radius-surface);

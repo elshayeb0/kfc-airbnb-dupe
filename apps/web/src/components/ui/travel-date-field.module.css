@@ -1,11 +1,142 @@
-.field { display: grid; align-content: start; gap: var(--aero-space-1); min-width: 0; }
-.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--aero-space-1); align-items: center; }
-.entry input { min-width: 0; }
-.entry input::-webkit-calendar-picker-indicator { display: none; }
-.entry button { padding-inline: var(--aero-space-2); }
-.month { display: flex; justify-content: space-between; align-items: center; margin-block-end: var(--aero-space-3); gap: var(--aero-space-2); }
-.month > button { width: auto; }
-.month > strong { white-space: nowrap; }
-.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--aero-space-1); }
-.calendar > span { text-align: center; color: var(--muted); font-size: var(--aero-type-meta); }
-.calendar > button { min-width: 0; width: 100%; padding-inline: 0; font-variant-numeric: tabular-nums; }
+.field {
+  display: grid;
+  align-content: center;
+  gap: var(--aero-space-1);
+  min-width: 0;
+}
+
+.field > label {
+  margin: 0;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--aero-space-1);
+}
+
+.entry input {
+  min-width: 0;
+}
+
+.entry input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.entry button {
+  margin: 0;
+  padding-inline: var(--aero-space-2);
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aero-space-2);
+  margin-block-end: var(--aero-space-3);
+}
+
+.month > button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--aero-acrylic-quiet-edge);
+  background: var(--aero-acrylic-quiet-background);
+  box-shadow: var(--aero-acrylic-quiet-shadow);
+  color: var(--ink);
+}
+
+.month > strong {
+  white-space: nowrap;
+  font-size: .9rem;
+  font-weight: 750;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.calendar > span {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  color: var(--muted);
+  font-size: var(--aero-type-meta);
+  font-weight: 650;
+}
+
+.calendar > button[data-date] {
+  position: relative;
+  display: grid;
+  place-items: center;
+
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+
+  border-radius: 50%;
+  font-size: .875rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar > button[data-date][aria-pressed="false"] {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.calendar > button[data-date][aria-pressed="false"]:hover:not(:disabled) {
+  background: var(--aero-product-selection);
+  border-color: var(--aero-product-edge);
+}
+
+.calendar > button[data-date][aria-pressed="true"] {
+  background: var(--aero-product-selection);
+  border: 1px solid var(--primary);
+  color: var(--ink);
+  box-shadow: var(--aero-acrylic-quiet-shadow);
+}
+
+.calendar > button[data-date][aria-current="date"]::after {
+  content: "";
+  position: absolute;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.calendar > button[data-date]:disabled {
+  opacity: .32;
+  cursor: not-allowed;
+}
+
+.calendar > button[data-date]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .calendar > button[data-date][aria-pressed="true"] {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .calendar > button[data-date]:disabled {
+    color: GrayText;
+    opacity: 1;
+  }
+}

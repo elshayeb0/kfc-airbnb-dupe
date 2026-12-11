@@ -1,15 +1,16 @@
 'use client';
 
-import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedDateField, useScopedValidation, validationFailure } from '../foundation/validation-scope';
+import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedDateField, validationFailure } from '../foundation/validation-scope';
 
 import Link from 'next/link';
+import { AirportPicker } from './airport-picker';
 import { FloatingReview } from '../../components/ui/floating-review';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { SelectionGroup } from '../../components/ui/form-controls';
 import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-control';
 import atmosphere from '../../components/aero-atmosphere.module.css';
 import Image from 'next/image';
-import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Luggage, Minus, Plane, PlaneLanding, PlaneTakeoff, Plus, Search, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Luggage, Minus, Plane, Plus, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import type { ReferenceItem, ApiFieldError } from '../../lib/api';
 import { airportDirectory, cabinClasses, flightError, readable, usd, type Flight, type Page, type SearchResults, type SegmentChoice } from '../../lib/flight-api';
@@ -30,58 +31,6 @@ export function AirportFields({ from, to }: { from: string; to: string }): React
   return <>{[['From airport','departureAirportCode',from], ['To airport','arrivalAirportCode',to]].map(([label, name, value]) => <label key={name}>{label}<ValidatedInput name={name} defaultValue={value} list="flight-airports" placeholder="Airport code" autoCapitalize="characters" required maxLength={20}/></label>)}
     <datalist id="flight-airports">{airports.map(a => <option key={a.id} value={a.id}>{a.name} · {a.cityId}, {a.countryCode} · {a.timeZone}</option>)}</datalist><ReadNotice pending={false} error={error}/></>;
 }
-/** A named code field with a keyboard-operable airport directory, without a new dependency. */
-function AirportPicker({ name, label, value, change, airports, pending, unavailable }: {
-  name: string; label: string; value: string; change: (value: string) => void;
-  airports: ReferenceItem[]; pending: boolean; unavailable: boolean;
-}): ReactElement {
-  const id = useId();
-  const feedback = useScopedValidation(name);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  const input = useRef<HTMLInputElement>(null);
-  const term = value.trim().toLowerCase();
-  const chosen = airports.find(airport => airport.id.toLowerCase() === term);
-  const matches = airports.filter(airport => !term || [airport.id, airport.name, airport.cityId, airport.countryCode].some(part => String(part ?? '').toLowerCase().includes(term)))
-    .sort((a, b) => Number(b.id.toLowerCase().startsWith(term)) - Number(a.id.toLowerCase().startsWith(term))).slice(0, 6);
-  const activeMatch = active >= 0 ? matches[active] : undefined;
-  const Icon = name === 'departureAirportCode' ? PlaneTakeoff : PlaneLanding;
-  function choose(airport: ReferenceItem): void {
-    change(airport.id);
-    setOpen(false);
-    setActive(-1);
-  }
-  return <div className={workspace.airportField} data-open={open}>
-    <label htmlFor={id}><Icon size={14} aria-hidden="true"/> {label}</label>
-    <input ref={input} id={id} name={name} role="combobox" aria-autocomplete="list" aria-expanded={open}
-      aria-controls={`${id}-options`} aria-activedescendant={open && activeMatch ? `${id}-option-${active}` : undefined}
-      aria-invalid={feedback.attributes['aria-invalid']} aria-describedby={[`${id}-hint`, feedback.attributes['aria-describedby']].filter(Boolean).join(' ')} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-      placeholder="Airport or city" value={value} required pattern="[A-Za-z]{3}" title="Select an airport or enter its three-letter code."
-      onFocus={() => { setOpen(true); setActive(-1); }} onBlur={() => { setOpen(false); setActive(-1); }}
-      onChange={event => { change(event.target.value); setOpen(true); setActive(-1); }}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && open) { event.preventDefault(); setOpen(false); setActive(-1); }
-        else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-          event.preventDefault(); setOpen(true);
-          if (matches.length) setActive(index => event.key === 'ArrowDown' ? (index + 1) % matches.length : (index <= 0 ? matches.length - 1 : index - 1));
-        } else if (event.key === 'Enter' && open && activeMatch) { event.preventDefault(); choose(activeMatch); }
-      }}/>
-    <span id={`${id}-hint`} className={workspace.airportHint}>{chosen ? chosen.name : 'Name or IATA code'}</span>{feedback.notice}
-    <div className={workspace.airportPopup} hidden={!open}>
-      <div className={workspace.popupHeading}>{pending ? 'Loading airports…' : unavailable ? 'Airport directory unavailable' : 'Choose an airport'}</div>
-      <ul id={`${id}-options`} role="listbox" aria-label={`${label} suggestions`} className={workspace.airportOptions}>
-        {matches.map((airport, index) => <li key={airport.id} role="presentation">
-          <button type="button" role="option" id={`${id}-option-${index}`} tabIndex={-1} aria-selected={index === active}
-            className={`secondary ${workspace.airportOption}`} onPointerDown={event => event.preventDefault()} onClick={() => { input.current?.focus(); choose(airport); }}>
-            <span><strong>{airport.name}</strong><small>{airport.cityId} · {airport.countryCode}</small></span><b>{airport.id}</b>
-          </button>
-        </li>)}
-      </ul>
-      {!matches.length && !pending && <p className={workspace.popupNote}>{unavailable ? 'You can still enter a three-letter airport code.' : 'No airports match. Try another name or enter the three-letter code.'}</p>}
-    </div>
-  </div>;
-}
-
 function searchQuery(initial: string): URLSearchParams {
   const source = new URLSearchParams(initial);
   const query = new URLSearchParams();
@@ -290,18 +239,17 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
     </>;
   }
 
-  return <ValidationScope errors={localFields.length ? localFields : readFeedback ? results.fields : []}><main onChange={edited} id="main" tabIndex={-1} className={`community-main ${styles.page} ${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`}
-      data-aero-flight-search="" data-aero-flight-journey=""
-      data-theme="system">
-    <header className={workspace.heading}>
+  return <ValidationScope errors={localFields.length ? localFields : readFeedback ? results.fields : []}><main onChange={edited} id="main" tabIndex={-1} className={`community-main aero-discovery-page aero-discovery-layout ${styles.page} ${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`}
+      data-aero-flight-search="" data-aero-flight-journey="">
+    <header className={`aero-discovery-heading ${workspace.heading}`}>
       <div>
-        <p className={workspace.kicker}><Plane size={15} aria-hidden="true"/> Flights</p>
+        <p className="aero-discovery-kicker"><Plane size={15} aria-hidden="true"/> Flights</p>
         <h1>{ready ? <>{fromCode} <ArrowRight className={workspace.headingArrow} aria-label="to"/> <em>{toCode}</em></> : <>Find your <em>flight.</em></>}</h1>
       </div>
       <Link className={workspace.bookingLink} href="/flights/bookings">My flight bookings <ArrowRight size={16} aria-hidden="true"/></Link>
     </header>
 
-    <form id="flight-search-form" className={workspace.console} onSubmit={search} aria-label="Flight search">
+    <form id="flight-search-form" className={`aero-search-console ${workspace.console}`} onSubmit={search} aria-label="Flight search">
       <div className={workspace.tripRow}>
         <OpticalSegmentedControl<'one' | 'round'>
           label="Trip type"
@@ -325,13 +273,13 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
             <ArrowLeftRight aria-hidden="true"/>
           </Button>
         </div>
-        <div className={workspace.searchField}><ValidatedDateField name="departureDate" label="Departure date"
+        <div className={`aero-console-field ${workspace.searchField}`}><ValidatedDateField name="departureDate" label="Departure date"
           value={departureDate} minimum="" onChange={value => { edited(); setDepartureDate(value); }} /></div>
-        {roundTrip && <div className={workspace.searchField}><ValidatedDateField name="returnDate" label="Return date"
+        {roundTrip && <div className={`aero-console-field ${workspace.searchField}`}><ValidatedDateField name="returnDate" label="Return date"
           value={returnDate} minimum={departureDate} onChange={value => { edited(); setReturnDate(value); }} /></div>}
-        <div className={`${workspace.searchField} ${workspace.passengerField}`}>
+        <div className={`aero-console-field ${workspace.searchField} ${workspace.passengerField}`}>
           <label htmlFor="flight-passenger-count">Passengers</label>
-          <div className={workspace.stepper}>
+          <div className="aero-search-counter">
             <Button appearance="product" tone="secondary" aria-label="Remove a passenger" disabled={Number(passengers) <= 1} onClick={() => stepPassengers(-1)}><Minus aria-hidden="true"/></Button>
             <ValidatedInput id="flight-passenger-count" name="passengerCount" type="number" min="1" step="1" required value={passengers} onChange={event => setPassengers(event.target.value)}/>
             <Button appearance="product" tone="secondary" aria-label="Add a passenger" onClick={() => stepPassengers(1)}><Plus aria-hidden="true"/></Button>
@@ -339,8 +287,8 @@ export function FlightSearch({ initial }: { initial: string }): ReactElement {
         </div>
         <Button appearance="product" tone="primary"
           density="large" type="submit"
-          className={workspace.searchButton}>
-          <Search aria-hidden="true"/> Search flights
+          className={`aero-search-action ${workspace.searchButton}`}>
+          Search flights <ArrowRight aria-hidden="true"/>
         </Button>
       </div>
     </form>

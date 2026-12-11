@@ -60,6 +60,7 @@ Web:
 | Name | Note |
 | --- | --- |
 | `API_INTERNAL_URL` | `http://127.0.0.1:4000`. Needed **at build time** (Next.js bakes the rewrite target into the build) and at runtime; set in the Dockerfile. |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Public Stripe test key (`pk_test_…`) from the same Stripe environment as the API keys. Render passes it to the Docker build; set it before building or rebuild after changing it. |
 | `PORT` | Assigned by the platform; the public listener |
 
 Never set `ADMIN_EMAIL` / `ADMIN_PASSWORD` on the running service. They are only for the one-time owner seed in §7.

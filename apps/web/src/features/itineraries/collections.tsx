@@ -89,17 +89,34 @@ export function PublicCollection(): ReactElement {
     setQuery(filterQuery(fields));
   }
 
-  return <><header className="planner-title aero-itinerary-masthead aero-itinerary-editorial"><h1>Itineraries</h1>
-    <p>Explore plans shared by other travelers or start a trip in your studio.</p>
-    <Link className="aero-itinerary-header-link" href="/itineraries/mine">My itinerary studio <span aria-hidden="true">→</span></Link>
-    <p className="aero-itinerary-photo-credit">
-      <a href="https://commons.wikimedia.org/wiki/File:Lago_di_Braies_in_the_Dolomites.jpg">Photo by David Stewart / Homegets</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · Cropped
-    </p>
-  </header>
-    <section className="aero-itinerary-search" aria-labelledby="public-trips-heading"><h2 id="public-trips-heading">Explore public trips</h2><form role="search" aria-label="Public itineraries" onSubmit={search}>
-      <div className="aero-itinerary-search-row">
-        <label>Search itineraries<Input appearance="product" name="keyword" type="search" placeholder="Title, country or city" maxLength={100} /></label>
-        <Button appearance="product" tone="primary" type="submit">Search public trips</Button>
+  return <div className="aero-discovery-layout aero-itinerary-discovery">
+    <header className="aero-discovery-heading aero-itinerary-discovery-heading">
+      <div>
+        <p className="aero-discovery-kicker">
+          <Globe size={15} aria-hidden="true" /> Itineraries
+        </p>
+        <h1>Explore <em>itineraries.</em></h1>
+        <p className="aero-discovery-description">
+          Discover plans shared by other travelers or create your own journey.
+        </p>
+      </div>
+      <Link className="aero-itinerary-header-link" href="/itineraries/mine">
+        My itinerary studio <ArrowRight size={17} aria-hidden="true" />
+      </Link>
+    </header>
+    <section className="aero-itinerary-search" aria-labelledby="public-trips-heading"><form className="aero-search-console aero-compact-search" role="search" aria-label="Public itineraries" onSubmit={search}>
+      <div className="aero-compact-search-row">
+        <div className="aero-compact-search-field">
+          <label htmlFor="public-itinerary-search">Search itineraries</label>
+          <Input appearance="product" id="public-itinerary-search"
+            name="keyword" type="search"
+            placeholder="Title, country or city" maxLength={100} />
+        </div>
+        <Button appearance="product" tone="primary"
+          density="large" className="aero-search-action"
+          type="submit">
+          Search public trips <ArrowRight size={17} aria-hidden="true" />
+        </Button>
       </div>
       <details className="planner-fold"><summary>Filter by place and duration</summary><div className="aero-itinerary-filter-grid">
         <RefSelect kind="countries" name="countryCode" label="Country" />
@@ -107,8 +124,9 @@ export function PublicCollection(): ReactElement {
         <label>Minimum days<Input appearance="product" type="number" min="0" max="60" name="minDays" aria-invalid={durationError ? true : undefined} aria-describedby={durationError ? durationErrorId : undefined} onChange={() => setDurationError('')} /></label>
         <label>Maximum days<Input appearance="product" type="number" min="0" max="60" name="maxDays" onChange={() => setDurationError('')} /></label>
       </div>{durationError && <p id={durationErrorId} role="alert" className="notice error">{durationError}</p>}</details></form>
+      <h2 id="public-trips-heading">Explore public trips</h2>
       <TripList path={`/itineraries/public/search?${query}`} owner={false} />
-    </section></>;
+    </section></div>;
 }
 
 export function OwnCollection(): ReactElement {

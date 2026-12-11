@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type ReactElement } from 'react';
 import { TravelerLinks } from './traveler-links';
+import { AppearanceControl } from './appearance-control';
 
 const destinations = [
   { href: '/flights', label: 'Flights' },
@@ -48,6 +49,7 @@ export function SiteNavigation(): ReactElement {
         <Link className="aero-search-link" href="/#travel-search" aria-label="Find travel">
           <Search size={17} aria-hidden="true" />
         </Link>
+        <AppearanceControl />
         <TravelerLinks />
       </div>
     </div>
