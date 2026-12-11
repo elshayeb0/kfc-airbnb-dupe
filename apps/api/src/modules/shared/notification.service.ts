@@ -68,7 +68,7 @@ export class NotificationService implements NotificationOperations, Notification
             const stored: NotificationRecord = created.toObject<NotificationRecord>();
             await this.emails.enqueue({
                 deliveryKey: `Notification:${created._id.toHexString()}`, recipientId: recipientId.toHexString(), template: 'Notification',
-                payload: openEmailPayloadRecord({ subject: notificationEmailSubjects[stored.messageData.kind], message: notificationText(stored.messageData) }),
+                payload: openEmailPayloadRecord({ subject: notificationEmailSubjects[stored.messageData.kind], message: notificationText(stored.messageData, stored.subjectKind) }),
                 payloadExpiresAt: null, now: new Date(),
             }, scope);
         }

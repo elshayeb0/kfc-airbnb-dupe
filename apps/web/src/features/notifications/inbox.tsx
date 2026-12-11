@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonLink } from '../../components/ui/button';
+import { notificationsChangedEvent } from '../../components/traveler-links';
 import { useRef, useState, type ReactElement } from 'react';
 import { save } from '../../lib/planner-api';
 import { useActor } from '../community/use-actor';
@@ -16,6 +17,7 @@ function InboxNotice({ notice, refresh }: { notice: Notification; refresh: () =>
     const active: Element | null = document.activeElement;
     if (active === document.body || readAction.current?.contains(active)) message.current?.focus();
     refresh();
+    window.dispatchEvent(new Event(notificationsChangedEvent));
   }
 
   return <li className="aero-notification-row" data-unread={!notice.readAt}>

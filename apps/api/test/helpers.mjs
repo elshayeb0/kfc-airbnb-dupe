@@ -9,6 +9,14 @@ export async function startTestDatabase() {
   return { server, uri: server.getUri(), databaseName: `giu_airbnb_test_${randomUUID().replaceAll('-', '')}` };
 }
 
+/**
+ * Spread after inherited process.env in isolated browser runs, so provider credentials exported in a developer's
+ * terminal can never switch on the identity email, Stripe or FX integrations. The API reads an empty value as unset.
+ */
+export const isolatedProviderEnvironment = {
+  BONUS_IDENTITY_ENABLED: 'false', STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '', FX_RATES_API_KEY: '',
+};
+
 export function testEnvironment(database) {
   return {
     NODE_ENV: 'test', API_PORT: '0', API_ORIGIN: 'http://localhost:4000',

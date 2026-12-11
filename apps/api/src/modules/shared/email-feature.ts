@@ -28,5 +28,5 @@ export const notificationEmailSubjects: Readonly<Record<NotificationMessage['kin
   FlightScheduleChange: 'Your flight schedule changed',
   FlightModification: 'Your GIU Airbnb flight booking was modified',
   AccountStatusChange: 'Your GIU Airbnb account status changed',
-  ProviderStatusChange: 'A provider you manage changed status',
+  ProviderStatusChange: 'Provider status update',
 };

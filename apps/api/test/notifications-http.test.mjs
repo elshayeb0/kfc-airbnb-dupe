@@ -171,3 +171,39 @@ test('GEN-01 notifications are recipient-only: no session is 401, another recipi
   assert.equal(ownersPage.items[0].readAt, null, 'a foreign PATCH must not mark the notification read');
   assert.deepEqual(await (await get('/api/notifications/unread-count', owner.cookie)).json(), { unreadCount: 1 });
 });
+
+test('GEN-05/GEN-01 exactly 10 notifications fit one page; the 11th opens page 2, and mark-read persists and lowers the unread count by one', async () => {
+  const reader = await signIn('notification-boundary@example.com');
+  const messages = page => page.items.map(item => item.message);
+  for (let index = 0; index < 10; index += 1) {
+    await append(reader.id, `boundary:${index}`, 'HotelBooking', { kind: 'BookingConfirmation', bookingReference: `HTL-B${index}` });
+  }
+
+  const ten = await (await get('/api/notifications', reader.cookie)).json();
+  assert.deepEqual({ total: ten.total, length: ten.items.length }, { total: 10, length: 10 });
+  const tenNext = await (await get('/api/notifications?page=2', reader.cookie)).json();
+  assert.deepEqual({ page: tenNext.page, items: tenNext.items, total: tenNext.total }, { page: 2, items: [], total: 10 });
+
+  await append(reader.id, 'boundary:10', 'HotelBooking', { kind: 'BookingConfirmation', bookingReference: 'HTL-B10' });
+  const first = await (await get('/api/notifications', reader.cookie)).json();
+  const second = await (await get('/api/notifications?page=2', reader.cookie)).json();
+  assert.deepEqual({ total: first.total, length: first.items.length }, { total: 11, length: 10 });
+  assert.equal(first.items[0].message, 'Booking HTL-B10 is confirmed.');
+  assert.deepEqual({ page: second.page, pageSize: second.pageSize, total: second.total }, { page: 2, pageSize: 10, total: 11 });
+  assert.deepEqual(messages(second), ['Booking HTL-B0 is confirmed.']);
+  assert.ok(!messages(first).includes('Booking HTL-B0 is confirmed.'), 'the oldest notice appears on page 2 only');
+  assert.deepEqual(await (await get('/api/notifications/unread-count', reader.cookie)).json(), { unreadCount: 11 });
+
+  const oldest = second.items[0];
+  const marked = await markRead(oldest.id, reader.cookie);
+  assert.equal(marked.status, 200, await marked.clone().text());
+  const { readAt } = await marked.json();
+  assert.deepEqual(await (await get('/api/notifications/unread-count', reader.cookie)).json(), { unreadCount: 10 });
+  assert.equal((await markRead(oldest.id, reader.cookie)).status, 200);
+  assert.deepEqual(await (await get('/api/notifications/unread-count', reader.cookie)).json(), { unreadCount: 10 }, 'a repeated mark-read must not count twice');
+
+  const reread = await (await get('/api/notifications?page=2', reader.cookie)).json();
+  assert.deepEqual(reread.items.map(item => [item.id, item.readAt]), [[oldest.id, readAt]], 'readAt persists on a fresh list read');
+  const rereadFirst = await (await get('/api/notifications', reader.cookie)).json();
+  assert.ok(rereadFirst.items.every(item => item.readAt === null), 'other notifications stay unread');
+});
