@@ -7,7 +7,7 @@ import { ProductDisclosure } from './product-workflow';
 import styles from './discovery-patterns.module.css';
 
 export function ResultsHeading({title, id, count, headingRef}: {title: string; id?: string; count?: ReactNode; headingRef?: Ref<HTMLHeadingElement>}): ReactElement {
-  return <div className={styles.resultHeading}><h2 id={id} ref={headingRef} tabIndex={id || headingRef ? -1 : undefined}>{title}</h2>{count != null && <p role="status">{count}</p>}</div>;
+  return <div className={styles.resultHeading}><h2 id={id} ref={headingRef} tabIndex={id || headingRef ? -1 : undefined}>{title}</h2>{count != null && <p className="result-count" role="status">{count}</p>}</div>;
 }
 
 export function SearchSummary({title, description, expanded, controlsId, onToggle}: {title: ReactNode; description: ReactNode; expanded: boolean; controlsId: string; onToggle: () => void}): ReactElement {
