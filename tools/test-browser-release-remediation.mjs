@@ -226,7 +226,10 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
         console.log('Filmstrip before pickup:', JSON.stringify(await geometry()));
         await page.keyboard.press('Space');
         await check(film.locator('[data-dragging="true"]')).toHaveCount(1);
-        await check(page.getByText('Picked up day 10.', { exact: true })).toHaveCount(1);
+        // dnd-kit immediately replaces the pickup announcement with the initial collision announcement.
+        // CI confirmed the grip is pressed and the live region reports Over day 10.
+        await check(grip).toHaveAttribute('aria-pressed', 'true');
+        await check(page.getByRole('status').filter({ hasText: /^Over day 10\.$/ })).toHaveCount(1);
         console.log('Filmstrip after pickup:', JSON.stringify(await geometry()));
         await page.keyboard.press('ArrowRight');
         // Wait for the actual collision announcement before dropping.
