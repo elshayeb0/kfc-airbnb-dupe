@@ -277,3 +277,29 @@ test('FLT-28 the owning operation rejects ineligible actors without relying on H
   }
   assert.deepEqual(await seatsOf(bookingId), []);
 });
+
+test('FLT-28 HTTP accepts multi-digit rows and rejects malformed or out-of-layout seats without altering the assignment', async () => {
+  const flight = await scheduled('2030-08-01', 6, { firstRow: 1, lastRow: 999, letters: ['A', 'B', 'C'] });
+  const owner = await traveler('seat-multi-digit@example.com');
+  const bookingId = await confirmed(owner, flight);
+  const target = { segmentIndex: 0, passengerIndex: 0 };
+  for (const seatNumber of ['1A', '10A', '12C', '100B', '999A']) {
+    const response = await choose(owner, bookingId, { ...target, seatNumber });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.deepEqual((await response.json()).passengers[0].seats, [{ segmentIndex: 0, seatNumber }]);
+    const read = await call('GET', `/flight-bookings/${bookingId}`, owner.cookie);
+    assert.equal(read.status, 200);
+    assert.deepEqual((await read.json()).passengers[0].seats, [{ segmentIndex: 0, seatNumber }]);
+    assert.deepEqual((await seatsOf(bookingId)).map(seat => seat.seatCode), [seatNumber]);
+  }
+  for (const seatNumber of ['0A', '01A', '1000A', '1dA', '1dDA', '12c', 'A12', '']) {
+    const response = await choose(owner, bookingId, { ...target, seatNumber });
+    assert.equal(response.status, 400, await response.clone().text());
+    const body = await response.json();
+    assert.equal(body.code, 'HTTP_400');
+    assert.ok(body.fieldErrors.some(error => error.field === 'seatNumber' && error.code === 'matches'));
+    assert.deepEqual((await seatsOf(bookingId)).map(seat => seat.seatCode), ['999A']);
+  }
+  await expectCode(await choose(owner, bookingId, { ...target, seatNumber: '12D' }), 400, 'INVALID_SEAT');
+  assert.deepEqual((await seatsOf(bookingId)).map(seat => seat.seatCode), ['999A']);
+});
