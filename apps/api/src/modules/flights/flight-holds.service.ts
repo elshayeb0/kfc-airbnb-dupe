@@ -10,6 +10,7 @@ import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
+import { FlightModificationQuoteDto, FlightModificationQuoteInputDto } from './flight-modification.dto';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import type { FlightClock } from './flight-clock';
 import { FlightBookingRecord, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
@@ -92,6 +93,89 @@ export class FlightHoldsService {
       totalUsdMinor: quote.totalUsdMinor, currency: 'USD',
       cancellationPolicy: { version: quote.cancellationPolicy.version, tiers: toTierViews(quote.cancellationPolicy.tiers) },
       fingerprint: quote.fingerprint, computedAt: now.toISOString(), reservesInventory: false,
+    };
+  }
+
+  /**
+   * FLT-27 quotation only: no booking, inventory or financial writes.
+   * Price the selected replacement with existing booking rules; preserve unchanged leg prices.
+   * Any future acceptance operation must revalidate mutable facts inside its transaction.
+   */
+  async previewModification(actor: Actor, bookingId: string, input: FlightModificationQuoteInputDto, now: Date): Promise<FlightModificationQuoteDto> {
+    if (!Types.ObjectId.isValid(bookingId)) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
+    const booking: FlightBookingRecord | null = await this.bookings.findById(bookingId).lean<FlightBookingRecord>().exec();
+    if (!booking || booking.ownerId.toHexString() !== actor.id) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
+    const eligibility: AccountEligibility = await this.eligibleTraveller(actor);
+    if (booking.status !== 'Confirmed' || booking.invalidation !== null || booking.inventoryReleasedAt !== null) {
+      throw new ApiException(409, 'BOOKING_NOT_MODIFIABLE', 'Only an eligible Confirmed booking can be changed');
+    }
+    const original: StoredSegment | undefined = booking.segments[input.segmentIndex];
+    if (!original) throw new ApiException(400, 'INVALID_SEGMENT', 'Select an existing booking segment');
+    if (original.flightId.toHexString() === input.replacementFlightId.toLowerCase()) {
+      throw new ApiException(400, 'SAME_FLIGHT', 'Select a different flight');
+    }
+    const current: FlightRecord[] = [];
+    for (const leg of booking.segments) {
+      const flight: FlightRecord | null = await this.flights.findById(leg.flightId).lean<FlightRecord>().exec();
+      if (!flight || flight.status === 'Cancelled') throw new ApiException(409, 'BOOKING_NOT_MODIFIABLE', 'A booked flight is no longer available');
+      current.push(flight);
+    }
+    const selected: FlightRecord = current[input.segmentIndex] as FlightRecord;
+    if (selected.status !== 'Scheduled' || selected.departureAt.getTime() <= now.getTime()) {
+      throw new ApiException(409, 'BOOKING_NOT_MODIFIABLE', 'The selected flight has already departed');
+    }
+    const candidate: FlightRecord | null = await this.flights.findById(input.replacementFlightId).lean<FlightRecord>().exec();
+    if (!candidate) throw new ApiException(404, 'NOT_FOUND', 'Flight not found');
+    if (candidate.departureAirportCode !== original.departureAirportCode || candidate.arrivalAirportCode !== original.arrivalAirportCode) {
+      throw new ApiException(400, 'MODIFICATION_ROUTE_MISMATCH', 'The replacement must fly the same route');
+    }
+    if (!candidate.cabins.some(cabin => cabin.cabinClass === original.cabinClass)) {
+      throw new ApiException(400, 'MODIFICATION_CABIN_MISMATCH', 'The replacement must offer the original cabin');
+    }
+    const passengers: PassengerDto[] = booking.passengers.map(passenger => {
+      const charge = original.passengerCharges.find(item => item.passengerId.equals(passenger.passengerId));
+      if (!charge) throw new Error('Missing stored passenger charge for the selected segment');
+      const bagWeightKg: number = charge.extraBagWeightsKg[0] ?? 0;
+      if (charge.extraBagWeightsKg.some(weight => weight !== bagWeightKg)) throw new Error('Inconsistent stored baggage weights');
+      return { fullName: passenger.fullName, birthDate: passenger.dateOfBirth, documentNumber: passenger.passportOrIdNumber,
+        extraBags: charge.extraBagWeightsKg.length, bagWeightKg };
+    });
+    const replacement: SegmentQuote = await this.quoteSegment({ flightId: input.replacementFlightId, cabinClass: original.cabinClass }, passengers, now);
+    if (replacement.flight.departureAirportCode !== original.departureAirportCode || replacement.flight.arrivalAirportCode !== original.arrivalAirportCode) {
+      throw new ApiException(409, 'STATE_CONFLICT', 'The replacement route changed; request a new quote');
+    }
+    const legs: FlightRecord[] = current.map((flight, index) => index === input.segmentIndex ? replacement.flight : flight);
+    const [outbound, inbound] = legs;
+    if (outbound && inbound) {
+      const shape = (flight: FlightRecord) => ({ flightId: flight._id.toHexString(), departureAirportCode: flight.departureAirportCode,
+        arrivalAirportCode: flight.arrivalAirportCode, departureAt: flight.departureAt, arrivalAt: flight.arrivalAt });
+      assertRoundTripShape(shape(outbound), shape(inbound));
+    }
+    const policy = replacement.airline.cancellationPolicy;
+    if (policy === null) throw new ApiException(409, 'PROVIDER_NOT_BOOKABLE', 'The replacement airline has no cancellation policy');
+    const replacementTotalUsdMinor: number = booking.totalUsdMinor - original.totalUsdMinor + replacement.totalUsdMinor;
+    if (!Number.isSafeInteger(replacementTotalUsdMinor) || replacementTotalUsdMinor < 0) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
+    const differenceUsdMinor: number = replacementTotalUsdMinor - booking.totalUsdMinor;
+    const fingerprint = fingerprintOf({
+      bookingId, bookingRevision: booking.revision, ownerEligibilityEpoch: eligibility.eligibilityEpoch,
+      segmentIndex: input.segmentIndex, originalFlightId: original.flightId.toHexString(),
+      originalTotalUsdMinor: booking.totalUsdMinor, replacementTotalUsdMinor,
+      current: current.map(flight => ({ id: flight._id.toHexString(), departureAt: flight.departureAt, arrivalAt: flight.arrivalAt, status: flight.status, epoch: flight.eligibilityEpoch })),
+      replacement: selectionFingerprint({ segments: [{ flightId: input.replacementFlightId, cabinClass: original.cabinClass }], passengers }, [replacement], policy.version, replacement.totalUsdMinor),
+      policy: { version: policy.version, tiers: toTierViews(policy.tiers) },
+    });
+    return {
+      bookingId, bookingRevision: booking.revision, segmentIndex: input.segmentIndex, originalFlightId: original.flightId.toHexString(),
+      replacement: {
+        flight: toFlightView(replacement.flight, [replacement.cabin], replacement.airlineView, replacement.departure, replacement.arrival, replacement.overdue, now),
+        cabinClass: replacement.cabin.cabinClass, charges: [...replacement.charges], seatCount: replacement.seatCount,
+        totalUsdMinor: replacement.totalUsdMinor,
+        baggagePolicy: { version: replacement.baggage.version, extraBagUnitPriceUsdMinor: replacement.baggage.extraBagUnitPriceUsdMinor, maxExtraBagCount: replacement.baggage.maxExtraBagCount },
+      },
+      originalTotalUsdMinor: booking.totalUsdMinor, replacementTotalUsdMinor, differenceUsdMinor,
+      additionalPaymentUsdMinor: Math.max(0, differenceUsdMinor), refundUsdMinor: Math.max(0, -differenceUsdMinor),
+      currency: 'USD', replacementCancellationPolicy: { version: policy.version, tiers: [...toTierViews(policy.tiers)] },
+      fingerprint, computedAt: now.toISOString(), reservesInventory: false,
     };
   }
 

@@ -370,3 +370,62 @@ test('FLT-06/PAY-03 cancelling a flight cancels its Confirmed bookings whole wit
   assert.equal((await flightDoc(back)).cabins[0].bookedSeats, 0);
   assert.equal(ports.refundRequests.filter(request => request.bookingId === roundTrip)[0].amountUsdMinor, trip.totalUsdMinor);
 });
+
+test('FLT-27 non-reserving modification quote derives route, cabin, passengers and price difference from the confirmed booking', async () => {
+  const original = await scheduled('AT981', 'CAI', 'LHR', cairoDate(45), '10:00', '14:30', 6);
+  const higher = await scheduled('AT982', 'CAI', 'LHR', cairoDate(46), '10:00', '14:30', 6);
+  const lower = await scheduled('AT983', 'CAI', 'LHR', cairoDate(47), '10:00', '14:30', 6);
+  const equal = await scheduled('AT984', 'CAI', 'LHR', cairoDate(48), '10:00', '14:30', 6);
+  const reverse = await scheduled('AT985', 'LHR', 'CAI', cairoDate(49), '10:00', '17:30', 6);
+  assert.equal((await call('PATCH', `/flights/${higher}/cabins/Economy`, moderator, { fareUsdMinor: 25000 })).status, 200);
+  assert.equal((await call('PATCH', `/flights/${lower}/cabins/Economy`, moderator, { fareUsdMinor: 15000 })).status, 200);
+  const id = await confirmed(traveler, [original], [adult({ extraBags: 1, bagWeightKg: 5 })], randomUUID());
+  const path = `/flight-bookings/${id}/modification-quote`;
+  const beforeBooking = await bookingDoc(id);
+  const flightIds = [original, higher, lower, equal, reverse];
+  const beforeFlights = await Promise.all(flightIds.map(flightDoc));
+  const quote = async (replacementFlightId, segmentIndex = 0) => {
+    const response = await call('POST', path, traveler, { replacementFlightId, segmentIndex });
+    assert.equal(response.status, 200, await response.clone().text());
+    return response.json();
+  };
+  for (const [candidate, amount, delta] of [[higher, 28000, 5000], [lower, 18000, -5000], [equal, 23000, 0]]) {
+    const result = await quote(candidate);
+    assert.equal(result.bookingId, id);
+    assert.equal(result.originalFlightId, original);
+    assert.equal(result.replacement.flight.id, candidate);
+    assert.equal(result.replacement.cabinClass, 'Economy');
+    assert.equal(result.replacement.seatCount, 1);
+    assert.equal(result.replacement.charges[0].baggageUsdMinor, 3000);
+    assert.equal(result.originalTotalUsdMinor, 23000);
+    assert.equal(result.replacementTotalUsdMinor, amount);
+    assert.equal(result.differenceUsdMinor, delta);
+    assert.equal(result.additionalPaymentUsdMinor, Math.max(0, delta));
+    assert.equal(result.refundUsdMinor, Math.max(0, -delta));
+    assert.equal(result.currency, 'USD');
+    assert.equal(result.reservesInventory, false);
+    assert.equal((await quote(candidate)).fingerprint, result.fingerprint);
+    assert.ok(!JSON.stringify(result).includes('P1234567'));
+  }
+  for (const [candidate, segmentIndex, expected] of [[reverse, 0, 'MODIFICATION_ROUTE_MISMATCH'], [original, 0, 'SAME_FLIGHT'], [higher, 1, 'INVALID_SEGMENT']]) {
+    const rejected = await call('POST', path, traveler, { replacementFlightId: candidate, segmentIndex });
+    assert.equal(rejected.status, 400, await rejected.clone().text());
+    assert.equal(await errorCode(rejected), expected);
+  }
+  const foreign = await call('POST', path, otherTraveler, { replacementFlightId: higher, segmentIndex: 0 });
+  assert.equal(foreign.status, 404);
+  assert.equal(await errorCode(foreign), 'NOT_FOUND');
+  assert.equal((await call('POST', path, '', { replacementFlightId: higher, segmentIndex: 0 })).status, 401);
+  assert.equal((await call('POST', path, adminCookie, { replacementFlightId: higher, segmentIndex: 0 })).status, 403);
+  assert.deepEqual(await bookingDoc(id), beforeBooking);
+  assert.deepEqual(await Promise.all(flightIds.map(flightDoc)), beforeFlights);
+  const first = await quote(higher);
+  assert.equal((await call('PATCH', `/flights/${higher}/cabins/Economy`, moderator, { fareUsdMinor: 26000 })).status, 200);
+  const repriced = await quote(higher);
+  assert.notEqual(repriced.fingerprint, first.fingerprint);
+  assert.equal(repriced.differenceUsdMinor, 6000);
+  const pending = await held(otherTraveler, [equal], [adult()], randomUUID());
+  const pendingRejected = await call('POST', `/flight-bookings/${pending.id}/modification-quote`, otherTraveler, { replacementFlightId: higher, segmentIndex: 0 });
+  assert.equal(pendingRejected.status, 409);
+  assert.equal(await errorCode(pendingRejected), 'BOOKING_NOT_MODIFIABLE');
+});
