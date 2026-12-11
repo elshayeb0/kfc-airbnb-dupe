@@ -35,3 +35,7 @@ Preserve the original agreed policy evidence; proposed replacement terms require
 6. Test concurrent holds, replay, expiry boundaries, provider/account invalidation, wrong route/cabin, round-trip chronology, all three fare branches, repeated changes and later cancellation; verify genuine Stripe test-mode settlement separately from CI fixtures.
 
 No shared Atlas migration or external financial transaction is authorized by this change. Do not merge the draft PR as full FLT-27.
+
+## Lifecycle foundation — internal reservation slice
+
+Adds the strict, additive flightModifications collection and internal reserveModification / expireUnpaidModification operations. The journal records original and replacement segment and policy snapshots, quote fingerprint, actor-scoped request key, bounded deadline and release evidence. A partial unique index enforces one Held journal per booking. A transaction guards the account, original booking and flight revisions and replacement airline, claims replacement capacity and creates the journal together. Expiry releases the replacement and marks the journal Released in one transaction. Existing booking evidence remains immutable. The internal operations have no HTTP route, no automatic worker hook, and no production caller. The next slice must connect expiry/invalidation and settlement before any production caller can reserve inventory. Schema setup and all regression evidence remain pending CI; no shared environment migration has been performed.

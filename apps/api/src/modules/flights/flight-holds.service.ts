@@ -11,11 +11,14 @@ import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
 import type { FlightModificationQuoteView, FlightModificationQuoteInputDto } from './flight-modification.dto';
+import type { FlightModificationRecord } from './flight-modification.records';
+import { modificationDeadline } from './flight-modification.rules';
+import { requireIdempotencyKey } from './flight-request-keys';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import type { FlightClock } from './flight-clock';
 import { FlightBookingRecord, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { assertPassengerMix, assertSelectionShape, assertRoundTripShape, fingerprintOf, type LegShape, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
-import { readOverdueHeldSeats, releaseFlightHoldClaims } from './flight-inventory';
+import { moveSeats, readOverdueHeldSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { airportOrBadRequest, availableSeats, CabinRecord, FlightRecord, OverdueHeldSeats, toFlightView } from './flight-views';
 import { TierView, toTierViews } from './flights.rules';
 
@@ -30,6 +33,17 @@ interface SegmentQuote {
 interface SelectionQuote {
   readonly segments: readonly SegmentQuote[]; readonly totalUsdMinor: number;
   readonly cancellationPolicy: NonNullable<AirlineRecord['cancellationPolicy']>; readonly fingerprint: string;
+}
+interface ModificationFacts {
+  readonly view: FlightModificationQuoteView;
+  readonly booking: FlightBookingRecord;
+  readonly original: StoredSegment;
+  readonly current: readonly FlightRecord[];
+  readonly selected: FlightRecord;
+  readonly replacement: SegmentQuote;
+  readonly passengers: readonly PassengerDto[];
+  readonly eligibility: AccountEligibility;
+  readonly policy: NonNullable<AirlineRecord['cancellationPolicy']>;
 }
 export interface FlightPreviewView {
   readonly selection: FlightSelectionDto; readonly segments: readonly SegmentQuoteView[]; readonly totalUsdMinor: number; readonly currency: 'USD';
@@ -76,6 +90,7 @@ export class FlightHoldsService {
     private readonly reference: ReferenceService,
     private readonly accounts: AccountsService,
     private readonly presenter: FlightBookingPresenter,
+    @InjectModel('FlightModification') private readonly modifications: Model<FlightModificationRecord>,
   ) {}
 
   /** FLT-19/21: a non-reserving summary of flights, passengers, baggage and total; it never creates a booking or a hold. */
@@ -102,6 +117,10 @@ export class FlightHoldsService {
    * Any future acceptance operation must revalidate mutable facts inside its transaction.
    */
   async previewModification(actor: Actor, bookingId: string, input: FlightModificationQuoteInputDto, now: Date): Promise<FlightModificationQuoteView> {
+    return (await this.priceModification(actor, bookingId, input, now)).view;
+  }
+
+  private async priceModification(actor: Actor, bookingId: string, input: FlightModificationQuoteInputDto, now: Date): Promise<ModificationFacts> {
     if (!Types.ObjectId.isValid(bookingId)) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
     const booking: FlightBookingRecord | null = await this.bookings.findById(bookingId).lean<FlightBookingRecord>().exec();
     if (!booking || booking.ownerId.toHexString() !== actor.id) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
@@ -164,7 +183,7 @@ export class FlightHoldsService {
       replacement: selectionFingerprint({ segments: [{ flightId: input.replacementFlightId, cabinClass: original.cabinClass }], passengers }, [replacement], policy.version, replacement.totalUsdMinor),
       policy: { version: policy.version, tiers: toTierViews(policy.tiers) },
     });
-    return {
+    const view: FlightModificationQuoteView = {
       bookingId, bookingRevision: booking.revision, segmentIndex: input.segmentIndex, originalFlightId: original.flightId.toHexString(),
       replacement: {
         flight: toFlightView(replacement.flight, [replacement.cabin], replacement.airlineView, replacement.departure, replacement.arrival, replacement.overdue, now),
@@ -177,6 +196,115 @@ export class FlightHoldsService {
       currency: 'USD', replacementCancellationPolicy: { version: policy.version, tiers: [...toTierViews(policy.tiers)] },
       fingerprint, computedAt: now.toISOString(), reservesInventory: false,
     };
+    return { view, booking, original, current, selected, replacement, passengers, eligibility, policy };
+  }
+
+  /**
+   * Internal-only FLT-27 reservation foundation. Do not expose via HTTP or call from
+   * production workflows until payment/invalidation/recovery hooks are integrated.
+   * Original booking and its booked claims remain intact; a revision write serializes
+   * this operation against cancellation, seating and other booking changes.
+   */
+  async reserveModification(actor: Actor, bookingId: string, input: FlightModificationQuoteInputDto,
+    expectedFingerprint: string, requestKey: string, clock: FlightClock): Promise<FlightModificationRecord> {
+    const key: string = requireIdempotencyKey(requestKey);
+    if (!Types.ObjectId.isValid(bookingId) || !Types.ObjectId.isValid(actor.id)) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
+    const ownerId: Types.ObjectId = new Types.ObjectId(actor.id);
+    await this.eligibleTraveller(actor);
+    const requestFingerprint: string = fingerprintOf({ bookingId, input, expectedFingerprint });
+    const replay = async (session: ClientSession | null): Promise<FlightModificationRecord | null> => {
+      const found: FlightModificationRecord | null = await this.modifications.findOne({ ownerId, requestKey: key }).session(session).lean<FlightModificationRecord>().exec();
+      if (found && found.requestFingerprint !== requestFingerprint) throw new ApiException(409, 'IDEMPOTENCY_KEY_REUSED', 'This Idempotency-Key was used for a different modification');
+      return found;
+    };
+    const earlier: FlightModificationRecord | null = await replay(null);
+    if (earlier) return earlier;
+    const facts: ModificationFacts = await this.priceModification(actor, bookingId, input, clock.now());
+    if (facts.view.fingerprint !== expectedFingerprint) throw new ApiException(409, 'STALE_PREVIEW', 'Review the updated replacement quote');
+    await this.expireOverdueHolds({ flightIds: [facts.replacement.flight._id] }, clock.now());
+    try {
+      return await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<FlightModificationRecord> => {
+        const session: ClientSession = transactionSession(this.connection, scope);
+        const raced: FlightModificationRecord | null = await replay(session);
+        if (raced) return raced;
+        const now: Date = clock.now();
+        if (facts.selected.departureAt <= now || facts.replacement.flight.departureAt <= now) throw new ApiException(409, 'BOOKING_NOT_MODIFIABLE', 'An affected flight has departed');
+        const deadline: Date = modificationDeadline(now, facts.selected.departureAt, facts.replacement.flight.departureAt);
+        const active = await this.modifications.exists({ bookingId: facts.booking._id, status: 'Held' }).session(session).exec();
+        if (active) throw new ApiException(409, 'MODIFICATION_IN_PROGRESS', 'This booking already has an active modification');
+        await this.accounts.guardNewBookingEligibility(actor.id, facts.eligibility.eligibilityEpoch, scope);
+        const guardedBooking = await this.bookings.updateOne({
+          _id: facts.booking._id, ownerId, revision: facts.booking.revision, status: 'Confirmed',
+          invalidation: null, inventoryReleasedAt: null,
+          inventoryClaims: { $elemMatch: { flightId: facts.original.flightId, cabinClass: facts.original.cabinClass, seatCount: facts.original.seatCount, disposition: 'Booked' } },
+        }, { $inc: { revision: 1 } }, { session }).exec();
+        if (guardedBooking.matchedCount !== 1) throw new ApiException(409, 'STALE_PREVIEW', 'The original booking changed; review a new quote');
+        // Guard every original leg's current schedule/eligibility, including an unaffected return.
+        for (const leg of facts.current) {
+          const guarded = await this.flights.updateOne({ _id: leg._id, revision: leg.revision, status: leg.status, eligibilityEpoch: leg.eligibilityEpoch },
+            { $inc: { revision: 1 } }, { session }).exec();
+          if (guarded.matchedCount !== 1) throw new ApiException(409, 'STALE_PREVIEW', 'An original flight changed; review a new quote');
+        }
+        await this.guardAirline(facts.replacement, session);
+        const revision: number = await this.claimSeats(facts.replacement, now, session);
+        const segment: SegmentQuote = facts.replacement;
+        const replacement: StoredSegment = {
+          flightId: segment.flight._id, airlineId: segment.airline._id, airlineEligibilityEpoch: segment.airline.eligibilityEpoch,
+          flightEligibilityEpoch: segment.flight.eligibilityEpoch, flightRevision: revision, cabinClass: segment.cabin.cabinClass,
+          flightNumber: segment.flight.flightNumber, departureAirportCode: segment.flight.departureAirportCode, arrivalAirportCode: segment.flight.arrivalAirportCode,
+          selectedDepartureAt: segment.flight.departureAt, selectedArrivalAt: segment.flight.arrivalAt, cabinFareUsdMinor: segment.cabin.fareUsdMinor, priceVersion: segment.cabin.priceVersion,
+          passengerCharges: segment.charges.map((charge: PassengerChargeQuote) => {
+            const passenger = facts.booking.passengers[charge.passengerIndex];
+            const inputPassenger = facts.passengers[charge.passengerIndex];
+            if (!passenger || !inputPassenger) throw new Error('Missing modification passenger');
+            return { passengerId: passenger.passengerId, category: charge.category, occupiesSeat: charge.seatCount === 1,
+              fareUsdMinor: charge.fareUsdMinor, extraBagWeightsKg: Array.from({ length: inputPassenger.extraBags }, (): number => inputPassenger.bagWeightKg), extraBaggageUsdMinor: charge.baggageUsdMinor };
+          }),
+          seatCount: segment.seatCount, totalUsdMinor: segment.totalUsdMinor,
+          baggagePolicy: { version: segment.baggage.version, freeBagCount: segment.baggage.freeBagCount, maxBagWeightKg: segment.baggage.maxBagWeightKg,
+            extraBagUnitPriceUsdMinor: segment.baggage.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
+        };
+        const id: Types.ObjectId = new Types.ObjectId();
+        const record: FlightModificationRecord = {
+          _id: id, bookingId: facts.booking._id, ownerId, requestKey: key, requestFingerprint, quoteFingerprint: expectedFingerprint,
+          sourceBookingRevision: facts.booking.revision, ownerEligibilityEpoch: facts.eligibility.eligibilityEpoch, segmentIndex: input.segmentIndex,
+          original: facts.original, replacement, originalPolicy: facts.booking.policySnapshot, replacementPolicy: facts.policy,
+          originalTotalUsdMinor: facts.booking.totalUsdMinor, replacementTotalUsdMinor: facts.view.replacementTotalUsdMinor,
+          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, revision: 0,
+        };
+        await this.modifications.create([record], { session });
+        return record;
+      });
+    } catch (error: unknown) {
+      if (typeof error !== 'object' || error === null || !('code' in error) || error.code !== 11000) throw error;
+      const winner: FlightModificationRecord | null = await replay(null);
+      if (winner) return winner;
+      if (await this.modifications.exists({ bookingId: facts.booking._id, status: 'Held' })) throw new ApiException(409, 'MODIFICATION_IN_PROGRESS', 'This booking already has an active modification');
+      throw error;
+    }
+  }
+
+  /**
+   * Internal-only expiry of an unpaid replacement. The journal and held seat
+   * decrement commit together. No TTL deletion; repeated or racing expiry is safe.
+   * Future payment integration must add reconciliation before invoking this operation.
+   */
+  async expireUnpaidModification(id: Types.ObjectId, clock: FlightClock): Promise<'Released' | 'AlreadyReleased' | 'NotYetDue'> {
+    return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<'Released' | 'AlreadyReleased' | 'NotYetDue'> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const journal: FlightModificationRecord | null = await this.modifications.findById(id).session(session).lean<FlightModificationRecord>().exec();
+      if (!journal) throw new ApiException(404, 'NOT_FOUND', 'Modification not found');
+      if (journal.status === 'Released') return 'AlreadyReleased';
+      const now: Date = clock.now();
+      if (now < journal.deadline) return 'NotYetDue';
+      const changed = await this.modifications.updateOne({ _id: id, status: 'Held', revision: journal.revision }, {
+        $set: { status: 'Released', releasedAt: now }, $inc: { revision: 1 },
+      }, { session }).exec();
+      if (changed.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Modification changed; retry');
+      await moveSeats(this.flights, { flightId: journal.replacement.flightId, cabinClass: journal.replacement.cabinClass,
+        heldDelta: -journal.replacement.seatCount, bookedDelta: 0 }, session);
+      return 'Released';
+    });
   }
 
   /**
