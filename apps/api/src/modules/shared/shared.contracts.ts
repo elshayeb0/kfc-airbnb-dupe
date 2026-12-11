@@ -4,6 +4,7 @@ import type {
     MediaTargetKind,
     BookingNotificationMessage,
     FlightScheduleMessage,
+    FlightModificationMessage,
     RefundNotificationMessage,
     StatusNotificationMessage,
     IntegrationTaskPayload,
@@ -85,6 +86,7 @@ export interface NotificationRead {
     message:
         | BookingNotificationMessage
         | FlightScheduleMessage
+        | FlightModificationMessage
         | StatusNotificationMessage
         | (
             Omit<RefundNotificationMessage, 'bookingId' | 'refundId'> & {
@@ -107,6 +109,7 @@ export type NotificationViewKind =
     | 'BookingCancelled'
     | 'RefundStatus'
     | 'FlightScheduleChanged'
+    | 'FlightBookingModified'
     | 'AccountStatusChanged'
     | 'ProviderStatusChanged';
 

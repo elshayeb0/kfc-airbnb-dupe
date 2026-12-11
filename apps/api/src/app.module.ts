@@ -3,13 +3,19 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseError } from 'mongoose';
 
 import { AppRefundAdapter } from './app-refund.adapter';
+import { AppModificationFundingAdapter } from './app-modification-funding.adapter';
 import { APP_CONFIG, AppConfig } from './platform/config';
 import { AccountLifecycleModule } from './modules/accounts/account-lifecycle.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
-import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS } from './modules/flights/settlement-contracts';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FLIGHT_MODIFICATION_FUNDING, FLIGHT_PAYMENT_BOOKING_SOURCE } from './modules/flights/settlement-contracts';
 import { FlightsModule } from './modules/flights/flights.module';
-import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS } from './modules/hotels/settlement-contracts';
+import { FlightModificationSettlementService } from './modules/flights/flight-modification-settlement.service';
+import { FlightModificationPaymentAdapter } from './app-modification-payment.adapter';
+import { FLIGHT_MODIFICATION_PAYMENT_SUBMISSION } from './modules/flights/flight-modification-api.service';
+import type { PaymentBookingSource } from './modules/payments/payment-booking-source';
+import type { HotelSettlementOperations } from './modules/hotels/settlement-contracts';
+import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS, HOTEL_SETTLEMENT_OPERATIONS } from './modules/hotels/settlement-contracts';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { ItinerariesModule } from './modules/itineraries/itineraries.module';
 import { CommunityModule } from './modules/community/community.module';
@@ -39,17 +45,28 @@ export class AppModule {
 
     // Reuse one Accounts instance for all modules that need its guards.
     const accounts: DynamicModule = AccountsModule.register(config);
+    // Both entry points share one acceptance gate. Defence in depth for callers constructing config directly.
+    const modificationAcceptance: boolean = config.flightModificationAcceptance === true && config.environment === 'test' &&
+      config.database.name.startsWith('giu_airbnb_test_') && config.database.name === config.database.expectedTestName && config.database.name !== config.database.applicationName;
     const flights: DynamicModule = FlightsModule.compose(accounts, {
       imports: [],
       notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
       refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: AppRefundAdapter },
+      modificationFunding: { provide: FLIGHT_MODIFICATION_FUNDING, useClass: AppModificationFundingAdapter },
+      modificationMaintenanceIntervalMs: config.environment === 'test' ? 0 : 60_000,
+      modificationApiEnabled: modificationAcceptance,
+      modificationSubmission: { provide: FLIGHT_MODIFICATION_PAYMENT_SUBMISSION, useClass: FlightModificationPaymentAdapter },
     });
     const hotels: DynamicModule = HotelsModule.register(config, accounts, {
       provide: HOTEL_NOTIFICATION_WRITER, useExisting: NotificationService,
     }, { provide: HOTEL_REFUND_REQUESTS, useClass: AppRefundAdapter });
     const payments: DynamicModule = PaymentsModule.register(config, accounts, {
       imports: [flights, hotels],
-      bookingSource: { provide: PAYMENT_BOOKING_SOURCE, useClass: BookingOwnerAdapter },
+      bookingSource: { provide: PAYMENT_BOOKING_SOURCE,
+        inject: [FLIGHT_PAYMENT_BOOKING_SOURCE, HOTEL_SETTLEMENT_OPERATIONS, FlightModificationSettlementService],
+        useFactory: (flightOwner: PaymentBookingSource, hotelOwner: HotelSettlementOperations, modificationOwner: FlightModificationSettlementService): PaymentBookingSource =>
+          new BookingOwnerAdapter(flightOwner, hotelOwner, modificationAcceptance ? modificationOwner : undefined),
+      },
     });
     const itineraries: DynamicModule = ItinerariesModule.register(
       config,

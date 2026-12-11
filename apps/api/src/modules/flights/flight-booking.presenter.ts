@@ -10,7 +10,7 @@ import type { FlightBookingStatus, FlightCabinClass } from './contracts';
 import type { PassengerCategory } from './flight-booking.rules';
 import { FlightBookingRecord, StoredPassenger, StoredPassengerCharge, StoredSegment } from './flight-booking.records';
 import { CabinRecord, FlightRecord, FlightView, toFlightView } from './flight-views';
-import type { RefundStatusRead } from '../payments/payment.contracts';
+import type { BookingRefundSummary, RefundStatusRead } from '../payments/payment.contracts';
 import { FLIGHT_REFUND_OPERATIONS, FlightRefundOperations } from './settlement-contracts';
 
 export interface PassengerChargeView {
@@ -34,6 +34,7 @@ export interface BookingSummaryView {
   readonly providerName: string; readonly travelStartDate: string; readonly travelEndDate: string;
   readonly totalUsdMinor: number; readonly currency: 'USD'; readonly status: FlightBookingStatus;
   readonly holdExpiresAt: string | null; readonly invalidationReason: string | null; readonly refund: RefundView | null;
+  readonly refundSummary?: Omit<BookingRefundSummary, 'updatedAt'> & { readonly updatedAt: string };
 }
 /** PAY-03: the catalog `Refund` shape on a booking; status comes from Payments' verified provider state. */
 export interface RefundView {
@@ -123,6 +124,8 @@ export class FlightBookingPresenter {
     booking: FlightBookingSummaryRecord, owner: PublicAuthorSummary, providerName: string,
     travelStartDate: string, travelEndDate: string, refundVisibility: 'Visible' | 'Hidden',
   ): Promise<BookingSummaryView> {
+    const refundSummary: BookingRefundSummary | null = refundVisibility === 'Visible' && this.refunds.readBookingRefundSummary
+      ? await this.refunds.readBookingRefundSummary({ actorId: booking.ownerId.toHexString(), bookingKind: 'Flight', bookingId: booking._id.toHexString() }) : null;
     return {
       id: booking._id.toHexString(), kind: 'Flight', reference: booking.reference ?? null,
       owner: { id: owner.publicProfileVisible ? owner.accountId : null, name: owner.displayName },
@@ -130,6 +133,7 @@ export class FlightBookingPresenter {
       totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
       holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
       invalidationReason: booking.invalidation?.reason ?? null, refund: refundVisibility === 'Visible' ? await this.refundOf(booking) : null,
+      ...(refundSummary ? { refundSummary: { ...refundSummary, updatedAt: refundSummary.updatedAt.toISOString() } } : {}),
     };
   }
 

@@ -1767,6 +1767,10 @@
               "type": "null"
             }
           ]
+        },
+        "refundSummary": {
+          "$ref": "#/$defs/BookingRefundSummary",
+          "description": "Optional aggregate of adjusted or multiple refund obligations, visible only to authorized financial readers. Does not replace an individual refund ID."
         }
       },
       "required": [
@@ -2028,16 +2032,21 @@
     "FlightChange": {
       "type": "object",
       "properties": {
-        "selection": {
-          "$ref": "#/$defs/FlightSelection"
+        "modificationId": {
+          "$ref": "#/$defs/Id"
         },
-        "expectedPreviewFingerprint": {
-          "$ref": "#/$defs/Text"
+        "quoteFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "confirmed": {
+          "const": true
         }
       },
       "required": [
-        "selection",
-        "expectedPreviewFingerprint"
+        "modificationId",
+        "quoteFingerprint",
+        "confirmed"
       ],
       "additionalProperties": false
     },
@@ -5106,7 +5115,8 @@
             "RefundStatus",
             "FlightScheduleChanged",
             "AccountStatusChanged",
-            "ProviderStatusChanged"
+            "ProviderStatusChanged",
+            "FlightBookingModified"
           ]
         },
         "subjectKind": {
@@ -7266,6 +7276,356 @@
       "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "BookingRefundSummary": {
+      "type": "object",
+      "properties": {
+        "amountUsdMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "refundedUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "pendingUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "failedUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending",
+            "Refunded",
+            "Failed"
+          ]
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "amountUsdMinor",
+        "refundedUsdMinor",
+        "pendingUsdMinor",
+        "failedUsdMinor",
+        "count",
+        "currency",
+        "status",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationQuoteInput": {
+      "type": "object",
+      "properties": {
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "replacementFlightId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "replacementFlightId"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationReserve": {
+      "type": "object",
+      "properties": {
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "replacementFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "quoteFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "replacementFlightId",
+        "quoteFingerprint"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "modificationId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "modificationId"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationQuote": {
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "originalFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "replacement": {
+          "$ref": "#/$defs/FlightSegmentQuote"
+        },
+        "originalTotalUsdMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "replacementTotalUsdMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "differenceUsdMinor": {
+          "$ref": "#/$defs/SignedMoney"
+        },
+        "additionalPaymentUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "refundUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "replacementCancellationPolicy": {
+          "$ref": "#/$defs/CancellationPolicy"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "computedAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "reservesInventory": {
+          "const": false
+        }
+      },
+      "required": [
+        "bookingId",
+        "bookingRevision",
+        "segmentIndex",
+        "originalFlightId",
+        "replacement",
+        "originalTotalUsdMinor",
+        "replacementTotalUsdMinor",
+        "differenceUsdMinor",
+        "additionalPaymentUsdMinor",
+        "refundUsdMinor",
+        "currency",
+        "replacementCancellationPolicy",
+        "fingerprint",
+        "computedAt",
+        "reservesInventory"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingId": {
+          "$ref": "#/$defs/Id"
+        },
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "originalFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "replacementFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "originalTotalUsdMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "replacementTotalUsdMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "differenceUsdMinor": {
+          "$ref": "#/$defs/SignedMoney"
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Held",
+            "Applied",
+            "Released"
+          ]
+        },
+        "deadline": {
+          "$ref": "#/$defs/Instant"
+        },
+        "releaseReason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quoteFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "replacementCancellationPolicy": {
+          "$ref": "#/$defs/CancellationPolicy"
+        },
+        "paymentId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appliedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "original": {
+          "$ref": "#/$defs/FlightModificationSegment"
+        },
+        "replacement": {
+          "$ref": "#/$defs/FlightModificationSegment"
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "segmentIndex",
+        "originalFlightId",
+        "replacementFlightId",
+        "originalTotalUsdMinor",
+        "replacementTotalUsdMinor",
+        "differenceUsdMinor",
+        "currency",
+        "status",
+        "deadline",
+        "releaseReason",
+        "quoteFingerprint",
+        "replacementCancellationPolicy",
+        "paymentId",
+        "appliedAt",
+        "original",
+        "replacement"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationAvailability": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "active": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlightModificationView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationSegment": {
+      "type": "object",
+      "properties": {
+        "flightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "flightNumber": {
+          "$ref": "#/$defs/Text"
+        },
+        "departureAirportCode": {
+          "$ref": "#/$defs/Text"
+        },
+        "arrivalAirportCode": {
+          "$ref": "#/$defs/Text"
+        },
+        "departureAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "arrivalAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "cabinClass": {
+          "$ref": "#/$defs/CabinClass"
+        },
+        "seatCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "flightId",
+        "flightNumber",
+        "departureAirportCode",
+        "arrivalAirportCode",
+        "departureAt",
+        "arrivalAt",
+        "cabinClass",
+        "seatCount"
+      ],
       "additionalProperties": false
     }
   },
@@ -10872,8 +11232,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus: preserve original booking until atomic replacement/payment difference succeeds; contract requires additional bonus design before implementation.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Confirm the exact owned reserved journal and fingerprint with confirmed=true. Equal/lower fare applies atomically; higher fare prepares one additional payment while returning the unchanged active booking until a verified provider success applies the replacement.",
+        "The mutation is available only under the isolated acceptance gate pending controlled migration and full qualification."
       ],
       "errors": [
         {
@@ -10905,9 +11265,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
         }
       ],
-      "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
+      "idempotency": "The journal identity is the operation identity; replay preserves the original accepted terms and never reapplies a settled modification.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "PATCH /api/flight-bookings/:id/change-flight",
       "source": "pdf",
@@ -13752,7 +14117,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Payment owner only; expose normalized operational status without card data/client secret."
+        "Payment owner only; expose normalized operational status without card data/client secret.",
+        "For an adjustment payment, return its frozen modification deadline rather than the original hold deadline."
       ],
       "errors": [
         {
@@ -20497,6 +20863,396 @@
       "evidenceRefs": [
         "apps/api/test/itineraries-public.test.mjs"
       ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/modification-quote",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/FlightModificationQuoteInput"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationQuote"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read-only preview of a same-route and cabin replacement; no reservation or payment mutation."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "No mutation; reprice from authoritative server facts on every preview.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "POST /api/flight-bookings/:id/modification-quote",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/modifications",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/IdempotencyHeader"
+        },
+        "body": {
+          "$ref": "#/$defs/FlightModificationReserve"
+        }
+      },
+      "response": {
+        "status": 201,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationView"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Reserve one replacement inventory claim while keeping the confirmed booking unchanged. Requires the current quote fingerprint."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "Same actor/key and request returns the same journal and deadline; changed input under that key is a conflict.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "POST /api/flight-bookings/:id/modifications",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/flight-bookings/:id/modifications/:modificationId",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/FlightModificationParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationView"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read the exact owned nested journal, including its lifecycle, deadline and accepted additional payment identity."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "Read-only; ownership and parent relationship are checked every time.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/flight-bookings/:id/modifications/:modificationId",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/modifications/:modificationId/payment",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/FlightModificationParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/PaymentSession"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Return the accepted higher-fare generation's transient Stripe session with Cache-Control no-store. No client-supplied amount or success evidence."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "The accepted journal and stored provider generation identify the operation; repeat submission reuses its intent and original deadline.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "POST /api/flight-bookings/:id/modifications/:modificationId/payment",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/flight-bookings/:id/modifications",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationAvailability"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Return deployment availability and the single Held journal, if any, for an owned booking; no claim or payment mutation. Disabled deployments return enabled false and active null only after ownership verification."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        }
+      ],
+      "idempotency": "Read-only; recheck booking ownership every time, including when disabled.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/flight-bookings/:id/modifications",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }

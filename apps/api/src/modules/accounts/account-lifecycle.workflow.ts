@@ -12,6 +12,7 @@ import type { AccountStatus } from './actor';
 import { AuditService } from '../shared/audit.service';
 import { NotificationService } from '../shared/notification.service';
 import { FlightAccountLifecycleService } from '../flights/flight-account-lifecycle.service';
+import { summarizeRefundRows } from '../payments/refund-summary.rules';
 import { ADMIN_BOOKING_REFUND_READER, AdminBookingRefundReader, RefundStatusRead } from '../payments/payment.contracts';
 import { HotelAccountLifecycleService } from '../hotels/hotel-account-lifecycle.service';
 
@@ -124,13 +125,22 @@ export class AccountLifecycleWorkflow {
       const refunds: readonly RefundStatusRead[] = await this.payments.listAdminBookingRefunds(
         actorId, items.map((item: AdminBookingSummary) => ({ bookingKind: item.kind, bookingId: item.id })), scope,
       );
-      const byBooking: ReadonlyMap<string, RefundStatusRead> = new Map(refunds.map(
-        (refund: RefundStatusRead): [string, RefundStatusRead] => [`${refund.bookingKind}:${refund.bookingId}`, refund],
-      ));
+      const byBooking: Map<string, RefundStatusRead[]> = new Map();
+      for (const refund of refunds) {
+        const key: string = refund.bookingKind + ':' + refund.bookingId;
+        const rows: RefundStatusRead[] = byBooking.get(key) ?? [];
+        rows.push(refund);
+        byBooking.set(key, rows);
+      }
       return {
         items: items.map((item: AdminBookingSummary): AdminBookingSummary => {
-          const refund: RefundStatusRead | undefined = byBooking.get(`${item.kind}:${item.id}`);
-          return refund === undefined ? item : { ...item, refund: { ...refund, updatedAt: refund.updatedAt.toISOString() } };
+          const rows: RefundStatusRead[] = byBooking.get(item.kind + ':' + item.id) ?? [];
+          if (rows.length === 0) return item;
+          const single: RefundStatusRead | undefined = rows.length === 1 ? rows[0] : undefined;
+          if (single) return { ...item, refund: { ...single, updatedAt: single.updatedAt.toISOString() } };
+          const summary = summarizeRefundRows(rows);
+          if (!summary) throw new Error('Missing multi-refund summary');
+          return { ...item, refund: null, refundSummary: { ...summary, updatedAt: summary.updatedAt.toISOString() } };
         }),
         total, page: filters.page, pageSize: 10,
       };

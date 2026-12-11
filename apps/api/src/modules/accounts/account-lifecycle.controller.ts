@@ -3,11 +3,11 @@ import {
 } from './external-auth/google-binding-cookie';
 import { AccountsService } from './accounts.service';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsMongoId } from 'class-validator';
 import type { Response } from 'express';
 import type { CorrelatedRequest } from '../../platform/http';
-import { RefundDto } from '../payments/payments.dto';
+import { BookingRefundSummaryDto, RefundDto } from '../payments/payments.dto';
 import { AccountLifecycleWorkflow } from './account-lifecycle.workflow';
 import { AccountStatusActionDto, ConfirmedActionDto, UserProfileDto } from './accounts.dto';
 import { Actor, ActorParam } from './actor';
@@ -48,6 +48,7 @@ class AdminBookingSummaryDto implements AdminBookingSummary {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
   @ApiProperty({ type: RefundDto, nullable: true }) refund!: AdminBookingSummary['refund'];
+  @ApiPropertyOptional({ type: BookingRefundSummaryDto }) refundSummary?: AdminBookingSummary['refundSummary'];
 }
 
 class AdminBookingPageDto {

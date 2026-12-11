@@ -31,9 +31,14 @@ export interface Selection { passengers: Passenger[]; segments: SegmentChoice[] 
 export interface Charge { passengerIndex: number; category: 'Adult' | 'Child' | 'Infant'; seatCount: number; fareUsdMinor: number; baggageUsdMinor: number; totalUsdMinor: number }
 export interface QuotedSegment { flight: Flight; cabinClass: CabinClass; charges: Charge[]; seatCount: number; totalUsdMinor: number; baggagePolicy: BaggagePolicy }
 export interface Preview { selection: Selection; segments: QuotedSegment[]; totalUsdMinor: number; fingerprint: string; cancellationPolicy: CancellationPolicy }
+export interface BookingRefundSummary {
+  amountUsdMinor: number; refundedUsdMinor: number; pendingUsdMinor: number; failedUsdMinor: number;
+  count: number; currency: 'USD'; status: 'Pending' | 'Refunded' | 'Failed'; updatedAt: string;
+}
 export interface Summary {
   id: string; kind: BookingKind; reference: string | null; providerName: string; travelStartDate: string; travelEndDate: string;
   totalUsdMinor: number; currency: 'USD'; status: 'Confirmed' | 'PendingPayment' | 'Expired' | 'Completed' | 'Cancelled'; holdExpiresAt: string | null;
+  refundSummary?: BookingRefundSummary;
   invalidationReason: string | null; refund: {id: string; amountUsdMinor: number; status: 'Pending' | 'Refunded' | 'Failed'} | null;
 }
 export interface Booking {

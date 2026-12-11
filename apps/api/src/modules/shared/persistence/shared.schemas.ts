@@ -37,12 +37,15 @@ const refundMessageSchema = new Schema({
     bookingKind: { ...safeText, enum: ['Flight', 'Hotel'] }, bookingId: objectId,
     bookingReference: nullableText, refundId: objectId, amountUsdMinor: { ...integer, min: 1 },
     status: { ...safeText, enum: ['Refunded', 'Failed'] },
-    reason: { ...safeText, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment'] },
+    reason: { ...safeText, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference', 'UnappliedFlightModification'] },
     invalidationCause: { ...nullableText, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] }, providerStatusVerifiedAt: instant
+}, { _id: false, strict: 'throw' });
+const modificationMessageSchema = new Schema({ bookingReference: safeText, originalFlightNumber: safeText, replacementFlightNumber: safeText,
+    departureAt: instant, arrivalAt: instant, originalTotalUsdMinor: { ...integer, min: 1 }, replacementTotalUsdMinor: { ...integer, min: 1 }
 }, { _id: false, strict: 'throw' });
 const scheduleMessageSchema = new Schema({ flightNumber: safeText, departureAt: instant, arrivalAt: instant }, { _id: false, strict: 'throw' });
 const statusMessageSchema = new Schema({ status: { ...safeText, enum: ['Active', 'Suspended', 'Deactivated'] }, reason: safeText }, { _id: false, strict: 'throw' });
-const notificationKinds: readonly string[] = ['BookingConfirmation', 'BookingCancellation', 'Refund', 'FlightScheduleChange', 'AccountStatusChange', 'ProviderStatusChange'];
+const notificationKinds: readonly string[] = ['BookingConfirmation', 'BookingCancellation', 'Refund', 'FlightScheduleChange', 'FlightModification', 'AccountStatusChange', 'ProviderStatusChange'];
 const messageSchema = new Schema({ kind: { ...safeText, enum: notificationKinds } }, { _id: false, discriminatorKey: 'kind', strict: 'throw' });
 const notificationSchema = new Schema({
     recipientId: objectId, sourceEventId: safeText,
@@ -55,6 +58,7 @@ messagePath.discriminator('BookingConfirmation', bookingMessageSchema);
 messagePath.discriminator('BookingCancellation', bookingMessageSchema);
 messagePath.discriminator('Refund', refundMessageSchema);
 messagePath.discriminator('FlightScheduleChange', scheduleMessageSchema);
+messagePath.discriminator('FlightModification', modificationMessageSchema);
 messagePath.discriminator('AccountStatusChange', statusMessageSchema);
 messagePath.discriminator('ProviderStatusChange', statusMessageSchema);
 notificationSchema.index({ recipientId: 1, sourceEventId: 1 }, { unique: true });
@@ -106,6 +110,9 @@ export const sharedCollectionRules: Readonly<Record<string, Record<string, unkno
     MediaFile: { $expr: { $eq: ['$byteSize', { $binarySize: '$bytes' }] } },
     Notification: { $expr: { $and: [
         { $eq: ['$kind', '$messageData.kind'] },
+        { $or: [{ $ne: ['$kind', 'FlightModification'] }, { $and: [
+            { $eq: ['$subjectKind', 'FlightBooking'] }, { $lt: ['$messageData.departureAt', '$messageData.arrivalAt'] }
+        ] }] },
         { $or: [{ $ne: ['$kind', 'Refund'] }, { $and: [
             { $eq: [{ $eq: ['$messageData.reason', 'InvalidatedBookingPayment'] }, { $ne: ['$messageData.invalidationCause', null] }] },
             { $eq: ['$subjectId', '$messageData.bookingId'] },

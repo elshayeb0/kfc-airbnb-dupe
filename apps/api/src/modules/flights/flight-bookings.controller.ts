@@ -5,6 +5,7 @@ import { AuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
 import { BookingListQueryDto, CancellationConfirmDto, FlightHoldDto, FlightSelectionDto, SeatChoiceDto } from './flight-booking.dto';
 import { requireIdempotencyKey } from './flight-request-keys';
+import { FlightModificationQuoteDto, FlightModificationQuoteInputDto, type FlightModificationQuoteView } from './flight-modification.dto';
 import { FlightSeatsService } from './flight-seats.service';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
 import { FlightBookingDto, FlightBookingPageDto, FlightCancellationQuoteDto, FlightPreviewDto } from './flight-booking-views.dto';
@@ -48,6 +49,13 @@ export class FlightBookingsController {
   async eTicket(@ActorParam() actor: Actor, @Param('id') id: string): Promise<StreamableFile> {
     const pdf: Buffer = await this.reads.eTicket(actor, id, new Date());
     return new StreamableFile(pdf, { type: 'application/pdf', disposition: `attachment; filename="e-ticket-${id}.pdf"` });
+  }
+
+  @Post(':id/modification-quote') @HttpCode(200)
+  @ApiOperation({ summary: 'FLT-27: preview a replacement flight on the original route and cabin; no inventory or financial mutation' })
+  @ApiOkResponse({ type: FlightModificationQuoteDto }) @ApiBadRequestResponse() @ApiForbiddenResponse() @ApiNotFoundResponse() @ApiConflictResponse()
+  modificationQuote(@ActorParam() actor: Actor, @Param('id') id: string, @Body() input: FlightModificationQuoteInputDto): Promise<FlightModificationQuoteView> {
+    return this.holds.previewModification(actor, id, input, new Date());
   }
 
   @Get(':id/cancellation-quote')

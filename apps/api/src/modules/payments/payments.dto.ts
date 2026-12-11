@@ -101,6 +101,17 @@ export class RefundDto implements RefundStatusRead {
   @ApiProperty({ enum: ['Pending', 'Refunded', 'Failed'] }) status!: RefundStatus;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
 }
+/** Aggregated obligations, not addressable by the individual-refund endpoint. */
+export class BookingRefundSummaryDto {
+  @ApiProperty({ minimum: 1 }) amountUsdMinor!: number;
+  @ApiProperty({ minimum: 0 }) refundedUsdMinor!: number;
+  @ApiProperty({ minimum: 0 }) pendingUsdMinor!: number;
+  @ApiProperty({ minimum: 0 }) failedUsdMinor!: number;
+  @ApiProperty({ minimum: 1 }) count!: number;
+  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ enum: ['Pending', 'Refunded', 'Failed'] }) status!: RefundStatus;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
+}
 /** Catalog `WebhookAccepted`. */
 export class WebhookAcceptedDto {
   @ApiProperty({ enum: [true] }) received!: true;

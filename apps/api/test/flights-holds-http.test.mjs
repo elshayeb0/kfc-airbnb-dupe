@@ -232,7 +232,7 @@ test('FLT-11..29 Swagger documents the Flights response shapes exactly as the AP
   const pairs = [
     ['FlightPreview', 'FlightPreviewDto'], ['FlightBooking', 'FlightBookingDto'], ['BookingSummary', 'FlightBookingSummaryDto'], ['FlightSegmentQuote', 'FlightSegmentQuoteDto'],
     ['PassengerCharge', 'FlightPassengerChargeDto'], ['FlightBookingPage', 'FlightBookingPageDto'], ['CancellationQuote', 'FlightCancellationQuoteDto'], ['Refund', 'FlightRefundViewDto'],
-    ['BookingCancellation', 'FlightBookingCancellationDto'], ['Author', 'FlightBookingOwnerDto'], ['Flight', 'FlightResponseDto'], ['Cabin', 'CabinViewDto'],
+    ['BookingRefundSummary', 'BookingRefundSummaryDto'], ['BookingCancellation', 'FlightBookingCancellationDto'], ['Author', 'FlightBookingOwnerDto'], ['Flight', 'FlightResponseDto'], ['Cabin', 'CabinViewDto'],
     ['FlightSearchResult', 'FlightSearchResultDto'], ['FlightPage', 'FlightPageDto'], ['Passenger', 'PassengerDto'], ['FlightSelection', 'FlightSelectionDto'], ['FlightHold', 'FlightHoldDto'],
   ];
   for (const [catalogShape, swaggerShape] of pairs) {

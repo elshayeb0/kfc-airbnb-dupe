@@ -2735,3 +2735,59 @@ assets for the homepage and product routes. The deployment runbook names
 the required build input. Google OAuth behavior is inherited from the base.
 
 --- end Aero release candidate packaging ---
+
+--- begin FLT-27 traveller modification frontend ---
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT, GitHub connector
+Task: FLT-27 owner-facing modification and payment workflow
+
+The owner authorized continued implementation on PR #79 while keeping
+creative work, shared Atlas and external Stripe operations separate.
+Reused the existing same-origin typed clients, travel calendar, product
+controls, validation, policy tiers and Stripe Elements form. Journal
+status, not client payment submission, determines booking application.
+The client secret remains in transient component state. Pending reserve
+request identity is retained in session storage for explicit recovery;
+no provider data is persisted there. GitHub CI is the verification
+mechanism; browser and genuine Stripe acceptance remain outstanding.
+No shared data or feature activation is authorized by this change.
+
+--- end FLT-27 traveller modification frontend ---
+
+FLT-27 follow-up: extended the existing payer-scoped payment read to
+cover adjustment payments using frozen terms; added HTTP owner/status
+and deadline assertions and a synthetic-journal browser workflow test.
+CI evidence remains pending; no shared migration or provider call.
+
+FLT-27 qualification follow-up: owner-scoped availability and active
+journal recovery with fail-closed frontend visibility. Added canonical
+contract and reverse requirement trace; expanded HTTP and synthetic
+browser contract scenarios for all fare directions. Runtime evidence
+pending; no production activation or shared data operations.
+
+FLT-27 migration rehearsal: verified legacy index source and added
+read-only startup rejection of obsolete uniqueness when isolated settlement
+is enabled. Added a disposable MongoDB DDL test with historical fixtures,
+replacement-first checks, partial cutover/replay, index rollback and strict
+post-adjustment uniqueness. Documented separately authorized rollout and
+rollback boundaries. No shared database access or production activation;
+new test execution is delegated to repository CI and remains pending.
+
+FLT-27 recovery detail and return-leg follow-up: verified completed
+CI runs 48707130329 and 48707575583; expose frozen segment snapshots,
+render original/replacement schedules in explicit UTC, preserve outbound
+policy disclosure and extend composed HTTP/browser coverage. New runtime
+evidence pending. No shared database, real provider or release operations.
+
+--- begin FLT-27 integration ---
+
+Owner authorized a merge of develop into PR #79, not the final merge.
+Preserved the develop tree and combined booking history styling, FLT-27
+availability/refund controls, release remediation and FLT-27 browser checks.
+Standalone evidence at d149733: 795/795 backend tests and browser CI passed
+(run 48709991456). Combined CI pending. Genuine Stripe acceptance remains
+outstanding; production settlement disabled and no shared Atlas migration.
+
+--- end FLT-27 integration ---

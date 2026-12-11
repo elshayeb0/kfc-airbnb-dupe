@@ -6948,7 +6948,12 @@
         "docs/api/foundation-contracts.json"
       ],
       "operationIds": [
-        "PATCH /api/flight-bookings/:id/change-flight"
+        "PATCH /api/flight-bookings/:id/change-flight",
+        "POST /api/flight-bookings/:id/modification-quote",
+        "POST /api/flight-bookings/:id/modifications",
+        "GET /api/flight-bookings/:id/modifications/:modificationId",
+        "POST /api/flight-bookings/:id/modifications/:modificationId/payment",
+        "GET /api/flight-bookings/:id/modifications"
       ],
       "backendStatus": "deferred",
       "frontendStatus": "deferred",

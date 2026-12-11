@@ -10,7 +10,7 @@ import type { PaymentSession } from '../../lib/payment-api';
 
 export type CardOutcome = 'submitted' | 'declined' | 'uncertain';
 type ResultHandler = (outcome: CardOutcome, message: string) => void;
-function PaymentForm({ session, onOutcome }: {session: PaymentSession; onOutcome: ResultHandler}): ReactElement {
+function PaymentForm({ session, onOutcome, returnPath }: {session: PaymentSession; onOutcome: ResultHandler; returnPath?: string}): ReactElement {
   const stripe = useStripe();
   const elements = useElements();
   const lock = useRef(false);
@@ -23,7 +23,7 @@ function PaymentForm({ session, onOutcome }: {session: PaymentSession; onOutcome
     if (Date.parse(session.payment.holdExpiresAt)<=Date.now()) {onOutcome('uncertain','The hold deadline has passed. Check the booking status.');return;}
     lock.current=true;setWorking(true);setError('');
     try {
-      const back = new URL(window.location.pathname,window.location.origin);
+      const back = new URL(returnPath ?? window.location.pathname,window.location.origin);
       back.searchParams.set('payment',session.payment.id);
       const result = await stripe.confirmPayment({ elements, confirmParams:{ return_url:back.href }, redirect:'if_required' });
       if (!result.error) {onOutcome('submitted','Payment submitted. Waiting for booking confirmation.');return;}
@@ -51,8 +51,8 @@ function paymentAppearance(): Appearance {
     }
   };
 }
-export function CardForm({ session, publishableKey, onOutcome }: {session:PaymentSession;publishableKey:string;onOutcome:ResultHandler}): ReactElement {
+export function CardForm({ session, publishableKey, onOutcome, returnPath }: {session:PaymentSession;publishableKey:string;onOutcome:ResultHandler;returnPath?:string}): ReactElement {
   const [stripe] = useState(()=>loadStripe(publishableKey));
   const [appearance] = useState(paymentAppearance);
-  return <Elements stripe={stripe} options={{clientSecret:session.clientSecret, appearance}}><PaymentForm session={session} onOutcome={onOutcome}/></Elements>;
+  return <Elements stripe={stripe} options={{clientSecret:session.clientSecret, appearance}}><PaymentForm session={session} onOutcome={onOutcome} {...(returnPath ? {returnPath} : {})}/></Elements>;
 }
