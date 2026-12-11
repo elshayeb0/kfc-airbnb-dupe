@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import test from 'node:test';
@@ -139,6 +139,12 @@ test('PAY-01/03 real application: signed webhook, durable receipt, refund route 
     assert.equal(await connection.collection('stripeEventReceipts').countDocuments(), 1);
 
     const traveller = await signIn('refund-reader@example.com');
+    const disabled = await call('POST', '/api/flight-bookings/' + randomId() + '/modifications', { cookie: traveller.cookie, origin, key: randomUUID(),
+      body: { segmentIndex: 0, replacementFlightId: randomId(), quoteFingerprint: 'a'.repeat(64) } });
+    assert.equal(disabled.status, 503);
+    assert.equal((await disabled.json()).code, 'MODIFICATION_SETTLEMENT_UNAVAILABLE');
+    assert.equal(await connection.collection('flightModifications').countDocuments(), 0);
+
     const anonymous = await call('GET', `/api/refunds/${randomId()}`, { origin: null });
     assert.equal(anonymous.status, 401);
     assert.equal((await call('GET', '/api/refunds/not-an-id', { cookie: traveller.cookie, origin: null })).status, 400);
@@ -256,4 +262,156 @@ test('PAY-01/03/GEN-11 HTTP settlement: signed success confirms once, late succe
     await stripe.close();
     await database.server.stop();
   }
+});
+
+
+test('FLT-27 composed public API: signed original and additional captures, cheaper replacement refund, equal fare, ownership and replay', async () => {
+  const database = await startTestDatabase();
+  const stripe = await startFakeStripe();
+  const config = readConfig({ ...testEnvironment(database), STRIPE_WEBHOOK_SECRET: webhookSecret, FLT27_ISOLATED_ACCEPTANCE_ENABLED: 'true' });
+  const app = await createApplication(config);
+  try {
+    const { setupCollections } = await import('../dist/setup/model-registry.js');
+    const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
+    const connection = app.get(getConnectionToken());
+    await setupCollections(connection);
+    // Real application services, with the unconfigured provider object replaced
+    // ONLY in this test by the existing loopback Stripe REST simulator.
+    const gateway = app.get(STRIPE_PAYMENT_GATEWAY);
+    const fake = new StripeRestGateway({ secretKey: fakeSecretKey, baseUrl: stripe.url, timeoutMilliseconds: 2000 });
+    for (const method of ['createPaymentIntent', 'retrievePaymentIntent', 'cancelPaymentIntent', 'createRefund', 'retrieveRefund']) gateway[method] = fake[method].bind(fake);
+    await app.listen(0, '127.0.0.1');
+    const { call, webhook, signIn } = client(await app.getUrl());
+    const owner = await signIn('flt27-owner@example.com');
+    const stranger = await signIn('flt27-other@example.com');
+    const password = 'AdminPassword123';
+    await app.get(AccountsService).seedAdministrator('flt27-admin@example.com', password);
+    const login = async (email, password) => {
+      const response = await call('POST', '/api/auth/login', { origin, body: { email, password } });
+      assert.equal(response.status, 200, await response.clone().text());
+      return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+    };
+    const admin = await login('flt27-admin@example.com', password);
+    async function request(method, path, cookie, body, expected = 200, key = undefined) {
+      const response = await call(method, '/api' + path, { origin, cookie, body, key });
+      const text = await response.text();
+      assert.equal(response.status, expected, method + ' ' + path + ' ' + text);
+      return text ? JSON.parse(text) : null;
+    }
+    await connection.collection('airports').insertMany([
+      { _id: 'CAI', name: 'Cairo International', cityId: 'CAIRO', countryCode: 'EG', timeZone: 'Africa/Cairo' },
+      { _id: 'LHR', name: 'London Heathrow', cityId: 'LONDON', countryCode: 'GB', timeZone: 'Europe/London' },
+    ]);
+    const airline = await request('POST', '/airlines', admin, { name: 'Modification Air', code: 'MA' }, 201, randomUUID());
+    const staff = await signIn('flt27-moderator@example.com');
+    await connection.collection('users').updateOne({ _id: new mongoose.Types.ObjectId(staff.id) }, { $set: {
+      role: 'AirlineModerator', moderatorAssignment: { kind: 'Airline', providerId: new mongoose.Types.ObjectId(airline.id) }, registrationConsent: null,
+    } });
+    const mod = await login('flt27-moderator@example.com', 'travel12345');
+    await request('PUT', '/airlines/' + airline.id + '/baggage-policy', mod, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+    await request('PUT', '/airlines/' + airline.id + '/cancellation-policy', mod, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
+    async function flight(number, days, fare) {
+      const date = new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+      const row = await request('POST', '/flights', mod, { flightNumber: number, departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
+        departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: '14:30' } }, 201, randomUUID());
+      await request('POST', '/flights/' + row.id + '/cabins', mod, { cabinClass: 'Economy', capacity: 4, fareUsdMinor: fare, freeBagCount: 1, maxBagWeightKg: 23 }, 201, randomUUID());
+      return row.id;
+    }
+    const original = await flight('MA101', 60, 20000), higher = await flight('MA102', 61, 25000), lower = await flight('MA103', 62, 19000), equal = await flight('MA104', 63, 19000);
+    const selection = { segments: [{ flightId: original, cabinClass: 'Economy' }], passengers: [
+      { fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0 },
+    ] };
+    const preview = await request('POST', '/flight-bookings', owner.cookie, selection);
+    const held = await request('POST', '/flight-bookings/hold', owner.cookie, { selection, expectedPreviewFingerprint: preview.fingerprint }, 201, randomUUID());
+    const bookingId = held.summary.id, path = '/flight-bookings/' + bookingId;
+    const policy = await request('GET', '/bookings/Flight/' + bookingId + '/policies', owner.cookie);
+    await request('POST', '/bookings/Flight/' + bookingId + '/accept-policies', owner.cookie, { accepted: true, policyFingerprint: policy.policyFingerprint }, 200, randomUUID());
+    const initial = await request('POST', '/payments', owner.cookie, { bookingKind: 'Flight', bookingId }, 201, randomUUID());
+    async function capture(setup, eventId) {
+      stripe.intents.get(setup.payment.stripePaymentId).status = 'succeeded';
+      const now = Math.floor(Date.now()/1000), body = stripeEvent(eventId, 'payment_intent.succeeded', setup.payment.stripePaymentId, now);
+      assert.equal((await webhook(body, sign(body, now))).status, 200);
+      const receipt = await processed(connection, eventId);
+      assert.equal(receipt.state, 'Processed', JSON.stringify(receipt));
+      return body;
+    }
+    await capture(initial, 'evt_flt27_original');
+    const confirmed = await request('GET', path, owner.cookie);
+    assert.equal(confirmed.summary.status, 'Confirmed');
+    assert.equal(confirmed.summary.totalUsdMinor, 20000);
+    const stored = () => connection.collection('flightBookings').findOne({ _id: new mongoose.Types.ObjectId(bookingId) });
+    const cabin = async id => (await connection.collection('flights').findOne({ _id: new mongoose.Types.ObjectId(id) })).cabins[0];
+    const quoteFor = target => request('POST', path + '/modification-quote', owner.cookie, { segmentIndex: 0, replacementFlightId: target });
+    async function reserve(target, difference) {
+      const quote = await quoteFor(target);
+      assert.equal(quote.differenceUsdMinor, difference);
+      const input = { segmentIndex: 0, replacementFlightId: target, quoteFingerprint: quote.fingerprint }, key = randomUUID();
+      const journal = await request('POST', path + '/modifications', owner.cookie, input, 201, key);
+      assert.deepEqual(await request('POST', path + '/modifications', owner.cookie, input, 201, key), journal);
+      assert.equal(journal.status, 'Held');
+      assert.equal(journal.paymentId, null);
+      assert.equal((await cabin(target)).heldSeats, 1);
+      return journal;
+    }
+    const first = await reserve(higher, 5000);
+    const statusPath = path + '/modifications/' + first.id;
+    const change = journal => ({ modificationId: journal.id, quoteFingerprint: journal.quoteFingerprint, confirmed: true });
+    await request('GET', statusPath, stranger.cookie, undefined, 404);
+    await request('GET', '/flight-bookings/' + randomId() + '/modifications/' + first.id, owner.cookie, undefined, 404);
+    await request('PATCH', path + '/change-flight', stranger.cookie, change(first), 404);
+    await request('PATCH', path + '/change-flight', owner.cookie, { ...change(first), confirmed: false }, 400);
+    await request('PATCH', path + '/change-flight', owner.cookie, { ...change(first), quoteFingerprint: 'f'.repeat(64) }, 409);
+    await request('POST', statusPath + '/payment', owner.cookie, {}, 409);
+    assert.equal((await stored()).segments[0].flightId.toHexString(), original);
+    const prepared = await request('PATCH', path + '/change-flight', owner.cookie, change(first));
+    assert.equal(prepared.summary.totalUsdMinor, 20000);
+    const pending = await request('GET', statusPath, owner.cookie);
+    assert.ok(pending.paymentId);
+    assert.equal(pending.status, 'Held');
+    await request('POST', statusPath + '/payment', stranger.cookie, {}, 404);
+    const session = await call('POST', '/api' + statusPath + '/payment', { origin, cookie: owner.cookie, body: {} });
+    assert.equal(session.status, 200, await session.clone().text());
+    assert.match(session.headers.get('cache-control'), /no-store/);
+    const topup = await session.json();
+    assert.equal(topup.payment.id, pending.paymentId);
+    assert.equal(topup.payment.amountUsdMinor, 5000);
+    assert.equal((await request('POST', statusPath + '/payment', owner.cookie, {})).payment.stripePaymentId, topup.payment.stripePaymentId);
+    assert.equal(stripe.intents.size, 2);
+    assert.equal((await stored()).totalUsdMinor, 20000);
+    const eventBody = await capture(topup, 'evt_flt27_topup');
+    assert.equal((await webhook(eventBody, sign(eventBody, Math.floor(Date.now()/1000)))).status, 200);
+    await processed(connection, 'evt_flt27_topup');
+    const upgraded = await stored();
+    assert.equal(upgraded.totalUsdMinor, 25000);
+    assert.equal(upgraded.segments[0].flightId.toHexString(), higher);
+    assert.equal((await request('GET', statusPath, owner.cookie)).status, 'Applied');
+    assert.equal((await cabin(original)).bookedSeats, 0);
+    assert.equal((await cabin(higher)).bookedSeats, 1);
+    const second = await reserve(lower, -6000);
+    assert.equal((await request('PATCH', path + '/change-flight', owner.cookie, change(second))).summary.totalUsdMinor, 19000);
+    const settlement = app.get(PaymentSettlementService);
+    const refunds = await connection.collection('refunds').find({ modificationId: new mongoose.Types.ObjectId(second.id) }).toArray();
+    assert.equal(refunds.length, 2);
+    assert.equal(refunds.reduce((sum, row) => sum + row.amountUsdMinor, 0), 6000);
+    for (const refund of refunds) await settlement.processRefund(refund._id.toHexString(), randomUUID());
+    const cheaper = await request('GET', path, owner.cookie);
+    assert.equal(cheaper.summary.refundSummary.refundedUsdMinor, 6000);
+    assert.equal(cheaper.summary.refundSummary.pendingUsdMinor, 0);
+    assert.equal(stripe.refunds.size, 2);
+    const third = await reserve(equal, 0);
+    await request('PATCH', path + '/change-flight', owner.cookie, change(third));
+    await request('PATCH', path + '/change-flight', owner.cookie, change(third));
+    const final = await stored();
+    assert.equal(final.totalUsdMinor, 19000);
+    assert.equal(final.reference, confirmed.summary.reference);
+    assert.equal(final.segments[0].flightId.toHexString(), equal);
+    assert.equal((await cabin(lower)).bookedSeats, 0);
+    assert.equal((await cabin(equal)).bookedSeats, 1);
+    assert.equal(stripe.intents.size, 2);
+    assert.equal(stripe.refunds.size, 2);
+    assert.equal(await connection.collection('notifications').countDocuments({ subjectId: new mongoose.Types.ObjectId(bookingId), kind: 'FlightModification' }), 3);
+    for (const collection of ['flightModifications','payments','paymentIntentAttempts','refunds','pendingPaymentActions','stripeEventReceipts']) {
+      assert.ok(!JSON.stringify(await connection.collection(collection).find({}).toArray()).includes('_secret_'), collection + ' must not persist a client secret');
+    }
+  } finally { await app.close(); await stripe.close(); await database.server.stop(); }
 });
