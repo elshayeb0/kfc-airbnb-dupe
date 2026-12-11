@@ -118,7 +118,7 @@ try {
   const nile = await createHotel('Nile Palace', ['101', '102', '103', '104', '105', '106', '107', '108', '109', '110', '111', '112'], 10_000, { startDate: '2030-06-01', endDate: '2030-12-01' });
   const budget = await createHotel('Budget Inn', ['201'], 5_000, { startDate: '2030-06-01', endDate: '2030-12-01' });
   const budgetRoom = budget.rooms['201'];
-  // One far-off tier: Budget Inn stays quote a EGP 0 refund, so a cancellation needs no payment (genuine payments and refunds belong to #85).
+  // One far-off tier: Budget Inn stays quote an EGP 0 refund, so a cancellation needs no payment (genuine payments and refunds belong to #85).
   must(await call('PUT', `/hotels/${budget.id}/policies`, budget.moderator.cookie, { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 3000, refundPercentage: 100 }] }), 200, 'budget policy');
 
   async function hold(traveller, hotel, roomNumber, checkInDate, checkOutDate) {
@@ -201,7 +201,9 @@ try {
     await guest.goto(searchUrl('&minNightlyPriceMinor=6000')); await ex(cards(guest)).toHaveCount(1); await ex(cards(guest).first()).toContainText('Nile Palace');
     await guest.goto(searchUrl('&minRating=4&sort=RatingDesc')); await ex(cards(guest)).toHaveCount(1); await ex(cards(guest).first()).toContainText('Nile Palace');
     await guest.goto(searchUrl());
-    await guest.getByLabel('Sort by').selectOption('PriceAsc');
+    const filters = guest.getByRole('complementary', { name: 'Hotel filters' });
+    await filters.locator('summary').filter({ hasText: 'Sort by' }).click();
+    await filters.getByLabel('Sort by').selectOption('PriceAsc');
     await guest.getByRole('button', { name: /^Apply filters/ }).click();
     await guest.waitForURL(/sort=PriceAsc/);
     await ex(cards(guest).first()).toContainText('Budget Inn');
@@ -336,7 +338,7 @@ try {
     await dialog.getByRole('checkbox').check();
     await dialog.getByRole('button', { name: 'Confirm cancellation' }).click();
     await ex(travellerA.getByText('Hotel reservation · Cancelled')).toBeVisible();
-    await ex(travellerA.getByText(/Refund amount \EGP 0\.00/)).toBeVisible();
+    await ex(travellerA.getByText(/Refund amount EGP\s+0\.00/)).toBeVisible();
   });
   await check('H10b-cancelled-group', 'HTL-20: the cancelled reservation now appears under Cancelled', async () => {
     await travellerA.goto(`${webOrigin}/hotels/bookings`);
@@ -604,7 +606,7 @@ try {
       await ex(details).toContainText('nights at EGP 100.00');
     }
     await travellerA.goto(`${webOrigin}/hotels/bookings/${upcoming}`);
-    await ex(travellerA.getByText(/\EGP 200\.00/).first()).toBeVisible();
+    await ex(travellerA.getByText(/EGP\s+200\.00/).first()).toBeVisible();
     await travellerA.goto(nileDetail('2030-11-10', '2030-11-12', 1));
     const region = travellerA.getByRole('region', { name: 'Choose your room.', exact: true });
     await ex(region.getByText('11 available')).toBeVisible();
