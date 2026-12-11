@@ -501,3 +501,51 @@ test('GEN-07/GEN-05 administrator suspensions are audited once each, scoped by f
   assert.equal((await audit('&targetKind=Airline')).body.total, 0, 'targetKind scopes the read');
   assert.equal((await call('GET', `/admin/audit-logs?action=AccountReactivated&actorId=${adminId}&from=${from}`, admin)).body.total, 0, 'action scopes the read');
 });
+
+test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and moderators once, and nobody else', async () => {
+  const airline = await call('POST', '/airlines', admin, { name: 'Provider Notice Air', code: 'PN' });
+  assert.equal(airline.status, 201, JSON.stringify(airline.body));
+  const airlineId = airline.body.id;
+  const host = await moderator('Airline', airlineId);
+  const hostId = (await call('GET', '/auth/me', host)).body.id;
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
+  const flight = await call('POST', '/flights', host, {
+    flightNumber: 'PN100', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
+    departureLocal: { date: '2030-05-10', time: '10:00' }, arrivalLocal: { date: '2030-05-10', time: '14:30' },
+  });
+  assert.equal(flight.status, 201, JSON.stringify(flight.body));
+  assert.equal((await call('POST', `/flights/${flight.body.id}/cabins`, host, {
+    cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+  })).status, 201);
+
+  const holder = await traveller();
+  const bystander = await traveller();
+  const selection = {
+    segments: [{ flightId: flight.body.id, cabinClass: 'Economy' }],
+    passengers: [{ fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0 }],
+  };
+  const quote = await call('POST', '/flight-bookings', holder.cookie, selection);
+  assert.equal(quote.status, 200, JSON.stringify(quote.body));
+  const held = await call('POST', '/flight-bookings/hold', holder.cookie, { selection, expectedPreviewFingerprint: quote.body.fingerprint });
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+
+  const deactivate = () => call('PATCH', `/admin/providers/Airline/${airlineId}/deactivate`, admin, reason);
+  const notices = recipientId => connection.collection('notifications').find({
+    recipientId: objectId(recipientId), subjectId: objectId(airlineId), kind: 'ProviderStatusChange',
+  }).toArray();
+  assert.equal((await deactivate()).status, 200);
+  for (const recipientId of [holder.id, hostId]) {
+    const received = await notices(recipientId);
+    assert.equal(received.length, 1, `recipient ${recipientId} gets exactly one notice`);
+    assert.deepEqual([received[0].messageData.status, received[0].messageData.reason], ['Deactivated', reason.reason]);
+  }
+  assert.equal((await notices(bystander.id)).length, 0, 'an unrelated traveller is not notified');
+
+  assert.equal((await deactivate()).status, 200);
+  for (const recipientId of [holder.id, hostId]) assert.equal((await notices(recipientId)).length, 1, 'no new notice without a status change');
+
+  const inbox = await call('GET', '/notifications', holder.cookie);
+  assert.equal(inbox.status, 200, JSON.stringify(inbox.body));
+  assert.equal(inbox.body.items.filter(item => item.kind === 'ProviderStatusChanged' && item.subjectId === airlineId).length, 1);
+});
