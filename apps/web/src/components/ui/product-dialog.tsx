@@ -9,19 +9,23 @@ interface ProductDialogProps {
   title: string;
   children: ReactNode;
   pending?: boolean;
+  variant?: 'calendar';
   onClose?: () => void;
 }
 
 export function ProductDialog({
   dialogRef, title, children,
-  pending = false, onClose
+  pending = false, onClose, variant
 }: ProductDialogProps): ReactElement {
   const headingId = useId();
 
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={variant === 'calendar'
+        ? `${styles.dialog} aero-option-surface`
+        : styles.dialog}
+      data-aero-dialog-variant={variant}
       data-aero-dialog="product"
       aria-labelledby={headingId}
       onClose={onClose}

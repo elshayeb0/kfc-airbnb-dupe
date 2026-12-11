@@ -12,6 +12,7 @@ import { useRef, useState, type ReactElement } from 'react';
 import styles from './studio-workspace.module.css';
 import product from '../../components/ui/product-workflow.module.css';
 import { ProductSurface } from '../../components/ui/product-workflow';
+import { useAppearance } from '../../components/appearance-control';
 import { useWorkspaceBackdrop } from '../../components/ui/use-workspace-backdrop';
 import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-control';
 import atmosphere from '../../components/aero-atmosphere.module.css';
@@ -26,7 +27,7 @@ import { ActivityInspector, DayContent, type ActivityEditorRequest } from './day
 import { JourneyAtlas } from './journey-atlas';
 import { JourneyBackdrop } from './journey-backdrop';
 import { JourneyFilmstrip } from './journey-filmstrip';
-import { atlasCities, atlasRoute, destinationProfile, journeyDate, journeyRange, type JourneyTheme } from './journey-destinations';
+import { atlasCities, atlasRoute, destinationProfile, journeyDate, journeyRange } from './journey-destinations';
 import { RefSelect, usePlaceName } from './references';
 import { LinkedBookings, TripTravel } from './travel';
 import { ActionForm, Remove, Resource, TravelerGate } from './workflow';
@@ -69,7 +70,7 @@ function StudioWorkspace({ trip, base, revision, done }: {
   const active = trip.days.find(day => day.id === selectedId) ?? trip.days[0];
   const [section, setSection] = useState<'days' | 'travel' | 'settings'>('days');
   const [openedSections, setOpenedSections] = useState<string[]>(['days']);
-  const [theme, setTheme] = useState<JourneyTheme>('system');
+  const { selected, theme, setAppearance } = useAppearance();
   const profile = destinationProfile(active?.cityId);
   const cityLabel = active ? city(active.cityId) : '';
   const titlePosition = cityLabel ? trip.title.toLowerCase().lastIndexOf(cityLabel.toLowerCase()) : -1;
@@ -114,8 +115,7 @@ function StudioWorkspace({ trip, base, revision, done }: {
   }
 
   function toggleTheme(): void {
-    const light = theme === 'daybreak' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: light)').matches);
-    setTheme(light ? 'dusk' : 'daybreak');
+    setAppearance(theme === 'daybreak' ? 'dusk' : 'daybreak');
   }
 
   return <div ref={sceneRef} className={`aero-journey-studio ${styles.studio} ${atmosphere.atmosphere} ${atmosphere.optics}`} data-theme={theme} data-atmosphere={profile.atmosphere} data-workspace-mode={section === "days" ? "immersive" : "flow"}>
@@ -154,8 +154,8 @@ function StudioWorkspace({ trip, base, revision, done }: {
       <div className={styles.headerActions}>
         <ActionForm label="Download itinerary PDF" action={() => downloadTravel(`${base}/pdf`, `itinerary-${trip.id}.pdf`)} />
         <button type="button" className={styles.themeButton} onClick={toggleTheme}
-          aria-label={theme === 'system' ? 'Switch Studio appearance' : `Switch to ${theme === 'dusk' ? 'Daybreak' : 'Dusk'}`}
-          title={theme === 'system' ? 'Switch Studio appearance' : `Switch to ${theme === 'dusk' ? 'Daybreak' : 'Dusk'}`}>
+          aria-label={selected === 'system' ? 'Switch Studio appearance' : `Switch to ${theme === 'dusk' ? 'Daybreak' : 'Dusk'}`}
+          title={selected === 'system' ? 'Switch Studio appearance' : `Switch to ${theme === 'dusk' ? 'Daybreak' : 'Dusk'}`}>
           <Sun size={17} aria-hidden="true" /><Moon size={17} aria-hidden="true" />
         </button>
       </div>
@@ -313,7 +313,7 @@ function TripView({ id, owner }: { id: string; owner: boolean }): ReactElement {
     </section></div><div className="domain-stack"><Budget base={base} revision={revision} /></div></div></>}</Resource>;
 }
 export function Studio({ id }: { id: string }): ReactElement {
-  return <div className={styles.entry}>
+  return <div className={styles.entry} data-aero-immersive="">
     <div className={styles.entryNav}><Link className="aero-wordmark" href="/" aria-label="aero home">aero<span>.</span></Link>
       <Link href="/itineraries/mine">Itineraries</Link>
     </div>

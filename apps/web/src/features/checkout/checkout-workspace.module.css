@@ -1,15 +1,15 @@
 /* aero transaction workspace: scoped to checkout, shared by flights and hotels. */
 .page {
-  position: relative; isolation: isolate; display: grid; gap: clamp(1.4rem, 2.6vw, 2.3rem);
+  position: relative; isolation: isolate; display: grid; gap: var(--aero-page-gap);
   min-width: 0; padding-block: clamp(1.4rem, 3vw, 2.8rem) var(--space-5);
 }
 .header p { display: flex; align-items: center; gap: .45rem; margin: 0 0 .6rem; color: var(--primary); font-size: .8rem; font-weight: 750; }
-.page .header h1 { font: 400 clamp(3rem, 5.6vw, 5.2rem)/1.04 var(--font-editorial); letter-spacing: -.035em; margin: 0 0 .55rem; }
+.page .header h1 { font: var(--aero-heading-editorial); letter-spacing: -.035em; margin: 0 0 .55rem; }
 .header h1 em { color: var(--aero-product-editorial, var(--primary)); font-weight: 400; }
 .header > span { color: var(--muted); }
 .page .layout { min-width: 0; gap: clamp(1.5rem, 3vw, 2.75rem); grid-template-columns: minmax(0,1fr); }
 .page .decision { min-width: 0; gap: var(--space-3); }
-.panel { display: grid; gap: var(--space-3); min-width: 0; padding: clamp(1.2rem, 2.8vw, 2.4rem); border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--aero-product-panel, var(--surface)); }
+.panel { display: grid; gap: var(--space-3); min-width: 0; padding: var(--aero-panel-padding); border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--aero-product-panel, var(--surface)); }
 .sectionHeading { display: flex; align-items: center; gap: .85rem; min-width: 0; }
 .page .sectionHeading h2 { font: 750 clamp(1.3rem, 2.5vw, 1.85rem)/1.2 var(--font-ui); letter-spacing: -.035em; margin: 0; }
 .sectionHeading p, .provider p { color: var(--muted); margin: .3rem 0 0; font-size: .86rem; }
@@ -45,7 +45,7 @@
 .priceDetails dd { overflow-wrap: anywhere; }
 @media (min-width: 58rem) {
   .page .layout { grid-template-columns: minmax(0, 1fr) minmax(17rem, .47fr); }
-  .page .ledger { position: sticky; top: var(--space-3); grid-row: auto; }
+  .page .ledger { grid-row: auto; }
 }
 @media (max-width: 57.99rem) {
   .page .ledger { grid-row: 1; position: relative; top: auto; }

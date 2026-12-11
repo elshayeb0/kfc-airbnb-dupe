@@ -54,9 +54,9 @@ function StayCounter({name, label, initial, onEdit}: {name: 'guests' | 'rooms'; 
   function step(delta: number): void {
     onEdit?.(); setValue(String(Math.max(1, (Number.isSafeInteger(count) && count >= 1 ? count : 1) + delta)));
   }
-  return <div className={workspace.control}>
+  return <div className={`aero-console-field ${workspace.control}`}>
     <label htmlFor={'hotel-' + name}>{name === 'guests' ? <UsersRound size={15} aria-hidden="true" /> : <BedDouble size={15} aria-hidden="true" />}{label}</label>
-    <div className={workspace.counter}>
+    <div className="aero-search-counter">
       <Button appearance="product" tone="secondary" aria-label={'Decrease ' + name} disabled={count <= 1} onClick={() => step(-1)}><Minus size={16} aria-hidden="true" /></Button>
       <input id={'hotel-' + name} name={name} type="number" min={1} step={1} required {...feedback.attributes} value={value} onChange={event => setValue(event.target.value)} />
       <Button appearance="product" tone="secondary" aria-label={'Increase ' + name} onClick={() => step(1)}><Plus size={16} aria-hidden="true" /></Button>
@@ -66,7 +66,7 @@ function StayCounter({name, label, initial, onEdit}: {name: 'guests' | 'rooms'; 
 
 function DiscoveryStay({stay, onEdit}: {stay: Stay; onEdit: () => void}): ReactElement {
   return <div className={workspace.stayFields}>
-    <StayDates stay={stay} fieldClass={workspace.control} onEdit={onEdit} />
+    <StayDates stay={stay} fieldClass={`aero-console-field ${workspace.control}`} onEdit={onEdit} />
     <StayCounter name="guests" label="Guests" initial={stay.guests} onEdit={onEdit} />
     <StayCounter name="rooms" label="Rooms" initial={stay.rooms} onEdit={onEdit} />
   </div>;
@@ -161,21 +161,21 @@ export function HotelSearch({query}: {query: string}): ReactElement {
   const hasStay = Boolean(stay.checkInDate && stay.checkOutDate && (params.get('cityId') || params.get('countryCode')));
   const results = useProductRead<Page<Hotel>>(hasStay ? '/hotels/search?' + query : null, 0, hotelSearchFields);
   const hasFilters = ['minNightlyPriceUsdMinor', 'maxNightlyPriceUsdMinor', 'minRating', 'sort'].some(filter => params.has(filter));
-  return <ValidationScope errors={localFields.length ? localFields : readFeedback && results.phase === 'error' ? results.fields : []}><div onChange={edited} className={`${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`} data-theme="system">
-    <header className={workspace.heading}>
-      <div><p className={workspace.kicker}><Building2 size={16} aria-hidden="true" />Hotels</p>
+  return <ValidationScope errors={localFields.length ? localFields : readFeedback && results.phase === 'error' ? results.fields : []}><div onChange={edited} className={`aero-discovery-layout ${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`}>
+    <header className={`aero-discovery-heading ${workspace.heading}`}>
+      <div><p className="aero-discovery-kicker"><Building2 size={16} aria-hidden="true" />Hotels</p>
         <h1>Find your <em>stay.</em></h1></div>
       <Link className={workspace.history} href="/hotels/bookings">Your reservations <ArrowRight size={17} aria-hidden="true" /></Link>
     </header>
-    <form id="hotel-search" className={workspace.console} onSubmit={search}>
+    <form id="hotel-search" className={`aero-search-console ${workspace.console}`} onSubmit={search}>
       <div className={workspace.consoleTop}>
         <OpticalSegmentedControl<'cities' | 'countries'> label="Search by" value={kind} onChange={value => { edited(); setKind(value); }}
           options={[{ value: 'cities', label: 'City' }, { value: 'countries', label: 'Country' }]} />
       </div>
       <div className={workspace.searchRow}>
-        <div className={`${workspace.control} ${workspace.destination}`}><MapPin size={17} aria-hidden="true" /><ReferenceSelect key={kind} kind={kind} label={kind === 'cities' ? 'City' : 'Country'} name={kind === 'cities' ? 'cityId' : 'countryCode'} initial={params.get(kind === 'cities' ? 'cityId' : 'countryCode') ?? ''} required /></div>
+        <div className={`aero-console-field ${workspace.control} ${workspace.destination}`}><MapPin size={17} aria-hidden="true" /><ReferenceSelect optical key={kind} kind={kind} label={kind === 'cities' ? 'City' : 'Country'} name={kind === 'cities' ? 'cityId' : 'countryCode'} initial={params.get(kind === 'cities' ? 'cityId' : 'countryCode') ?? ''} required /></div>
         <DiscoveryStay stay={stay} onEdit={edited} />
-        <Button appearance="product" tone="primary" className={workspace.searchButton} type="submit"><Search size={19} aria-hidden="true" />Search hotels</Button>
+        <Button appearance="product" tone="primary" density="large" className={`aero-search-action ${workspace.searchButton}`} type="submit">Search hotels <ArrowRight aria-hidden="true" /></Button>
       </div>
       {error && <p role="alert" className="notice error">{error}</p>}
     </form>

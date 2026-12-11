@@ -13,25 +13,21 @@
 }
 
 .aero-account-header {
-  padding: clamp(1.5rem, 4vi, 3rem);
-  border-radius: var(--radius-surface);
-  background: var(--quiet);
+  display: grid;
+  gap: var(--aero-space-2);
+  padding: 0;
 }
 
 .aero-account-header h1 {
   margin: 0 0 var(--space-1);
-  font: 740 clamp(2rem, 5vi, 3.6rem)/1.06 var(--font-ui);
+  font: var(--aero-heading-workspace);
   letter-spacing: -.04em;
 }
 
-.aero-account-auth .aero-account-header {
-  background:
-    radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--aero-horizon-3) 20%, transparent), transparent 62%),
-    var(--quiet);
-}
+
 
 .aero-account-auth .aero-account-header h1 {
-  font: 400 clamp(3rem, 7vi, 5.2rem)/.95 var(--font-editorial);
+  font: var(--aero-heading-editorial);
   letter-spacing: -.035em;
 }
 
@@ -53,7 +49,10 @@
 }
 
 .aero-account .panel {
-  padding: clamp(1.15rem, 3vi, 2.3rem);
+  padding: var(--aero-panel-padding);
+  border-color: var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
 }
 
 .aero-account .panel h2,
@@ -106,9 +105,7 @@
 }
 
 .aero-account-workspace a {
-  border-color: var(--control-border);
-  border-radius: var(--radius-control);
-  color: var(--primary);
+  text-decoration: none;
 }
 
 .aero-account-favourites {
@@ -168,4 +165,11 @@
 
 @media (max-width: 720px) {
   .aero-account-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Shared account workspace rhythm */
+
+.aero-account-auth,
+.aero-account-home {
+  gap: var(--aero-page-gap);
 }

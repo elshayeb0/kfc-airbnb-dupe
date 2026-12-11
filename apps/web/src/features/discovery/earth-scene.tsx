@@ -552,17 +552,22 @@ function Planet({ marker, progress, onReady, onPixelRatioChange }: PlanetProps):
       gl.domElement.removeEventListener('webglcontextrestored', update);
     };
   }, [gl, onPixelRatioChange, size.width, size.height]);
-  const texture = useLoader(TextureLoader, '/art/earth-surface.jpg', (loader: TextureLoader): void => { loader.setCrossOrigin('anonymous'); });
-
-  const clouds = useLoader(
+  // One Suspense batch avoids sequential texture loading.
+  const [texture, clouds, night] = useLoader(
     TextureLoader,
-    '/art/earth-clouds.jpg'
+    [
+      '/art/earth-surface.jpg',
+      '/art/earth-clouds.jpg',
+      '/art/earth-night.jpg'
+    ],
+    (loader: TextureLoader): void => {
+      loader.setCrossOrigin('anonymous');
+    }
   );
 
-  const night = useLoader(
-    TextureLoader,
-    '/art/earth-night.jpg'
-  );
+  if (!texture || !clouds || !night) {
+    throw new Error('Earth texture batch is incomplete');
+  }
 
   useEffect((): void => {
     const anisotropy = Math.min(

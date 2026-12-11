@@ -97,3 +97,55 @@ dialog.dialog::backdrop {
     backdrop-filter: none;
   }
 }
+
+
+/* Compact travel calendar: reuse the optical option surface. */
+
+dialog.dialog[data-aero-dialog-variant="calendar"] {
+  inline-size: min(24rem, calc(100% - 1rem));
+  max-inline-size: calc(100% - 1rem);
+  padding: clamp(.65rem, 3vw, 1rem);
+
+  border-radius: var(--radius-surface);
+  border-color: var(--aero-acrylic-quiet-edge);
+
+  background: var(--aero-option-background, var(--surface));
+  box-shadow: var(--aero-acrylic-shell-shadow);
+}
+
+dialog.dialog[data-aero-dialog-variant="calendar"] .heading {
+  margin-block-end: var(--aero-space-3);
+  padding-block-end: var(--aero-space-2);
+  border-block-end: 1px solid var(--line);
+}
+
+dialog.dialog[data-aero-dialog-variant="calendar"] .heading h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+dialog.dialog[data-aero-dialog-variant="calendar"]::backdrop {
+  background: rgb(9 13 22 / 32%);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  dialog.dialog[data-aero-dialog-variant="calendar"] {
+    background: var(--surface);
+    box-shadow: none;
+  }
+
+  dialog.dialog[data-aero-dialog-variant="calendar"]::backdrop {
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  dialog.dialog[data-aero-dialog-variant="calendar"] {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}

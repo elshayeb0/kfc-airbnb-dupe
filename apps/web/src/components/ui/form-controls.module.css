@@ -23,7 +23,7 @@
 
 .control[data-aero-field="product"]:focus-visible {
   outline: 2px solid var(--focus, currentColor);
-  outline-offset: 3px;
+  outline-offset: 1px;
 }
 
 .control[data-aero-field="product"][aria-invalid="true"] {

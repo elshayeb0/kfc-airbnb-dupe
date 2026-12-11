@@ -30,7 +30,7 @@
 .atmosphere[data-atmosphere="electric-twilight"] { --aero-profile-blue: #293e87; --aero-profile-reflection: #765595; --aero-profile-solar: #c372a0; }
 .atmosphere[data-atmosphere="glacial-horizon"] { --aero-profile-blue: #466e99; --aero-profile-reflection: #697b9e; --aero-profile-solar: #9ca9b8; }
 .atmosphere[data-atmosphere="opal-coast"] { --aero-profile-blue: #43748c; --aero-profile-reflection: #896981; --aero-profile-solar: #df9c80; }
-.atmosphere[data-theme="daybreak"] {
+:global([data-aero-theme="daybreak"]) .atmosphere {
   --aero-environment-depth: #e8eef8;
   --aero-environment-blue: color-mix(in srgb, #b4d2f1 81%, var(--aero-profile-blue));
   --aero-environment-reflection: color-mix(in srgb, #f1e8ed 78%, var(--aero-profile-reflection));
@@ -40,7 +40,7 @@
   --aero-glass-finish: inset 0 1px 0 #ffffffa8;
 }
 @media (prefers-color-scheme: light) {
-  .atmosphere[data-theme="system"] {
+  :global(html:not([data-aero-theme])) .atmosphere {
     --aero-environment-depth: #e8eef8;
     --aero-environment-blue: color-mix(in srgb, #b4d2f1 81%, var(--aero-profile-blue));
     --aero-environment-reflection: color-mix(in srgb, #f1e8ed 78%, var(--aero-profile-reflection));
