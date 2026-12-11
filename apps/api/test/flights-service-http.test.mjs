@@ -429,3 +429,34 @@ test('FLT-27 non-reserving modification quote derives route, cabin, passengers a
   assert.equal(pendingRejected.status, 409);
   assert.equal(await errorCode(pendingRejected), 'BOOKING_NOT_MODIFIABLE');
 });
+
+
+test('FLT-27 quote rejects a full replacement cabin and preserves the original round-trip prices and chronology', async () => {
+  const outbound = await scheduled('AT986', 'CAI', 'LHR', cairoDate(50), '10:00', '14:30', 6);
+  const inbound = await scheduled('AT987', 'LHR', 'CAI', cairoDate(55), '10:00', '17:30', 6);
+  const later = await scheduled('AT988', 'LHR', 'CAI', cairoDate(56), '10:00', '17:30', 6);
+  const tooEarly = await scheduled('AT989', 'LHR', 'CAI', cairoDate(49), '10:00', '17:30', 6);
+  const full = await scheduled('AT990', 'LHR', 'CAI', cairoDate(57), '10:00', '17:30', 1);
+  assert.equal((await call('PATCH', `/flights/${later}/cabins/Economy`, moderator, { fareUsdMinor: 24000 })).status, 200);
+  const id = await confirmed(traveler, [outbound, inbound], [adult()], randomUUID());
+  await held(otherTraveler, [full], [adult()], randomUUID());
+  const path = `/flight-bookings/${id}/modification-quote`;
+  const beforeBooking = await bookingDoc(id);
+  const beforeOutbound = await flightDoc(outbound);
+  const response = await call('POST', path, traveler, { replacementFlightId: later, segmentIndex: 1 });
+  assert.equal(response.status, 200, await response.clone().text());
+  const result = await response.json();
+  assert.equal(result.originalTotalUsdMinor, 40000);
+  assert.equal(result.replacementTotalUsdMinor, 44000);
+  assert.equal(result.differenceUsdMinor, 4000);
+  assert.equal(result.originalFlightId, inbound);
+  assert.equal(result.replacement.flight.id, later);
+  const tooEarlyResponse = await call('POST', path, traveler, { replacementFlightId: tooEarly, segmentIndex: 1 });
+  assert.equal(tooEarlyResponse.status, 400);
+  assert.equal(await errorCode(tooEarlyResponse), 'RETURN_BEFORE_OUTBOUND_ARRIVAL');
+  const fullResponse = await call('POST', path, traveler, { replacementFlightId: full, segmentIndex: 1 });
+  assert.equal(fullResponse.status, 409);
+  assert.equal(await errorCode(fullResponse), 'INSUFFICIENT_SEATS');
+  assert.deepEqual(await bookingDoc(id), beforeBooking);
+  assert.deepEqual(await flightDoc(outbound), beforeOutbound);
+});

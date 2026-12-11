@@ -10,7 +10,7 @@ import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
-import { FlightModificationQuoteDto, FlightModificationQuoteInputDto } from './flight-modification.dto';
+import type { FlightModificationQuoteView, FlightModificationQuoteInputDto } from './flight-modification.dto';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import type { FlightClock } from './flight-clock';
 import { FlightBookingRecord, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
@@ -101,7 +101,7 @@ export class FlightHoldsService {
    * Price the selected replacement with existing booking rules; preserve unchanged leg prices.
    * Any future acceptance operation must revalidate mutable facts inside its transaction.
    */
-  async previewModification(actor: Actor, bookingId: string, input: FlightModificationQuoteInputDto, now: Date): Promise<FlightModificationQuoteDto> {
+  async previewModification(actor: Actor, bookingId: string, input: FlightModificationQuoteInputDto, now: Date): Promise<FlightModificationQuoteView> {
     if (!Types.ObjectId.isValid(bookingId)) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
     const booking: FlightBookingRecord | null = await this.bookings.findById(bookingId).lean<FlightBookingRecord>().exec();
     if (!booking || booking.ownerId.toHexString() !== actor.id) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');

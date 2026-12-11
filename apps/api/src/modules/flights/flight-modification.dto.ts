@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsInt, IsMongoId, Max, Min } from 'class-validator';
+import type { SegmentQuoteView } from './flight-booking.presenter';
+import type { TierView } from './flights.rules';
 import { FlightSegmentQuoteDto } from './flight-booking-views.dto';
 import { CancellationPolicyViewDto } from './flights.dto';
 
@@ -25,4 +27,10 @@ export class FlightModificationQuoteDto {
   @ApiProperty() fingerprint!: string;
   @ApiProperty() computedAt!: string;
   @ApiProperty({ enum: [false] }) reservesInventory!: false;
+}
+
+/** Runtime domain view (Swagger classes describe the serialized representation). */
+export interface FlightModificationQuoteView extends Omit<FlightModificationQuoteDto, 'replacement' | 'replacementCancellationPolicy'> {
+  readonly replacement: SegmentQuoteView;
+  readonly replacementCancellationPolicy: { readonly version: number; readonly tiers: readonly TierView[] };
 }

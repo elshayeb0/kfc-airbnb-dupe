@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, feature/WEB-02-aero-foundation]
 
 permissions:
   contents: read
