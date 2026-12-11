@@ -148,7 +148,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
     if (journal.status === 'Released') return { outcome: 'Compensate' };
     const now: Date = systemFlightClock.now();
     if (!Number.isFinite(command.providerSucceededAt.getTime()) || !journal.paymentAcceptance ||
-        command.providerSucceededAt < journal.paymentAcceptance.acceptedAt || command.providerSucceededAt > now) throw new Error('Invalid verified modification capture instant');
+        command.providerSucceededAt.getTime() < Math.floor(journal.paymentAcceptance.acceptedAt.getTime() / 1000) * 1000 || command.providerSucceededAt > now) throw new Error('Invalid verified modification capture instant');
     if (command.providerSucceededAt >= journal.deadline || now >= journal.deadline) {
       await this.releaseClaim(journal, now, 'Expired', session);
       return { outcome: 'Compensate' };

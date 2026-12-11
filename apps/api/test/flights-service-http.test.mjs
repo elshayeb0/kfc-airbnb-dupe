@@ -626,3 +626,137 @@ test('FLT-27 internal equal-fare application swaps inventory and preserves booki
   assert.ok(pdf.includes('AT998'));
   assert.ok(!pdf.includes('AT997'));
 });
+
+
+test('FLT-27 composed Flights and Payments funding apply positive and negative fare changes on the same strict MongoDB transaction', async () => {
+  const { FlightHoldsService } = await import('../dist/modules/flights/flight-holds.service.js');
+  const { FlightModificationSettlementService } = await import('../dist/modules/flights/flight-modification-settlement.service.js');
+  const { ModificationFundingService } = await import('../dist/modules/payments/modification-funding.service.js');
+  const { paymentDefinitions } = await import('../dist/modules/payments/persistence/payments.schemas.js');
+  const { buildCollectionValidator } = await import('../dist/setup/collection-validator.js');
+  assert.match(connection.name, /^giu_airbnb_test_[a-f0-9]{32}$/);
+  for (const definition of paymentDefinitions) {
+    const name = definition.schema.options.collection;
+    assert.ok(!(await connection.db.listCollections({ name }).hasNext()), 'Test must start with independent payment collections');
+    const model = connection.model(definition.name, definition.schema);
+    await connection.createCollection(name, { validator: buildCollectionValidator(definition), validationLevel: 'strict', validationAction: 'error' });
+    await model.createIndexes();
+  }
+  const model = name => connection.model(name);
+  const clock = { now: () => new Date() };
+  const funding = new ModificationFundingService(connection, model('Payment'), model('PaymentIntentAttempt'), model('Refund'), model('PendingPaymentAction'), source, clock);
+  ports.setModificationFunding(funding);
+  const holds = app.get(FlightHoldsService, { strict: false });
+  const settlement = app.get(FlightModificationSettlementService, { strict: false });
+  const original = await scheduled('AT910', 'CAI', 'LHR', cairoDate(75), '10:00', '14:30', 6);
+  const higher = await scheduled('AT911', 'CAI', 'LHR', cairoDate(76), '10:00', '14:30', 2);
+  const lower = await scheduled('AT912', 'CAI', 'LHR', cairoDate(77), '10:00', '14:30', 2);
+  const invalidatedTarget = await scheduled('AT913', 'CAI', 'LHR', cairoDate(78), '10:00', '14:30', 2);
+  assert.equal((await call('PATCH', '/flights/' + higher + '/cabins/Economy', moderator, { fareUsdMinor: 25000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + lower + '/cabins/Economy', moderator, { fareUsdMinor: 19000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + invalidatedTarget + '/cabins/Economy', moderator, { fareUsdMinor: 22000 })).status, 200);
+  const id = await confirmed(traveler, [original], [adult()], randomUUID());
+  const before = await bookingDoc(id);
+  const bookingId = new Types.ObjectId(id);
+  const payerId = new Types.ObjectId(travelerId);
+  const originalPaymentId = new Types.ObjectId();
+  const originalAttemptId = new Types.ObjectId();
+  // Synthetic original provider-success fixture; all persistence validators remain active.
+  const capturedAt = new Date(Date.now() - 1000);
+  await model('Payment').create({ _id: originalPaymentId, bookingKind: 'Flight', bookingId, payerId, amountUsdMinor: 20000, currency: 'USD',
+    state: 'Succeeded', activeAttemptId: originalAttemptId, successfulAttemptId: originalAttemptId, revision: 0 });
+  await model('PaymentIntentAttempt').create({ _id: originalAttemptId, paymentId: originalPaymentId, sequence: 1, stripePaymentIntentId: 'pi_flt27_owner_original',
+    stripeStatus: 'succeeded', providerCreateKey: 'flt27-owner-original', lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: capturedAt, cancelledAt: null, revision: 0 });
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const reserve = async target => {
+    const input = { segmentIndex: 0, replacementFlightId: target };
+    const quote = await holds.previewModification(actor, id, input, clock.now());
+    return holds.reserveModification(actor, id, input, quote.fingerprint, randomUUID(), clock);
+  };
+  const identityFor = (journal, prepared) => ({
+    modificationId: journal._id.toHexString(), bookingId: id, ownerId: travelerId, paymentId: prepared.paymentId, amountUsdMinor: prepared.amountUsdMinor,
+    originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor,
+    quoteFingerprint: journal.quoteFingerprint, deadline: journal.deadline,
+  });
+  const journal = await reserve(higher);
+  const modificationId = journal._id.toHexString();
+  await assert.rejects(settlement.prepareHigherFare(actor, modificationId, journal.quoteFingerprint, false, clock), /Explicit modification confirmation/);
+  assert.equal(await model('Payment').countDocuments({ bookingId }), 1);
+  const prepared = await settlement.prepareHigherFare(actor, modificationId, journal.quoteFingerprint, true, clock);
+  assert.deepEqual(await settlement.prepareHigherFare(actor, modificationId, journal.quoteFingerprint, true, clock), prepared);
+  assert.equal(prepared.amountUsdMinor, 5000);
+  const storedJournal = await connection.collection('flightModifications').findOne({ _id: journal._id });
+  assert.equal(storedJournal.paymentAcceptance.paymentId.toHexString(), prepared.paymentId);
+  assert.equal((await bookingDoc(id)).totalUsdMinor, 20000);
+  assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 1);
+  assert.equal((await flightDoc(higher)).cabins[0].heldSeats, 1);
+  const identity = identityFor(journal, prepared);
+  assert.equal(await runDatabaseTransaction(connection, scope => settlement.authorizeSubmission(identity, scope)), true);
+  await assert.rejects(runDatabaseTransaction(connection, scope => settlement.authorizeSubmission({ ...identity, amountUsdMinor: 4999 }, scope)), /does not match accepted/);
+  assert.equal(await runDatabaseTransaction(connection, scope => settlement.shouldCancel(identity, scope)), false);
+  const providerSucceededAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+  // Simulate the verified provider result in the SAME transaction as the actual
+  // Flights adapter. This is not an exercise of the signed-webhook entry point.
+  const { transactionSession } = await import('../dist/database/transaction.js');
+  await runDatabaseTransaction(connection, async scope => {
+    const session = transactionSession(connection, scope);
+    const paymentId = new Types.ObjectId(prepared.paymentId);
+    const attemptId = new Types.ObjectId(prepared.attemptId);
+    const attempt = await model('PaymentIntentAttempt').updateOne({ _id: attemptId, paymentId }, { $set: {
+      stripePaymentIntentId: 'pi_flt27_owner_topup', stripeStatus: 'succeeded', lastAttemptOutcome: 'Succeeded', succeededAt: providerSucceededAt,
+    }, $inc: { revision: 1 } }, { session });
+    assert.equal(attempt.matchedCount, 1);
+    const payment = await model('Payment').updateOne({ _id: paymentId, state: 'Pending' }, { $set: { state: 'Succeeded', successfulAttemptId: attemptId }, $inc: { revision: 1 } }, { session });
+    assert.equal(payment.matchedCount, 1);
+    await model('PendingPaymentAction').updateOne({ paymentId, paymentIntentAttemptId: attemptId, kind: 'CreateIntent' }, { $set: { state: 'Succeeded' } }, { session });
+    assert.deepEqual(await settlement.settleVerifiedCapture({ ...identity, providerSucceededAt }, scope), { outcome: 'Applied' });
+  });
+  const afterHigher = await bookingDoc(id);
+  assert.equal(afterHigher.totalUsdMinor, 25000);
+  assert.equal(afterHigher.segments[0].flightId.toHexString(), higher);
+  assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 0);
+  assert.deepEqual([(await flightDoc(higher)).cabins[0].heldSeats, (await flightDoc(higher)).cabins[0].bookedSeats], [0, 1]);
+  const appliedHigher = await connection.collection('flightModifications').findOne({ _id: journal._id });
+  assert.equal(appliedHigher.application.financialKind, 'AdditionalPayment');
+  assert.equal(appliedHigher.application.financialAmountUsdMinor, 5000);
+  assert.equal(appliedHigher.application.paymentId.toHexString(), prepared.paymentId);
+  assert.deepEqual(await runDatabaseTransaction(connection, scope => settlement.settleVerifiedCapture({ ...identity, providerSucceededAt }, scope)), { outcome: 'Applied' });
+  assert.deepEqual(await bookingDoc(id), afterHigher);
+  const cheaper = await reserve(lower);
+  const lowerResult = await settlement.applyLowerFare(actor, cheaper._id.toHexString(), cheaper.quoteFingerprint, true, clock);
+  const afterLower = await bookingDoc(id);
+  assert.equal(afterLower.totalUsdMinor, 19000);
+  assert.equal(afterLower.segments[0].flightId.toHexString(), lower);
+  for (const field of ['ownerId', 'reference', 'passengers', 'policySnapshot', 'policyAcceptedAt', 'confirmedAt', 'status']) assert.deepEqual(afterLower[field], before[field]);
+  assert.equal(lowerResult.application.financialKind, 'FareRefund');
+  assert.equal(lowerResult.application.financialAmountUsdMinor, 6000);
+  assert.equal(lowerResult.application.refundIds.length, 2);
+  const refunds = await model('Refund').find({ modificationId: cheaper._id }).lean();
+  assert.equal(refunds.length, 2);
+  assert.equal(refunds.find(row => row.paymentId.toHexString() === prepared.paymentId).amountUsdMinor, 5000);
+  assert.equal(refunds.find(row => row.paymentId.equals(originalPaymentId)).amountUsdMinor, 1000);
+  assert.ok(refunds.every(row => row.status === 'Pending' && row.stripeRefundId === null));
+  assert.equal(await model('PendingPaymentAction').countDocuments({ refundId: { $in: lowerResult.application.refundIds }, kind: 'IssueRefund', state: 'Pending' }), 2);
+  assert.equal((await flightDoc(higher)).cabins[0].bookedSeats, 0);
+  assert.deepEqual([(await flightDoc(lower)).cabins[0].heldSeats, (await flightDoc(lower)).cabins[0].bookedSeats], [0, 1]);
+  assert.deepEqual(await settlement.applyLowerFare(actor, cheaper._id.toHexString(), cheaper.quoteFingerprint, true, clock), lowerResult);
+  assert.equal(await model('Refund').countDocuments({ bookingId }), 2);
+  assert.deepEqual(await bookingDoc(id), afterLower);
+  await assert.rejects(connection.collection('flightModifications').updateOne({ _id: cheaper._id }, { $set: { 'application.financialAmountUsdMinor': 1 } }), error => error.code === 121);
+
+  const invalidated = await reserve(invalidatedTarget);
+  const lastPayment = await settlement.prepareHigherFare(actor, invalidated._id.toHexString(), invalidated.quoteFingerprint, true, clock);
+  const lastIdentity = identityFor(invalidated, lastPayment);
+  const changed = await call('PATCH', '/flights/' + invalidatedTarget, moderator, { departureLocal: { date: cairoDate(78), time: '11:00' } });
+  assert.equal(changed.status, 200, await changed.clone().text());
+  const beforeCompensation = await bookingDoc(id);
+  assert.equal(await runDatabaseTransaction(connection, scope => settlement.authorizeSubmission(lastIdentity, scope)), false);
+  assert.equal(await runDatabaseTransaction(connection, scope => settlement.shouldCancel(lastIdentity, scope)), true);
+  assert.deepEqual(await runDatabaseTransaction(connection, scope => settlement.settleVerifiedCapture({ ...lastIdentity, providerSucceededAt: new Date() }, scope)), { outcome: 'Compensate' });
+  // The payment-side compensation regression independently verifies the refund
+  // issuance. Do not manufacture a succeeded payment/refund in this owner test.
+  assert.deepEqual(await bookingDoc(id), beforeCompensation);
+  assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 1);
+  assert.equal((await flightDoc(invalidatedTarget)).cabins[0].heldSeats, 0);
+  assert.deepEqual(await runDatabaseTransaction(connection, scope => settlement.expireCancelledIntent(lastIdentity, scope)), { outcome: 'AlreadyFinal' });
+});
