@@ -1767,6 +1767,10 @@
               "type": "null"
             }
           ]
+        },
+        "refundSummary": {
+          "$ref": "#/$defs/BookingRefundSummary",
+          "description": "Optional aggregate of adjusted or multiple refund obligations, visible only to authorized financial readers. Does not replace an individual refund ID."
         }
       },
       "required": [
@@ -5106,7 +5110,8 @@
             "RefundStatus",
             "FlightScheduleChanged",
             "AccountStatusChanged",
-            "ProviderStatusChanged"
+            "ProviderStatusChanged",
+            "FlightBookingModified"
           ]
         },
         "subjectKind": {
@@ -7266,6 +7271,53 @@
       "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "BookingRefundSummary": {
+      "type": "object",
+      "properties": {
+        "amountUsdMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "refundedUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "pendingUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "failedUsdMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "currency": {
+          "const": "USD"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending",
+            "Refunded",
+            "Failed"
+          ]
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "amountUsdMinor",
+        "refundedUsdMinor",
+        "pendingUsdMinor",
+        "failedUsdMinor",
+        "count",
+        "currency",
+        "status",
+        "updatedAt"
+      ],
       "additionalProperties": false
     }
   },
