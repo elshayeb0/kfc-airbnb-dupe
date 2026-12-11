@@ -9,7 +9,7 @@ import mongoose from 'mongoose';
 import sharp from 'sharp';
 import { chromium, expect } from '@playwright/test';
 import { JwtService } from '@nestjs/jwt';
-import { startTestDatabase, testEnvironment } from '../apps/api/test/helpers.mjs';
+import { isolatedProviderEnvironment, startTestDatabase, testEnvironment } from '../apps/api/test/helpers.mjs';
 import { setupCollections } from '../apps/api/dist/setup/model-registry.js';
 import { seedReferenceData } from '../apps/api/dist/setup/reference-seed.js';
 
@@ -63,7 +63,7 @@ try {
   console.log('GEN-05 FX fixture: complete seven-currency synthetic snapshot seeded in disposable MongoDB');
   const apiPort = await freePort(), webPort = await freePort();
   const apiOrigin = `http://localhost:${apiPort}`, webOrigin = `http://localhost:${webPort}`;
-  const env = { ...process.env, ...testEnvironment(database), API_PORT: String(apiPort), API_ORIGIN: apiOrigin, WEB_ORIGIN: webOrigin };
+  const env = { ...process.env, ...testEnvironment(database), ...isolatedProviderEnvironment, API_PORT: String(apiPort), API_ORIGIN: apiOrigin, WEB_ORIGIN: webOrigin };
   api = spawn(process.execPath, [resolve('apps/api/dist/main.js')], { cwd: runtimeDirectory, env, stdio: ['ignore', 'pipe', 'pipe'] }); capture(api);
   await waitFor(`${apiOrigin}/api/health/ready`, api);
   web = spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), 'dev', '--hostname', 'localhost', '--port', String(webPort)], { cwd: resolve('apps/web'), env: { ...process.env, NODE_ENV: 'development', API_INTERNAL_URL: apiOrigin }, stdio: ['ignore', 'pipe', 'pipe'] }); capture(web);

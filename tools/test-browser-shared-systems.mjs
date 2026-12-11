@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import { chromium, expect } from '@playwright/test';
-import { startTestDatabase, testEnvironment } from '../apps/api/test/helpers.mjs';
+import { isolatedProviderEnvironment, startTestDatabase, testEnvironment } from '../apps/api/test/helpers.mjs';
 import { setupCollections } from '../apps/api/dist/setup/model-registry.js';
 import { seedReferenceData } from '../apps/api/dist/setup/reference-seed.js';
 
@@ -58,7 +58,7 @@ try {
   await seedReferenceData(connection, join(repo, 'docs/requirements/reference-data.json'));
   const apiPort = await freePort(), webPort = await freePort();
   const apiOrigin = `http://localhost:${apiPort}`, webOrigin = `http://localhost:${webPort}`;
-  const env = { ...process.env, ...testEnvironment(database), API_PORT: String(apiPort), API_ORIGIN: apiOrigin, WEB_ORIGIN: webOrigin };
+  const env = { ...process.env, ...testEnvironment(database), ...isolatedProviderEnvironment, API_PORT: String(apiPort), API_ORIGIN: apiOrigin, WEB_ORIGIN: webOrigin };
   api = spawn(process.execPath, [join(repo, 'apps/api/dist/main.js')], { cwd: runtimeDirectory, env, stdio: ['ignore', 'pipe', 'pipe'] }); capture(api);
   await waitFor(`${apiOrigin}/api/health/ready`, api);
   web = spawn(process.execPath, [join(repo, 'node_modules/next/dist/bin/next'), 'dev', '--hostname', 'localhost', '--port', String(webPort)],

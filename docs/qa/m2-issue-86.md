@@ -89,6 +89,13 @@ Ziad reviewed the first version of this report and asked for these fixes. Each i
 
 Notices already stored re-render with the new F-2 wording, because the text is built when the notice is read. Emails already queued before the change keep the text they were queued with.
 
+### F-5: isolate external integrations in the browser scripts
+
+Ziad's final review asked for preventive hardening; it is not evidence that any external service was reached. Both browser scripts (`tools/test-browser.mjs` and `tools/test-browser-shared-systems.mjs`) built the isolated API environment from the inherited `process.env`, so provider settings exported in a developer's terminal could have enabled external integrations during isolated runs.
+
+- **Fix:** `apps/api/test/helpers.mjs` exports `isolatedProviderEnvironment` (`BONUS_IDENTITY_ENABLED=false`; `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `FX_RATES_API_KEY` empty). Both scripts spread it after `process.env` and `testEnvironment(database)`. `testEnvironment` and every test that configures provider substitutes are unchanged; no browser script configured any of these four settings.
+- **Verification with dummy inherited settings (no real credentials, no external contact):** with `BONUS_IDENTITY_ENABLED=true`, `STRIPE_SECRET_KEY=sk_test_dummy123`, `STRIPE_WEBHOOK_SECRET=whsec_dummy123` and `FX_RATES_API_KEY=dummyfxkey12345` inherited, the API's own `readConfig` gave identity on, Stripe key, webhook secret and FX key all set without the override (and a configuration error when identity alone was inherited), and identity off with all three keys unset with it. `npm run test:browser` with those dummy settings exported: exit 0. The walkthrough with the same settings: 21 PASS, 1 OBSERVED, exit 0.
+
 ## Requirement-by-requirement results
 
 ### GEN-01: in-app notifications (unread count, list, mark as read)
