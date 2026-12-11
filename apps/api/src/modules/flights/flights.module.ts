@@ -11,6 +11,7 @@ import { FlightBookingReadsService } from './flight-booking-reads.service';
 import { FlightBookingPresenter } from './flight-booking.presenter';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightHoldsService } from './flight-holds.service';
+import { FLIGHT_MODIFICATION_MAINTENANCE_INTERVAL, FlightModificationMaintenanceWorker } from './flight-modification-maintenance.worker';
 import { FlightLifecycleService } from './flight-lifecycle.service';
 import { FlightPaymentOperations } from './flight-payment-operations.service';
 import { FlightRequestKeys } from './flight-request-keys';
@@ -32,6 +33,7 @@ export interface FlightIntegrationPorts {
   readonly imports: NonNullable<ModuleMetadata['imports']>;
   readonly notificationWriter: Provider;
   readonly refunds: Provider;
+  readonly modificationMaintenanceIntervalMs?: number;
 }
 
 /** Fail-closed ports: confirmations, provider cancellations, refunds and schedule notices return 503 instead of skipping a step. */
@@ -59,6 +61,8 @@ export class FlightsModule {
         AirlinesService, FlightsService, FlightSearchService, FlightBookingPresenter, FlightHoldsService, FlightLifecycleService, FlightBookingReadsService,
         FlightRequestKeys, FlightSeatsService, FlightPaymentOperations, FlightAccountLifecycleService, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
         { provide: FLIGHT_PAYMENT_BOOKING_SOURCE, useExisting: FlightPaymentOperations },
+        FlightModificationMaintenanceWorker,
+        { provide: FLIGHT_MODIFICATION_MAINTENANCE_INTERVAL, useValue: ports.modificationMaintenanceIntervalMs ?? 0 },
       ],
       // PAY-01/02/03 use the payment source; ACC-12/15/16/17 use the account lifecycle port; ITN-26 uses the flight search.
       exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightLifecycleService, FlightAccountLifecycleService, FlightSearchService, AirlineMediaProvider],

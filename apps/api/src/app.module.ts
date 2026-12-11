@@ -43,6 +43,7 @@ export class AppModule {
       imports: [],
       notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
       refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: AppRefundAdapter },
+      modificationMaintenanceIntervalMs: config.environment === 'test' ? 0 : 60_000,
     });
     const hotels: DynamicModule = HotelsModule.register(config, accounts, {
       provide: HOTEL_NOTIFICATION_WRITER, useExisting: NotificationService,

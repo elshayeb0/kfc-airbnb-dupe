@@ -235,6 +235,7 @@ const modificationSchema = new Schema({
     deadline: { type: Date, required: true, immutable: true },
     status: { ...text, enum: ['Held', 'Released'] },
     releasedAt: { type: Date, default: null },
+    releaseReason: { type: String, enum: ['Expired', 'BookingClosed', 'FlightChanged', 'AccountInvalidated', 'ProviderInvalidated', null], default: null },
     revision: integer
 }, { collection: 'flightModifications', timestamps: true, strict: 'throw' });
 modificationSchema.pre('validate', function (): void {
@@ -250,11 +251,14 @@ modificationSchema.pre('validate', function (): void {
         if (this.deadline > replacement.selectedDepartureAt) this.invalidate('deadline', 'Hold cannot extend beyond replacement departure.');
     }
     if (this.deadline <= this.heldAt || this.deadline.getTime() - this.heldAt.getTime() > 600000 || this.deadline > this.originalDepartureAt) this.invalidate('deadline', 'Invalid modification deadline.');
-    if (this.status === 'Held' ? this.releasedAt !== null : !(this.releasedAt instanceof Date) || this.releasedAt < this.deadline) this.invalidate('releasedAt', 'Release evidence must match the lifecycle.');
+    if (this.status === 'Held' ? this.releasedAt !== null || this.releaseReason !== null : !(this.releasedAt instanceof Date) || this.releasedAt < this.heldAt || !this.releaseReason || (this.releaseReason === 'Expired' && this.releasedAt < this.deadline)) this.invalidate('releasedAt', 'Release evidence must match the lifecycle.');
 });
 modificationSchema.index({ ownerId: 1, requestKey: 1 }, { unique: true });
 modificationSchema.index({ bookingId: 1 }, { unique: true, partialFilterExpression: { status: 'Held' } });
 modificationSchema.index({ status: 1, deadline: 1, _id: 1 });
+modificationSchema.index({ status: 1, 'replacement.flightId': 1 });
+modificationSchema.index({ status: 1, 'replacement.airlineId': 1 });
+modificationSchema.index({ status: 1, ownerId: 1 });
 
 /** FLT-01/03/04/05/08/09/22/28: private catalog, booking, request-key and seat schemas; indexes are applied by the reviewed setup commands. */
 export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }, { name: 'FlightSeatAssignment', schema: seatAssignmentSchema }, { name: 'FlightModification', schema: modificationSchema }];
@@ -283,7 +287,7 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
         { $lte: [{ $subtract: ['$deadline', '$heldAt'] }, 600000] },
         { $lte: ['$deadline', '$originalDepartureAt'] },
         { $lte: ['$deadline', '$replacement.selectedDepartureAt'] },
-        { $cond: [{ $eq: ['$status', 'Held'] }, { $eq: ['$releasedAt', null] }, { $and: [{ $eq: [{ $type: '$releasedAt' }, 'date'] }, { $gte: ['$releasedAt', '$deadline'] }] }] },
+        { $cond: [{ $eq: ['$status', 'Held'] }, { $and: [{ $eq: ['$releasedAt', null] }, { $eq: ['$releaseReason', null] }] }, { $and: [{ $eq: [{ $type: '$releasedAt' }, 'date'] }, { $gte: ['$releasedAt', '$heldAt'] }, { $ne: ['$releaseReason', null] }, { $or: [{ $ne: ['$releaseReason', 'Expired'] }, { $gte: ['$releasedAt', '$deadline'] }] }] }] },
     ] } },
     FlightBooking: { $expr: { $and: [bookingClockExpression(),
         { $gt: [{ $size: '$passengers' }, 0] },

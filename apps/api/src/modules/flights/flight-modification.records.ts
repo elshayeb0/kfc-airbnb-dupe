@@ -2,6 +2,8 @@ import type { Types } from 'mongoose';
 import type { StoredPolicySnapshot, StoredSegment } from './flight-booking.records';
 
 /** FLT-27 internal journal; only owning transaction code may create/release claims. */
+export type ModificationReleaseReason = 'Expired' | 'BookingClosed' | 'FlightChanged' | 'AccountInvalidated' | 'ProviderInvalidated';
+
 export interface FlightModificationRecord {
   readonly _id: Types.ObjectId;
   readonly bookingId: Types.ObjectId;
@@ -23,5 +25,6 @@ export interface FlightModificationRecord {
   readonly deadline: Date;
   readonly status: 'Held' | 'Released';
   readonly releasedAt: Date | null;
+  readonly releaseReason: ModificationReleaseReason | null;
   readonly revision: number;
 }

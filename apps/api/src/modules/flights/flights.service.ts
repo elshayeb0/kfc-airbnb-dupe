@@ -182,8 +182,11 @@ export class FlightsService {
     }
     const result = await this.flights.updateOne({ _id: flight._id, revision: flight.revision }, { $set: { departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate }, $inc: { revision: 1 } }, { session }).exec();
     if (result.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being edited; reload and retry');
+    if (timeChanged || airportsChanged) await this.holds.invalidateUnpaidModifications({ flightId: flight._id }, now, scope);
     if (timeChanged) await this.notifyConfirmedTravelers(flight, bookings, departureAt, arrivalAt, scope);
-    return { ...flight, departureAirportCode: departureCode, arrivalAirportCode: arrivalCode, departureAt, arrivalAt, departureLocalDate, revision: flight.revision + 1 };
+    const current: FlightRecord | null = await this.flights.findById(flight._id).session(session).lean<FlightRecord>().exec();
+    if (!current) throw new Error('Updated flight disappeared');
+    return current;
   }
 
   /** FLT-05/GEN-01: one schedule-change notice per traveler with a Confirmed booking on this flight, identified by the new flight revision. */

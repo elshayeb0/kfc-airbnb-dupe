@@ -11,7 +11,7 @@ import { ReferenceService } from '../reference/reference.service';
 import { AirlineRecord, AirlineView, AirlinesService } from './airlines.service';
 import { FlightHoldDto, FlightSelectionDto, PassengerDto, SegmentSelectionDto } from './flight-booking.dto';
 import type { FlightModificationQuoteView, FlightModificationQuoteInputDto } from './flight-modification.dto';
-import type { FlightModificationRecord } from './flight-modification.records';
+import type { FlightModificationRecord, ModificationReleaseReason } from './flight-modification.records';
 import { modificationDeadline } from './flight-modification.rules';
 import { requireIdempotencyKey } from './flight-request-keys';
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
@@ -270,7 +270,7 @@ export class FlightHoldsService {
           sourceBookingRevision: facts.booking.revision, ownerEligibilityEpoch: facts.eligibility.eligibilityEpoch, segmentIndex: input.segmentIndex,
           original: facts.original, replacement, originalPolicy: facts.booking.policySnapshot, replacementPolicy: facts.policy,
           originalTotalUsdMinor: facts.booking.totalUsdMinor, replacementTotalUsdMinor: facts.view.replacementTotalUsdMinor,
-          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, revision: 0,
+          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, releaseReason: null, revision: 0,
         };
         await this.modifications.create([record], { session });
         return record;
@@ -297,14 +297,59 @@ export class FlightHoldsService {
       if (journal.status === 'Released') return 'AlreadyReleased';
       const now: Date = clock.now();
       if (now < journal.deadline) return 'NotYetDue';
-      const changed = await this.modifications.updateOne({ _id: id, status: 'Held', revision: journal.revision }, {
-        $set: { status: 'Released', releasedAt: now }, $inc: { revision: 1 },
-      }, { session }).exec();
-      if (changed.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Modification changed; retry');
-      await moveSeats(this.flights, { flightId: journal.replacement.flightId, cabinClass: journal.replacement.cabinClass,
-        heldDelta: -journal.replacement.seatCount, bookedDelta: 0 }, session);
+      await this.releaseUnpaidClaim(journal, now, 'Expired', session);
       return 'Released';
     });
+  }
+
+
+  /** Unpaid journal claims only. Future provider captures must be reconciled before
+   * using this transition; no payment integration is enabled in the current slice. */
+  private async releaseUnpaidClaim(journal: FlightModificationRecord, at: Date, reason: ModificationReleaseReason, session: ClientSession): Promise<void> {
+    const changed = await this.modifications.updateOne({ _id: journal._id, status: 'Held', revision: journal.revision }, {
+      $set: { status: 'Released', releasedAt: at, releaseReason: reason }, $inc: { revision: 1 },
+    }, { session }).exec();
+    if (changed.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Modification changed; retry');
+    await moveSeats(this.flights, { flightId: journal.replacement.flightId, cabinClass: journal.replacement.cabinClass,
+      heldDelta: -journal.replacement.seatCount, bookedDelta: 0 }, session);
+  }
+
+  /** Bounded recovery pass. Each claim has its own atomic expiry transaction. */
+  async expireDueModifications(clock: FlightClock, limit: number): Promise<number> {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid modification recovery batch size');
+    const due: Pick<FlightModificationRecord, '_id'>[] = await this.modifications.find({ status: 'Held', deadline: { $lte: clock.now() } }, { _id: 1 })
+      .sort({ deadline: 1, _id: 1 }).limit(limit).lean<Pick<FlightModificationRecord, '_id'>[]>().exec();
+    let released: number = 0;
+    for (const item of due) if (await this.expireUnpaidModification(item._id, clock) === 'Released') released++;
+    return released;
+  }
+
+  /** Release every unpaid replacement for a closed booking, affected flight or invalidated account/provider.
+   * Include original round-trip legs, even when the replaced leg is different. */
+  async invalidateUnpaidModifications(target: { readonly bookingId: Types.ObjectId } | { readonly flightId: Types.ObjectId }
+    | { readonly ownerId: Types.ObjectId; readonly epoch: number } | { readonly airlineId: Types.ObjectId; readonly epoch: number },
+    at: Date, scope: TransactionScope): Promise<void> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    let filter: Record<string, unknown>;
+    let reason: ModificationReleaseReason;
+    if ('bookingId' in target) {
+      filter = { bookingId: target.bookingId };
+      reason = 'BookingClosed';
+    } else if ('ownerId' in target) {
+      filter = { ownerId: target.ownerId, ownerEligibilityEpoch: { $lt: target.epoch } };
+      reason = 'AccountInvalidated';
+    } else {
+      const bookingFilter: Record<string, unknown> = 'flightId' in target ? { 'segments.flightId': target.flightId }
+        : { segments: { $elemMatch: { airlineId: target.airlineId, airlineEligibilityEpoch: { $lt: target.epoch } } } };
+      const originals: Pick<FlightBookingRecord, '_id'>[] = await this.bookings.find({ ...bookingFilter, status: { $in: ['Confirmed', 'Completed', 'Cancelled'] } }, { _id: 1 })
+        .session(session).lean<Pick<FlightBookingRecord, '_id'>[]>().exec();
+      filter = { $or: [{ bookingId: { $in: originals.map(item => item._id) } }, 'flightId' in target
+        ? { 'replacement.flightId': target.flightId }
+        : { 'replacement.airlineId': target.airlineId, 'replacement.airlineEligibilityEpoch': { $lt: target.epoch } }] };
+      reason = 'flightId' in target ? 'FlightChanged' : 'ProviderInvalidated';
+    }
+    const active: FlightModificationRecord[] = await this.modifications.find({ ...filter, status: 'Held' }).session(session).lean<FlightModificationRecord[]>().exec();
+    for (const journal of active) await this.releaseUnpaidClaim(journal, at, reason, session);
   }
 
   /**

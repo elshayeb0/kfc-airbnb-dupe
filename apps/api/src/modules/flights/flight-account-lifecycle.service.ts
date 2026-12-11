@@ -85,6 +85,7 @@ export class FlightAccountLifecycleService implements BookingLifecycleOperations
     if (input.target === 'Hotel') return [];
     const session: ClientSession = transactionSession(this.connection, scope);
     const id: Types.ObjectId = requireId(input.id, 'Invalid flight hold subject');
+    await this.holds.invalidateUnpaidModifications(input.target === 'User' ? { ownerId: id, epoch: input.eligibilityEpoch } : { airlineId: id, epoch: input.eligibilityEpoch }, input.effectiveAt, scope);
     const match: QueryFilter<FlightBookingRecord> = input.target === 'User'
       ? { ownerId: id, ownerEligibilityEpoch: { $lt: input.eligibilityEpoch } }
       : { segments: { $elemMatch: { airlineId: id, airlineEligibilityEpoch: { $lt: input.eligibilityEpoch } } } };

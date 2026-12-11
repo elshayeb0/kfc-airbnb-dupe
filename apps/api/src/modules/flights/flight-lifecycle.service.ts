@@ -109,6 +109,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     if (this.quoteView(booking, refund, now).fingerprint !== input.quoteFingerprint) throw new ApiException(409, 'STALE_QUOTE', 'The refund amount changed; review the new quote and confirm again');
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
       const session: ClientSession = transactionSession(this.connection, scope);
+      await this.holds.invalidateUnpaidModifications({ bookingId: booking._id }, now, scope);
       await this.closeConfirmed(booking, { actorId: new Types.ObjectId(actor.id), cause: 'User', refundUsdMinor: refund.refundUsdMinor, policyVersion: booking.policySnapshot.version, occurredAt: now }, now, session);
       if (refund.refundUsdMinor > 0) {
         await this.requestCancellationRefund(booking, refund.refundUsdMinor, 'UserCancellation', { policyVersion: booking.policySnapshot.version, remainingDays: refund.completeDays, refundPercentage: refund.refundPercentage, quotedAt: now }, scope);
@@ -146,6 +147,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     const epoch: number = flight.eligibilityEpoch + 1;
     const cancelled = await this.flights.updateOne({ _id: flight._id, revision: flight.revision, status: 'Scheduled' }, { $set: { status: 'Cancelled', eligibilityEpoch: epoch, eligibilityChangedAt: now }, $inc: { revision: 1 } }, { session }).exec();
     if (cancelled.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being cancelled; reload and retry');
+    await this.holds.invalidateUnpaidModifications({ flightId: flight._id }, now, scope);
     await this.seats.releaseForFlight(flight._id, session);
     const pending: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id, status: 'PendingPayment', invalidation: null, holdExpiresAt: { $gt: now } }).session(session).lean<FlightBookingRecord[]>().exec();
     for (const booking of pending) {
@@ -159,6 +161,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     const confirmed: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id, status: 'Confirmed' }).session(session).lean<FlightBookingRecord[]>().exec();
     for (const booking of confirmed) {
       if (booking.reference === undefined) throw new Error(`Confirmed flight booking ${booking._id.toHexString()} has no reference`);
+      await this.holds.invalidateUnpaidModifications({ bookingId: booking._id }, now, scope);
       await this.closeConfirmed(booking, { actorId: new Types.ObjectId(actor.id), cause: 'Provider', refundUsdMinor: booking.totalUsdMinor, policyVersion: booking.policySnapshot.version, occurredAt: now }, now, session);
       await this.requestCancellationRefund(booking, booking.totalUsdMinor, 'ProviderCancellation', { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now }, scope);
       await this.notifications.append({

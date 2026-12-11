@@ -524,7 +524,40 @@ test('FLT-27 internal journal reserves replacement seats atomically, preserves o
   assert.equal(released.status, 'Released');
   assert.deepEqual(released.releasedAt, now);
   assert.equal(released.revision, 1);
+  assert.equal(released.releaseReason, 'Expired');
   const replayReleased = await service.reserveModification(actor, id, input, refreshed.fingerprint, key, clock);
   assert.equal(replayReleased.status, 'Released');
   assert.equal(await journals.countDocuments({ bookingId: new Types.ObjectId(id) }), 1);
+});
+
+test('FLT-27 unpaid replacement is released atomically when the replacement flight is cancelled or rescheduled', async () => {
+  const { FlightHoldsService } = await import('../dist/modules/flights/flight-holds.service.js');
+  const service = app.get(FlightHoldsService, { strict: false });
+  const journals = connection.collection('flightModifications');
+  const original = await scheduled('AT994', 'CAI', 'LHR', cairoDate(64), '10:00', '14:30', 6);
+  const replacement = await scheduled('AT995', 'CAI', 'LHR', cairoDate(65), '10:00', '14:30', 2);
+  const other = await scheduled('AT996', 'CAI', 'LHR', cairoDate(66), '10:00', '14:30', 2);
+  const id = await confirmed(traveler, [original], [adult()], randomUUID());
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const clock = { now: () => new Date() };
+  async function reserve(target) {
+    const input = { segmentIndex: 0, replacementFlightId: target };
+    const quote = await service.previewModification(actor, id, input, clock.now());
+    return service.reserveModification(actor, id, input, quote.fingerprint, randomUUID(), clock);
+  }
+  const first = await reserve(replacement);
+  const before = await bookingDoc(id);
+  const changed = await call('PATCH', '/flights/' + replacement, moderator, { departureLocal: { date: cairoDate(65), time: '11:00' } });
+  assert.equal(changed.status, 200, await changed.clone().text());
+  assert.equal((await journals.findOne({ _id: first._id })).releaseReason, 'FlightChanged');
+  assert.equal((await flightDoc(replacement)).cabins[0].heldSeats, 0);
+  assert.deepEqual(await bookingDoc(id), before);
+  const second = await reserve(other);
+  const cancelled = await call('POST', '/flights/' + other + '/cancel', moderator, { confirmed: true }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(cancelled.status, 200, await cancelled.clone().text());
+  assert.equal((await journals.findOne({ _id: second._id })).releaseReason, 'FlightChanged');
+  assert.equal((await flightDoc(other)).cabins[0].heldSeats, 0);
+  assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 1);
+  assert.equal((await bookingDoc(id)).status, 'Confirmed');
+  assert.equal(await service.expireUnpaidModification(second._id, clock), 'AlreadyReleased');
 });
