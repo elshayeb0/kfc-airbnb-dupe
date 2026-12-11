@@ -2619,3 +2619,8 @@ mechanism; browser and genuine Stripe acceptance remain outstanding.
 No shared data or feature activation is authorized by this change.
 
 --- end FLT-27 traveller modification frontend ---
+
+FLT-27 follow-up: extended the existing payer-scoped payment read to
+cover adjustment payments using frozen terms; added HTTP owner/status
+and deadline assertions and a synthetic-journal browser workflow test.
+CI evidence remains pending; no shared migration or provider call.

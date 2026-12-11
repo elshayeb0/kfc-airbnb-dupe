@@ -279,10 +279,19 @@ export class PaymentsService implements PaymentOperations {
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<PaymentRead | null> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) return null;
+      if (payment === null || !payment.payerId.equals(actorId)) return null;
       const attemptId: Types.ObjectId | null = payment.successfulAttemptId ?? payment.activeAttemptId;
       const attempt: Stored<PaymentIntentAttemptRecord> | null = attemptId === null ? null
         : await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (attemptId !== null && (!attempt || !attempt.paymentId.equals(payment._id))) throw reconciliationRequired();
+      // FLT-27: adjustment status is owner-readable, but its deadline comes
+      // from the frozen journal terms, never the original confirmed hold.
+      if (payment.modificationId) {
+        const identity = modificationPaymentIdentity(payment);
+        return { id: payment._id.toHexString(), bookingKind: 'Flight', bookingId: identity.bookingId,
+          stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountUsdMinor: identity.amountUsdMinor, currency: 'USD',
+          status: paymentStatusView(payment.state, attempt), holdExpiresAt: identity.deadline };
+      }
       const facts = await this.bookings.readPaymentBookingFacts(payment.bookingKind, payment.bookingId.toHexString(), scope);
       if (facts === null) throw reconciliationRequired();
       return {

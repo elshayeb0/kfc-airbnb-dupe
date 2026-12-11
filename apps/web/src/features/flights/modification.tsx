@@ -61,14 +61,14 @@ function ReplacementSearch({ booking, onReserve, pending, busy }: {booking: Book
   }
   return <section className="panel" aria-label="Find a replacement flight">
     <h2>Find a replacement flight</h2><p>Change the date or flight. The original route, cabin and passengers are retained. Availability and prices are confirmed by the server.</p>
-    <form onSubmit={submit}><ValidationScope errors={search.fields}>
+    <form onSubmit={submit}><fieldset disabled={busy || action.busy || pending}><ValidationScope errors={search.fields}>
       <label>Flight to change<ValidatedSelect appearance="product" name="segmentIndex" value={index} disabled={busy || action.busy || pending} onChange={event => {setIndex(Number(event.target.value)); setDate(''); reset();}}>
         {booking.segments.map((item, i) => <option key={item.flight.id} value={i}>{item.flight.flightNumber} · {item.flight.departureAirport.id} to {item.flight.arrivalAirport.id}</option>)}
       </ValidatedSelect></label>
       <p>{segment.flight.departureAirport.id} → {segment.flight.arrivalAirport.id} · {readable(segment.cabinClass)} · {segment.seatCount} seats</p>
       <ValidatedDateField name="departureDate" label="New departure date" value={date} minimum={minimum} onChange={value => {setDate(value); reset();}}/>
       <Button appearance="product" type="submit" disabled={!date || busy || action.busy || pending}>Find flights</Button>
-    </ValidationScope></form>
+    </ValidationScope></fieldset></form>
     <ReadNotice pending={search.pending} error={search.error}/>
     {search.data && selected && <><h3>Replacement options</h3>
       {search.data.outbound.items.filter(flight => flight.id !== selected.flight.id).length === 0 && <p className="empty-state">No other flights on this page. Choose another date or page.</p>}

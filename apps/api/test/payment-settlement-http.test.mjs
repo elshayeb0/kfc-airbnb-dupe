@@ -368,6 +368,14 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const pending = await request('GET', statusPath, owner.cookie);
     assert.ok(pending.paymentId);
     assert.equal(pending.status, 'Held');
+    const paymentPath = '/payments/' + pending.paymentId;
+    await request('GET', paymentPath, stranger.cookie, undefined, 404);
+    const pendingRead = await request('GET', paymentPath, owner.cookie);
+    assert.equal(pendingRead.status, 'Pending');
+    assert.equal(pendingRead.bookingId, bookingId);
+    assert.equal(pendingRead.amountUsdMinor, 5000);
+    assert.equal(pendingRead.holdExpiresAt, pending.deadline);
+    assert.ok(!('clientSecret' in pendingRead));
     await request('POST', statusPath + '/payment', stranger.cookie, {}, 404);
     const session = await call('POST', '/api' + statusPath + '/payment', { origin, cookie: owner.cookie, body: {} });
     assert.equal(session.status, 200, await session.clone().text());
@@ -392,6 +400,10 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.equal(upgraded.totalUsdMinor, 25000);
     assert.equal(upgraded.segments[0].flightId.toHexString(), higher);
     assert.equal((await request('GET', statusPath, owner.cookie)).status, 'Applied');
+    const settledRead = await request('GET', paymentPath, owner.cookie);
+    assert.equal(settledRead.status, 'Succeeded');
+    assert.equal(settledRead.holdExpiresAt, pending.deadline);
+    assert.ok(!('clientSecret' in settledRead));
     assert.equal((await cabin(original)).bookedSeats, 0);
     assert.equal((await cabin(higher)).bookedSeats, 1);
     const second = await reserve(lower, -6000);

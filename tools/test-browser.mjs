@@ -1596,6 +1596,82 @@ try {
             await seatPage.getByText('Second Traveller · ' + flight.flightNumber + ' seat 1A', { exact: true }).waitFor();
             assert.equal(attempt, 5);
             console.log('GEN-02 seat validation browser contract passed: invalid and taken seat, passenger feedback, general state conflict, retained values and corrected response (synthetic booking; no payment)');
+            // FLT-27 browser contract only: real component interactions with a
+            // deterministic synthetic journal. The composed HTTP regression owns
+            // strict MongoDB and signed provider settlement evidence.
+            const replacementId = new mongoose.Types.ObjectId().toHexString();
+            const modificationId = new mongoose.Types.ObjectId().toHexString();
+            const originalSegment = syntheticBooking.segments[0];
+            const originalTotal = syntheticBooking.summary.totalUsdMinor;
+            const replacementFlight = { ...originalSegment.flight, id: replacementId, flightNumber: 'MOD-TEST-27' };
+            const replacement = { ...originalSegment, flight: replacementFlight, totalUsdMinor: originalSegment.totalUsdMinor - 100 };
+            const fingerprint = 'a'.repeat(64);
+            const deadline = new Date(Date.now() + 600000).toISOString();
+            const policy = seatQuote.cancellationPolicy;
+            let journal = { id: modificationId, bookingId: syntheticBookingId, segmentIndex: 0, originalFlightId: originalSegment.flight.id,
+              replacementFlightId: replacementId, originalTotalUsdMinor: originalTotal, replacementTotalUsdMinor: originalTotal - 100,
+              differenceUsdMinor: -100, currency: 'USD', status: 'Held', deadline, releaseReason: null,
+              quoteFingerprint: fingerprint, replacementCancellationPolicy: policy, paymentId: null, appliedAt: null };
+            let reserved = 0, confirmedChange = 0;
+            await seatPage.route(url => url.pathname === '/api/flights/search', async route => {
+              const query = new URL(route.request().url()).searchParams;
+              assert.equal(query.get('departureAirportCode'), originalSegment.flight.departureAirport.id);
+              assert.equal(query.get('arrivalAirportCode'), originalSegment.flight.arrivalAirport.id);
+              assert.equal(query.get('cabinClass'), originalSegment.cabinClass);
+              assert.equal(query.get('passengerCount'), String(originalSegment.seatCount));
+              await route.fulfill({ status: 200, json: { outbound: { items: [replacementFlight], page: 1, pageSize: 10, total: 1 }, return: null } });
+            });
+            await seatPage.route(bookingUrl + '/modification-quote', async route => {
+              assert.equal(route.request().method(), 'POST');
+              assert.deepEqual(route.request().postDataJSON(), { segmentIndex: 0, replacementFlightId: replacementId });
+              await route.fulfill({ status: 200, json: { bookingId: syntheticBookingId, bookingRevision: 0, segmentIndex: 0,
+                originalFlightId: originalSegment.flight.id, replacement, originalTotalUsdMinor: originalTotal,
+                replacementTotalUsdMinor: originalTotal - 100, differenceUsdMinor: -100, additionalPaymentUsdMinor: 0,
+                refundUsdMinor: 100, currency: 'USD', replacementCancellationPolicy: policy, fingerprint,
+                computedAt: new Date().toISOString(), reservesInventory: false } });
+            });
+            await seatPage.route(bookingUrl + '/modifications', async route => {
+              assert.equal(route.request().method(), 'POST');
+              assert.ok(route.request().headers()['idempotency-key']);
+              assert.deepEqual(route.request().postDataJSON(), { segmentIndex: 0, replacementFlightId: replacementId, quoteFingerprint: fingerprint });
+              reserved++;
+              await route.fulfill({ status: 201, json: journal });
+            });
+            await seatPage.route(bookingUrl + '/modifications/' + modificationId, async route => {
+              assert.equal(route.request().method(), 'GET');
+              await route.fulfill({ status: 200, json: journal });
+            });
+            await seatPage.route(bookingUrl + '/change-flight', async route => {
+              assert.equal(route.request().method(), 'PATCH');
+              assert.deepEqual(route.request().postDataJSON(), { modificationId, quoteFingerprint: fingerprint, confirmed: true });
+              confirmedChange++;
+              journal = { ...journal, status: 'Applied', appliedAt: new Date().toISOString() };
+              syntheticBooking.summary.totalUsdMinor = originalTotal - 100;
+              syntheticBooking.summary.refundSummary = { amountUsdMinor: 100, refundedUsdMinor: 0, pendingUsdMinor: 100,
+                failedUsdMinor: 0, count: 1, currency: 'USD', status: 'Pending', updatedAt: new Date().toISOString() };
+              syntheticBooking.segments[0] = replacement;
+              await route.fulfill({ status: 200, json: syntheticBooking });
+            });
+            await seatPage.getByRole('link', { name: 'Change flight', exact: true }).click();
+            await seatPage.getByRole('heading', { name: 'Find a replacement flight', exact: true }).waitFor();
+            await seatPage.locator('input[name="departureDate"]').fill(originalSegment.flight.departureLocal.date);
+            await seatPage.getByRole('button', { name: 'Find flights', exact: true }).click();
+            await seatPage.getByRole('button', { name: 'Review MOD-TEST-27', exact: true }).click();
+            await seatPage.getByRole('heading', { name: 'Review MOD-TEST-27', exact: true }).waitFor();
+            assert.equal(reserved, 0, 'quotation is non-reserving');
+            await seatPage.getByRole('button', { name: 'Reserve replacement', exact: true }).click();
+            await expect(seatPage).toHaveURL(new RegExp('modification=' + modificationId));
+            await seatPage.reload(coldRouteNavigation);
+            const confirmChange = seatPage.getByRole('button', { name: 'Confirm flight change', exact: true });
+            await expect(confirmChange).toBeDisabled();
+            await seatPage.getByRole('checkbox', { name: /I accept the replacement fare/ }).check();
+            await confirmChange.click();
+            await seatPage.getByText('The flight change has been applied by the server.', { exact: true }).waitFor();
+            assert.equal(reserved, 1); assert.equal(confirmedChange, 1);
+            await seatPage.getByRole('link', { name: 'View updated booking', exact: true }).click();
+            await expect(seatPage.getByRole('region', { name: 'Booking refund summary' })).toContainText('Pending: USD');
+            console.log('FLT-27 browser contract: fixed-route search, quote, reservation, reload recovery, consent and applied refund obligation (synthetic journal; no real provider)');
+
           } finally {
             await seatPage.close();
           }
