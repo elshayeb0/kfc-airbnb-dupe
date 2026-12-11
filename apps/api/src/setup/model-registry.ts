@@ -59,3 +59,20 @@ export async function assertSetupReady(connection: Connection): Promise<void> {
     }
   }
 }
+
+/** FLT-27: additive setup is insufficient if superseded uniqueness still blocks adjustments.
+ * Read-only startup gate; never drop or synchronize indexes from the application.
+ */
+export async function assertFlightModificationIndexesReady(connection: Connection): Promise<void> {
+  if (!connection.db) throw new ConfigurationError('Flight modification requires a connected database');
+  const legacy = [
+    { collection: 'payments', keys: { bookingKind: 1, bookingId: 1 } },
+    { collection: 'refunds', keys: { paymentId: 1 } },
+  ];
+  for (const item of legacy) {
+    const indexes = await connection.collection(item.collection).indexes();
+    if (indexes.some(index => index.unique === true && JSON.stringify(index.key) === JSON.stringify(item.keys))) {
+      throw new ConfigurationError('FLT-27 financial index migration required for ' + item.collection + '; keep settlement disabled');
+    }
+  }
+}

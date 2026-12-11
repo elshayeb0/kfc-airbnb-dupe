@@ -2630,3 +2630,11 @@ journal recovery with fail-closed frontend visibility. Added canonical
 contract and reverse requirement trace; expanded HTTP and synthetic
 browser contract scenarios for all fare directions. Runtime evidence
 pending; no production activation or shared data operations.
+
+FLT-27 migration rehearsal: verified legacy index source and added
+read-only startup rejection of obsolete uniqueness when isolated settlement
+is enabled. Added a disposable MongoDB DDL test with historical fixtures,
+replacement-first checks, partial cutover/replay, index rollback and strict
+post-adjustment uniqueness. Documented separately authorized rollout and
+rollback boundaries. No shared database access or production activation;
+new test execution is delegated to repository CI and remains pending.

@@ -341,6 +341,9 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const confirmed = await request('GET', path, owner.cookie);
     assert.equal(confirmed.summary.status, 'Confirmed');
     assert.equal(confirmed.summary.totalUsdMinor, 20000);
+    // Verify the migration readiness contract on the same real composed database.
+    const { assertFlightModificationIndexesReady } = await import('../dist/setup/model-registry.js');
+    await assertFlightModificationIndexesReady(connection);
     const stored = () => connection.collection('flightBookings').findOne({ _id: new mongoose.Types.ObjectId(bookingId) });
     const cabin = async id => (await connection.collection('flights').findOne({ _id: new mongoose.Types.ObjectId(id) })).cabins[0];
     const quoteFor = target => request('POST', path + '/modification-quote', owner.cookie, { segmentIndex: 0, replacementFlightId: target });

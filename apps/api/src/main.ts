@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
-import { assertSetupReady } from './setup/model-registry';
+import { assertFlightModificationIndexesReady, assertSetupReady } from './setup/model-registry';
 import { Logger } from '@nestjs/common';
 import { createApplication } from './bootstrap';
 import { ConfigurationError, readConfig } from './platform/config';
@@ -10,7 +10,11 @@ async function main(): Promise<void> {
   const config = readConfig(process.env);
   const app = await createApplication(config);
   try {
-    if (config.database) await assertSetupReady(app.get<Connection>(getConnectionToken()));
+    if (config.database) {
+      const connection = app.get<Connection>(getConnectionToken());
+      await assertSetupReady(connection);
+      if (config.flightModificationAcceptance) await assertFlightModificationIndexesReady(connection);
+    }
     await app.listen(config.port, 'localhost');
   } catch (error: unknown) { await app.close(); throw error; }
   Logger.log({ event: 'api_started', port: config.port, databaseEnabled: config.database !== null });
