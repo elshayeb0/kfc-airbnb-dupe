@@ -400,6 +400,43 @@ test('HTL-16 the preview fingerprint covers the displayed room number, type and 
   assert.deepEqual([booked.rooms[0].roomNumber, booked.rooms[0].type, booked.rooms[0].bedCount], ['F1-B', 'Suite', 2]);
 });
 
+test('HTL-05/16 a room price change leaves held and confirmed reservations at their accepted price and applies to new holds', async () => {
+  const hotel = await hotelWithRooms([room('P1', 2, 12_000), room('P2', 2, 9_000)], true);
+  const cookie = await traveller();
+  const held = await previewAndHold(cookie, selection(hotel, '2030-03-20', '2030-03-22', [guests(hotel.rooms.P1, 1, [])]), 'price-held');
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+  const confirmed = await previewAndHold(cookie, selection(hotel, '2030-03-25', '2030-03-27', [guests(hotel.rooms.P2, 1, [])]), 'price-confirmed');
+  assert.equal(confirmed.status, 201, JSON.stringify(confirmed.body));
+  const confirmedId = new Types.ObjectId(confirmed.body.summary.id);
+  // Stand-in for payment settlement: confirmation itself is covered in hotel-settlement-http; this test needs a Confirmed booking.
+  await connection.collection('hotelBookings').updateOne({ _id: confirmedId }, { $set: { status: 'Confirmed', reference: 'HTL-PRICE-0001', confirmedAt: new Date() } });
+  await connection.collection('roomNightInventory').updateMany({ bookingId: confirmedId }, { $set: { state: 'Booked', holdExpiresAt: null } });
+  const accepted = [
+    { bookingId: held.body.summary.id, nightly: 12_000, total: 24_000 },
+    { bookingId: confirmed.body.summary.id, nightly: 9_000, total: 18_000 },
+  ];
+
+  for (const roomId of [hotel.rooms.P1, hotel.rooms.P2]) {
+    const repriced = await call('PATCH', `/hotels/${hotel.id}/rooms/${roomId}`, { cookie: hotel.moderator, body: { nightlyPriceUsdMinor: 30_000 } });
+    assert.equal(repriced.status, 200, JSON.stringify(repriced.body));
+    assert.equal(repriced.body.nightlyPriceUsdMinor, 30_000);
+  }
+  for (const { bookingId, nightly, total } of accepted) {
+    const detail = await call('GET', `/hotel-bookings/${bookingId}`, { cookie });
+    assert.equal(detail.status, 200, JSON.stringify(detail.body));
+    assert.equal(detail.body.summary.totalUsdMinor, total, 'the reservation total is the accepted total');
+    assert.deepEqual([detail.body.rooms[0].nightlyPriceUsdMinor, detail.body.rooms[0].stayTotalUsdMinor], [nightly, total], 'the accepted room snapshot is unchanged');
+    const stored = await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(bookingId) });
+    assert.deepEqual([stored.totalUsdMinor, stored.rooms[0].nightlyPriceUsdMinor], [total, nightly]);
+  }
+  assert.equal((await call('GET', `/hotel-bookings/${confirmed.body.summary.id}`, { cookie })).body.summary.status, 'Confirmed');
+
+  // New reservations use the new price.
+  const fresh = await previewAndHold(cookie, selection(hotel, '2030-03-10', '2030-03-12', [guests(hotel.rooms.P1, 1, [])]), 'price-new');
+  assert.equal(fresh.status, 201, JSON.stringify(fresh.body));
+  assert.deepEqual([fresh.body.summary.totalUsdMinor, fresh.body.rooms[0].nightlyPriceUsdMinor], [60_000, 30_000]);
+});
+
 test('HTL-16/18 booking routes are documented in Swagger with requirement IDs and the Idempotency-Key header', async () => {
   const document = await (await fetch(`${base}/api/openapi.json`)).json();
   assert.ok(document.paths['/api/hotel-bookings/preview'].post.summary.includes('HTL-16'));

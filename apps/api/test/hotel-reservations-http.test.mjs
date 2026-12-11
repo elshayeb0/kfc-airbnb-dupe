@@ -227,6 +227,47 @@ test('HTL-23/24 one lifetime review per completed stay, edits and tombstoned del
   assert.equal((await connection.collection('reviews').countDocuments({ hotelBookingId: stay })), 1, 'tombstone kept');
 });
 
+test('HTL-23/24 reviews list newest first, ten per page, and the average is the mean of the visible ratings', async () => {
+  const hotel = await hotelWithRoom(9000);
+  const owner = await traveller('Reviewer Many');
+  const ratings = [5, 4, 3, 5, 4, 2, 5, 4, 3, 1, 4];
+  const created = [];
+  for (const [index, rating] of ratings.entries()) {
+    const stay = await hold(owner, hotel, cairoDate(30 + 3 * index), cairoDate(31 + 3 * index));
+    await confirm(stay, `HTL-RV-${String(index).padStart(4, '0')}`);
+    await setBooking(stay, { effectiveCompletionAt: past() });
+    const review = await call('POST', `/hotel-bookings/${stay}/review`, { cookie: owner, body: { rating, body: `Stay ${index}` } });
+    assert.equal(review.status, 201, JSON.stringify(review.body));
+    created.push(review.body.id);
+  }
+  // A hidden review never appears in the list, the total or the average.
+  await connection.collection('reviews').insertOne({ hotelBookingId: new Types.ObjectId(), hotelId: new Types.ObjectId(hotel.id), authorId: new Types.ObjectId(), rating: 1, moderationState: 'Hidden', deletedAt: null, createdAt: new Date(), updatedAt: new Date() });
+
+  const newestFirst = [...created].reverse();
+  const ids = page => page.body.items.map(item => item.id);
+  const first = await call('GET', `/hotels/${hotel.id}/reviews`);
+  assert.deepEqual([first.status, first.body.total, first.body.page, first.body.pageSize], [200, 11, 1, 10]);
+  assert.deepEqual(ids(first), newestFirst.slice(0, 10), 'page 1 holds the ten newest reviews, newest first');
+  const second = await call('GET', `/hotels/${hotel.id}/reviews?page=2`);
+  assert.deepEqual([second.body.total, second.body.page], [11, 2]);
+  assert.deepEqual(ids(second), newestFirst.slice(10), 'page 2 holds only the oldest review');
+  assert.deepEqual(ids(await call('GET', `/hotels/${hotel.id}/reviews?page=3`)), []);
+
+  const summary = async () => { const details = (await call('GET', `/hotels/${hotel.id}`)).body; return [details.averageRating, details.ratingCount]; };
+  const [mean, count] = await summary();
+  assert.equal(count, 11);
+  assert.ok(Math.abs(mean - 40 / 11) < 1e-9, `the average is the mean of the eleven visible ratings, got ${mean}`);
+
+  // Deleting the newest review recalculates the average and shifts the pages.
+  assert.equal((await call('DELETE', `/reviews/${created[10]}`, { cookie: owner, body: { confirmed: true } })).status, 204);
+  const [meanAfter, countAfter] = await summary();
+  assert.equal(countAfter, 10);
+  assert.ok(Math.abs(meanAfter - 3.6) < 1e-9, `the average is recalculated over the remaining ten, got ${meanAfter}`);
+  const afterFirst = await call('GET', `/hotels/${hotel.id}/reviews`);
+  assert.deepEqual([afterFirst.body.total, ids(afterFirst)], [10, newestFirst.slice(1)]);
+  assert.deepEqual(ids(await call('GET', `/hotels/${hotel.id}/reviews?page=2`)), []);
+});
+
 test('HTL-18/23 the maintenance worker expires holds and completes stays in bounded, repeatable passes', async () => {
   const hotel = await hotelWithRoom(7000);
   const owner = await traveller('Worker Owner');
