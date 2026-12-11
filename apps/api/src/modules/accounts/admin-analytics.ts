@@ -100,6 +100,7 @@ function safeSum(left: number, right: number): number {
  */
 export function providerRevenuePage(facts: readonly AttributedCashFact[], page: number): ProviderRevenuePage {
   const grouped: Map<string, ProviderRevenueView> = new Map();
+  const paidBookings: Set<string> = new Set<string>();
   for (const fact of facts) {
     const key: string = `${fact.kind}:${fact.provider.providerId}`;
     const current: ProviderRevenueView = grouped.get(key) ?? {
@@ -108,9 +109,12 @@ export function providerRevenuePage(facts: readonly AttributedCashFact[], page: 
     };
     const gross: number = safeSum(current.grossRevenueUsdMinor, fact.succeededUsdMinor);
     const refunded: number = safeSum(current.refundedUsdMinor, fact.refundedUsdMinor);
+    const paidKey: string = key + ':' + fact.provider.bookingId;
+    const count: number = fact.paymentSucceededInPeriod && !paidBookings.has(paidKey) ? 1 : 0;
+    if (fact.paymentSucceededInPeriod) paidBookings.add(paidKey);
     grouped.set(key, {
       ...current,
-      bookingCount: current.bookingCount + (fact.paymentSucceededInPeriod ? 1 : 0),
+      bookingCount: current.bookingCount + count,
       grossRevenueUsdMinor: gross, refundedUsdMinor: refunded, revenueUsdMinor: gross - refunded,
     });
   }

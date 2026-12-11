@@ -174,6 +174,8 @@ export interface RevenuePeriod {
  * `completedAt` is inside the period. No payer, attempt, refund or Stripe identity leaves Payments.
  */
 export interface BookingCashFact {
+    /** Internal owning journal identity for an additional capture; omitted for original payments. */
+    readonly modificationId?: string;
     readonly bookingKind: BookingKind;
     readonly bookingId: string;
     readonly succeededUsdMinor: number;

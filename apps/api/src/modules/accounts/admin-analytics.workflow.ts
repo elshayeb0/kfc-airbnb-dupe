@@ -31,7 +31,7 @@ export class AdminAnalyticsWorkflow {
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<ProviderRevenuePage> => {
       await this.accounts.requireAdministrator(actorId, scope);
       const facts: readonly BookingCashFact[] = await this.payments.readBookingCashFacts({ fromInclusive: request.fromInclusive, toExclusive: request.toExclusive }, scope);
-      const flightFacts: readonly AttributedCashFact[] = await attribute(facts, 'Flight', this.flights, scope);
+      const flightFacts: readonly AttributedCashFact[] = await attributeFlights(facts, this.flights, scope);
       const hotelFacts: readonly AttributedCashFact[] = await attribute(facts, 'Hotel', this.hotels, scope);
       return providerRevenuePage([...flightFacts, ...hotelFacts], request.page);
     });
@@ -48,4 +48,16 @@ async function attribute(facts: readonly BookingCashFact[], bookingKind: 'Flight
     if (provider === undefined) throw new Error(`No provider attribution for ${bookingKind} booking ${fact.bookingId}`);
     return { kind: bookingKind === 'Flight' ? 'Airline' : 'Hotel', provider, succeededUsdMinor: fact.succeededUsdMinor, refundedUsdMinor: fact.refundedUsdMinor, paymentSucceededInPeriod: fact.paymentSucceededInPeriod };
   });
+}
+
+/** Separate original capture attribution from additional capture attribution. */
+async function attributeFlights(facts: readonly BookingCashFact[], owner: FlightAccountLifecycleService, scope: TransactionScope): Promise<readonly AttributedCashFact[]> {
+  const original = await attribute(facts.filter(fact => !fact.modificationId), 'Flight', owner, scope);
+  const adjustments = facts.filter((fact): fact is BookingCashFact & { readonly modificationId: string } => fact.bookingKind === 'Flight' && typeof fact.modificationId === 'string');
+  const providers = await owner.readModificationCashProviders(adjustments, scope);
+  return [...original, ...adjustments.map((fact): AttributedCashFact => {
+    const provider = providers.get(fact.modificationId);
+    if (!provider) throw new Error('Missing modification cash attribution');
+    return { kind: 'Airline', provider, succeededUsdMinor: fact.succeededUsdMinor, refundedUsdMinor: fact.refundedUsdMinor, paymentSucceededInPeriod: fact.paymentSucceededInPeriod };
+  })];
 }

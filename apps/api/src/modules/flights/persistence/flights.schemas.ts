@@ -237,6 +237,7 @@ const modificationSchema = new Schema({
     sourceBookingRevision: { ...integer, immutable: true },
     ownerEligibilityEpoch: { ...integer, immutable: true },
     segmentIndex: { ...integer, max: 1, immutable: true },
+    revenueAirlineId: { ...objectId, immutable: true },
     original: { type: segmentSchema, required: true, immutable: true },
     replacement: { type: segmentSchema, required: true, immutable: true },
     originalPolicy: { type: cancellationSchema, required: true, immutable: true },
@@ -290,6 +291,7 @@ modificationSchema.index({ status: 1, deadline: 1, _id: 1 });
 modificationSchema.index({ status: 1, 'replacement.flightId': 1 });
 modificationSchema.index({ status: 1, 'replacement.airlineId': 1 });
 modificationSchema.index({ status: 1, ownerId: 1 });
+modificationSchema.index({ bookingId: 1, status: 1, segmentIndex: 1, sourceBookingRevision: 1 });
 
 /** FLT-01/03/04/05/08/09/22/28: private catalog, booking, request-key and seat schemas; indexes are applied by the reviewed setup commands. */
 export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }, { name: 'FlightSeatAssignment', schema: seatAssignmentSchema }, { name: 'FlightModification', schema: modificationSchema }];
@@ -298,6 +300,7 @@ export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: 
 export const flightCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
     FlightModification: { $expr: { $and: [
         { $ne: ['$original.flightId', '$replacement.flightId'] },
+        { $or: [{ $ne: ['$segmentIndex', 0] }, { $eq: ['$revenueAirlineId', '$replacement.airlineId'] }] },
         { $eq: ['$original.cabinClass', '$replacement.cabinClass'] },
         { $eq: ['$original.departureAirportCode', '$replacement.departureAirportCode'] },
         { $eq: ['$original.arrivalAirportCode', '$replacement.arrivalAirportCode'] },

@@ -6,7 +6,7 @@ import type { BookingCashFact, PaymentRevenueReader, RevenuePeriod } from './pay
 import type { BookingKind, PaymentIntentAttemptRecord, RefundRecord } from './payment.types';
 
 interface BookingSum {
-  readonly _id: { readonly bookingKind: BookingKind; readonly bookingId: Types.ObjectId };
+  readonly _id: { readonly bookingKind: BookingKind; readonly bookingId: Types.ObjectId; readonly modificationId?: Types.ObjectId | null };
   readonly amountUsdMinor: number;
 }
 
@@ -20,13 +20,14 @@ function safeCents(value: number, what: string): number {
 interface FactDraft {
   readonly kind: BookingKind;
   readonly bookingId: string;
+  readonly modificationId?: string;
   succeeded: number;
   refunded: number;
   paid: boolean;
 }
 
-function bookingKey(kind: BookingKind, bookingId: string): string {
-  return `${kind}:${bookingId}`;
+function bookingKey(kind: BookingKind, bookingId: string, modificationId?: string): string {
+  return `${kind}:${bookingId}:${modificationId ?? 'original'}`;
 }
 
 /**
@@ -54,8 +55,9 @@ export class PaymentRevenueReaderService implements PaymentRevenueReader {
     const facts: Map<string, FactDraft> = new Map();
     const entry = (row: BookingSum): FactDraft => {
       const bookingId: string = row._id.bookingId.toHexString();
-      const key: string = bookingKey(row._id.bookingKind, bookingId);
-      const existing: FactDraft = facts.get(key) ?? { kind: row._id.bookingKind, bookingId, succeeded: 0, refunded: 0, paid: false };
+      const modificationId: string | undefined = row._id.modificationId?.toHexString();
+      const key: string = bookingKey(row._id.bookingKind, bookingId, modificationId);
+      const existing: FactDraft = facts.get(key) ?? { kind: row._id.bookingKind, bookingId, ...(modificationId ? { modificationId } : {}), succeeded: 0, refunded: 0, paid: false };
       facts.set(key, existing);
       return existing;
     };
@@ -66,8 +68,8 @@ export class PaymentRevenueReaderService implements PaymentRevenueReader {
     }
     for (const row of refunded) entry(row).refunded = safeCents(row.amountUsdMinor, 'A refunded total');
     return [...facts.values()]
-      .sort((left: FactDraft, right: FactDraft): number => bookingKey(left.kind, left.bookingId).localeCompare(bookingKey(right.kind, right.bookingId)))
-      .map((fact: FactDraft): BookingCashFact => ({ bookingKind: fact.kind, bookingId: fact.bookingId, succeededUsdMinor: fact.succeeded, refundedUsdMinor: fact.refunded, paymentSucceededInPeriod: fact.paid }));
+      .sort((left: FactDraft, right: FactDraft): number => bookingKey(left.kind, left.bookingId, left.modificationId).localeCompare(bookingKey(right.kind, right.bookingId, right.modificationId)))
+      .map((fact: FactDraft): BookingCashFact => ({ bookingKind: fact.kind, bookingId: fact.bookingId, ...(fact.modificationId ? { modificationId: fact.modificationId } : {}), succeededUsdMinor: fact.succeeded, refundedUsdMinor: fact.refunded, paymentSucceededInPeriod: fact.paid }));
   }
 }
 
@@ -78,7 +80,7 @@ function succeededPaymentsPipeline(period: RevenuePeriod): PipelineStage[] {
     { $lookup: { from: 'payments', localField: 'paymentId', foreignField: '_id', as: 'payment' } },
     { $unwind: '$payment' },
     { $match: { 'payment.state': 'Succeeded', $expr: { $eq: ['$payment.successfulAttemptId', '$_id'] } } },
-    { $group: { _id: { bookingKind: '$payment.bookingKind', bookingId: '$payment.bookingId' }, amountUsdMinor: { $sum: '$payment.amountUsdMinor' } } },
+    { $group: { _id: { bookingKind: '$payment.bookingKind', bookingId: '$payment.bookingId', modificationId: { $ifNull: ['$payment.modificationId', null] } }, amountUsdMinor: { $sum: '$payment.amountUsdMinor' } } },
   ];
 }
 
@@ -86,6 +88,14 @@ function succeededPaymentsPipeline(period: RevenuePeriod): PipelineStage[] {
 function refundedPipeline(period: RevenuePeriod): PipelineStage[] {
   return [
     { $match: { status: 'Refunded', completedAt: { $gte: period.fromInclusive, $lt: period.toExclusive } } },
-    { $group: { _id: { bookingKind: '$bookingKind', bookingId: '$bookingId' }, amountUsdMinor: { $sum: '$amountUsdMinor' } } },
+    // A refund reverses its captured payment's attribution, not the airline of
+    // the later refund-triggering modification.
+    { $lookup: { from: 'payments', localField: 'paymentId', foreignField: '_id', as: 'payment' } },
+    { $unwind: '$payment' },
+    { $match: { 'payment.state': 'Succeeded', $expr: { $and: [
+      { $eq: ['$payment.bookingKind', '$bookingKind'] }, { $eq: ['$payment.bookingId', '$bookingId'] },
+      { $eq: ['$payment.successfulAttemptId', '$paymentIntentAttemptId'] },
+    ] } } },
+    { $group: { _id: { bookingKind: '$bookingKind', bookingId: '$bookingId', modificationId: { $ifNull: ['$payment.modificationId', null] } }, amountUsdMinor: { $sum: '$amountUsdMinor' } } },
   ];
 }

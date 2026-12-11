@@ -79,7 +79,7 @@ async function payment(bookingKind, bookingId, amountUsdMinor, succeededAt, opti
     attempts.push(await PaymentIntentAttempt.create({ paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'canceled', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Failed', lastErrorCode: null, succeededAt: null, cancelledAt: new Date('2026-10-01T00:00:00Z'), revision: 0 }));
   }
   const attempt = await PaymentIntentAttempt.create({ paymentId, sequence: attempts.length + 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: succeededAt ? 'succeeded' : 'processing', providerCreateKey: randomUUID(), lastAttemptOutcome: succeededAt ? 'Succeeded' : 'Pending', lastErrorCode: null, succeededAt: succeededAt ? new Date(succeededAt) : null, cancelledAt: null, revision: 0 });
-  await Payment.create({ _id: paymentId, bookingKind, bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountUsdMinor, currency: 'USD', state: succeededAt ? 'Succeeded' : 'Pending', activeAttemptId: attempt._id, successfulAttemptId: succeededAt ? attempt._id : null, revision: 0 });
+  await Payment.create({ _id: paymentId, bookingKind, bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountUsdMinor, currency: 'USD', ...(options.modificationId ? { modificationId: new Types.ObjectId(options.modificationId), modificationTerms: options.modificationTerms } : {}), state: succeededAt ? 'Succeeded' : 'Pending', activeAttemptId: attempt._id, successfulAttemptId: succeededAt ? attempt._id : null, revision: 0 });
   return { paymentId, attemptId: attempt._id, bookingKind, bookingId };
 }
 async function refund(paid, amountUsdMinor, status, completedAt) {
@@ -269,4 +269,33 @@ test('BON-01: defence in depth: records that contradict their own state (bypassi
   await connection.collection('payments').insertOne({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(pendingBooking), payerId: new Types.ObjectId(traveller.id), amountUsdMinor: 9000, currency: 'USD', state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: attemptId, revision: 0 });
   const row = rowFor((await analytics('?fromDate=2032-06-01&toDate=2032-06-30')).body, hotelId);
   assert.deepEqual([row.bookingCount, row.grossRevenueUsdMinor, row.refundedUsdMinor, row.revenueUsdMinor], [1, 3000, 0, 3000]);
+});
+
+
+test('FLT-27 BON-01 cash attribution preserves the original outbound airline and assigns adjustment refunds to their captured airline', async () => {
+  const originalAirline = await airline('Original Cash Air');
+  const replacementAirline = await airline('Replacement Cash Air');
+  const bookingId = await flightBooking([replacementAirline]);
+  const original = await payment('Flight', bookingId, 20000, '2033-01-05T10:00:00Z');
+  const modificationId = new Types.ObjectId();
+  const terms = { originalTotalUsdMinor: 20000, replacementTotalUsdMinor: 25000, quoteFingerprint: 'a'.repeat(64), deadline: new Date('2033-02-05T10:10:00Z') };
+  const adjustment = await payment('Flight', bookingId, 5000, '2033-02-05T10:00:00Z', { modificationId: modificationId.toHexString(), modificationTerms: terms });
+  // Projection-only journal fixture, like this suite's existing minimal booking
+  // fixtures. Actual journal/inventory writes are covered by flight service tests.
+  await connection.collection('flightModifications').insertOne({ _id: modificationId, bookingId: new Types.ObjectId(bookingId),
+    status: 'Applied', segmentIndex: 0, sourceBookingRevision: 3, original: { airlineId: new Types.ObjectId(originalAirline) },
+    revenueAirlineId: new Types.ObjectId(replacementAirline), paymentAcceptance: { paymentId: adjustment.paymentId, acceptedAt: new Date('2033-02-05T09:59:00Z') } });
+  await refund(adjustment, 2000, 'Refunded', '2033-03-05T10:00:00Z');
+  await refund(original, 1000, 'Refunded', '2033-03-06T10:00:00Z');
+  const january = await analytics('?fromDate=2033-01-01&toDate=2033-01-31');
+  assert.equal(january.status, 200, january.text);
+  assert.deepEqual(january.body.items.map(row => [row.providerId,row.bookingCount,row.grossRevenueUsdMinor]), [[originalAirline,1,20000]]);
+  const all = await analytics('?fromDate=2033-01-01&toDate=2033-03-31');
+  assert.equal(all.status, 200, all.text);
+  const a = rowFor(all.body, originalAirline), b = rowFor(all.body, replacementAirline);
+  assert.deepEqual([a.bookingCount,a.grossRevenueUsdMinor,a.refundedUsdMinor,a.revenueUsdMinor], [1,20000,1000,19000]);
+  assert.deepEqual([b.bookingCount,b.grossRevenueUsdMinor,b.refundedUsdMinor,b.revenueUsdMinor], [1,5000,2000,3000]);
+  const march = await analytics('?fromDate=2033-03-01&toDate=2033-03-31');
+  assert.deepEqual(march.body.items.map(row => [row.providerId,row.bookingCount,row.revenueUsdMinor]), [[originalAirline,0,-1000],[replacementAirline,0,-2000]]);
+  assert.equal(all.body.items.reduce((sum,row)=>sum+row.revenueUsdMinor,0),22000);
 });

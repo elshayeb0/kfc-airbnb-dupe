@@ -14,6 +14,8 @@ export interface FlightModificationRecord {
   readonly sourceBookingRevision: number;
   readonly ownerEligibilityEpoch: number;
   readonly segmentIndex: number;
+  /** Outbound airline of the proposed booking; immutable cash attribution for this top-up. */
+  readonly revenueAirlineId: Types.ObjectId;
   readonly original: StoredSegment;
   readonly replacement: StoredSegment;
   readonly originalPolicy: StoredPolicySnapshot;
