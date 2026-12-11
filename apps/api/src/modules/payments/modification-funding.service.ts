@@ -129,7 +129,7 @@ export class ModificationFundingService {
         existing.amountUsdMinor !== delta || !sameTerms(existing.modificationTerms, request) ||
         existing.state !== 'Pending' || !existing.activeAttemptId) fail('Modification payment identity conflicts with existing terms');
       const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(existing.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
-      if (!attempt || !attempt.paymentId.equals(existing._id) || !await this.actions.exists({ paymentId: existing._id, paymentIntentAttemptId: attempt._id, operationKey: attempt.providerCreateKey, kind: 'CreateIntent' }).session(session).exec()) fail('Prepared payment generation is incomplete');
+      if (!attempt || !attempt.paymentId.equals(existing._id) || !await this.actions.exists({ paymentId: existing._id, paymentIntentAttemptId: attempt._id, operationKey: attempt.providerCreateKey, kind: 'CreateIntent', lastErrorCode: { $ne: MODIFICATION_NEVER_SUBMITTED } }).session(session).exec()) fail('Prepared payment generation is incomplete');
       return { paymentId: existing._id.toHexString(), attemptId: attempt._id.toHexString(), amountUsdMinor: delta, deadline: request.deadline };
     }
     const captures = await this.readCaptures(bookingId, payerId, session);
@@ -137,7 +137,7 @@ export class ModificationFundingService {
     // Serialize against legacy refunds and other adjustment preparation. The
     // caller also guards the modification journal; unique indexes fence replay.
     for (const payment of captures.payments) {
-      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Succeeded' }, { $inc: { revision: 1 } }, { session }).exec();
+      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: payment.state }, { $inc: { revision: 1 } }, { session }).exec();
       if (guard.matchedCount !== 1) fail('Captured payment changed during funding preparation');
     }
     const paymentId: Types.ObjectId = new Types.ObjectId();
@@ -196,7 +196,7 @@ export class ModificationFundingService {
     // Guard every capture in stable order, not merely the allocated ones.
     // Concurrent cancellation or a second adjustment must re-read the balance.
     for (const payment of captures.payments) {
-      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Succeeded' }, { $inc: { revision: 1 } }, { session }).exec();
+      const guard = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: payment.state }, { $inc: { revision: 1 } }, { session }).exec();
       if (guard.matchedCount !== 1) fail('Captured payment changed during refund reservation');
     }
     const terms: ModificationPaymentTerms = { originalTotalUsdMinor: request.originalTotalUsdMinor, replacementTotalUsdMinor: request.replacementTotalUsdMinor,
