@@ -184,6 +184,16 @@ export class FlightModificationSettlementService implements ModificationPaymentO
     return { outcome: 'Expired' };
   }
 
+  async expireUnsubmittedIntent(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<HoldExpiryResult> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const journal: FlightModificationRecord = await this.paymentJournal(identity, session);
+    if (journal.status !== 'Held') return { outcome: 'AlreadyFinal' };
+    const now: Date = systemFlightClock.now();
+    if (now < journal.deadline) return { outcome: 'NotYetDue' };
+    await this.releaseClaim(journal, now, 'Expired', session);
+    return { outcome: 'Expired' };
+  }
+
   private assertActor(actor: Actor, confirmed: boolean): void {
     if (actor.role !== 'RegisteredUser' || actor.status !== 'Active' || actor.mustChangePassword) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Only eligible travellers can apply a modification');
     if (confirmed !== true) throw new ApiException(400, 'CONFIRMATION_REQUIRED', 'Explicit modification confirmation is required');

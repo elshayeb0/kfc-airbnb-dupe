@@ -143,6 +143,8 @@ export interface ModificationPaymentOwner {
   shouldCancel(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<boolean>;
   /** Release the exact claim after verified intent cancellation; idempotent. */
   expireCancelledIntent(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<HoldExpiryResult>;
+  /** Payments has atomically fenced an expired CreateIntent action before its first submission. */
+  expireUnsubmittedIntent(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<HoldExpiryResult>;
 }
 
 export interface PaymentBookingSource {

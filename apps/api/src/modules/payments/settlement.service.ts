@@ -9,6 +9,7 @@ import type { NotificationWriter } from '../shared/shared.contracts';
 import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResult, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import { modificationPaymentIdentity } from './modification-payment-identity';
+import { MODIFICATION_NEVER_SUBMITTED } from './modification-recovery.rules';
 import { mayResendProviderKey } from './payment-rules';
 import type {
   AuthorizedFinancialRead, BookingRefundReader, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
@@ -239,8 +240,69 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       .sort({ _id: 1 }).limit(limit).select({ refundId: 1 }).lean<{ refundId: Types.ObjectId }[]>().exec();
     for (const action of dueRefunds) await this.processRefund(action.refundId.toHexString(), correlationId);
     const holdExpiries: number = await this.resumeHoldExpiries(limit, correlationId);
-    const expiredIntents: number = await this.cancelExpiredIntents(limit, correlationId);
+    const retired: number = await this.retireExpiredUnsubmittedModifications(limit, correlationId);
+    const expiredIntents: number = retired + await this.cancelExpiredIntents(limit, correlationId);
     return { receipts: dueReceipts.length, refunds: dueRefunds.length, holdExpiries, expiredIntents };
+  }
+
+  /**
+   * Expired, unlinked additional payments with no recorded submission may be
+   * retired without Stripe. A lost response is NOT proof of non-submission.
+   * Fencing the CreateIntent action and releasing the owner's claim are atomic.
+   */
+  private async retireExpiredUnsubmittedModifications(limit: number, correlationId: string): Promise<number> {
+    const owner = this.bookings.modificationPayments;
+    if (!owner || !Number.isSafeInteger(limit) || limit < 1) return 0;
+    const now: Date = this.clock.now();
+    const due: { _id: Types.ObjectId }[] = await this.actions.aggregate<{ _id: Types.ObjectId }>([
+      { $match: { kind: 'CreateIntent', state: 'Pending', reconciliationRequired: false } },
+      { $sort: { _id: 1 } },
+      { $lookup: { from: this.payments.collection.collectionName, localField: 'paymentId', foreignField: '_id', as: 'payment',
+        pipeline: [{ $match: { modificationId: { $type: 'objectId' }, state: 'Pending', 'modificationTerms.deadline': { $lte: now } } }] } },
+      { $match: { 'payment.0': { $exists: true } } },
+      { $lookup: { from: this.attempts.collection.collectionName, localField: 'paymentIntentAttemptId', foreignField: '_id', as: 'attempt',
+        pipeline: [{ $match: { stripePaymentIntentId: null, stripeStatus: null, succeededAt: null, cancelledAt: null } }] } },
+      { $match: { 'attempt.0': { $exists: true } } },
+      { $limit: limit }, { $project: { _id: 1 } },
+    ]).exec();
+    let retired: number = 0;
+    for (const candidate of due) {
+      try {
+        const result: boolean = await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<boolean> => {
+          const session: ClientSession = transactionSession(this.connection, scope);
+          const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ _id: candidate._id, kind: 'CreateIntent', state: 'Pending', reconciliationRequired: false }).session(session).lean<Stored<PendingPaymentActionRecord>>().exec();
+          if (!action) return false;
+          const payment: Stored<PaymentRecord> | null = await this.payments.findById(action.paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
+          const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(action.paymentIntentAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+          if (!payment?.modificationId || payment.state !== 'Pending' || payment.successfulAttemptId !== null ||
+              !payment.activeAttemptId?.equals(action.paymentIntentAttemptId) || !attempt || !attempt.paymentId.equals(payment._id) ||
+              attempt.providerCreateKey !== action.operationKey || attempt.stripePaymentIntentId !== null || attempt.stripeStatus !== null ||
+              attempt.succeededAt !== null || attempt.cancelledAt !== null) return false;
+          const identity = modificationPaymentIdentity(payment);
+          if (this.clock.now() < identity.deadline) return false;
+          if (action.firstSubmittedAt !== null) {
+            // A provider request may exist despite the missing intent id. Never
+            // retire it or reuse its key automatically after the deadline.
+            await this.actions.updateOne({ _id: action._id, state: 'Pending', reconciliationRequired: false },
+              { $set: { reconciliationRequired: true, lastErrorCode: 'expired_modification_submission_uncertain' } }, { session }).exec();
+            return false;
+          }
+          const fenced = await this.actions.updateOne({ _id: action._id, state: 'Pending', firstSubmittedAt: null, reconciliationRequired: false },
+            { $set: { state: 'Failed', nextAttemptAt: null, lastErrorCode: MODIFICATION_NEVER_SUBMITTED, lastAttemptAt: this.clock.now() } }, { session }).exec();
+          if (fenced.matchedCount !== 1) return false;
+          const guarded = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Pending' },
+            { $inc: { revision: 1 } }, { session }).exec();
+          if (guarded.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Adjustment changed during recovery');
+          const expiry: HoldExpiryResult = await owner.expireUnsubmittedIntent(identity, scope);
+          if (expiry.outcome === 'NotYetDue') throw new ApiException(409, 'STATE_CONFLICT', 'Owner deadline has not elapsed');
+          return true;
+        });
+        if (result) retired++;
+      } catch (error: unknown) {
+        this.logger.warn({ event: 'modification_unsubmitted_recovery_failed', correlationId, actionId: candidate._id.toHexString(), code: errorCode(error) });
+      }
+    }
+    return retired;
   }
 
   /**
@@ -579,6 +641,19 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       return;
     }
     await this.recordAttemptProviderState(attempt._id, intent);
+    // A verified cancelled adjustment can arrive by webhook rather than the
+    // expiry scanner. Persist the same resumable owner-expiry action.
+    if (payment.modificationId && intent.status === 'canceled' && payment.state === 'Pending' && payment.activeAttemptId?.equals(attempt._id)) {
+      const operationKey: string = cancelIntentKey(attempt._id);
+      await this.actions.updateOne({ operationKey }, { $setOnInsert: {
+        paymentId: payment._id, paymentIntentAttemptId: attempt._id, refundId: null, kind: 'CancelIntent', operationKey, state: 'Pending',
+        attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
+        correlationId, firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
+      } }, { upsert: true }).exec();
+      const action = await this.actions.findOne({ operationKey }).select({ _id: 1 }).lean<{ _id: Types.ObjectId }>().exec();
+      if (!action) throw new SettlementIntegrityError('cancel_action_missing', 'Verified cancellation recovery action is missing');
+      await this.completeHoldExpiry(action._id, correlationId);
+    }
   }
 
   /** Find the generation for a verified intent; crash recovery may match an unlinked one by its metadata id (read only). */

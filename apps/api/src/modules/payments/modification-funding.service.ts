@@ -7,6 +7,7 @@ import { allocateBookingRefund, refundableBalance, type CapturedPaymentBalance, 
 import { PAYMENT_BOOKING_SOURCE, type PaymentBookingSource } from './payment-booking-source';
 import { providerCreateKey } from './payment-rules';
 import { policyRefundUsdMinor } from './settlement-rules';
+import { MODIFICATION_NEVER_SUBMITTED } from './modification-recovery.rules';
 import { PAYMENT_CLOCK, type PaymentClock } from './payments.service';
 import type { ModificationPaymentTerms, PaymentRecord, PaymentIntentAttemptRecord, PendingPaymentActionRecord, RefundRecord, RefundPolicyBasis } from './payment.types';
 
@@ -314,10 +315,16 @@ export class ModificationFundingService {
     const balances: CapturedPaymentBalance[] = [];
     for (const payment of payments) {
       if (!payment.payerId.equals(payerId) || payment.currency !== 'USD') fail('A payment is unresolved or belongs to a different payer');
-      if (allowPendingAdjustment && payment.modificationId && payment.state === 'Pending' && payment.successfulAttemptId === null) {
+      if (payment.modificationId && payment.state === 'Pending' && payment.successfulAttemptId === null) {
         if (!payment.activeAttemptId || !payment.modificationTerms || refunds.some((row: Stored<RefundRecord>): boolean => row.paymentId.equals(payment._id))) fail('Unresolved adjustment has inconsistent capture evidence');
         const pendingAttempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
         if (!pendingAttempt || !pendingAttempt.paymentId.equals(payment._id) || pendingAttempt.stripeStatus === 'succeeded' || pendingAttempt.succeededAt !== null) fail('Unresolved adjustment has inconsistent attempt evidence');
+        const locallyRetired = pendingAttempt.stripePaymentIntentId === null && pendingAttempt.stripeStatus === null && pendingAttempt.cancelledAt === null &&
+          await this.actions.exists({ paymentId: payment._id, paymentIntentAttemptId: pendingAttempt._id, kind: 'CreateIntent', operationKey: pendingAttempt.providerCreateKey,
+            state: 'Failed', firstSubmittedAt: null, reconciliationRequired: false, lastErrorCode: MODIFICATION_NEVER_SUBMITTED }).session(session).exec();
+        const verifiedCancelled = pendingAttempt.stripeStatus === 'canceled' && pendingAttempt.stripePaymentIntentId !== null && pendingAttempt.cancelledAt !== null &&
+          await this.actions.exists({ paymentId: payment._id, paymentIntentAttemptId: pendingAttempt._id, kind: 'CancelIntent', state: 'Succeeded', reconciliationRequired: false }).session(session).exec();
+        if (!locallyRetired && !verifiedCancelled && !allowPendingAdjustment) fail('A payment is unresolved or belongs to a different payer');
         continue;
       }
       if (payment.state !== 'Succeeded' || !payment.successfulAttemptId) fail('A payment is unresolved or belongs to a different payer');

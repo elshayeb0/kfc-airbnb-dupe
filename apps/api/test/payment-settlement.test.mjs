@@ -1147,3 +1147,71 @@ test('FLT-27 prepared additional intent is owner-gated, reuses its generation an
     assert.equal((await doc('payments', { _id: oid(prepared.paymentId) })).state, 'Succeeded');
   });
 });
+
+
+test('FLT-27 recovery retires only provably unsubmitted expired adjustments and permits a new adjustment after terminal recovery', async () => {
+  await withSettlement(async ({ connection, clock, bookings, stripe, payments, settlement, paidBooking, deliver, doc, count, bookingOf }) => {
+    const { ModificationFundingService } = await import('../dist/modules/payments/modification-funding.service.js');
+    const original = await paidBooking({ totalUsdMinor: 20000 });
+    stripe.setIntent(original.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', original.intentId, start + 1)).outcome, 'Processed');
+    clock.current = new Date((start + 2) * 1000);
+    const model = name => connection.model(name);
+    const funding = new ModificationFundingService(connection, model('Payment'), model('PaymentIntentAttempt'), model('Refund'), model('PendingPaymentAction'), bookings, clock);
+    const tx = fn => runDatabaseTransaction(connection, fn);
+    const terms = (seconds = 10) => ({ modificationId: id(), bookingId: original.booking.bookingId, ownerId, originalTotalUsdMinor: 20000,
+      replacementTotalUsdMinor: 25000, quoteFingerprint: 'c'.repeat(64), deadline: new Date(clock.now().getTime() + seconds * 1000) });
+    const expired = terms();
+    const prepared = await tx(scope => funding.prepareAdditionalPayment(expired, scope));
+    const retired = [], cancelled = [];
+    // Explicit owner stand-in: this suite exercises Payments recovery, not Flights inventory.
+    bookings.modificationPayments = {
+      async authorizeSubmission() { return true; },
+      async shouldCancel() { return true; },
+      async settleVerifiedCapture() { throw new Error('Unexpected capture'); },
+      async expireCancelledIntent(identity, scope) { assert.ok(scope); cancelled.push(identity.paymentId); return { outcome: 'Expired' }; },
+      async expireUnsubmittedIntent(identity, scope) { assert.ok(scope); retired.push(identity.paymentId); return { outcome: 'Expired' }; },
+    };
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 0);
+    assert.deepEqual(retired, []);
+    clock.current = new Date(expired.deadline);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 1);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 0);
+    assert.deepEqual(retired, [prepared.paymentId]);
+    const action = await doc('pendingPaymentActions', { paymentId: oid(prepared.paymentId), kind: 'CreateIntent' });
+    assert.equal(action.state, 'Failed');
+    assert.equal(action.lastErrorCode, 'modification_never_submitted');
+    assert.equal(action.firstSubmittedAt, null);
+    assert.equal(action.reconciliationRequired, false);
+    assert.equal((await doc('paymentIntentAttempts', { _id: oid(prepared.attemptId) })).stripeStatus, null);
+    await assert.rejects(payments.submitModificationPayment(prepared.paymentId, ownerId, randomUUID()), /no longer payable/);
+    assert.equal(stripe.calls.createIntent, 1);
+    assert.equal(stripe.calls.cancelIntent.length, 0);
+    assert.equal(await count('refunds'), 0);
+    assert.equal(bookingOf(original.booking).status, 'Confirmed');
+
+    const secondTerms = terms();
+    const second = await tx(scope => funding.prepareAdditionalPayment(secondTerms, scope));
+    const setup = await payments.submitModificationPayment(second.paymentId, ownerId, randomUUID());
+    stripe.setIntent(setup.payment.stripePaymentId, { status: 'canceled' });
+    assert.equal((await deliver('payment_intent.canceled', setup.payment.stripePaymentId, Math.floor(clock.now().getTime()/1000))).outcome, 'Processed');
+    assert.deepEqual(cancelled, [second.paymentId]);
+    assert.equal((await doc('pendingPaymentActions', { paymentId: oid(second.paymentId), kind: 'CancelIntent' })).state, 'Succeeded');
+
+    const uncertainTerms = terms();
+    const uncertain = await tx(scope => funding.prepareAdditionalPayment(uncertainTerms, scope));
+    // A recorded first submission with no linked intent represents an ambiguous
+    // crash window. Never fabricate cancellation or make it available for reuse.
+    await model('PendingPaymentAction').updateOne({ paymentId: oid(uncertain.paymentId), kind: 'CreateIntent' }, { $set: { firstSubmittedAt: clock.now() } });
+    clock.current = new Date(uncertainTerms.deadline);
+    await settlement.runRecovery(10);
+    const unresolved = await doc('pendingPaymentActions', { paymentId: oid(uncertain.paymentId), kind: 'CreateIntent' });
+    assert.equal(unresolved.state, 'Pending');
+    assert.equal(unresolved.reconciliationRequired, true);
+    assert.equal(unresolved.lastErrorCode, 'expired_modification_submission_uncertain');
+    assert.deepEqual(retired, [prepared.paymentId]);
+    assert.equal(stripe.calls.createIntent, 2);
+    assert.equal(await count('refunds'), 0);
+    await assert.rejects(tx(scope => funding.prepareAdditionalPayment(terms(), scope)), /unresolved/);
+  });
+});

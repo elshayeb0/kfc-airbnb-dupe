@@ -11,6 +11,7 @@ import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, Paym
 import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
 import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
 import { modificationPaymentIdentity } from './modification-payment-identity';
+import { MODIFICATION_NEVER_SUBMITTED } from './modification-recovery.rules';
 import { isRecoverableStripeFailure, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
@@ -468,8 +469,10 @@ export class PaymentsService implements PaymentOperations {
    */
   private async prepareProviderSubmission(plan: AttemptPlan): Promise<void> {
     const now: Date = this.clock.now();
-    await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }).exec();
+    // First submission and local retirement race on the same action document.
+    await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null, state: 'Pending', reconciliationRequired: false }, { $set: { firstSubmittedAt: now } }).exec();
     const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ operationKey: plan.providerCreateKey }).lean<Stored<PendingPaymentActionRecord>>().exec();
+    if (action?.lastErrorCode === MODIFICATION_NEVER_SUBMITTED) throw stateConflict('Modification payment expired before provider submission');
     if (action === null || action.firstSubmittedAt === null) throw reconciliationRequired();
     // An uncertain or rejected earlier outcome (for example a cached 500) is never resent with this or a new key.
     if (action.reconciliationRequired) throw providerReconciliationRequired();
