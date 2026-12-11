@@ -13,7 +13,7 @@ Part of #23. Requirement IDs: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, IT
 
 ## What was added
 
-- `tools/test-browser-journey-studio.mjs`: nine browser scenarios for the remaining Journey Studio acceptance gaps. Each scenario registers its own traveller, so lists, budgets and favourites are exact. Every confirmed deletion first proves the unticked confirmation blocks the request, then waits for the real `DELETE` response.
+- `tools/test-browser-journey-studio.mjs`: nine browser scenarios for the remaining Journey Studio acceptance gaps. Each scenario registers its own traveller, so lists, budgets and favourites are exact. The dialog-based deletions (itinerary, day, activity, transport cost) first prove that submitting without the confirmation tick is blocked, then wait for the real `DELETE` response. The inline image and budget-entry removals are exercised with the tick only; their unconfirmed submission was not tested.
 - `tools/test-browser.mjs`: runs the new scenarios after the existing release remediation checks, so `npm run test:browser` and CI include them.
 
 ## Commands and actual results
@@ -45,19 +45,19 @@ Part of #23. Requirement IDs: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, IT
 | Reorder through the day editor (ITN-08) | New: day 3 moved to position 2; IDs and notes kept, dates follow positions | PASS (REAL) |
 | Keyboard filmstrip reorder (ITN-08, GEN-14) | Existing release check "GEN-05 / GEN-14 filmstrip keyboard reorder" (rerun in the full suite) | PASS (REAL) |
 | Pointer drag-and-drop on the filmstrip | Not automated | NOT RUN |
-| Delete day, renumbering and dates (ITN-07) | New: day 1 deleted with confirmation; remaining days renumber 1–2, first date becomes the start date | PASS (REAL) |
+| Delete day, renumbering and dates (ITN-07) | New: dialog submit without the tick is blocked; day 1 then deleted (`DELETE` 2xx); remaining days renumber 1–2, first date becomes the start date | PASS (REAL) |
 | City groups after changes (ITN-09) | New: Cairo, London, Cairo → three groups; after the move → Cairo 2 days (check-in start, check-out start+2) and London 1 day; shown in the budget's City stays | PASS (REAL) |
-| Activity edit and delete (ITN-10) | New: inspector edit shows "Activity saved."; delete with confirmation removes it, empty state shown | PASS (REAL) |
+| Activity edit and delete (ITN-10) | New: inspector edit shows "Activity saved."; dialog submit without the tick is blocked, then the confirmed delete (`DELETE` 2xx) removes it and the empty state is shown | PASS (REAL) |
 | Activity create with cost validation (ITN-10, GEN-02) | Existing browser check "GEN-02 planner validation passed" (rerun in the full suite) | PASS (REAL) |
-| Activity images: upload, wrong type, 5-image limit, removal (ITN-12) | New: a text file named `.png` is rejected and nothing is attached; a PNG uploads (201); a 6th image → 409 `IMAGE_LIMIT_REACHED`; at 5 images the upload form is hidden; removing one with confirmation leaves 4 and the form returns | PASS (REAL) |
+| Activity images: upload, wrong type, 5-image limit, removal (ITN-12) | New: a text file named `.png` is rejected and nothing is attached; a PNG uploads (201); a 6th image → 409 `IMAGE_LIMIT_REACHED`; at 5 images the upload form is hidden; removing one with the inline confirmation ticked leaves 4 and the form returns (unconfirmed submission not tested) | PASS (REAL) |
 | Image over 5 MB | Backend GEN-13 upload checks only; not repeated in the browser | NOT RUN (browser) |
 
 ### 2. Budgets and FX (ITN-14, ITN-16, ITN-18)
 
 | Item | Evidence | Status |
 |---|---|---|
-| Budget entry add, edit, delete (ITN-14) | New: Food USD 20 added, edited to 25, later deleted with confirmation and the empty state shown | PASS (REAL) |
-| Transport add, edit, delete (ITN-16) | New: Train Cairo → London on day 2, USD 30 edited to 35, deleted with confirmation | PASS (REAL) |
+| Budget entry add, edit, delete (ITN-14) | New: Food USD 20 added, edited to 25, later deleted with the inline confirmation ticked and the empty state shown (unconfirmed submission not tested) | PASS (REAL) |
+| Transport add, edit, delete (ITN-16) | New: Train Cairo → London on day 2, USD 30 edited to 35; dialog submit without the tick is blocked, then the confirmed delete (`DELETE` 2xx) removes it | PASS (REAL) |
 | Activity cost counted once; category, daily and city totals | New: activity USD 10 + Food 25 + Train 35 → Activities 10.00 (not 20), total 70.00, days 35.00/35.00, Cairo 35.00 / London 35.00; studio panel shows the total | PASS (REAL) |
 | Preferred non-USD currency and rate date (ITN-18) | New: profile set to EUR → every total halves (35.00 total), panel shows EUR and "Exchange rates · today" | PASS (SIMULATED rates) |
 | Cached fallback during a provider outage | Backend: "ITN-18: during an outage the dated last cache is served, with at most three claims per UTC day"; "with no complete cache a failed refresh answers 503" | PASS (SIMULATED provider, backend) |
@@ -83,7 +83,8 @@ Part of #23. Requirement IDs: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, IT
 |---|---|---|
 | Link legitimate confirmed bookings in the browser (ITN-27) | No genuine confirmed test bookings: #85 reports no Stripe test keys | BLOCKED |
 | Linking, budget once, cancellation/refund effects (ITN-27) | Backend: "ITN-27: the owner links own Confirmed bookings to a day; each feeds the budget once…"; "a cancelled booking retains its cost until refunded…" | PASS (SIMULATED bookings, backend) |
-| Owner PDF download including Unicode (ITN-28) | New: Download itinerary PDF saves `itinerary-<id>.pdf`; starts with `%PDF-`; extracted text contains "Café Cairo". The title also holds `–`, Arabic and `✓`; the API refuses unprintable characters with 400, so the download shows all were printable | PASS (REAL) |
+| Owner PDF download and accented Latin text (ITN-28) | New: Download itinerary PDF saves `itinerary-<id>.pdf`; starts with `%PDF-`; extracted text contains "Café Cairo" | PASS (REAL) |
+| Arabic rendering in the PDF (ITN-28) | The title also held `–`, Arabic and `✓` and the download succeeded, so the font accepted those characters (unsupported glyphs answer 400). Correct Arabic shaping and display were not independently verified | NOT RUN |
 | Foreign download refused (ITN-28) | New: another traveller → 404 | PASS (REAL) |
 | Save, list and remove a public itinerary favourite (BON-02) | New: Save to favourites → "Saved."; listed under Saved places & plans; removed; API total 0 | PASS (REAL) |
 
@@ -92,7 +93,8 @@ Part of #23. Requirement IDs: ITN-01, ITN-03, ITN-05, ITN-07, ITN-08, ITN-09, IT
 | Item | Evidence | Status |
 |---|---|---|
 | Invalid input and retained values | Create form and public search range above | PASS (REAL) |
-| Destructive confirmation | Itinerary, day, activity, image, budget entry and transport deletions | PASS (REAL) |
+| Destructive confirmation, unconfirmed submission blocked | Dialog-based deletions: itinerary, day, activity, transport cost | PASS (REAL) |
+| Destructive confirmation, inline removals | Image and budget entry removed with the tick; unconfirmed submission not tested | PASS (REAL, confirmed path only) |
 | Empty and error states | Activities, expenses, transport, favourites, search empty states; private public page error | PASS (REAL) |
 | Loading states | Shown briefly; not asserted | NOT RUN |
 | Keyboard and focus | New: Escape closes a clean activity editor and returns focus to its trigger; inspector heading receives focus | PASS (REAL) |
