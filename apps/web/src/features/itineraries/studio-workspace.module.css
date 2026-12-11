@@ -302,6 +302,8 @@
 .filmstripBody { display: flex; align-items: center; gap: clamp(.38rem,1.2vw,.95rem); min-width: 0; }
 .filmList { flex: 1; min-width: 0; display: flex; gap: clamp(.45rem, 1vw, .9rem); margin: 0; padding: 5px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--aero-glass-edge) transparent; list-style: none; }
 .filmList > li { position: relative; flex: 1 0 clamp(10rem, 18vw, 18rem); min-width: 0; scroll-snap-align: start; }
+/* While a day is dragged, snapping would turn each small auto-scroll step into a whole-frame jump (issue #83). */
+.filmList[data-reordering="true"] { scroll-snap-type: none; }
 .studio .filmFrame {
   width: 100%; position: relative; display: flex; flex-direction: column; justify-content: end; align-items: start;
   isolation: isolate; gap: .21rem; text-align: left; overflow: hidden;

@@ -56,6 +56,12 @@ export function JourneyFilmstrip({ days, selectedId, name, selectDay, reorderDay
   const dragId = useId();
   const savingRef = useRef(false);
   const [saving, setSaving] = useState(false);
+  /**
+   * GEN-05 / ITN-07: true while a day is picked up. Mandatory scroll snapping is suspended for that time because
+   * each small dnd-kit auto-scroll step would otherwise snap a whole frame, which dnd-kit reads as further movement
+   * and repeats until a long strip runs away from the pointer (issue #83).
+   */
+  const [dragging, setDragging] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'status' | 'error'; text: string } | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -123,7 +129,9 @@ export function JourneyFilmstrip({ days, selectedId, name, selectDay, reorderDay
     </div>
     <div className={styles.filmstripBody}>
       {days.length > 1 && <button type="button" className={styles.filmArrow} disabled={selectedIndex <= 0} onClick={() => move(-1)} aria-label="Previous day"><ChevronLeft size={17} aria-hidden="true" /></button>}
-      {days.length > 0 && <DndContext id={dragId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={finishDrag}
+      {days.length > 0 && <DndContext id={dragId} sensors={sensors} collisionDetection={closestCenter}
+        onDragStart={() => setDragging(true)} onDragCancel={() => setDragging(false)}
+        onDragEnd={event => { setDragging(false); void finishDrag(event); }}
         accessibility={{
           screenReaderInstructions: { draggable: 'Press Space to pick up the day. Use the arrow keys to move it, Space to drop it, or Escape to cancel.' },
           announcements: {
@@ -134,7 +142,7 @@ export function JourneyFilmstrip({ days, selectedId, name, selectDay, reorderDay
           },
         }}>
         <SortableContext items={days.map(day => day.id)} strategy={horizontalListSortingStrategy}>
-          <ol className={styles.filmList} ref={list} onKeyDown={navigate}>
+          <ol className={styles.filmList} ref={list} onKeyDown={navigate} data-reordering={dragging ? 'true' : undefined}>
             {days.map((day, index) => <DayFrame key={day.id} day={day} city={name(day.cityId)} selected={day.id === selectedId}
               showCity={day.id === selectedId || day.cityId !== days[index - 1]?.cityId}
               reorderable={days.length > 1} saving={saving} selectDay={selectDay} />)}
