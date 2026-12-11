@@ -24,6 +24,7 @@ import { OptionalActorGuard } from './optional-actor.guard';
 import { flightDefinitions } from './persistence/flights.schemas';
 import {
   FLIGHT_NOTIFICATION_WRITER, FLIGHT_PAYMENT_BOOKING_SOURCE, FLIGHT_REFUND_OPERATIONS, UnavailableFlightNotificationWriter, UnavailableFlightRefundOperations,
+  FLIGHT_MODIFICATION_FUNDING, UnavailableFlightModificationFunding,
 } from './settlement-contracts';
 
 /**
@@ -35,6 +36,7 @@ export interface FlightIntegrationPorts {
   readonly notificationWriter: Provider;
   readonly refunds: Provider;
   readonly modificationMaintenanceIntervalMs?: number;
+  readonly modificationFunding?: Provider;
 }
 
 /** Fail-closed ports: confirmations, provider cancellations, refunds and schedule notices return 503 instead of skipping a step. */
@@ -63,10 +65,11 @@ export class FlightsModule {
         FlightRequestKeys, FlightSeatsService, FlightPaymentOperations, FlightAccountLifecycleService, OptionalActorGuard, AirlineMediaProvider, ports.notificationWriter, ports.refunds,
         { provide: FLIGHT_PAYMENT_BOOKING_SOURCE, useExisting: FlightPaymentOperations },
         FlightModificationMaintenanceWorker, FlightModificationSettlementService,
+        ports.modificationFunding ?? { provide: FLIGHT_MODIFICATION_FUNDING, useClass: UnavailableFlightModificationFunding },
         { provide: FLIGHT_MODIFICATION_MAINTENANCE_INTERVAL, useValue: ports.modificationMaintenanceIntervalMs ?? 0 },
       ],
       // PAY-01/02/03 use the payment source; ACC-12/15/16/17 use the account lifecycle port; ITN-26 uses the flight search.
-      exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightLifecycleService, FlightAccountLifecycleService, FlightSearchService, AirlineMediaProvider],
+      exports: [FLIGHT_PAYMENT_BOOKING_SOURCE, FlightModificationSettlementService, FlightLifecycleService, FlightAccountLifecycleService, FlightSearchService, AirlineMediaProvider],
     };
   }
 }

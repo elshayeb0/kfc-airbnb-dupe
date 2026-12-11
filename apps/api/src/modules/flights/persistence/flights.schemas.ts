@@ -138,7 +138,8 @@ const bookingSchema = new Schema({
         type: [passengerSchema], required: true, default: undefined, immutable: true, validate: (passengers: {
             passengerId: Types.ObjectId;
         }[]): boolean => passengers.length > 0 && new Set(passengers.map(passenger => passenger.passengerId.toString())).size === passengers.length
-    }, totalUsdMinor: { ...positiveInteger, immutable: true }, policySnapshot: {
+    // Active total is reconciled to active segments by the collection validator; the journal retains prior amounts.
+    }, totalUsdMinor: positiveInteger, policySnapshot: {
         type: cancellationSchema, required: true, immutable: true
     }, policyAcceptedAt: { type: Date, default: undefined }, holdExpiresAt: {
         type: Date, required: true, immutable: true
@@ -219,7 +220,14 @@ seatAssignmentSchema.index({ bookingId: 1, flightId: 1, passengerId: 1 }, { uniq
 /** FLT-27: isolated, durable replacement reservation and internal application evidence. */
 const modificationApplicationSchema = new Schema({
     appliedAt: { type: Date, required: true }, priorBookingRevision: integer,
-    originalMembership: { type: membershipSchema, required: true }, replacementConfirmedRevision: positiveInteger
+    originalMembership: { type: membershipSchema, required: true }, replacementConfirmedRevision: positiveInteger,
+    financialKind: { ...text, enum: ['EqualFare', 'AdditionalPayment', 'FareRefund'] },
+    financialAmountUsdMinor: integer,
+    paymentId: { type: Schema.Types.ObjectId, default: null },
+    refundIds: { type: [Schema.Types.ObjectId], required: true, default: undefined },
+}, { _id: false, strict: 'throw' });
+const modificationPaymentAcceptanceSchema = new Schema({
+    acceptedAt: { type: Date, required: true }, paymentId: objectId,
 }, { _id: false, strict: 'throw' });
 const modificationSchema = new Schema({
     bookingId: { ...objectId, immutable: true }, ownerId: { ...objectId, immutable: true },
@@ -240,8 +248,9 @@ const modificationSchema = new Schema({
     deadline: { type: Date, required: true, immutable: true },
     status: { ...text, enum: ['Held', 'Released', 'Applied'] },
     application: { type: modificationApplicationSchema, default: null },
+    paymentAcceptance: { type: modificationPaymentAcceptanceSchema, default: null },
     releasedAt: { type: Date, default: null },
-    releaseReason: { type: String, enum: ['Expired', 'BookingClosed', 'FlightChanged', 'AccountInvalidated', 'ProviderInvalidated', null], default: null },
+    releaseReason: { type: String, enum: ['Expired', 'BookingClosed', 'FlightChanged', 'AccountInvalidated', 'ProviderInvalidated', 'SettlementRejected', null], default: null },
     revision: integer
 }, { collection: 'flightModifications', timestamps: true, strict: 'throw' });
 modificationSchema.pre('validate', function (): void {
@@ -258,6 +267,9 @@ modificationSchema.pre('validate', function (): void {
     }
     if (this.deadline <= this.heldAt || this.deadline.getTime() - this.heldAt.getTime() > 600000 || this.deadline > this.originalDepartureAt) this.invalidate('deadline', 'Invalid modification deadline.');
     if (this.status === 'Released' ? !(this.releasedAt instanceof Date) || this.releasedAt < this.heldAt || !this.releaseReason || (this.releaseReason === 'Expired' && this.releasedAt < this.deadline) : this.releasedAt !== null || this.releaseReason !== null) this.invalidate('releasedAt', 'Release evidence must match the lifecycle.');
+    const acceptance = this.paymentAcceptance;
+    const delta: number = this.replacementTotalUsdMinor - this.originalTotalUsdMinor;
+    if (acceptance && (delta <= 0 || acceptance.acceptedAt < this.heldAt || acceptance.acceptedAt >= this.deadline)) this.invalidate('paymentAcceptance', 'Invalid additional-payment acceptance.');
     const application = this.application;
     if (this.status === 'Applied') {
         if (!application || application.appliedAt < this.heldAt || application.appliedAt >= this.deadline ||
@@ -266,7 +278,10 @@ modificationSchema.pre('validate', function (): void {
             typeof application.originalMembership.confirmedFromRevision !== 'number' || typeof application.originalMembership.confirmedUntilRevision !== 'number' ||
             application.originalMembership.confirmedUntilRevision <= application.originalMembership.confirmedFromRevision ||
             application.replacementConfirmedRevision <= this.replacement.flightRevision ||
-            this.originalTotalUsdMinor !== this.replacementTotalUsdMinor) this.invalidate('application', 'Invalid equal-fare application evidence.');
+            application.financialAmountUsdMinor !== Math.abs(delta) ||
+            (delta === 0 ? application.financialKind !== 'EqualFare' || application.paymentId !== null || application.refundIds.length !== 0 || acceptance !== null
+                : delta > 0 ? application.financialKind !== 'AdditionalPayment' || !acceptance || !application.paymentId?.equals(acceptance.paymentId) || application.appliedAt < acceptance.acceptedAt || application.refundIds.length !== 0
+                : application.financialKind !== 'FareRefund' || application.paymentId !== null || application.refundIds.length === 0 || new Set(application.refundIds.map(id => id.toHexString())).size !== application.refundIds.length || acceptance !== null)) this.invalidate('application', 'Invalid modification application evidence.');
     } else if (application !== null) this.invalidate('application', 'Only Applied modifications carry application evidence.');
 });
 modificationSchema.index({ ownerId: 1, requestKey: 1 }, { unique: true });
@@ -304,6 +319,11 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
         { $lte: ['$deadline', '$originalDepartureAt'] },
         { $lte: ['$deadline', '$replacement.selectedDepartureAt'] },
         { $cond: [{ $eq: ['$status', 'Released'] }, { $and: [{ $eq: [{ $type: '$releasedAt' }, 'date'] }, { $gte: ['$releasedAt', '$heldAt'] }, { $ne: ['$releaseReason', null] }, { $or: [{ $ne: ['$releaseReason', 'Expired'] }, { $gte: ['$releasedAt', '$deadline'] }] }] }, { $and: [{ $eq: ['$releasedAt', null] }, { $eq: ['$releaseReason', null] }] }] },
+        { $cond: [{ $eq: ['$paymentAcceptance', null] }, true, { $and: [
+            { $gt: ['$replacementTotalUsdMinor', '$originalTotalUsdMinor'] },
+            { $gte: ['$paymentAcceptance.acceptedAt', '$heldAt'] }, { $lt: ['$paymentAcceptance.acceptedAt', '$deadline'] },
+            { $eq: [{ $type: '$paymentAcceptance.paymentId' }, 'objectId'] },
+        ] }] },
         { $cond: [{ $eq: ['$status', 'Applied'] }, { $and: [
             { $eq: [{ $type: '$application' }, 'object'] },
             { $gte: ['$application.appliedAt', '$heldAt'] }, { $lt: ['$application.appliedAt', '$deadline'] },
@@ -315,7 +335,22 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
             { $ne: ['$application.originalMembership.confirmedFromRevision', null] },
             { $gt: ['$application.originalMembership.confirmedUntilRevision', '$application.originalMembership.confirmedFromRevision'] },
             { $gt: ['$application.replacementConfirmedRevision', '$replacement.flightRevision'] },
-            { $eq: ['$originalTotalUsdMinor', '$replacementTotalUsdMinor'] },
+            { $eq: ['$application.financialAmountUsdMinor', { $abs: { $subtract: ['$replacementTotalUsdMinor', '$originalTotalUsdMinor'] } }] },
+            { $switch: { branches: [
+                { case: { $eq: ['$replacementTotalUsdMinor', '$originalTotalUsdMinor'] }, then: { $and: [
+                    { $eq: ['$application.financialKind', 'EqualFare'] }, { $eq: ['$application.paymentId', null] },
+                    { $eq: ['$paymentAcceptance', null] }, { $eq: [{ $size: '$application.refundIds' }, 0] },
+                ] } },
+                { case: { $gt: ['$replacementTotalUsdMinor', '$originalTotalUsdMinor'] }, then: { $and: [
+                    { $eq: ['$application.financialKind', 'AdditionalPayment'] }, { $eq: [{ $type: '$paymentAcceptance' }, 'object'] },
+                    { $eq: ['$application.paymentId', '$paymentAcceptance.paymentId'] },
+                    { $gte: ['$application.appliedAt', '$paymentAcceptance.acceptedAt'] }, { $eq: [{ $size: '$application.refundIds' }, 0] },
+                ] } },
+            ], default: { $and: [
+                { $eq: ['$application.financialKind', 'FareRefund'] }, { $eq: ['$application.paymentId', null] },
+                { $eq: ['$paymentAcceptance', null] }, { $gt: [{ $size: '$application.refundIds' }, 0] },
+                { $eq: [{ $size: '$application.refundIds' }, { $size: { $setUnion: ['$application.refundIds', []] } }] },
+            ] } } },
             { $eq: ['$original.airlineId', '$replacement.airlineId'] },
             { $eq: ['$originalPolicy', '$replacementPolicy'] },
         ] }, { $eq: ['$application', null] }] },

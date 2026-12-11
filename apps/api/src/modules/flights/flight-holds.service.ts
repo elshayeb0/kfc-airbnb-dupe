@@ -270,7 +270,7 @@ export class FlightHoldsService {
           sourceBookingRevision: facts.booking.revision, ownerEligibilityEpoch: facts.eligibility.eligibilityEpoch, segmentIndex: input.segmentIndex,
           original: facts.original, replacement, originalPolicy: facts.booking.policySnapshot, replacementPolicy: facts.policy,
           originalTotalUsdMinor: facts.booking.totalUsdMinor, replacementTotalUsdMinor: facts.view.replacementTotalUsdMinor,
-          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, releaseReason: null, application: null, revision: 0,
+          originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, releaseReason: null, application: null, paymentAcceptance: null, revision: 0,
         };
         await this.modifications.create([record], { session });
         return record;

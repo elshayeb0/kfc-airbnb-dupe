@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 import type { StoredMembership, StoredPolicySnapshot, StoredSegment } from './flight-booking.records';
 
 /** FLT-27 internal journal; only owning transaction code may create/release claims. */
-export type ModificationReleaseReason = 'Expired' | 'BookingClosed' | 'FlightChanged' | 'AccountInvalidated' | 'ProviderInvalidated';
+export type ModificationReleaseReason = 'Expired' | 'BookingClosed' | 'FlightChanged' | 'AccountInvalidated' | 'ProviderInvalidated' | 'SettlementRejected';
 
 export interface FlightModificationRecord {
   readonly _id: Types.ObjectId;
@@ -25,6 +25,7 @@ export interface FlightModificationRecord {
   readonly deadline: Date;
   readonly status: 'Held' | 'Released' | 'Applied';
   readonly application: ModificationApplicationEvidence | null;
+  readonly paymentAcceptance: ModificationPaymentAcceptance | null;
   readonly releasedAt: Date | null;
   readonly releaseReason: ModificationReleaseReason | null;
   readonly revision: number;
@@ -36,4 +37,14 @@ export interface ModificationApplicationEvidence {
   readonly priorBookingRevision: number;
   readonly originalMembership: StoredMembership;
   readonly replacementConfirmedRevision: number;
+  readonly financialKind: 'EqualFare' | 'AdditionalPayment' | 'FareRefund';
+  readonly financialAmountUsdMinor: number;
+  readonly paymentId: Types.ObjectId | null;
+  readonly refundIds: readonly Types.ObjectId[];
+}
+
+/** Accepted positive-delta terms bound to the exact Payments-owned logical payment. */
+export interface ModificationPaymentAcceptance {
+  readonly acceptedAt: Date;
+  readonly paymentId: Types.ObjectId;
 }

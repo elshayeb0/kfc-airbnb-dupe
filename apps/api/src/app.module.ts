@@ -3,11 +3,12 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseError } from 'mongoose';
 
 import { AppRefundAdapter } from './app-refund.adapter';
+import { AppModificationFundingAdapter } from './app-modification-funding.adapter';
 import { APP_CONFIG, AppConfig } from './platform/config';
 import { AccountLifecycleModule } from './modules/accounts/account-lifecycle.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
-import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS } from './modules/flights/settlement-contracts';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FLIGHT_MODIFICATION_FUNDING } from './modules/flights/settlement-contracts';
 import { FlightsModule } from './modules/flights/flights.module';
 import { HOTEL_NOTIFICATION_WRITER, HOTEL_REFUND_REQUESTS } from './modules/hotels/settlement-contracts';
 import { HotelsModule } from './modules/hotels/hotels.module';
@@ -43,6 +44,7 @@ export class AppModule {
       imports: [],
       notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
       refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: AppRefundAdapter },
+      modificationFunding: { provide: FLIGHT_MODIFICATION_FUNDING, useClass: AppModificationFundingAdapter },
       modificationMaintenanceIntervalMs: config.environment === 'test' ? 0 : 60_000,
     });
     const hotels: DynamicModule = HotelsModule.register(config, accounts, {
