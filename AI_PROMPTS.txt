@@ -2835,3 +2835,21 @@ Entry type: Acceptance tests and evidence report
 Prompt summary: Renad shared issue #83 and asked the assistant to close the remaining Journey Studio acceptance gaps with tests and an evidence report, without new feature work. Renad chose to install the Playwright Chromium test browser locally and asked the assistant to write the expected budget totals.
 Output and review: The assistant read the coverage ledger and the existing browser suite, ran the release baseline (backend 796/796; the first full browser run hit a one-off hotel-review moderation timeout that passed on rerun) and added tools/test-browser-journey-studio.mjs: nine real-browser scenarios run from tools/test-browser.mjs in the harness's disposable database. Selector and timing mistakes in the first runs were fixed in the test, not the application. A deliberate frontend defect (hotel check-out on the group's last day) made only the ITN-25 scenario fail and was restored. docs/qa/m2-issue-83.md records PASS, NOT RUN and BLOCKED per item and labels the synthetic FX snapshot and backend booking fixtures as simulated. No application, schema, dependency or shared-database changes; no secrets.
 ============================================================
+Date: 11 December 2026
+Student: Hana Ahmed
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: [M2 QA] Community publishing, interactions and moderation acceptance (#84); BLG-01 to BLG-10, BLG-12, BLG-13, GEN-09, GEN-10, ACC-10, ACC-11
+Entry type: Acceptance tests, scoped defect fix and evidence report
+Prompt summary: Hana shared issue #84 and asked the assistant to complete the required acceptance work and commits for Milestone 2.
+Output and review: The assistant compared the existing browser suite with the issue checklist and added tools/test-browser-community.mjs: fourteen real-browser scenarios run from tools/test-browser.mjs in the disposable database. They exposed a real defect: the story photo gallery had no styles, so its controls did nothing. The assistant added the missing styles in community.css with existing tokens. Hotel reviews and one feed outage are simulated and labelled so in docs/qa/m2-issue-84.md.
+Verification: The gallery scenario failed before the fix and passed after it. npm run test:browser exited 0 with 14 of 14 Community scenarios; boundaries, typecheck and lint passed. The full API suite had not finished locally at commit time and is left to CI. No API, schema, dependency or shared-database changes; no secrets.
+============================================================
+Date: 11 December 2026
+Student: Hana Ahmed
+Tool: Claude Opus 5.5 in the Claude app (Claude Code), using Hana's signed-in GitHub session
+Related task: [M2 QA] review follow-ups on PR #94 for #84; BLG-12, ACC-12, GEN-10
+Entry type: Acceptance test, defect investigation and evidence report update
+Prompt summary: Hana shared Ziad's requested changes on PR #94 and asked the assistant to complete the follow-ups under her account.
+Output and review: The assistant added one real-browser scenario to tools/test-browser-community.mjs: a guest sees an author's page, the author deactivates their own account, then the guest gets 404 from the API, "Author unavailable" and "Post not found". It inspected the Hotels review code and found that a hidden hotel review cannot be read by its author (GEN-10), a defect in Hotels that was documented for the module owner and not changed. docs/qa/m2-issue-84.md records the integrated CI evidence, the #85 dependency for a genuine review, and the manual walkthrough as NOT RUN because no running environment was available.
+Verification: CI run 48858881207 at 3a97ed3 succeeded: 803 API tests passed, 0 failed, and 15 of 15 Community scenarios passed, including the new one. check-project-plan and check-repository-hygiene exited 0. No application, schema, dependency or shared-database changes; no secrets.
+============================================================
