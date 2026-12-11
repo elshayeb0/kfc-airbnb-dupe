@@ -4,7 +4,7 @@ Part of #23. Requirement IDs: FLT-01, FLT-02, FLT-03, FLT-04, FLT-05, FLT-06, FL
 
 ## Scope and evidence labels
 
-- **Tested release:** `develop` `b19d78e` (11 Dec 2026, includes #92), merged into this branch without rewriting history. The first round ran on `1b8b684`. The baseline `bb2d0d2` is an ancestor of both. The commit SHAs of the checks are listed on PR #95.
+- **Tested release:** `develop` `3988ae3` (11 Dec 2026, includes #92 and #94), merged into this branch without rewriting history. Local runs used `b19d78e`; the later merge changed only Community files. The first round ran on `1b8b684`. The baseline `bb2d0d2` is an ancestor of both. The commit SHAs of the checks are listed on PR #95.
 - **Environment:** Windows 11, Node v24.22.2, npm 11.21.2, Playwright Chromium 1.65.0 (headless), disposable MongoDB replica sets created by the test harness (`giu_airbnb_test_<32 hex>` names), Next.js development server and the built API. No shared database, no production access, no real payments, no secrets.
 - **Evidence labels:**
   - **REAL BROWSER:** the real browser drives the real Next.js UI against the real API and database.
@@ -43,7 +43,7 @@ Layout screenshots from scenario 11 are in `docs/qa/m2-issue-81/`, at `<page>-<w
 | `npm run test:browser`, round 1 (scenarios 1–5) | Final run exit 0, after test-only fixes for: quoted CSV cells, the intentional `200` replay of a repeated owner cancel, and the airline editor returning collapsed after a save. An earlier run failed in the existing home-page smoke check while Turbopack settled after `npm ci`; it did not reproduce |
 | `npm test`, round 1 | 796 tests, 792 pass. The 4 failures in `flights-settlement-http` returned `401` after the machine stalled for 1,022 s and the file's shared session expired. That file passed 9/9 on its own, and CI on `ab7c3c6` passed 803/803 |
 | `FLIGHTS_EVIDENCE_DIR=docs/qa/m2-issue-81 npm run test:browser`, round 2, first run | Scenarios 1–10 PASS and every existing check passed. In scenario 11, all layouts and screenshots passed, but keyboard airport selection failed: the test pressed ArrowDown and Enter before the airport directory had loaded. The test now waits for the suggestion, as a keyboard user would |
-| `FLIGHTS_EVIDENCE_DIR=docs/qa/m2-issue-81 npm run test:browser`, round 2, final | Locally, the next three runs stopped at the existing home-page smoke check before any Flights check (see the out-of-scope note). The final browser result is CI on the PR head: RESULT_CI |
+| `FLIGHTS_EVIDENCE_DIR=docs/qa/m2-issue-81 npm run test:browser`, round 2, final | Locally, the next three runs stopped at the existing home-page smoke check before any Flights check (see the out-of-scope note). The final browser result is CI on the PR head: [CI run 48869904076](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48869904076) on `2be38c1` (this branch with `develop` `3988ae3`): Repository checks pass, API 803/803, every existing browser check and all eleven Flights scenarios PASS |
 | `npm test`, round 2 | 803 tests, 803 pass, 0 fail/cancelled/skipped/todo |
 | `npm run typecheck`, `npm run lint`, `npm run check:boundaries`, `check-project-plan`, `check-repository-hygiene` | All exit 0 (boundaries: 449 source files); `node --check` passes for the Flights script (`tools/` has no ESLint configuration) |
 
@@ -113,8 +113,8 @@ Layout screenshots from scenario 11 are in `docs/qa/m2-issue-81/`, at `<page>-<w
 | Role restrictions (ACC-11) | Scenario 8: an airline moderator on a reservation and a traveller on Airline management both see "This action is unavailable for your account." with no form | PASS (REAL BROWSER) |
 | Ownership (ACC-11) | Scenario 8: another traveller opening the owner's booking gets an error and none of its reference or passengers. API: "FLT-25 unauthorized refunded booking reads return 404 without invoking Payments" | PASS (REAL BROWSER) |
 | Desktop, tablet and mobile (GEN-15, GEN-16) | Scenario 11: search, flight detail, history and booking detail at 1440, 768 and 390 px, and Airline management at 1440 and 390 px, have no horizontal page scroll; screenshots in `docs/qa/m2-issue-81/` | PASS (REAL BROWSER) |
-| Keyboard and visible focus (GEN-14) | Scenario 11: typing "dub", ArrowDown and Enter choose DXB; Tab reaches the swap button, which matches `:focus-visible` with a visible focus ring; Enter swaps the airports and swaps them back | RESULT_KEYBOARD |
-| Loading, error and retry (GEN-17) | Scenario 11: a slow failing search shows "Loading…", then the alert "Flight search is temporarily unavailable"; searching again succeeds and clears the alert | RESULT_KEYBOARD |
+| Keyboard and visible focus (GEN-14) | Scenario 11: typing "dub", ArrowDown and Enter choose DXB; Tab reaches the swap button, which matches `:focus-visible` with a visible focus ring; Enter swaps the airports and swaps them back | PASS (REAL BROWSER, CI run 48869904076) |
+| Loading, error and retry (GEN-17) | Scenario 11: a slow failing search shows "Loading…", then the alert "Flight search is temporarily unavailable"; searching again succeeds and clears the alert | PASS (REAL BROWSER, CI run 48869904076) |
 | Destructive confirmation | Booking cancellation dialog (scenario 5), flight cancellation confirm (scenario 10), logo removal confirm (scenario 4) | PASS (REAL BROWSER) |
 | Empty states | "No flight bookings" (scenario 2), "No matching flights" (scenario 6) | PASS (REAL BROWSER) |
 | Aero visual consistency | Screenshots show the shared Aero header, typography, panels and controls on every Flights page; checked visually, not by an automated rule | PASS (visual review of screenshots) |
