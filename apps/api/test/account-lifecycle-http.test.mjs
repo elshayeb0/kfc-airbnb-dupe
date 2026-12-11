@@ -508,7 +508,7 @@ test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and mo
   const airlineId = airline.body.id;
   const host = await moderator('Airline', airlineId);
   const hostId = (await call('GET', '/auth/me', host)).body.id;
-  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
   const flight = await call('POST', '/flights', host, {
     flightNumber: 'PN100', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
@@ -516,7 +516,7 @@ test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and mo
   });
   assert.equal(flight.status, 201, JSON.stringify(flight.body));
   assert.equal((await call('POST', `/flights/${flight.body.id}/cabins`, host, {
-    cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+    cabinClass: 'Economy', capacity: 6, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
   })).status, 201);
 
   const holder = await traveller();
