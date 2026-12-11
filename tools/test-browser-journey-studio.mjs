@@ -107,10 +107,56 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
     await summaryLocator.first().waitFor();
     if (!(await summaryLocator.first().evaluate(node => node.parentElement.open))) await summaryLocator.first().click();
   }
+  const filmstrip = page => page.getByRole('region', { name: 'Itinerary days', exact: true });
   /** Desktop selects days through the filmstrip frames ("Day 03 1 Feb Cairo"). */
   async function goToDay(page, position) {
-    const film = page.getByRole('region', { name: 'Itinerary days', exact: true });
-    await film.getByRole('button', { name: new RegExp('^Day ' + String(position).padStart(2, '0') + ' ') }).click();
+    await filmstrip(page).getByRole('button', { name: new RegExp('^Day ' + String(position).padStart(2, '0') + ' ') }).click();
+  }
+  /** Collect same-origin API requests of one method, to prove a blocked action sent nothing. */
+  function recordRequests(page, method) {
+    const seen = [];
+    page.on('request', sent => { if (sent.method() === method && sent.url().startsWith(apiUrl('/'))) seen.push(sent.url()); });
+    return seen;
+  }
+  /**
+   * A real mouse drag (press, stepped moves, release) on a day's grip, moving the dragged frame's centre
+   * onto the target frame's centre as a user lining up the two cards would; returns the saved order.
+   */
+  async function pointerDrag(page, grip, target) {
+    await check(grip).toBeVisible();
+    await check(target).toBeVisible();
+    const from = await grip.boundingBox();
+    const dragged = await grip.locator('xpath=ancestor::li[1]').boundingBox();
+    const over = await target.locator('xpath=ancestor::li[1]').boundingBox();
+    const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+    const shift = over.x + over.width / 2 - (dragged.x + dragged.width / 2);
+    const [reordered] = await Promise.all([
+      page.waitForResponse(r => r.url().endsWith('/days/reorder') && r.request().method() === 'PATCH', { timeout: 30000 }),
+      (async () => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let step = 1; step <= 20; step += 1) await page.mouse.move(x + shift * step / 20, y);
+        await page.mouse.up();
+      })()
+    ]);
+    assert.equal(reordered.status(), 200, await reordered.text());
+    return reordered.request().postDataJSON().dayIds;
+  }
+  /** Inline legacy Remove: submitting without the tick keeps the form open and sends no DELETE. */
+  async function unconfirmedSubmitIsBlocked(page, removal, label, deletes) {
+    const before = deletes.length;
+    await button(removal, label).click();
+    assert.equal(await removal.getByRole('checkbox').evaluate(box => box.validity.valueMissing), true);
+    await page.waitForTimeout(500);
+    assert.equal(deletes.length, before, label + ' sent a request without confirmation');
+    await check(removal).toBeVisible();
+  }
+  async function confirmedInlineRemoval(page, submit) {
+    const [deleted] = await Promise.all([
+      page.waitForResponse(r => r.request().method() === 'DELETE' && r.url().startsWith(apiUrl('/')), { timeout: 30000 }),
+      submit.click()
+    ]);
+    assert.ok([200, 204].includes(deleted.status()), deleted.status() + ' ' + await deleted.text());
   }
 
   try {
@@ -572,6 +618,186 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
             assert.ok(overflow <= 1, `${path} at ${viewport.width}px scrolls sideways by ${overflow}px`);
           }, viewport);
         }
+      }
+    });
+
+    await run('ITN-07 / GEN-05 pointer drag reorder: persistence, selection, dates, city groups and keyboard cancel', async () => {
+      const { ctx } = await traveller('drag');
+      const start = day(100);
+      const plan = await trip(ctx, 'Drag journey', ['EG', 'GB'], start, ['cairo', 'cairo', 'london']);
+      const path = '/itineraries/' + plan.id;
+      const [firstCairo, secondCairo, london] = plan.days.map(item => item.id);
+      await pageFor(ctx, path, async page => {
+        const film = filmstrip(page);
+        // Keyboard: Escape cancels a pickup without calling the reorder operation.
+        await goToDay(page, 3);
+        const grip = button(film, 'Reorder day 3, London');
+        const writes = recordRequests(page, 'PATCH');
+        await grip.focus();
+        await page.keyboard.press('Space');
+        await check(grip).toHaveAttribute('aria-pressed', 'true');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Escape');
+        await check(page.getByRole('status').filter({ hasText: /^Move cancelled\.$/ })).toHaveCount(1);
+        await page.waitForTimeout(500);
+        assert.deepEqual(writes, [], 'A cancelled keyboard move must not reorder days');
+
+        const dayIds = await pointerDrag(page, grip, film.getByRole('button', { name: /^Day 01 / }));
+        assert.deepEqual(dayIds, [london, firstCairo, secondCairo]);
+        await check(film.getByRole('status').filter({ hasText: 'Day moved to position 1.' })).toBeVisible();
+        // The moved day stays selected and every frame is renumbered from the start date.
+        await check(film.locator('[aria-current="date"]')).toContainText('London');
+        await check(film.locator('[aria-current="date"]')).toContainText('01');
+        await page.reload();
+        await check(film.getByRole('button', { name: /^Day 01 / })).toContainText('London');
+        await check(film.getByRole('button', { name: /^Day 03 / })).toContainText('Cairo');
+      });
+      const saved = await request(ctx, 'GET', path, undefined, 200);
+      assert.deepEqual(saved.days.map(item => [item.id, item.date]), [[london, start], [firstCairo, plus(start, 1)], [secondCairo, plus(start, 2)]]);
+      const budget = await request(ctx, 'GET', path + '/budget-summary', undefined, 200);
+      assert.deepEqual(budget.cityGroups.map(group => [group.cityId, group.dayCount]), [['london', 1], ['cairo', 2]]);
+    });
+
+    await run('GEN-05 pointer drag at the 10/11-day boundary and at the 60-day limit', async () => {
+      const { ctx } = await traveller('drag-limits');
+      const plan = await trip(ctx, 'Long drag journey', ['EG'], day(120), Array.from({ length: 60 }, () => 'cairo'));
+      const path = '/itineraries/' + plan.id;
+      const ids = plan.days.map(item => item.id);
+      await pageFor(ctx, path, async page => {
+        const film = filmstrip(page);
+        await check(film.getByText('60 days', { exact: true })).toBeVisible();
+        // At the limit the planner withholds Add day; the API independently refuses a 61st day.
+        await check(page.locator('summary').filter({ hasText: 'Add day' })).toHaveCount(0);
+        const jump = film.getByRole('combobox', { name: 'Jump to a day', exact: true });
+        const frame = position => film.getByRole('button', { name: new RegExp('^Day ' + String(position).padStart(2, '0') + ' ') });
+
+        // Selecting a day scrolls it to the strip's leading edge. Selecting the day before each pair keeps both frames
+        // inside the strip, away from the edges where dnd-kit auto-scrolls during a drag.
+        await jump.selectOption(ids[8]);
+        let order = await pointerDrag(page, button(film, 'Reorder day 11, Cairo'), frame(10));
+        assert.deepEqual(order.slice(8, 12), [ids[8], ids[10], ids[9], ids[11]]);
+        await check(film.getByRole('status').filter({ hasText: 'Day moved to position 10.' })).toBeVisible();
+
+        await jump.selectOption(ids[57]);
+        order = await pointerDrag(page, button(film, 'Reorder day 60, Cairo'), frame(59));
+        assert.deepEqual(order.slice(57), [ids[57], ids[59], ids[58]]);
+        await check(film.getByRole('status').filter({ hasText: 'Day moved to position 59.' })).toBeVisible();
+
+        await jump.selectOption(ids[0]);
+        order = await pointerDrag(page, button(film, 'Reorder day 1, Cairo'), frame(2));
+        assert.deepEqual(order.slice(0, 3), [ids[1], ids[0], ids[2]]);
+        assert.equal(order.length, 60);
+      });
+      const saved = (await request(ctx, 'GET', path, undefined, 200)).days.map(item => item.id);
+      assert.deepEqual(saved.slice(0, 2), [ids[1], ids[0]]);
+      assert.deepEqual(saved.slice(9, 11), [ids[10], ids[9]]);
+      assert.deepEqual(saved.slice(58), [ids[59], ids[58]]);
+    });
+
+    await run('ITN-12 activity image over 5 MB is rejected and attachments stay unchanged', async () => {
+      const { ctx } = await traveller('large-image');
+      const plan = await trip(ctx, 'Large image journey', ['EG'], day(130), ['cairo']);
+      const path = '/itineraries/' + plan.id;
+      const activity = await request(ctx, 'POST', path + '/days/' + plan.days[0].id + '/activities',
+        { name: 'Citadel', description: 'Afternoon', time: null, attractionId: null, cost: null }, 201);
+      const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#7a4f2a' } }).png().toBuffer();
+      const first = await ctx.request.post(apiUrl('/activities/' + activity.id + '/images'), {
+        headers: { Origin: webOrigin }, multipart: { file: { name: 'kept.png', mimeType: 'image/png', buffer: png } }
+      });
+      assert.equal(first.status(), 201, await first.text());
+      const images = async () => (await request(ctx, 'GET', path + '/days/' + plan.days[0].id + '/activities?page=1', undefined, 200)).items[0].images.map(image => image.id);
+      const before = await images();
+      // A real PNG signature followed by padding: 5,300,008 bytes, above the 5,000,000-byte limit.
+      const large = Buffer.concat([png.subarray(0, 8), Buffer.alloc(5_300_000, 1)]);
+      await pageFor(ctx, path, async page => {
+        await expand(page.locator('summary[aria-label="Manage activity: Citadel"]'));
+        await expand(summary(page, 'Images (1)'));
+        const upload = form(page, 'Upload activity image');
+        await upload.locator('input[name="file"]').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: large });
+        const [rejected] = await Promise.all([
+          page.waitForResponse(r => r.url() === apiUrl('/activities/' + activity.id + '/images') && r.request().method() === 'POST'),
+          button(upload, 'Upload activity image').click()
+        ]);
+        assert.equal(rejected.status(), 413);
+        assert.equal((await rejected.json()).code, 'IMAGE_TOO_LARGE');
+        await check(upload.getByText('Image must not exceed 5,000,000 bytes').first()).toBeVisible();
+        await check(summary(page, 'Images (1)')).toBeVisible();
+      });
+      assert.deepEqual(await images(), before);
+    });
+
+    await run('ITN-12 / ITN-14 inline image and budget-entry removal require the confirmation tick', async () => {
+      const { ctx } = await traveller('inline-removal');
+      const plan = await trip(ctx, 'Inline removal journey', ['EG'], day(140), ['cairo']);
+      const path = '/itineraries/' + plan.id;
+      const dayId = plan.days[0].id;
+      const activity = await request(ctx, 'POST', path + '/days/' + dayId + '/activities',
+        { name: 'Khan market', description: 'Evening', time: null, attractionId: null, cost: null }, 201);
+      const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#1f5f4a' } }).png().toBuffer();
+      const uploaded = await ctx.request.post(apiUrl('/activities/' + activity.id + '/images'), {
+        headers: { Origin: webOrigin }, multipart: { file: { name: 'market.png', mimeType: 'image/png', buffer: png } }
+      });
+      assert.equal(uploaded.status(), 201, await uploaded.text());
+      await request(ctx, 'POST', path + '/days/' + dayId + '/budgets', { category: 'Food', description: 'Street food', amount: '12.00', currency: 'USD' }, 201);
+      await pageFor(ctx, path, async page => {
+        const deletes = recordRequests(page, 'DELETE');
+        await expand(page.locator('summary[aria-label="Manage activity: Khan market"]'));
+        await expand(summary(page, 'Images (1)'));
+        await expand(summary(page, 'Remove image 1'));
+        await unconfirmedSubmitIsBlocked(page, form(page, 'Remove image 1'), 'Remove image 1', deletes);
+        await check(summary(page, 'Images (1)')).toBeVisible();
+        const removeImage = form(page, 'Remove image 1');
+        await removeImage.getByRole('checkbox').check();
+        await confirmedInlineRemoval(page, button(removeImage, 'Remove image 1'));
+        await check(summary(page, 'Images (0)')).toBeVisible();
+
+        const cairo = page.getByRole('region', { name: 'Day 1, Cairo' });
+        await expand(summary(cairo, 'Delete budget entry'));
+        await unconfirmedSubmitIsBlocked(page, form(cairo, 'Delete budget entry'), 'Delete budget entry', deletes);
+        await check(cairo.getByText('USD 12.00', { exact: true })).toBeVisible();
+        const removeEntry = form(cairo, 'Delete budget entry');
+        await removeEntry.getByRole('checkbox').check();
+        await confirmedInlineRemoval(page, button(removeEntry, 'Delete budget entry'));
+        await check(cairo.getByText('USD 12.00', { exact: true })).toHaveCount(0);
+      });
+      const activities = await request(ctx, 'GET', path + '/days/' + dayId + '/activities?page=1', undefined, 200);
+      assert.equal(activities.items[0].images.length, 0);
+      assert.equal((await request(ctx, 'GET', path + '/days/' + dayId + '/budgets?page=1', undefined, 200)).total, 0);
+    });
+
+    await run('GEN-14 budget loading, failure and retry states with controlled delays', async () => {
+      const { ctx } = await traveller('states');
+      const plan = await trip(ctx, 'States journey', ['EG'], day(150), ['cairo']);
+      const path = '/itineraries/' + plan.id;
+      await request(ctx, 'POST', path + '/days/' + plan.days[0].id + '/budgets', { category: 'Food', description: 'Lunch', amount: '30.00', currency: 'USD' }, 201);
+      const page = await ctx.newPage();
+      try {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const summaryRoute = apiUrl(path + '/budget-summary') + '**';
+        let releaseSummary;
+        const held = new Promise(resolve => { releaseSummary = resolve; });
+        // Controlled delay: hold the real response until the loading state has been asserted.
+        await page.route(summaryRoute, async route => { await held; await route.continue(); });
+        await page.goto(url(path), { timeout: 120000 });
+        const panel = page.getByRole('complementary', { name: 'Trip budget' });
+        await check(panel.getByRole('status').filter({ hasText: 'Loading…' })).toBeVisible();
+        releaseSummary();
+        await check(panel.getByText('30.00', { exact: true })).toBeVisible();
+        await page.unroute(summaryRoute);
+
+        // Controlled failure: the next summary read fails, then Retry loading recovers with real data.
+        await page.route(summaryRoute, route => route.fulfill({ status: 500, contentType: 'application/json',
+          body: JSON.stringify({ code: 'HTTP_500', message: 'Simulated summary outage', requestId: 'qa-simulated' }) }));
+        await page.reload();
+        await check(panel.getByRole('alert')).toBeVisible();
+        const retry = button(panel, 'Retry loading');
+        await check(retry).toBeVisible();
+        await page.unroute(summaryRoute);
+        await retry.click();
+        await check(panel.getByText('30.00', { exact: true })).toBeVisible();
+        await check(panel.getByRole('alert')).toHaveCount(0);
+      } finally {
+        await page.close();
       }
     });
   } finally {
