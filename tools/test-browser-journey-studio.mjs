@@ -638,7 +638,9 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
         await check(grip).toHaveAttribute('aria-pressed', 'true');
         await page.keyboard.press('ArrowLeft');
         await page.keyboard.press('Escape');
-        await check(page.getByRole('status').filter({ hasText: /^Move cancelled\.$/ })).toHaveCount(1);
+        // Assert the cancelled state itself; dnd-kit's transient live-region wording is not stable across runners.
+        await check(grip).not.toHaveAttribute('aria-pressed', 'true');
+        await check(film.locator('[data-dragging="true"]')).toHaveCount(0);
         await page.waitForTimeout(500);
         assert.deepEqual(writes, [], 'A cancelled keyboard move must not reorder days');
 

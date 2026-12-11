@@ -64,7 +64,7 @@ Part of #23. Related: #85 (booking evidence), #88 (GEN-05 filmstrip interpretati
 | Listing order and 10/11 pagination (ITN-03) | 11 trips → page 1 newest first, "Page 1 of 2"; page 2 holds the oldest, Next disabled | PASS (REAL) |
 | Add and edit days; 60-day limit (ITN-05) | Days added from the empty state and the filmstrip; at 60 days there is no "Add day"; a 61st `POST` → 409 `STATE_CONFLICT` | PASS (REAL) |
 | Reorder through the day editor (ITN-08) | Day 3 moved to position 2; IDs and notes kept, dates follow positions | PASS (REAL) |
-| Keyboard filmstrip reorder (ITN-08, GEN-14) | Existing release check (day 10 ↔ 11) plus a new check: Space picks up, Escape announces "Move cancelled." and sends no `PATCH` | PASS (REAL) |
+| Keyboard filmstrip reorder (ITN-08, GEN-14) | Existing release check (day 10 ↔ 11) plus a new check: Space picks up (grip pressed), Escape cancels: the grip is released, no day stays marked as dragging, and no `PATCH` is sent | PASS (REAL) |
 | Pointer drag reorder: persistence, selection, dates, city groups | Day 3 (London) dragged onto day 1: one `PATCH …/days/reorder` → 200, "Day moved to position 1.", the moved day stays selected, frames renumber; after reload and through the API the order is London, Cairo, Cairo, dates are start…start+2, city groups London 1 / Cairo 2 | PASS (REAL) |
 | Pointer drag at 10/11 and 60 days | 60-day trip: day 11 → 10, day 60 → 59 and day 1 → 2, each saved exactly and persisted. Failed before the fix (see the defect section) | PASS (REAL, after fix) |
 | Delete day, renumbering and dates (ITN-07) | Dialog blocks submit without the tick; after delete the remaining days renumber and dates follow the start date | PASS (REAL) |
