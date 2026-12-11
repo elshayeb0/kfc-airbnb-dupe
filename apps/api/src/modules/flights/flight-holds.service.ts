@@ -14,7 +14,7 @@ import type { FlightModificationQuoteView, FlightModificationQuoteInputDto } fro
 import { FlightBookingPresenter, FlightBookingView, SegmentQuoteView } from './flight-booking.presenter';
 import type { FlightClock } from './flight-clock';
 import { FlightBookingRecord, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
-import { assertPassengerMix, assertSelectionShape, assertRoundTripShape, fingerprintOf, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
+import { assertPassengerMix, assertSelectionShape, assertRoundTripShape, fingerprintOf, type LegShape, passengerCategory, PassengerCategory, passengerCharge, PassengerChargeQuote, SegmentBaggageTerms } from './flight-booking.rules';
 import { readOverdueHeldSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { airportOrBadRequest, availableSeats, CabinRecord, FlightRecord, OverdueHeldSeats, toFlightView } from './flight-views';
 import { TierView, toTierViews } from './flights.rules';
@@ -147,7 +147,7 @@ export class FlightHoldsService {
     const legs: FlightRecord[] = current.map((flight, index) => index === input.segmentIndex ? replacement.flight : flight);
     const [outbound, inbound] = legs;
     if (outbound && inbound) {
-      const shape = (flight: FlightRecord) => ({ flightId: flight._id.toHexString(), departureAirportCode: flight.departureAirportCode,
+      const shape = (flight: FlightRecord): LegShape => ({ flightId: flight._id.toHexString(), departureAirportCode: flight.departureAirportCode,
         arrivalAirportCode: flight.arrivalAirportCode, departureAt: flight.departureAt, arrivalAt: flight.arrivalAt });
       assertRoundTripShape(shape(outbound), shape(inbound));
     }

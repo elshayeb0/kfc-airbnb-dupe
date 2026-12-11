@@ -1,0 +1,37 @@
+# FLT-27 — implementation design and release gates
+
+Status: **in progress**. This document records proposed engineering decisions, not completed acceptance. The only exposed operation is the non-reserving modification quote. The pure financial and deadline rules are not yet wired to settlement. No active replacement hold, additional payment, refund or schema migration is enabled by this slice.
+
+## Existing constraints
+
+- FlightBooking segments, totals and accepted policy are immutable. Claims and membership arrays must match the active segments; provider events rely on membership revision intervals.
+- Payments has one unique payment per booking; Refund has one unique refund per payment. Existing cancellation assumes a single succeeded payment.
+- Stripe success is verified by Payments, not the browser. Existing webhook/recovery, account eligibility and provider lifecycle operations must remain fail-closed.
+- Booking-linked itinerary costs and provider analytics consume booking and payment facts. Replacing a segment must not silently reattribute historical cash to a different airline.
+
+## Proposed durable lifecycle (before exposing acceptance)
+
+Use one persistent modification journal per operation with actor-scoped idempotency, a unique active operation per booking, original revision/segment/policy evidence, frozen replacement quote, bounded deadline, and exact reserved claim. Preserve immutable history. A controlled revision update of active booking state will require explicit schema and validator review; never bypass immutability with raw writes.
+
+In one transaction reserve replacement inventory with a conditional capacity check, guard the original booking and account/provider eligibility, and record the journal. Do not release the original booked seats or their seat assignments while awaiting payment. Every expiry, cancellation, schedule change, provider/account invalidation and recovery path must release the replacement exactly once or reconcile a verified capture. Do not rely on TTL deletion to release counters. Existing overdue inventory reads must account for replacement holds.
+
+Proposed maximum hold: 600 seconds, shortened to strictly before either affected departure; retries never extend it. A late webhook may be compensated even when the provider capture preceded the deadline if the replacement can no longer be safely applied. The pure decision rules deliberately fail closed.
+
+## Financial design
+
+Track each verified capture and each durable refund obligation with stable identities. Pending or ambiguous refunds consume available balance until reconciled; never retry ambiguous provider actions under a new idempotency key. Proposed refund allocation: newest capture first, stable payment-ID tie-break, exact integer USD cents. A future transactional allocator must reserve obligations against payment records before calling the provider. No provider call inside a database transaction.
+
+For higher fares, verified capture of the exact difference and a still-valid claim are required before committing the booking. If invalidated, release the replacement and durably request compensation of the extra capture, not the original payment. Mismatched captures require reconciliation. For equal fares, no provider call. For lower fares, commit the replacement and durable refund obligation together; never describe a pending refund as completed. The decision helper only decides whether the operation is eligible to apply; it does not settle the lower-fare refund.
+
+Preserve the original agreed policy evidence; proposed replacement terms require explicit acceptance. Exact policy basis for return-leg changes and cross-airline accounting must be reconciled before enabling mutations. Do not silently restrict the official same-route/same-cabin requirement to the original airline.
+
+## Integration and release gates
+
+1. Add journal schema, guarded inventory operations and lifecycle recovery together; use additive migration with strict validators and explicit migration/rollback evidence.
+2. Extend payment/refund identities and cancellation across multiple captures and partial refunds. Review migration of existing unique indexes; do not drop constraints before replacement invariants and reconciliation are verified.
+3. Apply replacement atomically: active segment/total, membership evidence, old/new counters, obsolete seat assignments, notification and durable financial obligation. Maintain existing booking reference and owner.
+4. Reconcile provider revenue attribution, booking-linked budget amounts, e-ticket, cancellation and account lifecycle.
+5. Add frontend selection, quote acceptance, payment and refund status; retain accessible error/retry behavior.
+6. Test concurrent holds, replay, expiry boundaries, provider/account invalidation, wrong route/cabin, round-trip chronology, all three fare branches, repeated changes and later cancellation; verify genuine Stripe test-mode settlement separately from CI fixtures.
+
+No shared Atlas migration or external financial transaction is authorized by this change. Do not merge the draft PR as full FLT-27.
