@@ -547,5 +547,8 @@ test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and mo
 
   const inbox = await call('GET', '/notifications', holder.cookie);
   assert.equal(inbox.status, 200, JSON.stringify(inbox.body));
-  assert.equal(inbox.body.items.filter(item => item.kind === 'ProviderStatusChanged' && item.subjectId === airlineId).length, 1);
+  const providerNotices = inbox.body.items.filter(item => item.kind === 'ProviderStatusChanged' && item.subjectId === airlineId);
+  assert.equal(providerNotices.length, 1);
+  assert.equal(providerNotices[0].message, `The airline associated with this notification has been deactivated. Reason: ${reason.reason}`,
+    'the traveller reads that the airline was deactivated, not their own account');
 });
