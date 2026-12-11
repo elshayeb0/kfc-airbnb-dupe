@@ -28,6 +28,8 @@ const output = resolve(process.argv[2]);
 await mkdir(output, { recursive: true });
 const results = [];
 const record = (id, result, detail) => { results.push({ id, result, detail }); console.log(`${result} ${id}: ${detail}`); };
+// A defect already escalated to the owner: recorded as FAIL in the results, but it does not change the exit code.
+const recordKnownDefect = (id, detail) => { results.push({ id, result: 'FAIL', known: true, detail }); console.log(`FAIL (known, escalated) ${id}: ${detail}`); };
 const ex = expect.configure({ timeout: 15000 });
 
 async function freePort() {
@@ -144,7 +146,7 @@ try {
   // Traveller A at Nile Palace: a Confirmed upcoming stay (cancelled later in the browser) and a Pending Payment hold.
   const upcoming = await hold(travellers.A, nile, '101', '2030-06-20', '2030-06-22');
   await confirm(upcoming, 'HTL-QA-0002');
-  await hold(travellers.A, nile, '102', '2030-06-25', '2030-06-26');
+  const pendingHold = await hold(travellers.A, nile, '102', '2030-06-25', '2030-06-26');
   // Traveller C: eleven completed stays of room 101 with real reviews, all rated 5.
   for (let index = 0; index < 11; index += 1) {
     const checkIn = addDays('2030-07-01', 3 * index);
@@ -239,7 +241,7 @@ try {
     await ex(region.getByRole('button', { name: label.replace('Select', 'Remove') })).toHaveAttribute('aria-pressed', 'true');
     await ex(travellerA.getByRole('complementary', { name: 'Stay selection summary' })).toContainText('Selected rooms1');
   });
-  await check('H5-guests-and-total', 'HTL-16/GEN-02: too many guests shows an error at the field and keeps the value; a valid assignment previews exactly nights x price', async () => {
+  await check('H5-guests-and-total', 'HTL-16: a valid single-room assignment previews exactly nights x price (the over-capacity inline feedback is recorded separately as H5b)', async () => {
     const guestsForm = travellerA.locator('#room-guests');
     const adults = guestsForm.getByLabel('Adults');
     await adults.fill('3');
@@ -248,7 +250,8 @@ try {
     const shown = await inline.waitFor({ timeout: 4000 }).then(() => true, () => false);
     const state = await adults.evaluate(input => ({ value: input.value, rangeOverflow: input.validity.rangeOverflow, ariaInvalid: input.getAttribute('aria-invalid'), describedBy: input.getAttribute('aria-describedby'), nativeMessage: input.validationMessage }));
     await ex(adults).toHaveValue('3');
-    record('H5b-over-capacity-feedback', shown ? 'PASS' : 'OBSERVED', shown ? 'GEN-02: 3 adults in a 2-person room shows the inline message at the field and keeps the value' : `GEN-02: no inline message for 3 adults in a 2-person room; field state ${JSON.stringify(state)}`);
+    if (shown) record('H5b-over-capacity-feedback', 'PASS', 'GEN-02: 3 adults in a 2-person room shows the inline message at the field and keeps the value');
+    else recordKnownDefect('H5b-over-capacity-feedback', `GEN-02: no inline message for 3 adults in a 2-person room (the browser's native max check blocks the submit first); value kept; field state ${JSON.stringify(state)}`);
     await adults.fill('1');
     await guestsForm.getByRole('button', { name: 'Preview reservation' }).click();
     await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toBeVisible();
@@ -436,16 +439,307 @@ try {
         await ex(toggle).toHaveAttribute('aria-expanded', 'true');
         await ex(page.getByRole('navigation').getByRole('link', { name: 'Hotels' }).first()).toBeVisible();
         await page.screenshot({ path: join(output, 'hotels-menu-open-390.png') });
-        await page.keyboard.press('Escape');
-        record('H15-phone-menu-escape', 'OBSERVED', `after Escape the menu toggle has aria-expanded=${await toggle.getAttribute('aria-expanded')}`);
       }
     });
   }
 
-  const failed = results.filter(result => result.result === 'FAIL').length;
+  // ---- Review round: the remaining hotel scenarios (N1 to N7). They run last so earlier checks see the original data.
+  const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const laterStay = (from, to, guests) => `checkInDate=${from}&checkOutDate=${to}&guests=${guests}&rooms=1`;
+  const editorFor = page => page.locator('div.panel').filter({ has: page.getByRole('heading', { name: 'Manage room' }) });
+  // Opens the moderator's room editor from the calendar cell that carries the room id and the given label.
+  async function manageRoomFromCell(page, startDate, endDate, roomId, label) {
+    await page.goto(`${webOrigin}/hotels/manage`);
+    await page.getByLabel('Start date').fill(startDate); await page.getByLabel('End date (exclusive)').fill(endDate);
+    await page.getByRole('button', { name: 'View room calendar' }).click();
+    const cell = page.locator('li').filter({ hasText: roomId }).filter({ hasText: label });
+    const pager = page.getByRole('button', { name: 'Next' }).first();
+    await ex(page.locator('li').filter({ hasText: /· (Available|Booked|Held|Blocked)/ }).first()).toBeVisible();
+    while (!(await cell.count()) && await pager.isEnabled()) { await pager.click(); await page.waitForTimeout(400); }
+    await cell.getByRole('button', { name: 'Manage room' }).click();
+    await ex(editorFor(page)).toBeVisible();
+    return editorFor(page);
+  }
+  // Saving remounts parts of the page and collapses its details sections, so each step opens its section only when it is closed.
+  async function openSection(scope, summaryText) {
+    const summary = scope.locator('summary').filter({ hasText: summaryText }).first();
+    if (!(await summary.evaluate(node => node.parentElement.open))) await summary.click();
+  }
+  async function saveRoomStatus(editor, status) {
+    await openSection(editor, 'Edit room details');
+    await editor.getByLabel('Status').selectOption(status);
+    await editor.getByRole('button', { name: 'Save room changes' }).click();
+  }
+  const nileDetail = (from, to, guests) => `${webOrigin}/hotels/${nile.id}?${laterStay(from, to, guests)}#rooms`;
+
+  await check('N1-moderator-profile-and-photos', 'HTL-01/GEN-08: the assigned moderator edits the profile, uploads and removes photos; the changes persist and show on the public page', async () => {
+    const page = nileModerator;
+    await page.goto(`${webOrigin}/hotels/manage`);
+    await page.getByText('Edit property', { exact: true }).click();
+    const edit = page.locator('details').filter({ hasText: 'Edit property' }).first();
+    await edit.getByLabel('Hotel name').fill('Nile Palace Revised');
+    await edit.getByLabel('Description').fill('A revised description written by the assigned moderator.');
+    await edit.getByLabel('Amenities, one per line').fill('WiFi\nPool\nSpa');
+    await edit.getByRole('button', { name: 'Save property' }).click();
+    await ex(page.getByRole('heading', { level: 1, name: 'Nile Palace Revised' })).toBeVisible();
+    await page.reload();
+    await ex(page.getByRole('heading', { level: 1, name: 'Nile Palace Revised' })).toBeVisible();
+    await page.getByText('Edit property', { exact: true }).click();
+    await ex(page.getByLabel('Description')).toHaveValue('A revised description written by the assigned moderator.');
+    const photos = page.locator('details').filter({ hasText: 'Property photography' });
+    await openSection(page, 'Property photography');
+    await photos.getByLabel(/^Property photograph/).setInputFiles({ name: 'not-an-image.png', mimeType: 'image/png', buffer: Buffer.from('this is plain text, not an image') });
+    await photos.getByRole('button', { name: 'Upload photo' }).click();
+    await ex(photos.locator('[role="alert"]').first()).toBeVisible();
+    await ex(page.getByText('Property photography (0/5)')).toBeVisible();
+    for (let count = 1; count <= 5; count += 1) {
+      await openSection(page, 'Property photography');
+      await photos.getByLabel(/^Property photograph/).setInputFiles({ name: `photo-${count}.png`, mimeType: 'image/png', buffer: tinyPng });
+      await photos.getByRole('button', { name: 'Upload photo' }).click();
+      await ex(page.getByText(`Property photography (${count}/5)`)).toBeVisible();
+    }
+    await ex(photos.getByRole('button', { name: 'Upload photo' })).toHaveCount(0);
+    await guest.goto(`${webOrigin}/hotels/${nile.id}`);
+    await ex(guest.getByRole('heading', { level: 1, name: 'Nile Palace Revised' })).toBeVisible();
+    await ex(guest.getByText('A revised description written by the assigned moderator.')).toBeVisible();
+    await ex(guest.getByRole('listitem').filter({ hasText: 'Spa' }).first()).toBeVisible();
+    await ex(guest.getByRole('img', { name: /Nile Palace Revised, photo 1/ })).toBeVisible();
+    await ex(guest.getByText('Photo 1 of 5')).toBeVisible();
+    for (let remaining = 5; remaining > 1; remaining -= 1) {
+      await openSection(page, 'Property photography');
+      await photos.getByRole('button', { name: 'Remove photo 1' }).click();
+      await page.waitForTimeout(300);
+      await ex(page.getByText(`Property photography (${remaining}/5)`)).toBeVisible();
+      await photos.getByRole('checkbox').first().check();
+      await photos.getByRole('button', { name: 'Remove photo 1' }).click();
+      await ex(page.getByText(`Property photography (${remaining - 1}/5)`)).toBeVisible();
+    }
+    await guest.goto(`${webOrigin}/hotels/${budget.id}`);
+    await ex(guest.getByText('No property photos available.')).toBeVisible();
+    await openSection(page, 'Edit property');
+    await edit.getByLabel('Hotel name').fill('Nile Palace');
+    await edit.getByRole('button', { name: 'Save property' }).click();
+    await ex(page.getByRole('heading', { level: 1, name: 'Nile Palace', exact: true })).toBeVisible();
+  });
+
+  // N1b: saving the profile form without touching the amenities must keep them (HTL-01). Recorded as a known defect when it does not.
+  {
+    const page = nileModerator;
+    await page.goto(`${webOrigin}/hotels/manage`);
+    await openSection(page, 'Edit property');
+    const shown = await page.locator('textarea[name="amenities"]').inputValue();
+    const expected = 'WiFi\nPool\nSpa';
+    if (shown === expected) record('N1b-profile-amenities-roundtrip', 'PASS', 'HTL-01: the profile form shows the saved amenities one per line, so saving it unchanged keeps them');
+    else {
+      await guest.goto(`${webOrigin}/hotels/${nile.id}`);
+      const amenityList = guest.getByRole('list', { name: 'Amenities' });
+      await ex(amenityList).toBeVisible();
+      const chips = await amenityList.getByRole('listitem').allTextContents();
+      recordKnownDefect('N1b-profile-amenities-roundtrip', `HTL-01: after saving the profile form with the amenities field untouched, the form shows ${JSON.stringify(shown)} instead of one amenity per line and the public page lists ${JSON.stringify(chips)}; the form pre-fills the field with a literal backslash-n (apps/web/src/features/hotels/provider.tsx, join('\\\\n')) but reads it back split on a real newline`);
+      await openSection(page, 'Edit property');
+      await page.locator('textarea[name="amenities"]').fill(expected);
+      await page.getByRole('button', { name: 'Save property' }).click();
+      await ex(page.getByText('Property photography (1/5)')).toBeVisible();
+    }
+  }
+
+  await check('N2-room-management-rejections', 'HTL-05/06: the moderator edits a room, blocks nights and deactivates a free room; blocking or deactivating a room with confirmed or pending reservations is rejected and changes nothing', async () => {
+    const page = nileModerator;
+    let editor = await manageRoomFromCell(page, '2030-06-20', '2030-06-21', nile.rooms['101'], 'Booked');
+    await openSection(editor, 'Edit room details');
+    await editor.getByLabel('Room type').fill('Deluxe Suite');
+    await editor.getByRole('button', { name: 'Save room changes' }).click();
+    await ex(editor.getByText('Updated room 101.')).toBeVisible();
+    await openSection(editor, 'Replace availability and blocks');
+    await editor.getByRole('button', { name: 'Add bookable range' }).click();
+    const bookable = editor.getByRole('group', { name: 'Bookable' });
+    await bookable.getByLabel('From').fill('2030-06-01'); await bookable.getByLabel('Until (exclusive)').fill('2030-12-01');
+    await editor.getByRole('button', { name: 'Add blocked range' }).click();
+    const blocked = editor.getByRole('group', { name: 'Blocked' });
+    await blocked.getByLabel('From').fill('2030-06-20'); await blocked.getByLabel('Until (exclusive)').fill('2030-06-21');
+    await editor.getByRole('checkbox', { name: /Replace all existing ranges/ }).check();
+    await editor.getByRole('button', { name: 'Replace all ranges' }).click();
+    await ex(editor.locator('[role="alert"]').first()).toContainText('2030-06-20');
+    await saveRoomStatus(editor, 'Deactivated');
+    await ex(editor.locator('[role="alert"]').filter({ hasText: 'confirmed or pending reservations' })).toBeVisible();
+    await page.getByLabel('Start date').fill('2030-06-20'); await page.getByLabel('End date (exclusive)').fill('2030-06-21');
+    await page.getByRole('button', { name: 'View room calendar' }).click();
+    await ex(page.locator('li').filter({ hasText: nile.rooms['101'] }).filter({ hasText: '2030-06-20 · Booked' })).toBeVisible();
+    editor = await manageRoomFromCell(page, '2030-06-25', '2030-06-26', nile.rooms['102'], 'Held');
+    await saveRoomStatus(editor, 'Deactivated');
+    await ex(editor.locator('[role="alert"]').filter({ hasText: 'confirmed or pending reservations' })).toBeVisible();
+    editor = await manageRoomFromCell(page, '2030-06-30', '2030-07-01', nile.rooms['112'], 'Available');
+    await openSection(editor, 'Replace availability and blocks');
+    await editor.getByRole('button', { name: 'Add bookable range' }).click();
+    const freeBookable = editor.getByRole('group', { name: 'Bookable' });
+    await freeBookable.getByLabel('From').fill('2030-06-01'); await freeBookable.getByLabel('Until (exclusive)').fill('2030-12-01');
+    await editor.getByRole('button', { name: 'Add blocked range' }).click();
+    const freeBlocked = editor.getByRole('group', { name: 'Blocked' });
+    await freeBlocked.getByLabel('From').fill('2030-06-30'); await freeBlocked.getByLabel('Until (exclusive)').fill('2030-07-01');
+    await editor.getByRole('checkbox', { name: /Replace all existing ranges/ }).check();
+    await editor.getByRole('button', { name: 'Replace all ranges' }).click();
+    await ex(editor.getByText('Calendar updated.')).toBeVisible();
+    await ex(page.locator('li').filter({ hasText: nile.rooms['112'] }).filter({ hasText: '2030-06-30 · Blocked' })).toBeVisible();
+    await saveRoomStatus(editor, 'Deactivated');
+    await ex(editor.getByText('Updated room 112.')).toBeVisible();
+    await travellerA.goto(nileDetail('2030-08-10', '2030-08-12', 2));
+    await ex(travellerA.getByRole('region', { name: 'Choose your room.', exact: true }).getByText('11 available')).toBeVisible();
+  });
+
+  await check('N3-price-preservation-in-the-ui', 'HTL-05/16: after the moderator reprices rooms in the UI, the existing confirmed and pending reservations keep their accepted price while a new quote uses the new price', async () => {
+    const page = nileModerator;
+    for (const [roomNumber, startDate, endDate, label] of [['101', '2030-06-20', '2030-06-21', 'Booked'], ['102', '2030-06-25', '2030-06-26', 'Held']]) {
+      const editor = await manageRoomFromCell(page, startDate, endDate, nile.rooms[roomNumber], label);
+      await openSection(editor, 'Edit room details');
+      await editor.getByLabel('Nightly price (USD)').fill('300');
+      await editor.getByRole('button', { name: 'Save room changes' }).click();
+      await ex(editor.getByText(`Updated room ${roomNumber}.`)).toBeVisible();
+    }
+    for (const bookingId of [upcoming, pendingHold]) {
+      await travellerA.goto(`${webOrigin}/hotels/bookings/${bookingId}`);
+      const details = travellerA.getByRole('heading', { name: 'Reservation details' }).locator('..');
+      await ex(details).toContainText('nights at $100.00');
+    }
+    await travellerA.goto(`${webOrigin}/hotels/bookings/${upcoming}`);
+    await ex(travellerA.getByText(/\$200\.00/).first()).toBeVisible();
+    await travellerA.goto(nileDetail('2030-11-10', '2030-11-12', 1));
+    const region = travellerA.getByRole('region', { name: 'Choose your room.', exact: true });
+    await ex(region.getByText('11 available')).toBeVisible();
+    await ex(region.locator('article').first()).toBeVisible();
+    const room101 = region.locator('article').filter({ hasText: 'Room 101' });
+    if (!(await room101.count())) await region.getByRole('button', { name: 'Next' }).click();
+    await ex(room101).toContainText('$300.00');
+    await ex(room101).toContainText('$600.00 for your stay');
+    await room101.getByRole('button', { name: /^Select room 101/ }).click();
+    await region.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(travellerA.getByRole('heading', { name: 'Review your reservation' }).locator('..').locator('p').filter({ hasText: 'Booking total' })).toContainText('$600.00');
+  });
+
+  await check('N4-booking-summary-times', 'HTL-09: the accepted check-in and check-out times appear in the reservation preview, on the reservation details page and at checkout, not only on the hotel details page', async () => {
+    const times = 'Check-in 14:00 · Check-out 11:00';
+    await travellerA.goto(nileDetail('2030-11-14', '2030-11-16', 1));
+    const region = travellerA.getByRole('region', { name: 'Choose your room.', exact: true });
+    await region.getByRole('button', { name: /^Select room 104/ }).click();
+    await region.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(travellerA.getByRole('heading', { name: 'Review your reservation' }).locator('..')).toContainText(times);
+    await travellerA.goto(`${webOrigin}/hotels/bookings/${upcoming}`);
+    await ex(travellerA.getByRole('heading', { name: 'Reservation details' }).locator('..')).toContainText(times);
+    await travellerA.goto(`${webOrigin}/checkout/Hotel/${pendingHold}`);
+    await ex(travellerA.getByText(times)).toBeVisible();
+  });
+
+  await check('N5-guest-assignment-rules', 'HTL-16/GEN-02: a reservation needs at least one adult (not one per room); invalid children ages are refused at their field with the typed values kept', async () => {
+    await travellerA.goto(nileDetail('2030-11-20', '2030-11-22', 2));
+    const region = travellerA.getByRole('region', { name: 'Choose your room.', exact: true });
+    await region.getByRole('button', { name: /^Select room 105/ }).click();
+    const form = travellerA.locator('#room-guests');
+    const adults = form.getByLabel('Adults'); const ages = form.getByLabel(/^Children’s ages/);
+    await adults.fill('0'); await ages.fill('4');
+    await form.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(form.locator('fieldset').getByText('A reservation needs at least one adult.').first()).toBeVisible();
+    await ex(adults).toHaveAttribute('aria-invalid', 'true');
+    await ex(adults).toHaveValue('0'); await ex(ages).toHaveValue('4');
+    await adults.fill('1'); await ages.fill('abc');
+    await form.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(form.locator('fieldset').getByText('Enter each child’s age from 0 to 17, separated by commas.').first()).toBeVisible();
+    await ex(ages).toHaveAttribute('aria-invalid', 'true');
+    await ex(ages).toHaveValue('abc'); await ex(adults).toHaveValue('1');
+    await ages.fill('18');
+    await form.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(form.locator('fieldset').getByText('Enter each child’s age from 0 to 17, separated by commas.').first()).toBeVisible();
+    await ex(ages).toHaveValue('18');
+    await region.getByRole('button', { name: /^Select room 106/ }).click();
+    const first = form.getByRole('group', { name: 'Double · 105' });
+    const second = form.getByRole('group', { name: 'Double · 106' });
+    await first.getByLabel('Adults').fill('0');
+    await first.getByLabel(/^Children’s ages/).fill('5');
+    await second.getByLabel('Adults').fill('0');
+    await form.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(form.locator('fieldset').getByText('A reservation needs at least one adult.').first()).toBeVisible();
+    await second.getByLabel('Adults').fill('1');
+    await form.getByRole('button', { name: 'Preview reservation' }).click();
+    await ex(travellerA.getByRole('heading', { name: 'Review your reservation' })).toBeVisible();
+    await first.getByLabel('Adults').fill('1');
+    const negative = await first.getByLabel('Adults').evaluate(input => { input.value = '-1'; input.dispatchEvent(new Event('input', { bubbles: true })); return { value: input.value, rangeUnderflow: input.validity.rangeUnderflow, ariaInvalid: input.getAttribute('aria-invalid'), nativeMessage: input.validationMessage }; });
+    record('N5b-negative-adults', 'OBSERVED', `a negative adult count is stopped by the browser's native min check before the form's own message (same cause as H5b): ${JSON.stringify(negative)}`);
+  });
+
+  await check('N6a-keyboard-focus-visible', 'GEN-14/GEN-16: keyboard Tab order on the hotel search page reaches controls that all show a visible focus indicator', async () => {
+    await guest.goto(searchUrl()); await ex(cards(guest)).toHaveCount(2);
+    await guest.locator('body').click({ position: { x: 2, y: 2 } });
+    const stops = []; const lacking = [];
+    for (let step = 0; step < 35; step += 1) {
+      await guest.keyboard.press('Tab');
+      const info = await guest.evaluate(() => {
+        const element = document.activeElement; if (!element || element === document.body) return null;
+        const style = getComputedStyle(element);
+        const visible = (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none';
+        return { tag: element.tagName, name: (element.getAttribute('aria-label') ?? element.textContent ?? '').trim().slice(0, 30), visible };
+      });
+      if (info) { stops.push(info); if (!info.visible) lacking.push(info); }
+    }
+    assert.ok(stops.length >= 10, `only ${stops.length} focus stops`);
+    assert.deepEqual(lacking, [], `controls without a visible focus indicator: ${JSON.stringify(lacking)}`);
+  });
+  await check('N6b-dialog-focus', 'GEN-14/GEN-16: the cancellation dialog takes focus when it opens, keeps Tab inside it, closes on Escape and returns focus to the button that opened it', async () => {
+    await travellerA.goto(`${webOrigin}/hotels/bookings/${upcoming}`);
+    const trigger = travellerA.getByRole('button', { name: 'Review cancellation' });
+    await trigger.focus(); await travellerA.keyboard.press('Enter');
+    const dialog = travellerA.getByRole('dialog');
+    await ex(dialog).toBeVisible();
+    // A native modal dialog makes the page inert; Tab may leave the document for the browser UI (activeElement is then the body) but never reaches page content behind it.
+    const inside = () => dialog.evaluate(node => document.activeElement === document.body || node.contains(document.activeElement));
+    assert.equal(await inside(), true, 'focus starts inside the dialog');
+    for (let step = 0; step < 8; step += 1) { await travellerA.keyboard.press('Tab'); assert.equal(await inside(), true, `Tab ${step + 1} stays inside`); }
+    await travellerA.keyboard.press('Shift+Tab'); assert.equal(await inside(), true, 'Shift+Tab stays inside');
+    await travellerA.keyboard.press('Escape');
+    await ex(dialog).toBeHidden();
+    await ex(trigger).toBeFocused();
+  });
+  await check('N6c-phone-menu-keyboard', 'GEN-14/GEN-16: at phone width the menu opens from the keyboard, moves focus into the menu, closes on Escape and returns focus to the toggle', async () => {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await page.goto(`${webOrigin}/hotels`);
+    const toggle = page.locator('.aero-menu-toggle');
+    await toggle.focus(); await page.keyboard.press('Enter');
+    await ex(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    const focusedInMenu = await page.evaluate(() => Boolean(document.activeElement?.closest('nav')));
+    assert.equal(focusedInMenu, true, 'the first Tab after opening reaches a link in the menu');
+    await page.keyboard.press('Escape');
+    await ex(toggle).toHaveAttribute('aria-expanded', 'false');
+    await ex(toggle).toBeFocused();
+  });
+
+  // N7: screenshots of the moderator workflow and the reservation preview for the manual Aero review (GEN-17).
+  for (const width of [1440, 768, 390]) {
+    await check(`N7-aero-screens-${width}`, `GEN-17: the moderator workspace and the reservation preview have no horizontal overflow at ${width}px; screenshots saved for the manual Aero review`, async () => {
+      const viewport = { width, height: width === 390 ? 844 : 900 };
+      const moderator = await signedInPage(nile.moderator.email, 'Moderator12345', '/hotels/manage', viewport);
+      await moderator.getByText('Edit property', { exact: true }).click();
+      await moderator.getByText(/^Property photography/).click();
+      await moderator.getByLabel('Start date').fill('2030-06-20'); await moderator.getByLabel('End date (exclusive)').fill('2030-06-21');
+      await moderator.getByRole('button', { name: 'View room calendar' }).click();
+      await moderator.locator('li').filter({ hasText: nile.rooms['101'] }).getByRole('button', { name: 'Manage room' }).click();
+      await ex(editorFor(moderator)).toBeVisible();
+      const traveller = await signedInPage(travellers.A.email, password, travellers.A.name, viewport);
+      await traveller.goto(nileDetail('2030-11-25', '2030-11-27', 1));
+      const region = traveller.getByRole('region', { name: 'Choose your room.', exact: true });
+      await region.getByRole('button', { name: /^Select room 107/ }).click();
+      await region.getByRole('button', { name: 'Preview reservation' }).click();
+      await ex(traveller.getByRole('heading', { name: 'Review your reservation' })).toBeVisible();
+      for (const [label, page] of [['moderator', moderator], ['preview', traveller]]) {
+        const sizes = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth }));
+        assert.ok(Math.max(sizes.document, sizes.body) <= sizes.viewport + 1, `${label} overflows: ${JSON.stringify(sizes)}`);
+        await page.screenshot({ path: join(output, `hotels-${label}-${width}.png`), fullPage: true });
+      }
+    });
+  }
+
+  const failed = results.filter(result => result.result === 'FAIL' && !result.known).length;
+  const knownDefects = results.filter(result => result.result === 'FAIL' && result.known).length;
   const passed = results.filter(result => result.result === 'PASS').length;
   const observed = results.filter(result => result.result === 'OBSERVED').length;
-  console.log(`DONE ${passed} PASS, ${failed} FAIL, ${observed} OBSERVED`);
+  console.log(`DONE ${passed} PASS, ${failed} FAIL, ${knownDefects} known defect FAIL, ${observed} OBSERVED`);
   await writeFile(join(output, 'results.json'), JSON.stringify({ database: database.databaseName, results }, null, 2));
   if (failed > 0) process.exitCode = 1;
 } catch (error) {
