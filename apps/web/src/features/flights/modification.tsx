@@ -43,6 +43,7 @@ function FareReview({ data }: {data: Pick<ModificationJournal, 'originalTotalUsd
 function ReplacementSearch({ booking, onReserve, pending, busy }: {booking: Booking; onReserve: (quote: ModificationQuote) => void; pending: boolean; busy: boolean}): ReactElement {
   const [index, setIndex] = useState(0);
   const [date, setDate] = useState('');
+  const [today] = useState(() => new Date());
   const [criteria, setCriteria] = useState<{index: number; date: string; page: number} | null>(null);
   const [version, setVersion] = useState(0);
   const [quote, setQuote] = useState<ModificationQuote | null>(null);
@@ -54,7 +55,7 @@ function ReplacementSearch({ booking, onReserve, pending, busy }: {booking: Book
     departureDate: criteria.date, passengerCount: String(selected.seatCount), cabinClass: selected.cabinClass, page: String(criteria.page),
   }) : null, version);
   if (!segment) return <p role="alert">This booking has no modifiable segment.</p>;
-  const minimum = new Intl.DateTimeFormat('en-CA', {timeZone: segment.flight.departureAirport.timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+  const minimum = new Intl.DateTimeFormat('en-CA', {timeZone: segment.flight.departureAirport.timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(today);
   function reset(): void { setCriteria(null); setQuote(null); action.clear(); }
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault(); setQuote(null); action.clear(); setCriteria({index, date, page: 1}); setVersion(value => value + 1);
@@ -101,6 +102,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
   const [outcome, setOutcome] = useState<CardOutcome|null>(null);
   const [message, setMessage] = useState('');
   const [readError, setReadError] = useState('');
+  const [deadlinePassed, setDeadlinePassed] = useState(false);
   const [revision, refresh] = useState(0);
   const action = useTravelAction();
   const bookingHref = '/flights/bookings/' + id;
@@ -121,7 +123,9 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
         if (next.id !== journalId || next.bookingId !== id) throw new Error('Modification does not match this booking.');
         if (abort.signal.aborted) return;
         setJournal(next); setReadError('');
-        if (next.status !== 'Held' || Date.parse(next.deadline) <= Date.now()) setSession(null);
+        const pastDeadline = Date.parse(next.deadline) <= Date.now();
+        setDeadlinePassed(pastDeadline);
+        if (next.status !== 'Held' || pastDeadline) setSession(null);
         if (next.status === 'Held' && next.paymentId) {
           const current = await readMatchedPayment('Flight', id, next.paymentId, abort.signal);
           if (abort.signal.aborted) return;
@@ -136,10 +140,15 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
     void check();
     return () => {abort.abort(); if (timer !== undefined) clearTimeout(timer);};
   }, [id, journalId, revision]);
+  useEffect(() => {
+    if (journal?.status !== 'Held') return;
+    const timer = window.setTimeout(() => {setDeadlinePassed(true);setSession(null);}, Math.max(0, Date.parse(journal.deadline) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [journal?.status, journal?.deadline]);
   function rememberJournal(next: ModificationJournal): void {
     if (next.bookingId !== id) throw new Error('Reserved modification belongs to a different booking.');
     window.history.replaceState(null, '', route + '?modification=' + encodeURIComponent(next.id));
-    setJournalId(next.id); setJournal(next); setPending(null);
+    setJournalId(next.id); setJournal(next); setPending(null);setDeadlinePassed(Date.parse(next.deadline) <= Date.now());
     try {savePending(id, null);} catch { /* The journal URL is already retained. */ }
   }
   async function reserve(request: PendingReservation): Promise<void> {
@@ -172,10 +181,10 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
   function startAgain(): void {
     if (!journal || journal.status !== 'Released') return;
     window.history.replaceState(null,'',route);
-    setJournalId(null);setJournal(null);setConsent(false);setPayment(null);setSession(null);setOutcome(null);setMessage('');setReadError('');action.clear();
+    setJournalId(null);setJournal(null);setDeadlinePassed(false);setConsent(false);setPayment(null);setSession(null);setOutcome(null);setMessage('');setReadError('');action.clear();
   }
   const active = journal?.status === 'Held';
-  const expired = active && Date.parse(journal.deadline) <= Date.now();
+  const expired = active && deadlinePassed;
   const mayPay = Boolean(active && !expired && !readError && journal?.paymentId && payment && ['Pending','Failed'].includes(payment.status) && (outcome === null || outcome === 'declined' || payment.status === 'Failed'));
   const confirmed = booking.summary.status === 'Confirmed';
   return <>
