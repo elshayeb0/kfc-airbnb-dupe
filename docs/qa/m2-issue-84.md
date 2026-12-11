@@ -5,7 +5,8 @@ Part of #23. Requirement IDs: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BL
 ## Scope and evidence labels
 
 - **Tested release SHA:** `1b8b684` (`develop`, 11 Dec 2026). The issue baseline `bb2d0d2` is an ancestor.
-- **Commits in this PR:** `a1e4038` (photo gallery fix), `0fb1617` (browser checks), and the commit that adds this report.
+- **Commits in this PR:** `a1e4038` (photo gallery fix), `0fb1617` (browser checks), `05f5846` (this report), `b0c5ae0` (merge of `develop` by the reviewer), `3a97ed3` (deactivated author browser check, review follow-up) and the commit that updates this report.
+- **Integrated CI evidence:** PR head `b0c5ae0` passed [Repository checks run 48850570252](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48850570252) (job 150214570682, 19 min 55 s) on 11 Dec 2026: the full API suite reported **803 tests, 803 passed, 0 failed, 0 cancelled, 0 skipped, 0 todo**, and the browser step printed `Community acceptance passed (issue #84)` after 14 of 14 Community scenarios. Follow-up commit `3a97ed3`: [Repository checks run 48858881207](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48858881207) (job 150244053196, 21 min 11 s) succeeded: 803 passed, 0 failed, and 15 of 15 Community scenarios, including the new deactivated author check.
 - **Environment:** Windows 11, Node v24.22.2, npm 11.21.2, Playwright 1.65.0 with headless Chromium, disposable MongoDB replica sets created by the test harness (`giu_airbnb_test_<32 hex>` names), Next.js development server and the built API. No shared database, production access, payments or secrets.
 - **REAL** = the real browser or HTTP client drives the real application and database. **SIMULATED** = a fixture stands in for something the test does not perform. Nothing here uses a GENUINE external provider.
 - **Simulated parts:** hotel reviews are stored directly in the disposable database, because a genuine one needs a completed paid stay; the feed outage is an interrupted browser request.
@@ -22,7 +23,7 @@ Part of #23. Requirement IDs: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BL
 
 ## What was added
 
-- `tools/test-browser-community.mjs`: fourteen scenarios. Each registers its own travellers.
+- `tools/test-browser-community.mjs`: fifteen scenarios (fourteen in the first submission, plus the deactivated author check from the review). Each registers its own travellers.
 - `tools/test-browser.mjs`: runs them after the Journey Studio checks, so `npm run test:browser` and CI include them.
 
 ## Commands and actual results
@@ -34,7 +35,9 @@ Part of #23. Requirement IDs: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BL
 | First isolated run of the first eleven Community scenarios, before the fix | 10 PASS, 1 FAIL (BLG-10 gallery, above) |
 | `npm run test:browser` with the fix and all fourteen scenarios | Exit 0: existing checks, release remediation, Journey Studio and 14 of 14 Community scenarios |
 | `check:boundaries`, `typecheck`, `lint`, `check-project-plan`, `check-repository-hygiene` | All exit 0 |
-| `npm test` (full API suite) | Not finished locally when this report was committed: 143 passed, 0 failed so far. This PR changes no API code; the PR's CI run is the result to use |
+| `npm test` (full API suite) | Not finished locally; the integrated CI result is used. CI at `b0c5ae0`: 803 passed, 0 failed, 0 cancelled, 0 skipped |
+| CI browser step at `b0c5ae0` | Existing checks, release remediation, Journey Studio and 14 of 14 Community scenarios passed |
+| CI at `3a97ed3` (adds the deactivated author scenario) | Exit 0: 803 passed, 0 failed; 15 of 15 Community scenarios passed |
 
 ## Checklist results
 
@@ -52,7 +55,7 @@ Part of #23. Requirement IDs: BLG-01, BLG-02, BLG-03, BLG-04, BLG-05, BLG-06, BL
 | Tag count and length (BLG-08) | New: 6 tags and a 31-character tag are refused at the field with the value kept; 5 tags including one of 30 characters are accepted; the tag link opens the exact tag page and the old tag page is empty | PASS (REAL) |
 | Search ranking (BLG-09) | New: scores 2 and 1 come first, then equal scores newest first; matches title, tag and author name; drafts excluded; special characters are literal; "no results" message | PASS (REAL) |
 | Author page, independent paging (BLG-12) | New: name, join date, 11 stories and 11 itineraries paged separately; draft and private itinerary hidden; unknown author shows an error | PASS (REAL) |
-| Deactivated author page (BLG-12) | Existing API suite only (`community-author-posts.test.mjs`) | NOT RUN (browser) |
+| Deactivated author page (BLG-12) | New (`3a97ed3`): a guest sees the author's page and story; the author deactivates their own account through the real API (ACC-12); the guest then gets 404 from `/api/authors/:id`, the "Author unavailable" page without the name or story, and "Post not found" on the story page. The API suite (`community-author-posts.test.mjs`) also covers it | PASS (REAL, CI run 48858881207) |
 
 ### 2. Interactions and media
 
@@ -78,7 +81,8 @@ The matrix covers Post, Comment, Itinerary and Review with five actions each (20
 | Duplicate reporting (GEN-09) | New: "You already reported this." for review and itinerary; 409 for a second report on every kind | PASS (REAL; SIMULATED review) |
 | Resulting visibility (GEN-10) | New, all 20 cases: dismissed content stays public, hidden and deleted content is not public | PASS (REAL; SIMULATED review) |
 | Hidden content stays visible to its author and administrators (GEN-10) | New: administrators can read every hidden kind; authors can read their hidden post, comment and itinerary | PASS (REAL) |
-| Author's view of their own hidden review (GEN-10) | Not tested: no single-review read was found to check it with | NOT RUN |
+| Author's view of their own hidden review (GEN-10) | Code inspection at `b0c5ae0`, see "GEN-10 hidden hotel review" below. The author has no way to read a hidden review | FAIL (defect in Hotels, outside Community) |
+| Genuine hotel review from a completed paid stay (GEN-09, GEN-10) | Depends on #85, see "Genuine hotel review dependency" below | BLOCKED |
 | Audit (GEN-10) | New: exactly one audit record with the right action and reason in each of the 20 cases | PASS (REAL; SIMULATED review) |
 | Moderation in the browser (GEN-10) | New: a reported story is hidden, its author sees the notice, and editing does not make it public. Existing: queue, dismiss, hide, delete, itinerary and review evidence pages | PASS (REAL) |
 | Role access (ACC-11) | New: a traveller gets 403 on every kind; an administrator cannot write stories; a guest gets 401 | PASS (REAL) |
@@ -102,9 +106,24 @@ Administrative actions ran only on synthetic targets in the disposable database,
 | Destructive confirmation | Story, image, and moderation hide in the browser; existing check for comments | PASS (REAL) |
 | Phone (375 px) and tablet (768 px) | New: feed, new story, My stories, story, edit, author and tag pages have no sideways scroll | PASS (REAL) |
 | Keyboard and focus | Existing: skip link, like, report, comment edit/delete, story and moderation dialogs. New: gallery | PASS (REAL) |
-| Menus and visual consistency on every page | No manual walkthrough was done | NOT RUN |
+| Menus, light/dark themes and visual consistency with Aero on desktop, tablet and phone | Manual walkthrough not done yet: it needs the application running with a local database, and there is no deployed environment (Render is blocked, #31). Automated layout checks above cover sideways scrolling only | NOT RUN |
+
+## GEN-10 hidden hotel review
+
+GEN-10 requires hidden content to stay visible to its author and to administrators. For hotel reviews, administrators can read hidden reviews through the moderation evidence view (covered above). Authors cannot.
+
+- **Where:** `apps/api/src/modules/hotels/hotel-reviews.service.ts` and `apps/web/src/features/hotels/reviews.tsx`, owned by Hotels (Youssef Koury, `docs/BACKEND.md`). Nothing in Community is involved.
+- **API:** the only review read is `GET /api/hotels/:id/reviews` (`listHotelReviews`), which returns `moderationState: 'Visible'` reviews only. There is no single-review read and no list of the caller's own reviews. The hotel booking view does not include its review. `PATCH /api/reviews/:id` still returns a hidden review to its author, but only to someone who already knows its ID.
+- **Web:** "Manage your review" is shown inside the public review list. Once a review is hidden it leaves that list, so the author can no longer see, edit or delete it in the application.
+- **Expected:** the author can still read their hidden review, marked as hidden, as Community already does for hidden posts, comments and itineraries. **Actual:** the review disappears for its author as it does for everyone else.
+- **Action:** recorded here for the Hotels owner to fix in the Hotels module, coordinated through this PR; not changed here, because it is outside Community and outside this acceptance assignment.
+
+## Genuine hotel review dependency (#85)
+
+The review cases above use reviews stored directly in the disposable database (SIMULATED). A genuine review needs a completed, paid hotel stay. That depends on the Stripe test-mode checkout evidence in #85 (Payments), which is still in Backlog on 11 Dec 2026, so a genuine review is BLOCKED until #85 provides a completed test booking. Once it does, the same report, hide and author-view checks should be repeated with that review.
 
 ## Follow-ups
 
-- Manual visual walkthrough of the Community pages in light and dark themes.
-- A genuine hotel review from a completed stay depends on test bookings from #85.
+- Manual walkthrough of the Community pages on desktop, tablet and phone in light and dark themes (NOT RUN, see section 5).
+- Hidden hotel review not visible to its author (GEN-10): Hotels fix, owner Youssef Koury.
+- Genuine hotel review: BLOCKED on #85.
