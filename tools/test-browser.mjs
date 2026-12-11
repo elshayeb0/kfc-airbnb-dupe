@@ -2221,6 +2221,8 @@ try {
   await verifyReleaseRemediation({ browser, connection, database, webOrigin, env, runtimeDirectory });
   const { verifyJourneyStudio } = await import('./test-browser-journey-studio.mjs');
   await verifyJourneyStudio({ browser, connection, database, webOrigin, env });
+  const { verifyCommunity } = await import('./test-browser-community.mjs');
+  await verifyCommunity({ browser, connection, database, webOrigin, env, runtimeDirectory });
   const { verifyFlights } = await import('./test-browser-flights.mjs');
   await verifyFlights({ browser, connection, database, webOrigin, env, runtimeDirectory });
 } catch (error) {
