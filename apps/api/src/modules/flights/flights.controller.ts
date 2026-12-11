@@ -29,7 +29,7 @@ export class FlightsController {
     return this.searches.search({
       departureAirportCodes: [query.departureAirportCode.trim()], arrivalAirportCodes: [query.arrivalAirportCode.trim()],
       departureDate: query.departureDate, returnDate: query.returnDate ?? null, passengerCount: query.passengerCount,
-      cabinClass: query.cabinClass ?? null, minPriceUsdMinor: query.minPriceUsdMinor ?? null, maxPriceUsdMinor: query.maxPriceUsdMinor ?? null,
+      cabinClass: query.cabinClass ?? null, minPriceMinor: query.minPriceMinor ?? null, maxPriceMinor: query.maxPriceMinor ?? null,
       sort: query.sort ?? 'DepartureAsc', page: query.page ?? 1,
     }, new Date());
   }

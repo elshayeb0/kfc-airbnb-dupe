@@ -2,14 +2,17 @@ import { existsSync } from 'node:fs';
 import { Connection, createConnection } from 'mongoose';
 import { Logger } from '@nestjs/common';
 import { ConfigurationError, readConfig } from '../platform/config';
+import { assertEvaluationIdentityReady, readEvaluationIdentity } from './evaluation/identity';
 
-export async function openSetupConnection(): Promise<Connection> {
+export async function openSetupConnection(initializationTarget?: string): Promise<Connection> {
   if (existsSync('.env')) process.loadEnvFile('.env');
   const config = readConfig(process.env);
   if (!config.database) {
     throw new ConfigurationError('Set DATABASE_ENABLED=true and configure Atlas before database setup');
   }
 
+  if (initializationTarget !== undefined && (config.environment === 'test' || initializationTarget !== config.database.name)) throw new ConfigurationError('Identity initialization requires explicit confirmation of the configured non-test EGP database name');
+  const expected = config.environment === 'test' ? null : readEvaluationIdentity(config.database.name, process.env);
   for (let attempt: number = 1; attempt <= 2; attempt += 1) {
     const connection = createConnection(config.database.uri, {
       dbName: config.database.name,
@@ -20,6 +23,7 @@ export async function openSetupConnection(): Promise<Connection> {
 
     try {
       await connection.asPromise();
+      if (expected && initializationTarget === undefined) await assertEvaluationIdentityReady(connection, expected);
       return connection;
     } catch (error: unknown) {
       await connection.close();

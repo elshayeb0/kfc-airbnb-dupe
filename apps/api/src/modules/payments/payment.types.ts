@@ -13,8 +13,8 @@ export type StripeReceiptState = 'Received' | 'Processing' | 'Processed' | 'Fail
 
 /** Additional capture identity; absent for the initial booking payment. */
 export interface ModificationPaymentTerms {
-    readonly originalTotalUsdMinor: number;
-    readonly replacementTotalUsdMinor: number;
+    readonly originalTotalMinor: number;
+    readonly replacementTotalMinor: number;
     readonly quoteFingerprint: string;
     readonly deadline: Date;
 }
@@ -25,8 +25,8 @@ export interface PaymentRecord {
     bookingKind: BookingKind;
     bookingId: Types.ObjectId;
     payerId: Types.ObjectId;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     state: PaymentState;
     activeAttemptId: Types.ObjectId | null;
     successfulAttemptId: Types.ObjectId | null;
@@ -61,8 +61,8 @@ export interface RefundRecord {
     bookingId: Types.ObjectId;
     recipientId: Types.ObjectId;
     operationKey: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     reason: RefundReason;
     invalidationCause: HoldInvalidationCause | null;
     policyBasis: RefundPolicyBasis;

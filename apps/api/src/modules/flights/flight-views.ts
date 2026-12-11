@@ -10,7 +10,7 @@ import type { SeatLayout } from './flight-seat.rules';
 export type FlightStatus = 'Scheduled' | 'Cancelled' | 'Departed';
 export interface CabinRecord {
   readonly cabinClass: FlightCabinClass; readonly capacity: number; readonly heldSeats: number; readonly bookedSeats: number;
-  readonly fareUsdMinor: number; readonly freeBagCount: number; readonly maxBagWeightKg: number; readonly priceVersion: number;
+  readonly fareMinor: number; readonly freeBagCount: number; readonly maxBagWeightKg: number; readonly priceVersion: number;
   /** FLT-28: absent until the airline moderator sets the cabin's seat grid. */
   readonly seatLayout?: SeatLayout;
 }
@@ -24,7 +24,7 @@ export interface FlightRecord {
 export interface AirportView { readonly id: string; readonly name: string; readonly cityId: string; readonly countryCode: string; readonly timeZone: string }
 export interface CabinView {
   readonly cabinClass: FlightCabinClass; readonly capacity: number; readonly availableSeats: number;
-  readonly fareUsdMinor: number; readonly freeBagCount: number; readonly maxBagWeightKg: number;
+  readonly fareMinor: number; readonly freeBagCount: number; readonly maxBagWeightKg: number;
   readonly seatLayout: SeatLayout | null;
 }
 export interface FlightView {
@@ -59,7 +59,7 @@ function toAirportView(facts: AirportFacts): AirportView {
 function toCabinView(flightId: string, cabin: CabinRecord, overdue: OverdueHeldSeats): CabinView {
   return {
     cabinClass: cabin.cabinClass, capacity: cabin.capacity, availableSeats: availableSeats(flightId, cabin, overdue),
-    fareUsdMinor: cabin.fareUsdMinor, freeBagCount: cabin.freeBagCount, maxBagWeightKg: cabin.maxBagWeightKg,
+    fareMinor: cabin.fareMinor, freeBagCount: cabin.freeBagCount, maxBagWeightKg: cabin.maxBagWeightKg,
     seatLayout: cabin.seatLayout ? { firstRow: cabin.seatLayout.firstRow, lastRow: cabin.seatLayout.lastRow, letters: [...cabin.seatLayout.letters] } : null,
   };
 }

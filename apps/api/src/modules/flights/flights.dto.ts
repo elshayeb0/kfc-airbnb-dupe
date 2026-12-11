@@ -24,9 +24,9 @@ export class AirlinePatchDto {
 
 /** FLT-08: complete extra-baggage policy input. The version is server-owned and never client-supplied. */
 export class BaggagePolicyInputDto {
-  @ApiProperty({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'Price per extra bag in USD cents' })
+  @ApiProperty({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, description: 'Price per extra bag in EGP cents' })
   @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER)
-  extraBagUnitPriceUsdMinor!: number;
+  extraBagUnitPriceMinor!: number;
 
   @ApiProperty({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER)
@@ -54,7 +54,7 @@ export class CancellationPolicyInputDto {
 /** Swagger documentation of the stored extra-baggage policy. */
 export class BaggagePolicyViewDto {
   @ApiProperty() version!: number;
-  @ApiProperty() extraBagUnitPriceUsdMinor!: number;
+  @ApiProperty() extraBagUnitPriceMinor!: number;
   @ApiProperty() maxExtraBagCount!: number;
 }
 

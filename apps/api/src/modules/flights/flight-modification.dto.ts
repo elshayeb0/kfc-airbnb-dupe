@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ApiProperty } from '@nestjs/swagger';
 import { Equals, IsInt, IsMongoId, IsString, Matches, Max, Min } from 'class-validator';
 import type { SegmentQuoteView } from './flight-booking.presenter';
@@ -18,12 +19,12 @@ export class FlightModificationQuoteDto {
   @ApiProperty() segmentIndex!: number;
   @ApiProperty() originalFlightId!: string;
   @ApiProperty({ type: FlightSegmentQuoteDto }) replacement!: FlightSegmentQuoteDto;
-  @ApiProperty({ description: 'Original booking total in USD cents' }) originalTotalUsdMinor!: number;
-  @ApiProperty({ description: 'New total in USD cents, preserving unchanged legs' }) replacementTotalUsdMinor!: number;
-  @ApiProperty({ description: 'Signed price difference in USD cents' }) differenceUsdMinor!: number;
-  @ApiProperty() additionalPaymentUsdMinor!: number;
-  @ApiProperty({ description: 'Proposed price-difference refund, not yet a refund obligation' }) refundUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'Original booking total in EGP cents' }) originalTotalMinor!: number;
+  @ApiProperty({ description: 'New total in EGP cents, preserving unchanged legs' }) replacementTotalMinor!: number;
+  @ApiProperty({ description: 'Signed price difference in EGP cents' }) differenceMinor!: number;
+  @ApiProperty() additionalPaymentMinor!: number;
+  @ApiProperty({ description: 'Proposed price-difference refund, not yet a refund obligation' }) refundMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ type: CancellationPolicyViewDto, description: 'Effective whole-booking cancellation policy after the replacement. Return-leg changes preserve the accepted outbound policy.' }) replacementCancellationPolicy!: CancellationPolicyViewDto;
   @ApiProperty() fingerprint!: string;
   @ApiProperty() computedAt!: string;
@@ -65,10 +66,10 @@ export class FlightModificationViewDto {
   @ApiProperty() replacementFlightId!: string;
   @ApiProperty({ type: FlightModificationSegmentDto }) original!: FlightModificationSegmentDto;
   @ApiProperty({ type: FlightModificationSegmentDto }) replacement!: FlightModificationSegmentDto;
-  @ApiProperty() originalTotalUsdMinor!: number;
-  @ApiProperty() replacementTotalUsdMinor!: number;
-  @ApiProperty() differenceUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty() originalTotalMinor!: number;
+  @ApiProperty() replacementTotalMinor!: number;
+  @ApiProperty() differenceMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: ['Held', 'Applied', 'Released'] }) status!: 'Held' | 'Applied' | 'Released';
   @ApiProperty({ type: String, format: 'date-time' }) deadline!: string;
   @ApiProperty({ type: String, nullable: true }) releaseReason!: string | null;

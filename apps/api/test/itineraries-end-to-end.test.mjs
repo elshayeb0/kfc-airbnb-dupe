@@ -57,6 +57,7 @@ before(async () => {
     rates: { USD: Types.Decimal128.fromString('1'), EUR: Types.Decimal128.fromString('0.8'), EGP: Types.Decimal128.fromString('50') },
   });
   owner = await signIn('Traveller', 'traveller@example.com');
+  await connection.collection('users').updateOne({ _id: new Types.ObjectId(owner.id) }, { $set: { preferredCurrency: 'USD' } });
   other = await signIn('Stranger', 'stranger@example.com');
   await app.get(AccountsService).seedAdministrator('admin@example.com', 'AdminPassword123');
   const login = await auth('login', { email: 'admin@example.com', password: 'AdminPassword123' });

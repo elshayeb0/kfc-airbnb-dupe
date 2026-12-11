@@ -29,7 +29,7 @@ export interface RefundNotificationMessage {
     bookingId: Types.ObjectId;
     bookingReference: string | null;
     refundId: Types.ObjectId;
-    amountUsdMinor: number;
+    amountMinor: number;
     status: Exclude<RefundStatus, 'Pending'>;
     reason: RefundReason;
     invalidationCause: HoldInvalidationCause | null;
@@ -43,8 +43,8 @@ export interface FlightModificationMessage {
     replacementFlightNumber: string;
     departureAt: Date;
     arrivalAt: Date;
-    originalTotalUsdMinor: number;
-    replacementTotalUsdMinor: number;
+    originalTotalMinor: number;
+    replacementTotalMinor: number;
 }
 export interface FlightScheduleMessage {
     kind: 'FlightScheduleChange';

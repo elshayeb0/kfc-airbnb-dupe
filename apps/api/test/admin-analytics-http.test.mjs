@@ -17,7 +17,7 @@ import { startTestDatabase, testEnvironment } from './helpers.mjs';
 let database, app, base, connection, admin, traveller, codeCounter = 0;
 const ORIGIN = 'http://localhost:3000';
 const PASSWORD = 'travel12345';
-const rowFields = ['bookingCount', 'currency', 'grossRevenueUsdMinor', 'kind', 'providerId', 'providerName', 'refundedUsdMinor', 'revenueUsdMinor'];
+const rowFields = ['bookingCount', 'currency', 'grossRevenueMinor', 'kind', 'providerId', 'providerName', 'refundedMinor', 'revenueMinor'];
 const hotelProfile = { address: '1 Corniche', description: 'River hotel', cityId: 'CAI', countryCode: 'EG', starClass: 4, amenities: ['WiFi'] };
 
 function cookies(response) { return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; '); }
@@ -38,7 +38,7 @@ async function login(email) {
 async function staffUser(role, extra) {
   const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
   const now = new Date();
-  const inserted = await connection.collection('users').insertOne({ name: role, email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role, status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now, ...extra });
+  const inserted = await connection.collection('users').insertOne({ name: role, email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'EGP', role, status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now, ...extra });
   return { id: inserted.insertedId.toHexString(), cookie: await login(email) };
 }
 const analytics = (query, user = admin) => call('GET', `/admin/analytics${query}`, { user });
@@ -71,7 +71,7 @@ async function hotelBooking(hotelId) {
   return _id.toHexString();
 }
 /** One logical payment through Payments' models; `succeededAt` null leaves it Pending. Returns ids for refunds. */
-async function payment(bookingKind, bookingId, amountUsdMinor, succeededAt, options = {}) {
+async function payment(bookingKind, bookingId, amountMinor, succeededAt, options = {}) {
   const { Payment, PaymentIntentAttempt } = connection.models;
   const paymentId = new Types.ObjectId();
   const attempts = [];
@@ -79,13 +79,13 @@ async function payment(bookingKind, bookingId, amountUsdMinor, succeededAt, opti
     attempts.push(await PaymentIntentAttempt.create({ paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'canceled', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Failed', lastErrorCode: null, succeededAt: null, cancelledAt: new Date('2026-10-01T00:00:00Z'), revision: 0 }));
   }
   const attempt = await PaymentIntentAttempt.create({ paymentId, sequence: attempts.length + 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: succeededAt ? 'succeeded' : 'processing', providerCreateKey: randomUUID(), lastAttemptOutcome: succeededAt ? 'Succeeded' : 'Pending', lastErrorCode: null, succeededAt: succeededAt ? new Date(succeededAt) : null, cancelledAt: null, revision: 0 });
-  await Payment.create({ _id: paymentId, bookingKind, bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountUsdMinor, currency: 'USD', ...(options.modificationId ? { modificationId: new Types.ObjectId(options.modificationId), modificationTerms: options.modificationTerms } : {}), state: succeededAt ? 'Succeeded' : 'Pending', activeAttemptId: attempt._id, successfulAttemptId: succeededAt ? attempt._id : null, revision: 0 });
+  await Payment.create({ _id: paymentId, bookingKind, bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountMinor, currency: 'EGP', ...(options.modificationId ? { modificationId: new Types.ObjectId(options.modificationId), modificationTerms: options.modificationTerms } : {}), state: succeededAt ? 'Succeeded' : 'Pending', activeAttemptId: attempt._id, successfulAttemptId: succeededAt ? attempt._id : null, revision: 0 });
   return { paymentId, attemptId: attempt._id, bookingKind, bookingId };
 }
-async function refund(paid, amountUsdMinor, status, completedAt) {
+async function refund(paid, amountMinor, status, completedAt) {
   await connection.models.Refund.create({
     paymentId: paid.paymentId, paymentIntentAttemptId: paid.attemptId, bookingKind: paid.bookingKind, bookingId: new Types.ObjectId(paid.bookingId), recipientId: new Types.ObjectId(traveller.id),
-    operationKey: randomUUID(), amountUsdMinor, currency: 'USD', reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 1, remainingDays: 10, refundPercentage: 50, quotedAt: new Date('2026-10-01T00:00:00Z') },
+    operationKey: randomUUID(), amountMinor, currency: 'EGP', reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 1, remainingDays: 10, refundPercentage: 50, quotedAt: new Date('2026-10-01T00:00:00Z') },
     status, stripeRefundId: status === 'Pending' ? null : `re_${randomUUID()}`, providerStatusVerifiedAt: status === 'Pending' ? null : new Date(), lastErrorCode: null, completedAt: completedAt ? new Date(completedAt) : null, revision: 0,
   });
 }
@@ -122,8 +122,8 @@ test('BON-01: mixed flight and hotel providers report gross, refunded and net ca
   assert.deepEqual([page.body.page, page.body.pageSize, page.body.total], [1, 10, 2]);
   for (const item of page.body.items) assert.deepEqual(Object.keys(item).sort(), rowFields);
   assert.deepEqual(page.body.items, [
-    { kind: 'Airline', providerId: airlineId, providerName: 'Analytics Air', bookingCount: 2, grossRevenueUsdMinor: 15000, refundedUsdMinor: 3000, revenueUsdMinor: 12000, currency: 'USD' },
-    { kind: 'Hotel', providerId: hotelId, providerName: 'Analytics Hotel', bookingCount: 1, grossRevenueUsdMinor: 20000, refundedUsdMinor: 20000, revenueUsdMinor: 0, currency: 'USD' },
+    { kind: 'Airline', providerId: airlineId, providerName: 'Analytics Air', bookingCount: 2, grossRevenueMinor: 15000, refundedMinor: 3000, revenueMinor: 12000, currency: 'EGP' },
+    { kind: 'Hotel', providerId: hotelId, providerName: 'Analytics Hotel', bookingCount: 1, grossRevenueMinor: 20000, refundedMinor: 20000, revenueMinor: 0, currency: 'EGP' },
   ]);
 });
 
@@ -132,11 +132,11 @@ test('BON-01: a refund completed in a later period counts there, against no paym
   const paid = await payment('Hotel', await hotelBooking(hotelId), 8000, '2030-04-28T09:00:00Z');
   await refund(paid, 2500, 'Refunded', '2030-05-03T09:00:00Z');
   const april = rowFor((await analytics('?fromDate=2030-04-01&toDate=2030-04-30')).body, hotelId);
-  assert.deepEqual([april.bookingCount, april.grossRevenueUsdMinor, april.refundedUsdMinor, april.revenueUsdMinor], [1, 8000, 0, 8000]);
+  assert.deepEqual([april.bookingCount, april.grossRevenueMinor, april.refundedMinor, april.revenueMinor], [1, 8000, 0, 8000]);
   const may = rowFor((await analytics('?fromDate=2030-05-01&toDate=2030-05-31')).body, hotelId);
-  assert.deepEqual([may.bookingCount, may.grossRevenueUsdMinor, may.refundedUsdMinor, may.revenueUsdMinor], [0, 0, 2500, -2500]);
+  assert.deepEqual([may.bookingCount, may.grossRevenueMinor, may.refundedMinor, may.revenueMinor], [0, 0, 2500, -2500]);
   const both = rowFor((await analytics('?fromDate=2030-04-01&toDate=2030-05-31')).body, hotelId);
-  assert.deepEqual([both.bookingCount, both.grossRevenueUsdMinor, both.refundedUsdMinor, both.revenueUsdMinor], [1, 8000, 2500, 5500]);
+  assert.deepEqual([both.bookingCount, both.grossRevenueMinor, both.refundedMinor, both.revenueMinor], [1, 8000, 2500, 5500]);
 });
 
 test('BON-01: periods are inclusive UTC calendar days: first and last millisecond count, the instants outside do not', async () => {
@@ -145,9 +145,9 @@ test('BON-01: periods are inclusive UTC calendar days: first and last millisecon
     await payment('Flight', await flightBooking([airlineId]), amount, at);
   }
   const june = rowFor((await analytics('?fromDate=2030-06-01&toDate=2030-06-30')).body, airlineId);
-  assert.deepEqual([june.bookingCount, june.grossRevenueUsdMinor], [2, 300]);
+  assert.deepEqual([june.bookingCount, june.grossRevenueMinor], [2, 300]);
   const oneDay = rowFor((await analytics('?fromDate=2030-06-30&toDate=2030-06-30')).body, airlineId);
-  assert.deepEqual([oneDay.bookingCount, oneDay.grossRevenueUsdMinor], [1, 200]);
+  assert.deepEqual([oneDay.bookingCount, oneDay.grossRevenueMinor], [1, 200]);
 });
 
 test('BON-01: pending or failed refunds, unpaid payments and non-successful attempts never count', async () => {
@@ -160,7 +160,7 @@ test('BON-01: pending or failed refunds, unpaid payments and non-successful atte
   await refund(failedRefund, 2000, 'Failed', null);
   await refund(paid, 500, 'Refunded', '2030-09-01T00:00:00Z');
   const row = rowFor((await analytics('?fromDate=2030-08-01&toDate=2030-08-31')).body, hotelId);
-  assert.deepEqual([row.bookingCount, row.grossRevenueUsdMinor, row.refundedUsdMinor, row.revenueUsdMinor], [3, 9000, 0, 9000]);
+  assert.deepEqual([row.bookingCount, row.grossRevenueMinor, row.refundedMinor, row.revenueMinor], [3, 9000, 0, 9000]);
 });
 
 test('BON-01: an empty period answers an empty page with total 0', async () => {
@@ -194,7 +194,7 @@ test('BON-01: a round trip counts once for its outbound airline; deactivated pro
   // Only the provider state matters here; the booking fixture lacks what the full deactivation workflow reads.
   await connection.collection('airlines').updateOne({ _id: new Types.ObjectId(outbound) }, { $set: { status: 'Deactivated' } });
   const page = (await analytics('?fromDate=2031-02-01&toDate=2031-02-28')).body;
-  assert.deepEqual(page.items.map(item => [item.providerId, item.providerName, item.bookingCount, item.revenueUsdMinor]), [[outbound, 'Outbound Air', 1, 30000]]);
+  assert.deepEqual(page.items.map(item => [item.providerId, item.providerName, item.bookingCount, item.revenueMinor]), [[outbound, 'Outbound Air', 1, 30000]]);
   assert.equal(rowFor(page, inbound), undefined);
 });
 
@@ -241,7 +241,7 @@ test('BON-01: the Payments read returns per-booking cash facts only, with no pay
   const paid = await payment('Hotel', bookingId, 4200, '2032-03-03T03:03:03Z');
   await refund(paid, 200, 'Refunded', '2032-03-04T00:00:00Z');
   const facts = await reader.readBookingCashFacts({ fromInclusive: new Date('2032-03-01T00:00:00Z'), toExclusive: new Date('2032-04-01T00:00:00Z') }, null);
-  assert.deepEqual(facts, [{ bookingKind: 'Hotel', bookingId, succeededUsdMinor: 4200, refundedUsdMinor: 200, paymentSucceededInPeriod: true }]);
+  assert.deepEqual(facts, [{ bookingKind: 'Hotel', bookingId, succeededMinor: 4200, refundedMinor: 200, paymentSucceededInPeriod: true }]);
 });
 
 test('BON-01: a payment counts once, by its successful attempt, even if another attempt also recorded a success', async () => {
@@ -251,24 +251,24 @@ test('BON-01: a payment counts once, by its successful attempt, even if another 
   const { Payment, PaymentIntentAttempt } = connection.models;
   await PaymentIntentAttempt.create({ paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2032-05-02T00:00:00Z'), cancelledAt: null, revision: 0 });
   const winner = await PaymentIntentAttempt.create({ paymentId, sequence: 2, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2032-05-03T00:00:00Z'), cancelledAt: null, revision: 0 });
-  await Payment.create({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountUsdMinor: 7000, currency: 'USD', state: 'Succeeded', activeAttemptId: winner._id, successfulAttemptId: winner._id, revision: 0 });
+  await Payment.create({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(bookingId), payerId: new Types.ObjectId(traveller.id), amountMinor: 7000, currency: 'EGP', state: 'Succeeded', activeAttemptId: winner._id, successfulAttemptId: winner._id, revision: 0 });
   const row = rowFor((await analytics('?fromDate=2032-05-01&toDate=2032-05-31')).body, hotelId);
-  assert.deepEqual([row.bookingCount, row.grossRevenueUsdMinor], [1, 7000]);
+  assert.deepEqual([row.bookingCount, row.grossRevenueMinor], [1, 7000]);
 });
 
 test('BON-01: defence in depth: records that contradict their own state (bypassing collection validators) never count', async () => {
   const hotelId = await hotel('Contradictory Hotel');
   const paid = await payment('Hotel', await hotelBooking(hotelId), 3000, '2032-06-05T00:00:00Z');
   // A Failed refund carrying a completion instant (the production validator forbids it) is still not refunded money.
-  await connection.collection('refunds').insertOne({ paymentId: paid.paymentId, paymentIntentAttemptId: paid.attemptId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(paid.bookingId), recipientId: new Types.ObjectId(traveller.id), operationKey: randomUUID(), amountUsdMinor: 3000, currency: 'USD', reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 1, remainingDays: 1, refundPercentage: 100, quotedAt: new Date() }, status: 'Failed', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: 'card_declined', completedAt: new Date('2032-06-06T00:00:00Z'), revision: 0 });
+  await connection.collection('refunds').insertOne({ paymentId: paid.paymentId, paymentIntentAttemptId: paid.attemptId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(paid.bookingId), recipientId: new Types.ObjectId(traveller.id), operationKey: randomUUID(), amountMinor: 3000, currency: 'EGP', reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 1, remainingDays: 1, refundPercentage: 100, quotedAt: new Date() }, status: 'Failed', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: 'card_declined', completedAt: new Date('2032-06-06T00:00:00Z'), revision: 0 });
   // A Pending payment that points at a succeeded attempt (also forbidden by the validator) is not revenue.
   const pendingBooking = await hotelBooking(hotelId);
   const attemptId = new Types.ObjectId();
   const paymentId = new Types.ObjectId();
   await connection.collection('paymentIntentAttempts').insertOne({ _id: attemptId, paymentId, sequence: 1, stripePaymentIntentId: `pi_${randomUUID()}`, stripeStatus: 'succeeded', providerCreateKey: randomUUID(), lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: new Date('2032-06-07T00:00:00Z'), cancelledAt: null, revision: 0 });
-  await connection.collection('payments').insertOne({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(pendingBooking), payerId: new Types.ObjectId(traveller.id), amountUsdMinor: 9000, currency: 'USD', state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: attemptId, revision: 0 });
+  await connection.collection('payments').insertOne({ _id: paymentId, bookingKind: 'Hotel', bookingId: new Types.ObjectId(pendingBooking), payerId: new Types.ObjectId(traveller.id), amountMinor: 9000, currency: 'EGP', state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: attemptId, revision: 0 });
   const row = rowFor((await analytics('?fromDate=2032-06-01&toDate=2032-06-30')).body, hotelId);
-  assert.deepEqual([row.bookingCount, row.grossRevenueUsdMinor, row.refundedUsdMinor, row.revenueUsdMinor], [1, 3000, 0, 3000]);
+  assert.deepEqual([row.bookingCount, row.grossRevenueMinor, row.refundedMinor, row.revenueMinor], [1, 3000, 0, 3000]);
 });
 
 
@@ -278,7 +278,7 @@ test('FLT-27 BON-01 cash attribution preserves the original outbound airline and
   const bookingId = await flightBooking([replacementAirline]);
   const original = await payment('Flight', bookingId, 20000, '2033-01-05T10:00:00Z');
   const modificationId = new Types.ObjectId();
-  const terms = { originalTotalUsdMinor: 20000, replacementTotalUsdMinor: 25000, quoteFingerprint: 'a'.repeat(64), deadline: new Date('2033-02-05T10:10:00Z') };
+  const terms = { originalTotalMinor: 20000, replacementTotalMinor: 25000, quoteFingerprint: 'a'.repeat(64), deadline: new Date('2033-02-05T10:10:00Z') };
   const adjustment = await payment('Flight', bookingId, 5000, '2033-02-05T10:00:00Z', { modificationId: modificationId.toHexString(), modificationTerms: terms });
   // Projection-only journal fixture, like this suite's existing minimal booking
   // fixtures. Actual journal/inventory writes are covered by flight service tests.
@@ -289,13 +289,13 @@ test('FLT-27 BON-01 cash attribution preserves the original outbound airline and
   await refund(original, 1000, 'Refunded', '2033-03-06T10:00:00Z');
   const january = await analytics('?fromDate=2033-01-01&toDate=2033-01-31');
   assert.equal(january.status, 200, january.text);
-  assert.deepEqual(january.body.items.map(row => [row.providerId,row.bookingCount,row.grossRevenueUsdMinor]), [[originalAirline,1,20000]]);
+  assert.deepEqual(january.body.items.map(row => [row.providerId,row.bookingCount,row.grossRevenueMinor]), [[originalAirline,1,20000]]);
   const all = await analytics('?fromDate=2033-01-01&toDate=2033-03-31');
   assert.equal(all.status, 200, all.text);
   const a = rowFor(all.body, originalAirline), b = rowFor(all.body, replacementAirline);
-  assert.deepEqual([a.bookingCount,a.grossRevenueUsdMinor,a.refundedUsdMinor,a.revenueUsdMinor], [1,20000,1000,19000]);
-  assert.deepEqual([b.bookingCount,b.grossRevenueUsdMinor,b.refundedUsdMinor,b.revenueUsdMinor], [1,5000,2000,3000]);
+  assert.deepEqual([a.bookingCount,a.grossRevenueMinor,a.refundedMinor,a.revenueMinor], [1,20000,1000,19000]);
+  assert.deepEqual([b.bookingCount,b.grossRevenueMinor,b.refundedMinor,b.revenueMinor], [1,5000,2000,3000]);
   const march = await analytics('?fromDate=2033-03-01&toDate=2033-03-31');
-  assert.deepEqual(march.body.items.map(row => [row.providerId,row.bookingCount,row.revenueUsdMinor]), [[originalAirline,0,-1000],[replacementAirline,0,-2000]]);
-  assert.equal(all.body.items.reduce((sum,row)=>sum+row.revenueUsdMinor,0),22000);
+  assert.deepEqual(march.body.items.map(row => [row.providerId,row.bookingCount,row.revenueMinor]), [[originalAirline,0,-1000],[replacementAirline,0,-2000]]);
+  assert.equal(all.body.items.reduce((sum,row)=>sum+row.revenueMinor,0),22000);
 });

@@ -5,7 +5,7 @@ import { PaginatedList } from '../../components/ui/paginated-list';
 import dynamic from 'next/dynamic';
 import { ArrowRight, BedDouble, CheckCircle, Clock, Lock, Luggage, Plane, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { changeTravel, flightError, readTravel, readable, usd, type BookingKind } from '../../lib/flight-api';
+import { changeTravel, flightError, readTravel, readable, formatPlatformMoney, type BookingKind } from '../../lib/flight-api';
 import { openPayment, readInvoice, readMatchedPayment, type Invoice, type Payment, type PaymentSession, type Policies } from '../../lib/payment-api';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/form-controls';
@@ -47,7 +47,7 @@ function PolicyText({ policy }: {policy:Policies}): ReactElement {
     </section>}
     {policy.flightPolicy && <section className={styles.reviewSection}><h3><ShieldCheck size={19} aria-hidden="true" /> Cancellation</h3><Tiers tiers={policy.flightPolicy.tiers} /></section>}
     {!!policy.baggagePolicies?.length && <section className={styles.reviewSection}><h3><Luggage size={19} aria-hidden="true" /> Extra baggage</h3>
-      {policy.baggagePolicies.map((b, i) => <p key={i}>Flight {i + 1} · {usd(b.extraBagUnitPriceUsdMinor)} per extra bag, maximum {b.maxExtraBagCount} per traveler.</p>)}
+      {policy.baggagePolicies.map((b, i) => <p key={i}>Flight {i + 1} · {formatPlatformMoney(b.extraBagUnitPriceMinor)} per extra bag, maximum {b.maxExtraBagCount} per traveler.</p>)}
     </section>}
   </>;
 }
@@ -107,7 +107,7 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
     if(!policy?.acceptedAt || !pending) return;
     await action.run('pay:'+(paymentId||id),async key=>{
       const next=paymentId ? await changeTravel<PaymentSession>('POST','/payments/'+paymentId+'/retry',{},key) : await openPayment(kind,id,key);
-      if(next.payment.bookingKind!==kind || next.payment.bookingId!==id || next.payment.amountUsdMinor!==data?.invoice.summary.totalUsdMinor) throw new Error('Payment details differ from this booking. Refresh the booking status.');
+      if(next.payment.bookingKind!==kind || next.payment.bookingId!==id || next.payment.amountMinor!==data?.invoice.summary.totalMinor || next.payment.currency!==data?.invoice.summary.currency || next.payment.currency!=='EGP') throw new Error('Payment details differ from this booking. Refresh the booking status.');
       setPaymentId(next.payment.id);
       const url = new URL(window.location.href);
       url.searchParams.set('payment',next.payment.id);
@@ -188,12 +188,12 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
         <div className={visual.provider}><span className={visual.marker}>{kind === 'Flight' ? <Plane size={22} aria-hidden="true" /> : <BedDouble size={22} aria-hidden="true" />}</span><div><strong>{invoice.summary.providerName}</strong><p>{invoice.summary.travelStartDate}{invoice.summary.travelEndDate !== invoice.summary.travelStartDate && <> – {invoice.summary.travelEndDate}</>}</p></div></div>
         {invoice.summary.reference && <p>Booking reference <strong>{invoice.summary.reference}</strong></p>}
         {pending && expires && <HoldClock key={expires} expires={expires} />}
-        <div className={`${styles.amount} ${visual.total}`}><span>{pending ? 'Total payable' : 'Booking total'}</span><strong>{usd(invoice.summary.totalUsdMinor)}</strong></div>
+        <div className={`${styles.amount} ${visual.total}`}><span>{pending ? 'Total payable' : 'Booking total'}</span><strong>{formatPlatformMoney(invoice.summary.totalMinor)}</strong></div>
         <details className={`${styles.disclosure} ${visual.priceDetails}`}>
           <summary>Price details</summary>
-          <PaginatedList items={invoice.lines} label="Invoice lines">{(lines, first) => <dl className={styles.summaryFacts}>{lines.map((line, index) => <div key={first + index}><dt>{line.label}</dt><dd>{usd(line.amount)}</dd></div>)}</dl>}</PaginatedList>
+          <PaginatedList items={invoice.lines} label="Invoice lines">{(lines, first) => <dl className={styles.summaryFacts}>{lines.map((line, index) => <div key={first + index}><dt>{line.label}</dt><dd>{formatPlatformMoney(line.amount)}</dd></div>)}</dl>}</PaginatedList>
         </details>
-        {invoice.summary.refund && <p>Refund · {usd(invoice.summary.refund.amountUsdMinor)} · {readable(invoice.summary.refund.status)}</p>}
+        {invoice.summary.refund && <p>Refund · {formatPlatformMoney(invoice.summary.refund.amountMinor)} · {readable(invoice.summary.refund.status)}</p>}
       </aside>
     </div>
   </>;

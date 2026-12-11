@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ApiException } from '../../platform/http';
-import { policyRefundUsdMinor } from '../payments/settlement-rules';
+import { policyRefundMinor } from '../payments/settlement-rules';
 import { assertLocalDate } from './flight-search.rules';
 import { isSupportedRefundPercentage } from './flights.rules';
 
@@ -12,15 +12,15 @@ export interface PassengerInput {
 }
 export interface SegmentBaggageTerms {
   readonly freeBagCount: number; readonly maxBagWeightKg: number;
-  readonly extraBagUnitPriceUsdMinor: number; readonly maxExtraBagCount: number;
+  readonly extraBagUnitPriceMinor: number; readonly maxExtraBagCount: number;
 }
 export interface PassengerChargeQuote {
   readonly passengerIndex: number; readonly category: PassengerCategory; readonly seatCount: 0 | 1;
-  readonly fareUsdMinor: number; readonly baggageUsdMinor: number; readonly totalUsdMinor: number;
+  readonly fareMinor: number; readonly baggageMinor: number; readonly totalMinor: number;
 }
 export interface StoredTierRule { readonly daysBeforeDeparture: number; readonly refundPercentage: number }
 /** FLT-26/PAY-03: the quoted refund and the policy basis Payments records with it. */
-export interface RefundQuote { readonly refundUsdMinor: number; readonly tierDays: number | null; readonly refundPercentage: number; readonly completeDays: number; readonly eligibleUntil: Date }
+export interface RefundQuote { readonly refundMinor: number; readonly tierDays: number | null; readonly refundPercentage: number; readonly completeDays: number; readonly eligibleUntil: Date }
 
 const dayMs: number = 86_400_000;
 
@@ -56,8 +56,8 @@ export function assertPassengerMix(categories: readonly PassengerCategory[]): vo
 }
 
 /** FLT-12: infants pay 10% of the cabin fare, rounded half-up to whole cents. */
-export function infantFareUsdMinor(cabinFareUsdMinor: number): number {
-  return Math.floor((cabinFareUsdMinor + 5) / 10);
+export function infantFareMinor(cabinFareMinor: number): number {
+  return Math.floor((cabinFareMinor + 5) / 10);
 }
 
 /** FLT-08/19: extra bags stay within the airline's maximum count and the cabin's per-bag weight limit. */
@@ -70,13 +70,13 @@ export function assertExtraBaggage(passenger: PassengerInput, terms: SegmentBagg
 }
 
 /** FLT-12/19: one passenger's charge on one segment. Adults and children pay the fare and take a seat; infants do not take a seat. */
-export function passengerCharge(passengerIndex: number, category: PassengerCategory, passenger: PassengerInput, cabinFareUsdMinor: number, terms: SegmentBaggageTerms): PassengerChargeQuote {
+export function passengerCharge(passengerIndex: number, category: PassengerCategory, passenger: PassengerInput, cabinFareMinor: number, terms: SegmentBaggageTerms): PassengerChargeQuote {
   assertExtraBaggage(passenger, terms);
-  const fareUsdMinor: number = category === 'Infant' ? infantFareUsdMinor(cabinFareUsdMinor) : cabinFareUsdMinor;
-  const baggageUsdMinor: number = passenger.extraBags * terms.extraBagUnitPriceUsdMinor;
-  const totalUsdMinor: number = fareUsdMinor + baggageUsdMinor;
-  if (!Number.isSafeInteger(totalUsdMinor)) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
-  return { passengerIndex, category, seatCount: category === 'Infant' ? 0 : 1, fareUsdMinor, baggageUsdMinor, totalUsdMinor };
+  const fareMinor: number = category === 'Infant' ? infantFareMinor(cabinFareMinor) : cabinFareMinor;
+  const baggageMinor: number = passenger.extraBags * terms.extraBagUnitPriceMinor;
+  const totalMinor: number = fareMinor + baggageMinor;
+  if (!Number.isSafeInteger(totalMinor)) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
+  return { passengerIndex, category, seatCount: category === 'Infant' ? 0 : 1, fareMinor, baggageMinor, totalMinor };
 }
 
 export interface LegShape { readonly flightId: string; readonly departureAirportCode: string; readonly arrivalAirportCode: string; readonly departureAt: Date; readonly arrivalAt: Date }
@@ -111,16 +111,16 @@ export function fingerprintOf(value: unknown): string {
  * the highest tier whose threshold is not above that count applies, and no tier gives zero. The amount comes from
  * Payments' pure basis-point calculation (half-up to whole cents), the same one it re-checks the refund request with.
  */
-export function cancellationRefund(totalUsdMinor: number, tiers: readonly StoredTierRule[], departureAt: Date, now: Date): RefundQuote {
+export function cancellationRefund(totalMinor: number, tiers: readonly StoredTierRule[], departureAt: Date, now: Date): RefundQuote {
   const remainingMs: number = departureAt.getTime() - now.getTime();
   if (remainingMs <= 0) throw new ApiException(409, 'CANCELLATION_AFTER_DEPARTURE', 'A booking cannot be cancelled once the outbound flight has departed');
   const completeDays: number = Math.floor(remainingMs / dayMs);
   const tier: StoredTierRule | undefined = [...tiers]
     .filter((candidate: StoredTierRule): boolean => candidate.daysBeforeDeparture <= completeDays)
     .sort((left: StoredTierRule, right: StoredTierRule): number => right.daysBeforeDeparture - left.daysBeforeDeparture)[0];
-  if (tier === undefined) return { refundUsdMinor: 0, tierDays: null, refundPercentage: 0, completeDays, eligibleUntil: departureAt };
+  if (tier === undefined) return { refundMinor: 0, tierDays: null, refundPercentage: 0, completeDays, eligibleUntil: departureAt };
   if (!isSupportedRefundPercentage(tier.refundPercentage)) throw new ApiException(409, 'UNSUPPORTED_REFUND_PERCENTAGE', 'The accepted cancellation tier has more than two decimal places; an administrator must correct the stored policy');
-  return { refundUsdMinor: policyRefundUsdMinor(totalUsdMinor, tier.refundPercentage), tierDays: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage, completeDays, eligibleUntil: new Date(departureAt.getTime() - tier.daysBeforeDeparture * dayMs) };
+  return { refundMinor: policyRefundMinor(totalMinor, tier.refundPercentage), tierDays: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage, completeDays, eligibleUntil: new Date(departureAt.getTime() - tier.daysBeforeDeparture * dayMs) };
 }
 
 /** CSV cell for spreadsheets: always quoted, and a leading formula character is neutralised. */

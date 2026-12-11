@@ -89,6 +89,7 @@ before(async () => {
   await first.connection.models.Country.collection.insertMany([{ _id: 'FR', name: 'France', currencyCode: 'EUR' }]);
   await first.connection.models.City.collection.insertMany([{ _id: 'paris', name: 'Paris', countryCode: 'FR' }]);
   cookie = await signIn(first, 'fx-traveller@example.com');
+  await first.connection.collection('users').updateOne({ emailNormalized: 'fx-traveller@example.com' }, { $set: { preferredCurrency: 'USD' } });
 });
 after(async () => {
   for (const instance of [first, second]) if (instance) await instance.app.close();

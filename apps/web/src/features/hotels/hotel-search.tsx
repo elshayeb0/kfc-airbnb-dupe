@@ -10,7 +10,7 @@ import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedDateField, u
 import type { ApiFieldError } from '../../lib/api';
 import atmosphere from '../../components/aero-atmosphere.module.css';
 import { useRouter } from 'next/navigation';
-import { displayUsd, type Hotel, type Page, type Stay } from '../../lib/hotels-api';
+import { formatPlatformMoney, type Hotel, type Page, type Stay } from '../../lib/hotels-api';
 import { Loading, Pager, ReferenceSelect, formText, useProductRead } from '../accounts/product-data';
 import styles from '../booking-browse.module.css';
 import discovery from '../catalog-discovery.module.css';
@@ -88,7 +88,7 @@ function PropertyCard({hotel, href}: {hotel: Hotel; href: string}): ReactElement
       <p className={workspace.address}><MapPin size={15} aria-hidden="true" />{hotel.address}</p>
       {hotel.amenities.length > 0 && <ul className={workspace.amenities} aria-label="Property amenities">{hotel.amenities.slice(0, 3).map((item, index) => <li key={item + index}>{item}</li>)}{hotel.amenities.length > 3 && <li>+{hotel.amenities.length - 3} more</li>}</ul>}
       <div className={workspace.propertyPrice}>
-        <div>{hotel.cheapestQualifyingNightlyPriceUsdMinor !== null ? <><span>From</span><strong>{displayUsd(hotel.cheapestQualifyingNightlyPriceUsdMinor)}</strong><span>per room, per night</span></> : <span>Check room prices</span>}</div>
+        <div>{hotel.cheapestQualifyingNightlyPriceMinor !== null ? <><span>From</span><strong>{formatPlatformMoney(hotel.cheapestQualifyingNightlyPriceMinor)}</strong><span>per room, per night</span></> : <span>Check room prices</span>}</div>
         <ButtonLink tone="primary" href={href} aria-label={'View rooms at ' + hotel.name}>View rooms <ArrowRight size={16} aria-hidden="true" /></ButtonLink>
       </div>
     </div>
@@ -111,12 +111,12 @@ function Results({query, stay, state}: {query: string; stay: Stay; state: Return
 
 function HotelFilters({params, hasFilters}: {params: URLSearchParams; hasFilters: boolean}): ReactElement {
   const clear = new URLSearchParams(params);
-  for (const name of ['minNightlyPriceUsdMinor', 'maxNightlyPriceUsdMinor', 'minRating', 'sort', 'page']) clear.delete(name);
+  for (const name of ['minNightlyPriceMinor', 'maxNightlyPriceMinor', 'minRating', 'sort', 'page']) clear.delete(name);
   return <aside className={workspace.filterRail} aria-label="Hotel filters">
     <details open className={workspace.filters} onInvalid={event => { event.currentTarget.open = true; }}>
       <summary><SlidersHorizontal size={18} aria-hidden="true" />Filters and sorting{hasFilters && <span>Applied</span>}</summary>
       <div className={workspace.filterFields}>
-        <fieldset><legend>Nightly price (USD)</legend>{(['min','max'] as const).map(bound => { const name = bound + 'NightlyPriceUsdMinor'; return <label key={name}>{bound === 'min' ? 'Minimum' : 'Maximum'}
+        <fieldset><legend>Nightly price (EGP)</legend>{(['min','max'] as const).map(bound => { const name = bound + 'NightlyPriceMinor'; return <label key={name}>{bound === 'min' ? 'Minimum' : 'Maximum'}
           <ValidatedInput appearance="product" form="hotel-search" type="number" step=".01" min={0} name={name} defaultValue={params.has(name) ? Number(params.get(name)) / 100 : ''} /></label>; })}</fieldset>
         <label>Minimum guest rating<ValidatedSelect appearance="product" form="hotel-search" name="minRating" defaultValue={params.get('minRating') ?? ''}><option value="">Any rating</option>{[1,2,3,4,5].map(n => <option key={n}>{n}</option>)}</ValidatedSelect></label>
         <label>Sort by<ValidatedSelect appearance="product" form="hotel-search" name="sort" defaultValue={params.get('sort') ?? ''}><option value="">Default order</option><option value="PriceAsc">Lowest price</option><option value="PriceDesc">Highest price</option><option value="RatingDesc">Highest guest rating</option></ValidatedSelect></label>
@@ -127,7 +127,7 @@ function HotelFilters({params, hasFilters}: {params: URLSearchParams; hasFilters
   </aside>;
 }
 
-const hotelSearchFields = { HOTEL_STAY_DATES_INVALID: 'checkOutDate', HOTEL_STAY_IN_PAST: 'checkInDate', HOTEL_SEARCH_PRICE_RANGE_INVALID: 'maxNightlyPriceUsdMinor' } as const;
+const hotelSearchFields = { HOTEL_STAY_DATES_INVALID: 'checkOutDate', HOTEL_STAY_IN_PAST: 'checkInDate', HOTEL_SEARCH_PRICE_RANGE_INVALID: 'maxNightlyPriceMinor' } as const;
 export function HotelSearch({query}: {query: string}): ReactElement {
   const params = new URLSearchParams(query);
   const stay = readStay(params);
@@ -145,14 +145,14 @@ export function HotelSearch({query}: {query: string}): ReactElement {
     for (const key of ['cityId','countryCode','checkInDate','checkOutDate','guests','rooms','sort','minRating']) {
       const value = formText(data, key); if (value) search.set(key, value);
     }
-    for (const key of ['minNightlyPriceUsdMinor','maxNightlyPriceUsdMinor']) {
+    for (const key of ['minNightlyPriceMinor','maxNightlyPriceMinor']) {
       const value = formText(data, key); if (value) search.set(key, String(Math.round(Number(value) * 100)));
     }
     if (formText(data, 'checkOutDate') <= formText(data, 'checkInDate')) { invalid('checkOutDate', 'Choose a check-out date after check-in.'); return; }
-    const minimum = search.get('minNightlyPriceUsdMinor');
-    const maximum = search.get('maxNightlyPriceUsdMinor');
+    const minimum = search.get('minNightlyPriceMinor');
+    const maximum = search.get('maxNightlyPriceMinor');
     if (minimum !== null && maximum !== null && Number(minimum) > Number(maximum)) {
-      invalid('maxNightlyPriceUsdMinor', 'Minimum nightly price must be less than or equal to maximum nightly price.');
+      invalid('maxNightlyPriceMinor', 'Minimum nightly price must be less than or equal to maximum nightly price.');
       return;
     }
     setError(''); setLocalFields([]); setReadFeedback(true);
@@ -160,7 +160,7 @@ export function HotelSearch({query}: {query: string}): ReactElement {
   }
   const hasStay = Boolean(stay.checkInDate && stay.checkOutDate && (params.get('cityId') || params.get('countryCode')));
   const results = useProductRead<Page<Hotel>>(hasStay ? '/hotels/search?' + query : null, 0, hotelSearchFields);
-  const hasFilters = ['minNightlyPriceUsdMinor', 'maxNightlyPriceUsdMinor', 'minRating', 'sort'].some(filter => params.has(filter));
+  const hasFilters = ['minNightlyPriceMinor', 'maxNightlyPriceMinor', 'minRating', 'sort'].some(filter => params.has(filter));
   return <ValidationScope errors={localFields.length ? localFields : readFeedback && results.phase === 'error' ? results.fields : []}><div onChange={edited} className={`aero-discovery-layout ${workspace.page} ${atmosphere.atmosphere} ${atmosphere.optics}`}>
     <header className={`aero-discovery-heading ${workspace.heading}`}>
       <div><p className="aero-discovery-kicker"><Building2 size={16} aria-hidden="true" />Hotels</p>

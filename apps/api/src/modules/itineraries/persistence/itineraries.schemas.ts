@@ -112,7 +112,7 @@ childCreationRecordSchema.index({ ownerId: 1, kind: 1, idempotencyKey: 1 }, { un
 childCreationRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 /**
  * ITN-27: one owner link from an itinerary day to a booking held by Flights or Hotels. Only the reference is stored; the
- * booking itself, its status and its USD total stay with the owning domain and are read when needed. One booking can be
+ * booking itself, its status and its EGP total stay with the owning domain and are read when needed. One booking can be
  * linked at most once per itinerary, so the budget never counts it twice.
  */
 const bookingLinkSchema = new Schema({

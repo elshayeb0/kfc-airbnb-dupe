@@ -48,6 +48,8 @@ export interface AppConfig {
   readonly googleAuth: GoogleAuthConfig;
   /** FLT-27: explicit disposable-database acceptance gate, not a production switch. */
   readonly flightModificationAcceptance?: boolean;
+  /** FLT-27: explicit deployment activation; false unless separately qualified and enabled. */
+  readonly flightModificationRuntimeEnabled?: boolean;
 }
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value: string | undefined = env[key];
@@ -125,6 +127,29 @@ function googleAuthConfig(
   };
 }
 
+/** FLT-27: one fail-closed gate for HTTP composition, settlement dispatch and startup index checks. */
+export function isFlightModificationEnabled(config: AppConfig): boolean {
+  const isolated: boolean = config.flightModificationAcceptance === true;
+  const runtime: boolean = config.flightModificationRuntimeEnabled === true;
+  if (!isolated && !runtime) return false;
+  const database: DatabaseConfig | null = config.database;
+  if (database === null) throw new ConfigurationError('FLT-27 activation requires DATABASE_ENABLED=true');
+  if (isolated) {
+    if (runtime || config.environment !== 'test' || !database.name.startsWith('giu_airbnb_test_') ||
+      database.name !== database.expectedTestName || database.name === database.applicationName) {
+      throw new ConfigurationError('FLT-27 acceptance requires its isolated test database and cannot enable runtime activation');
+    }
+    return true;
+  }
+  if (config.environment === 'test' || database.name.startsWith('giu_airbnb_test_')) {
+    throw new ConfigurationError('FLT27_ENABLED requires a non-test deployment; use the isolated acceptance gate for tests');
+  }
+  if (config.stripeSecretKey === null || config.stripeWebhookSecret === null) {
+    throw new ConfigurationError('FLT27_ENABLED requires STRIPE_SECRET_KEY in test mode and STRIPE_WEBHOOK_SECRET');
+  }
+  return true;
+}
+
 /** Validate explicit configuration without logging credential values. */
 export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   const environment: string = required(env, 'NODE_ENV');
@@ -148,6 +173,7 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     if (applicationName.startsWith('giu_airbnb_test_') || (environment !== 'test' && name.startsWith('giu_airbnb_test_'))) throw new ConfigurationError('Application databases cannot use the reserved giu_airbnb_test_ namespace');
     const expectedTestName: string | null = environment === 'test' ? required(env, 'TEST_DATABASE_NAME') : null;
     if (environment === 'test' && (name !== expectedTestName || name === applicationName || !name.startsWith('giu_airbnb_test_'))) throw new ConfigurationError('Test database must match TEST_DATABASE_NAME and differ from APP_DATABASE_NAME');
+    if (environment !== 'test' && !/^aero_eval_egp_[a-z0-9_]{1,40}$/.test(name)) throw new ConfigurationError('EGP release requires a fresh isolated aero_eval_egp_ database; existing USD application databases are forbidden');
     authSecret = required(env, 'AUTH_SECRET');
     if (authSecret.length < 32) throw new ConfigurationError('AUTH_SECRET must contain at least 32 characters');
     database = { uri, name, applicationName, expectedTestName };
@@ -171,10 +197,15 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
   const modificationFlag: string = env['FLT27_ISOLATED_ACCEPTANCE_ENABLED']?.trim() ?? 'false';
   if (!['true', 'false'].includes(modificationFlag)) throw new ConfigurationError('FLT27_ISOLATED_ACCEPTANCE_ENABLED must be true or false');
   if (modificationFlag === 'true' && (environment !== 'test' || database === null)) throw new ConfigurationError('FLT-27 acceptance is restricted to isolated test databases until migration qualification');
-  return {
+  const runtimeFlag: string = env['FLT27_ENABLED']?.trim() ?? 'false';
+  if (!['true', 'false'].includes(runtimeFlag)) throw new ConfigurationError('FLT27_ENABLED must be true or false');
+  const config: AppConfig = {
     environment, port, apiOrigin, webOrigin, database,
     flightModificationAcceptance: modificationFlag === 'true',
+    flightModificationRuntimeEnabled: runtimeFlag === 'true',
     authSecret, stripeWebhookSecret, stripeSecretKey,
     fxRatesApiKey, identity, googleAuth,
   };
+  isFlightModificationEnabled(config);
+  return config;
 }

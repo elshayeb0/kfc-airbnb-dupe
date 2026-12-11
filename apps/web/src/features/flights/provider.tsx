@@ -41,13 +41,13 @@ function CabinForm({flight,cabin,saved}:{flight:Flight;cabin:Cabin|null;saved:(f
   function submit(e:FormEvent<HTMLFormElement>):void {
     e.preventDefault();const d=new FormData(e.currentTarget);
     const cabinClass=String(d.get('class')) as CabinClass;
-    const body={capacity:Number(d.get('capacity')),fareUsdMinor:Math.round(Number(d.get('fare'))*100),freeBagCount:Number(d.get('free')),maxBagWeightKg:Number(d.get('weight')),
+    const body={capacity:Number(d.get('capacity')),fareMinor:Math.round(Number(d.get('fare'))*100),freeBagCount:Number(d.get('free')),maxBagWeightKg:Number(d.get('weight')),
       ...(layout?{seatLayout:{firstRow:Number(d.get('first')),lastRow:Number(d.get('last')),letters:String(d.get('letters')).toUpperCase().split('')}}:{}),...(!cabin?{cabinClass}:{})};
-    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(cabin?'PATCH':'POST','/flights/'+flight.id+'/cabins'+(cabin?'/'+cabin.cabinClass:''),body,cabin?null:key)), { fieldsByCode: { DUPLICATE_CABIN: 'cabinClass', INVALID_CABIN_CAPACITY: 'capacity', CAPACITY_BELOW_COMMITTED_SEATS: 'capacity', SEAT_LAYOUT_TOO_SMALL: 'capacity', INVALID_CABIN_FARE: 'fareUsdMinor', INVALID_FREE_BAGS: 'freeBagCount', INVALID_BAG_WEIGHT: 'maxBagWeightKg' } });
+    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(cabin?'PATCH':'POST','/flights/'+flight.id+'/cabins'+(cabin?'/'+cabin.cabinClass:''),body,cabin?null:key)), { fieldsByCode: { DUPLICATE_CABIN: 'cabinClass', INVALID_CABIN_CAPACITY: 'capacity', CAPACITY_BELOW_COMMITTED_SEATS: 'capacity', SEAT_LAYOUT_TOO_SMALL: 'capacity', INVALID_CABIN_FARE: 'fareMinor', INVALID_FREE_BAGS: 'freeBagCount', INVALID_BAG_WEIGHT: 'maxBagWeightKg' } });
   }
   return <form onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}><div className="domain-grid"><label>Cabin class<ValidatedSelect validationField="cabinClass" appearance="product" name="class" defaultValue={cabin?.cabinClass}>{choices.map(c=><option key={c} value={c}>{readable(c)}</option>)}</ValidatedSelect></label>
     <label>Seat capacity<ValidatedInput validationField="capacity" appearance="product" name="capacity" required min="1" step="1" type="number" defaultValue={cabin?.capacity}/></label>
-    <label>Fare (USD)<ValidatedInput validationField="fareUsdMinor" appearance="product" name="fare" required min=".01" step=".01" type="number" defaultValue={cabin?cabin.fareUsdMinor/100:undefined}/></label>
+    <label>Fare (EGP)<ValidatedInput validationField="fareMinor" appearance="product" name="fare" required min=".01" step=".01" type="number" defaultValue={cabin?cabin.fareMinor/100:undefined}/></label>
     <label>Included bags<ValidatedInput validationField="freeBagCount" appearance="product" name="free" required min="0" step="1" type="number" defaultValue={cabin?.freeBagCount}/></label>
     <label>Maximum weight per bag (kg)<ValidatedInput validationField="maxBagWeightKg" appearance="product" name="weight" required min=".01" step="any" type="number" defaultValue={cabin?.maxBagWeightKg}/></label></div>
     <label className="consent"><Checkbox appearance="product" checked={layout} disabled={Boolean(cabin?.seatLayout)} onChange={e=>setLayout(e.target.checked)}/>Configure assigned seat layout</label>

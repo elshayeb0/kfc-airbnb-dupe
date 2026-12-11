@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Check, MapPi
 import { useState, type ReactElement } from 'react';
 import type { ApiFieldError } from '../../lib/api';
 import { useRouter } from 'next/navigation';
-import { displayUsd, hotelAction, propertyPath, type Booking, type Hotel, type HotelPolicies, type Page, type Preview, type Room, type RoomGuests, type RoomQuote, type Stay } from '../../lib/hotels-api';
+import { formatPlatformMoney, hotelAction, propertyPath, type Booking, type Hotel, type HotelPolicies, type Page, type Preview, type Room, type RoomGuests, type RoomQuote, type Stay } from '../../lib/hotels-api';
 import { saveFavourite } from '../../lib/accounts-api';
 import { useActor } from '../community/use-actor';
 import { ActionForm, Loading, Pager, useProductRead } from '../accounts/product-data';
@@ -26,12 +26,12 @@ export function Policies({policies}: {policies: HotelPolicies}): ReactElement {
 }
 export function QuotedRooms({rooms}: {rooms: RoomQuote[]}): ReactElement {
   return <PaginatedList items={rooms} label="Quoted rooms">{rows => <ul>{rows.map(q => <li key={q.room.id}><strong>{q.room.type} · {q.room.roomNumber}</strong><br />
-    {q.adultCount} adults · {q.childrenAges.length} children{q.childrenAges.length > 0 && ' (ages ' + q.childrenAges.join(', ') + ')'} · {q.nightCount} nights at {displayUsd(q.nightlyPriceUsdMinor)} · {displayUsd(q.stayTotalUsdMinor)}</li>)}</ul>}</PaginatedList>;
+    {q.adultCount} adults · {q.childrenAges.length} children{q.childrenAges.length > 0 && ' (ages ' + q.childrenAges.join(', ') + ')'} · {q.nightCount} nights at {formatPlatformMoney(q.nightlyPriceMinor)} · {formatPlatformMoney(q.stayTotalMinor)}</li>)}</ul>}</PaginatedList>;
 }
 function ReservationPreview({preview}: {preview: Preview}): ReactElement {
   const router = useRouter();
   return <section className={workspace.quote}><h2>Review your reservation</h2><p>{preview.selection.checkInDate} to {preview.selection.checkOutDate}</p><QuotedRooms rooms={preview.rooms} />
-    <div className={workspace.policy}><Policies policies={preview.policies} /></div><p className={workspace.quoteTotal}><span>Booking total</span><strong>{displayUsd(preview.totalUsdMinor)}</strong></p>
+    <div className={workspace.policy}><Policies policies={preview.policies} /></div><p className={workspace.quoteTotal}><span>Booking total</span><strong>{formatPlatformMoney(preview.totalMinor)}</strong></p>
     <p className={workspace.hold}><ShieldCheck size={18} aria-hidden="true" /> Continuing holds all selected rooms together for ten minutes while you pay.</p>
     <div className={workspace.primaryForm}><ActionForm label="Hold rooms and continue to payment" submit={async (_data, key) => {
       const booking = await hotelAction<Booking>('POST','/hotel-bookings',{selection:preview.selection,expectedPreviewFingerprint:preview.fingerprint},key);
@@ -54,8 +54,8 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
   const capacity = chosen.reduce((sum, a) => sum + a.room.maxOccupancy, 0);
   const requestedGuests = Number(stay.guests);
   const requestedRooms = Number(stay.rooms);
-  const estimate = chosen.length > 0 && chosen.every(a => a.room.stayTotalUsdMinor !== undefined)
-    ? chosen.reduce((sum, a) => sum + (a.room.stayTotalUsdMinor ?? 0), 0) : null;
+  const estimate = chosen.length > 0 && chosen.every(a => a.room.stayTotalMinor !== undefined)
+    ? chosen.reduce((sum, a) => sum + (a.room.stayTotalMinor ?? 0), 0) : null;
   return <section className={workspace.roomWorkspace} aria-labelledby="available-rooms-heading">
     <header className={workspace.sectionHeading}><div><h2 id="available-rooms-heading">Choose your room.</h2><p className={workspace.muted}>{stay.checkInDate} to {stay.checkOutDate} · {stay.guests} {stay.guests === '1' ? 'guest' : 'guests'} · {stay.rooms} {stay.rooms === '1' ? 'room' : 'rooms'}</p></div>{list.phase === 'ready' && <span className={workspace.muted}>{list.data.total} available</span>}</header>
     <div className={workspace.columns}><div className={workspace.roomMain}>
@@ -68,7 +68,7 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
       <div className={workspace.roomTop}><span className={workspace.marker}><BedDouble size={23} aria-hidden="true" /></span><div><h3>{room.type}</h3><p className={workspace.muted}>Room {room.roomNumber}</p></div>{active && <Check className={workspace.check} size={19} aria-hidden="true" />}</div>
       <p className={discovery.roomFacts}><span><BedDouble size={16} aria-hidden="true" />{room.bedCount} {room.bedCount === 1 ? 'bed' : 'beds'}</span><span><UserRound size={16} aria-hidden="true" /> Sleeps {room.maxOccupancy}</span></p>
       {insufficient && <p className={workspace.capacityNote}>This room alone cannot accommodate {requestedGuests} guests.</p>}
-      <div className={workspace.roomFare}><strong>{displayUsd(room.nightlyPriceUsdMinor)}</strong><span>per room, per night</span>{room.stayTotalUsdMinor !== undefined && <p>{displayUsd(room.stayTotalUsdMinor)} for your stay</p>}</div>
+      <div className={workspace.roomFare}><strong>{formatPlatformMoney(room.nightlyPriceMinor)}</strong><span>per room, per night</span>{room.stayTotalMinor !== undefined && <p>{formatPlatformMoney(room.stayTotalMinor)} for your stay</p>}</div>
       {canBook && <Button appearance="product" tone="secondary" className={workspace.roomSelect} aria-pressed={active} disabled={previewPending} onClick={() => change(active ? chosen.filter(a => a.room.id !== room.id) : [...chosen,{room, adults:'1',ages:''}])}><span>{active ? 'Remove room ' : 'Select room '}{room.roomNumber}</span>{active ? <Check size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}</Button>}
       </article>;
     })}</div><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>}
@@ -92,8 +92,8 @@ function Availability({id, stay}: {id: string; stay: Stay}): ReactElement {
     {preview && <ReservationPreview key={preview.fingerprint} preview={preview} />}</div>
     <aside className={workspace.rail} aria-label="Stay selection summary"><h2>Your selection</h2><p className={workspace.stayDates}><CalendarDays size={18} aria-hidden="true" /> {stay.checkInDate} — {stay.checkOutDate}</p>
       <dl className={workspace.facts}><div><dt>Requested</dt><dd>{stay.guests} guests · {stay.rooms} {requestedRooms === 1 ? 'room' : 'rooms'}</dd></div><div><dt>Selected rooms</dt><dd>{chosen.length}</dd></div><div><dt>Selected capacity</dt><dd>{capacity} guests</dd></div></dl>
-      {chosen.length > 0 && <PaginatedList items={chosen} label="Selected rooms">{rows => <ul className={workspace.selectedList}>{rows.map(a => <li key={a.room.id}><span>{a.room.type} · {a.room.roomNumber}</span><strong>{displayUsd(a.room.nightlyPriceUsdMinor)} / night</strong></li>)}</ul>}</PaginatedList>}
-      <div className={workspace.total} aria-live="polite"><span>{preview ? 'Booking total' : 'Estimated room charges'}</span><strong>{preview ? displayUsd(preview.totalUsdMinor) : estimate !== null ? displayUsd(estimate) : '—'}</strong></div>
+      {chosen.length > 0 && <PaginatedList items={chosen} label="Selected rooms">{rows => <ul className={workspace.selectedList}>{rows.map(a => <li key={a.room.id}><span>{a.room.type} · {a.room.roomNumber}</span><strong>{formatPlatformMoney(a.room.nightlyPriceMinor)} / night</strong></li>)}</ul>}</PaginatedList>}
+      <div className={workspace.total} aria-live="polite"><span>{preview ? 'Booking total' : 'Estimated room charges'}</span><strong>{preview ? formatPlatformMoney(preview.totalMinor) : estimate !== null ? formatPlatformMoney(estimate) : '—'}</strong></div>
       {chosen.length === 0 ? <p className={workspace.muted}>Select a room to start building your stay.</p> : <>{(capacity < requestedGuests || chosen.length !== requestedRooms) && <p className={workspace.capacityNote}>Check that your room selection matches your requested guests and rooms.</p>}{!preview && <a className={workspace.textAction} href="#room-guests">Assign guests <ArrowRight size={16} aria-hidden="true" /></a>}</>}
       {!preview && <p className={workspace.muted}>Final charges are calculated by the booking service when you preview your reservation.</p>}
     </aside></div></section>;

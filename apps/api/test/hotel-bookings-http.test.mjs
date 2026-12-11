@@ -47,7 +47,7 @@ async function traveller() {
 async function moderatorFor(hotelId) {
   const email = `moderator-${new Types.ObjectId()}@example.com`;
   const now = new Date();
-  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'EGP', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
   return login(email);
 }
 
@@ -67,7 +67,7 @@ async function hotelWithRooms(rooms, configure) {
   return { id: created.body.id, moderator, rooms: ids };
 }
 
-const room = (roomNumber, maxOccupancy, nightlyPriceUsdMinor) => ({ roomNumber, type: 'Standard', bedCount: 1, maxOccupancy, nightlyPriceUsdMinor });
+const room = (roomNumber, maxOccupancy, nightlyPriceMinor) => ({ roomNumber, type: 'Standard', bedCount: 1, maxOccupancy, nightlyPriceMinor });
 const selection = (hotel, checkInDate, checkOutDate, rooms) => ({ hotelId: hotel.id, checkInDate, checkOutDate, rooms });
 const guests = (roomId, adultCount, childrenAges) => ({ roomId, adultCount, childrenAges });
 
@@ -100,15 +100,15 @@ test('HTL-16/18 preview reserves nothing; the hold claims every room-night for e
 
   const preview = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });
   assert.equal(preview.status, 200);
-  assert.deepEqual([preview.body.totalUsdMinor, preview.body.currency, preview.body.reservesInventory], [3 * 10000 + 3 * 25000, 'USD', false]);
-  assert.deepEqual(preview.body.rooms.map(quote => [quote.room.roomNumber, quote.nightCount, quote.stayTotalUsdMinor]), [['A1', 3, 30000], ['A2', 3, 75000]]);
+  assert.deepEqual([preview.body.totalMinor, preview.body.currency, preview.body.reservesInventory], [3 * 10000 + 3 * 25000, 'EGP', false]);
+  assert.deepEqual(preview.body.rooms.map(quote => [quote.room.roomNumber, quote.nightCount, quote.stayTotalMinor]), [['A1', 3, 30000], ['A2', 3, 75000]]);
   assert.equal(preview.body.policies.checkInTime, '14:00');
   assert.equal((await claimsOf({ roomId: new Types.ObjectId(hotel.rooms.A1) })).length, 0);
 
   const before = Date.now();
   const held = await call('POST', '/hotel-bookings', { cookie, key: 'hold-key-1', body: { selection: chosen, expectedPreviewFingerprint: preview.body.fingerprint } });
   assert.equal(held.status, 201, JSON.stringify(held.body));
-  assert.deepEqual([held.body.summary.status, held.body.summary.reference, held.body.summary.totalUsdMinor, held.body.summary.kind], ['PendingPayment', null, 105000, 'Hotel']);
+  assert.deepEqual([held.body.summary.status, held.body.summary.reference, held.body.summary.totalMinor, held.body.summary.kind], ['PendingPayment', null, 105000, 'Hotel']);
   const deadline = Date.parse(held.body.summary.holdExpiresAt);
   assert.ok(deadline >= Math.floor(before / 1000) * 1000 + 600_000 && deadline <= Date.now() + 600_000, 'ten-minute deadline');
   const stored = await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(held.body.summary.id) });
@@ -196,7 +196,7 @@ test('HTL-16/18 invalid parties, roles, stale previews and taken nights are reje
   // A price change after the preview makes its fingerprint stale.
   const chosen = stay([guests(hotel.rooms.B1, 1, [])]);
   const stale = await preview(chosen);
-  assert.equal((await call('PATCH', `/hotels/${hotel.id}/rooms/${hotel.rooms.B1}`, { cookie: hotel.moderator, body: { nightlyPriceUsdMinor: 11000 } })).status, 200);
+  assert.equal((await call('PATCH', `/hotels/${hotel.id}/rooms/${hotel.rooms.B1}`, { cookie: hotel.moderator, body: { nightlyPriceMinor: 11000 } })).status, 200);
   const changed = await call('POST', '/hotel-bookings', { cookie, key: 'stale-1', body: { selection: chosen, expectedPreviewFingerprint: stale.body.fingerprint } });
   assert.deepEqual([changed.status, changed.body.code], [409, 'PREVIEW_CHANGED']);
 
@@ -309,10 +309,10 @@ test('HTL-16 preview and hold totals stay exact: a total beyond the safe-integer
   const exact = selection(hotel, '2030-03-20', '2030-03-21', [guests(hotel.rooms.X1, 1, [])]);
   const quoted = await preview(exact);
   assert.equal(quoted.status, 200, JSON.stringify(quoted.body));
-  assert.equal(quoted.body.totalUsdMinor, maxSafe);
+  assert.equal(quoted.body.totalMinor, maxSafe);
   const held = await call('POST', '/hotel-bookings', { cookie, key: 'exact-max-total', body: { selection: exact, expectedPreviewFingerprint: quoted.body.fingerprint } });
   assert.equal(held.status, 201, JSON.stringify(held.body));
-  assert.equal((await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(held.body.summary.id) })).totalUsdMinor, maxSafe);
+  assert.equal((await connection.collection('hotelBookings').findOne({ _id: new Types.ObjectId(held.body.summary.id) })).totalMinor, maxSafe);
 });
 
 /** A labelled transient error makes the driver rerun the whole transaction callback, as after a real write conflict. */
@@ -340,7 +340,7 @@ test('HTL-18 every hold transaction attempt uses fresh time: a retried attempt s
   assert.equal((await call('POST', '/auth/register', { body: { name: 'Clock Traveller', email, password: PASSWORD, consent: true } })).status, 201);
   const cookie = await login(email);
   const user = await connection.collection('users').findOne({ emailNormalized: email });
-  const actor = { id: user._id.toHexString(), name: 'Clock Traveller', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const actor = { id: user._id.toHexString(), name: 'Clock Traveller', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'EGP', moderatorAssignment: null, mustChangePassword: false };
   const service = app.get(HotelBookingsService);
   const previewed = async chosen => {
     const response = await call('POST', '/hotel-bookings/preview', { cookie, body: chosen });

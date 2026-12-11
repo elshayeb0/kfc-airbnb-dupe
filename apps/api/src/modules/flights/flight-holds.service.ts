@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -27,11 +28,11 @@ const holdSeconds: number = 600;
 interface SegmentQuote {
   readonly flight: FlightRecord; readonly airline: AirlineRecord; readonly airlineView: AirlineView; readonly cabin: CabinRecord;
   readonly departure: AirportFacts; readonly arrival: AirportFacts; readonly overdue: OverdueHeldSeats;
-  readonly charges: readonly PassengerChargeQuote[]; readonly seatCount: number; readonly totalUsdMinor: number;
+  readonly charges: readonly PassengerChargeQuote[]; readonly seatCount: number; readonly totalMinor: number;
   readonly baggage: SegmentBaggageTerms & { readonly version: number };
 }
 interface SelectionQuote {
-  readonly segments: readonly SegmentQuote[]; readonly totalUsdMinor: number;
+  readonly segments: readonly SegmentQuote[]; readonly totalMinor: number;
   readonly cancellationPolicy: NonNullable<AirlineRecord['cancellationPolicy']>; readonly fingerprint: string;
 }
 interface ModificationFacts {
@@ -46,7 +47,7 @@ interface ModificationFacts {
   readonly policy: NonNullable<AirlineRecord['cancellationPolicy']>;
 }
 export interface FlightPreviewView {
-  readonly selection: FlightSelectionDto; readonly segments: readonly SegmentQuoteView[]; readonly totalUsdMinor: number; readonly currency: 'USD';
+  readonly selection: FlightSelectionDto; readonly segments: readonly SegmentQuoteView[]; readonly totalMinor: number; readonly currency: 'EGP';
   readonly cancellationPolicy: { readonly version: number; readonly tiers: readonly TierView[] }; readonly fingerprint: string;
   readonly computedAt: string; readonly reservesInventory: false;
 }
@@ -68,13 +69,13 @@ function isDuplicateRequestKey(error: unknown): boolean {
 }
 
 /** The facts a traveler accepts: any change to price, schedule, eligibility or policy gives a new fingerprint. */
-function selectionFingerprint(selection: FlightSelectionDto, segments: readonly SegmentQuote[], cancellationVersion: number, totalUsdMinor: number): string {
+function selectionFingerprint(selection: FlightSelectionDto, segments: readonly SegmentQuote[], cancellationVersion: number, totalMinor: number): string {
   return fingerprintOf({
-    selection, cancellationVersion, totalUsdMinor,
+    currency: PLATFORM_CURRENCY, selection, cancellationVersion, totalMinor,
     segments: segments.map((segment: SegmentQuote) => ({
       flightId: segment.flight._id.toHexString(), departureAt: segment.flight.departureAt, arrivalAt: segment.flight.arrivalAt,
       flightEpoch: segment.flight.eligibilityEpoch, airlineEpoch: segment.airline.eligibilityEpoch, cabinClass: segment.cabin.cabinClass,
-      fareUsdMinor: segment.cabin.fareUsdMinor, priceVersion: segment.cabin.priceVersion, baggage: segment.baggage, charges: segment.charges,
+      fareMinor: segment.cabin.fareMinor, priceVersion: segment.cabin.priceVersion, baggage: segment.baggage, charges: segment.charges,
     })),
   });
 }
@@ -102,10 +103,10 @@ export class FlightHoldsService {
       selection,
       segments: quote.segments.map((segment: SegmentQuote): SegmentQuoteView => ({
         flight: toFlightView(segment.flight, [segment.cabin], segment.airlineView, segment.departure, segment.arrival, segment.overdue, now),
-        cabinClass: segment.cabin.cabinClass, charges: segment.charges, seatCount: segment.seatCount, totalUsdMinor: segment.totalUsdMinor,
-        baggagePolicy: { version: segment.baggage.version, extraBagUnitPriceUsdMinor: segment.baggage.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
+        cabinClass: segment.cabin.cabinClass, charges: segment.charges, seatCount: segment.seatCount, totalMinor: segment.totalMinor,
+        baggagePolicy: { version: segment.baggage.version, extraBagUnitPriceMinor: segment.baggage.extraBagUnitPriceMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
       })),
-      totalUsdMinor: quote.totalUsdMinor, currency: 'USD',
+      totalMinor: quote.totalMinor, currency: PLATFORM_CURRENCY,
       cancellationPolicy: { version: quote.cancellationPolicy.version, tiers: toTierViews(quote.cancellationPolicy.tiers) },
       fingerprint: quote.fingerprint, computedAt: now.toISOString(), reservesInventory: false,
     };
@@ -172,18 +173,18 @@ export class FlightHoldsService {
     }
     const policy = replacement.airline.cancellationPolicy;
     if (policy === null) throw new ApiException(409, 'PROVIDER_NOT_BOOKABLE', 'The replacement airline has no cancellation policy');
-    const replacementTotalUsdMinor: number = booking.totalUsdMinor - original.totalUsdMinor + replacement.totalUsdMinor;
-    if (!Number.isSafeInteger(replacementTotalUsdMinor) || replacementTotalUsdMinor < 0) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
-    const differenceUsdMinor: number = replacementTotalUsdMinor - booking.totalUsdMinor;
+    const replacementTotalMinor: number = booking.totalMinor - original.totalMinor + replacement.totalMinor;
+    if (!Number.isSafeInteger(replacementTotalMinor) || replacementTotalMinor < 0) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
+    const differenceMinor: number = replacementTotalMinor - booking.totalMinor;
     // Existing booking cancellation is governed by the outbound airline.
     // Replacing the return leg must not silently replace the whole-booking policy.
     const effectivePolicy = input.segmentIndex === 0 ? policy : booking.policySnapshot;
     const fingerprint = fingerprintOf({
       bookingId, bookingRevision: booking.revision, ownerEligibilityEpoch: eligibility.eligibilityEpoch,
       segmentIndex: input.segmentIndex, originalFlightId: original.flightId.toHexString(),
-      originalTotalUsdMinor: booking.totalUsdMinor, replacementTotalUsdMinor,
+      originalTotalMinor: booking.totalMinor, replacementTotalMinor,
       current: current.map(flight => ({ id: flight._id.toHexString(), departureAt: flight.departureAt, arrivalAt: flight.arrivalAt, status: flight.status, epoch: flight.eligibilityEpoch })),
-      replacement: selectionFingerprint({ segments: [{ flightId: input.replacementFlightId, cabinClass: original.cabinClass }], passengers }, [replacement], policy.version, replacement.totalUsdMinor),
+      replacement: selectionFingerprint({ segments: [{ flightId: input.replacementFlightId, cabinClass: original.cabinClass }], passengers }, [replacement], policy.version, replacement.totalMinor),
       policy: { version: policy.version, tiers: toTierViews(policy.tiers) },
       effectivePolicy: { version: effectivePolicy.version, tiers: toTierViews(effectivePolicy.tiers) },
     });
@@ -192,12 +193,12 @@ export class FlightHoldsService {
       replacement: {
         flight: toFlightView(replacement.flight, [replacement.cabin], replacement.airlineView, replacement.departure, replacement.arrival, replacement.overdue, now),
         cabinClass: replacement.cabin.cabinClass, charges: [...replacement.charges], seatCount: replacement.seatCount,
-        totalUsdMinor: replacement.totalUsdMinor,
-        baggagePolicy: { version: replacement.baggage.version, extraBagUnitPriceUsdMinor: replacement.baggage.extraBagUnitPriceUsdMinor, maxExtraBagCount: replacement.baggage.maxExtraBagCount },
+        totalMinor: replacement.totalMinor,
+        baggagePolicy: { version: replacement.baggage.version, extraBagUnitPriceMinor: replacement.baggage.extraBagUnitPriceMinor, maxExtraBagCount: replacement.baggage.maxExtraBagCount },
       },
-      originalTotalUsdMinor: booking.totalUsdMinor, replacementTotalUsdMinor, differenceUsdMinor,
-      additionalPaymentUsdMinor: Math.max(0, differenceUsdMinor), refundUsdMinor: Math.max(0, -differenceUsdMinor),
-      currency: 'USD', replacementCancellationPolicy: { version: effectivePolicy.version, tiers: [...toTierViews(effectivePolicy.tiers)] },
+      originalTotalMinor: booking.totalMinor, replacementTotalMinor, differenceMinor,
+      additionalPaymentMinor: Math.max(0, differenceMinor), refundMinor: Math.max(0, -differenceMinor),
+      currency: PLATFORM_CURRENCY, replacementCancellationPolicy: { version: effectivePolicy.version, tiers: [...toTierViews(effectivePolicy.tiers)] },
       fingerprint, computedAt: now.toISOString(), reservesInventory: false,
     };
     return { view, booking, original, current, selected, replacement, passengers, eligibility, policy };
@@ -256,17 +257,17 @@ export class FlightHoldsService {
           flightId: segment.flight._id, airlineId: segment.airline._id, airlineEligibilityEpoch: segment.airline.eligibilityEpoch,
           flightEligibilityEpoch: segment.flight.eligibilityEpoch, flightRevision: revision, cabinClass: segment.cabin.cabinClass,
           flightNumber: segment.flight.flightNumber, departureAirportCode: segment.flight.departureAirportCode, arrivalAirportCode: segment.flight.arrivalAirportCode,
-          selectedDepartureAt: segment.flight.departureAt, selectedArrivalAt: segment.flight.arrivalAt, cabinFareUsdMinor: segment.cabin.fareUsdMinor, priceVersion: segment.cabin.priceVersion,
+          selectedDepartureAt: segment.flight.departureAt, selectedArrivalAt: segment.flight.arrivalAt, cabinFareMinor: segment.cabin.fareMinor, priceVersion: segment.cabin.priceVersion,
           passengerCharges: segment.charges.map((charge: PassengerChargeQuote) => {
             const passenger = facts.booking.passengers[charge.passengerIndex];
             const inputPassenger = facts.passengers[charge.passengerIndex];
             if (!passenger || !inputPassenger) throw new Error('Missing modification passenger');
             return { passengerId: passenger.passengerId, category: charge.category, occupiesSeat: charge.seatCount === 1,
-              fareUsdMinor: charge.fareUsdMinor, extraBagWeightsKg: Array.from({ length: inputPassenger.extraBags }, (): number => inputPassenger.bagWeightKg), extraBaggageUsdMinor: charge.baggageUsdMinor };
+              fareMinor: charge.fareMinor, extraBagWeightsKg: Array.from({ length: inputPassenger.extraBags }, (): number => inputPassenger.bagWeightKg), extraBaggageMinor: charge.baggageMinor };
           }),
-          seatCount: segment.seatCount, totalUsdMinor: segment.totalUsdMinor,
+          seatCount: segment.seatCount, totalMinor: segment.totalMinor,
           baggagePolicy: { version: segment.baggage.version, freeBagCount: segment.baggage.freeBagCount, maxBagWeightKg: segment.baggage.maxBagWeightKg,
-            extraBagUnitPriceUsdMinor: segment.baggage.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
+            extraBagUnitPriceMinor: segment.baggage.extraBagUnitPriceMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
         };
         const id: Types.ObjectId = new Types.ObjectId();
         const record: FlightModificationRecord = {
@@ -274,7 +275,7 @@ export class FlightHoldsService {
           sourceBookingRevision: facts.booking.revision, ownerEligibilityEpoch: facts.eligibility.eligibilityEpoch, segmentIndex: input.segmentIndex,
           original: facts.original, replacement, originalPolicy: facts.booking.policySnapshot, replacementPolicy: facts.policy,
           revenueAirlineId: input.segmentIndex === 0 ? replacement.airlineId : (facts.booking.segments[0] as StoredSegment).airlineId,
-          originalTotalUsdMinor: facts.booking.totalUsdMinor, replacementTotalUsdMinor: facts.view.replacementTotalUsdMinor,
+          originalTotalMinor: facts.booking.totalMinor, replacementTotalMinor: facts.view.replacementTotalMinor,
           originalDepartureAt: facts.selected.departureAt, heldAt: now, deadline, status: 'Held', releasedAt: null, releaseReason: null, application: null, paymentAcceptance: null, revision: 0,
         };
         await this.modifications.create([record], { session });
@@ -458,9 +459,9 @@ export class FlightHoldsService {
     }
     const cancellationPolicy: AirlineRecord['cancellationPolicy'] = outbound.airline.cancellationPolicy;
     if (cancellationPolicy === null) throw new ApiException(409, 'PROVIDER_NOT_BOOKABLE', 'The airline has no cancellation policy');
-    const totalUsdMinor: number = segments.reduce((sum: number, segment: SegmentQuote): number => sum + segment.totalUsdMinor, 0);
-    if (!Number.isSafeInteger(totalUsdMinor)) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
-    return { segments, totalUsdMinor, cancellationPolicy, fingerprint: selectionFingerprint(selection, segments, cancellationPolicy.version, totalUsdMinor) };
+    const totalMinor: number = segments.reduce((sum: number, segment: SegmentQuote): number => sum + segment.totalMinor, 0);
+    if (!Number.isSafeInteger(totalMinor)) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
+    return { segments, totalMinor, cancellationPolicy, fingerprint: selectionFingerprint(selection, segments, cancellationPolicy.version, totalMinor) };
   }
 
   private async quoteSegment(choice: SegmentSelectionDto, passengers: readonly PassengerDto[], now: Date): Promise<SegmentQuote> {
@@ -476,16 +477,16 @@ export class FlightHoldsService {
     assertPassengerMix(categories);
     const baggage: SegmentBaggageTerms & { readonly version: number } = {
       version: airline.extraBaggagePolicy.version, freeBagCount: cabin.freeBagCount, maxBagWeightKg: cabin.maxBagWeightKg,
-      extraBagUnitPriceUsdMinor: airline.extraBaggagePolicy.extraBagUnitPriceUsdMinor, maxExtraBagCount: airline.extraBaggagePolicy.maxExtraBagCount,
+      extraBagUnitPriceMinor: airline.extraBaggagePolicy.extraBagUnitPriceMinor, maxExtraBagCount: airline.extraBaggagePolicy.maxExtraBagCount,
     };
-    const charges: PassengerChargeQuote[] = passengers.map((passenger: PassengerDto, index: number): PassengerChargeQuote => passengerCharge(index, categories[index] as PassengerCategory, passenger, cabin.fareUsdMinor, baggage));
+    const charges: PassengerChargeQuote[] = passengers.map((passenger: PassengerDto, index: number): PassengerChargeQuote => passengerCharge(index, categories[index] as PassengerCategory, passenger, cabin.fareMinor, baggage));
     const seatCount: number = charges.reduce((sum: number, charge: PassengerChargeQuote): number => sum + charge.seatCount, 0);
     const overdue: OverdueHeldSeats = await readOverdueHeldSeats(this.bookings, [flight._id], now);
     if (availableSeats(flight._id.toHexString(), cabin, overdue) < seatCount) throw new ApiException(409, 'INSUFFICIENT_SEATS', `Not enough ${cabin.cabinClass} seats left on flight ${flight.flightNumber}`);
     const departure: AirportFacts = await airportOrBadRequest(this.reference, flight.departureAirportCode);
     const arrival: AirportFacts = await airportOrBadRequest(this.reference, flight.arrivalAirportCode);
-    const totalUsdMinor: number = charges.reduce((sum: number, charge: PassengerChargeQuote): number => sum + charge.totalUsdMinor, 0);
-    return { flight, airline, airlineView, cabin, departure, arrival, overdue, charges, seatCount, totalUsdMinor, baggage };
+    const totalMinor: number = charges.reduce((sum: number, charge: PassengerChargeQuote): number => sum + charge.totalMinor, 0);
+    return { flight, airline, airlineView, cabin, departure, arrival, overdue, charges, seatCount, totalMinor, baggage };
   }
 
   /**
@@ -509,16 +510,16 @@ export class FlightHoldsService {
         flightId: segment.flight._id, airlineId: segment.airline._id, airlineEligibilityEpoch: segment.airline.eligibilityEpoch,
         flightEligibilityEpoch: segment.flight.eligibilityEpoch, flightRevision: revision, cabinClass: segment.cabin.cabinClass,
         flightNumber: segment.flight.flightNumber, departureAirportCode: segment.flight.departureAirportCode, arrivalAirportCode: segment.flight.arrivalAirportCode,
-        selectedDepartureAt: segment.flight.departureAt, selectedArrivalAt: segment.flight.arrivalAt, cabinFareUsdMinor: segment.cabin.fareUsdMinor, priceVersion: segment.cabin.priceVersion,
+        selectedDepartureAt: segment.flight.departureAt, selectedArrivalAt: segment.flight.arrivalAt, cabinFareMinor: segment.cabin.fareMinor, priceVersion: segment.cabin.priceVersion,
         passengerCharges: segment.charges.map((charge: PassengerChargeQuote) => {
           const passenger: PassengerDto = selection.passengers[charge.passengerIndex] as PassengerDto;
           return {
             passengerId: passengerIds[charge.passengerIndex] as Types.ObjectId, category: charge.category, occupiesSeat: charge.seatCount === 1,
-            fareUsdMinor: charge.fareUsdMinor, extraBagWeightsKg: Array.from({ length: passenger.extraBags }, (): number => passenger.bagWeightKg), extraBaggageUsdMinor: charge.baggageUsdMinor,
+            fareMinor: charge.fareMinor, extraBagWeightsKg: Array.from({ length: passenger.extraBags }, (): number => passenger.bagWeightKg), extraBaggageMinor: charge.baggageMinor,
           };
         }),
-        seatCount: segment.seatCount, totalUsdMinor: segment.totalUsdMinor,
-        baggagePolicy: { version: segment.baggage.version, freeBagCount: segment.baggage.freeBagCount, maxBagWeightKg: segment.baggage.maxBagWeightKg, extraBagUnitPriceUsdMinor: segment.baggage.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
+        seatCount: segment.seatCount, totalMinor: segment.totalMinor,
+        baggagePolicy: { version: segment.baggage.version, freeBagCount: segment.baggage.freeBagCount, maxBagWeightKg: segment.baggage.maxBagWeightKg, extraBagUnitPriceMinor: segment.baggage.extraBagUnitPriceMinor, maxExtraBagCount: segment.baggage.maxExtraBagCount },
       });
     }
     const bookingId: Types.ObjectId = new Types.ObjectId();
@@ -527,7 +528,7 @@ export class FlightHoldsService {
       ownerEligibilityEpoch: accountEpoch, invalidation: null, inventoryReleasedAt: null, flightMemberships: memberships, inventoryClaims: claims,
       ownerId, status: 'PendingPayment', segments,
       passengers: selection.passengers.map((passenger: PassengerDto, index: number) => ({ passengerId: passengerIds[index] as Types.ObjectId, fullName: passenger.fullName.trim(), dateOfBirth: passenger.birthDate, passportOrIdNumber: passenger.documentNumber.trim() })),
-      totalUsdMinor: quote.totalUsdMinor, policySnapshot: { version: quote.cancellationPolicy.version, tiers: quote.cancellationPolicy.tiers },
+      totalMinor: quote.totalMinor, currency: PLATFORM_CURRENCY, policySnapshot: { version: quote.cancellationPolicy.version, tiers: quote.cancellationPolicy.tiers },
       holdExpiresAt: new Date((createdAtEpochSeconds + holdSeconds) * 1000), clientRequestKey: key, requestFingerprint, revision: 0,
     }], { session });
     return bookingId;

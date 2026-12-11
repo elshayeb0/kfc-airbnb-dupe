@@ -10,7 +10,7 @@ import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 
 const roomFieldNames = [
   'roomNumber', 'type', 'bedCount', 'maxOccupancy',
-  'nightlyPriceUsdMinor', 'status'
+  'nightlyPriceMinor', 'status'
 ] as const;
 
 function RoomInputs({required, errors = []}: {
@@ -35,10 +35,10 @@ function RoomInputs({required, errors = []}: {
         name="maxOccupancy" min={1} required={required}
         {...validation.control('maxOccupancy')} />
         {validation.notice('maxOccupancy')}</label>
-      <label>Nightly price (USD)<Input appearance="product" type="number"
+      <label>Nightly price (EGP)<Input appearance="product" type="number"
         step=".01" min=".01" name="price" required={required}
-        {...validation.control('nightlyPriceUsdMinor')} />
-        {validation.notice('nightlyPriceUsdMinor')}</label>
+        {...validation.control('nightlyPriceMinor')} />
+        {validation.notice('nightlyPriceMinor')}</label>
     </div>
     {!required && <label>Status<Select appearance="product" name="status"
       {...validation.control('status')}>
@@ -79,7 +79,7 @@ function roomFields(data: FormData): Partial<RoomFields> {
   const patch: Partial<RoomFields> = {};
   for (const key of ['roomNumber','type'] as const) if (formText(data,key)) patch[key] = formText(data,key);
   for (const key of ['bedCount','maxOccupancy'] as const) if (formText(data,key)) patch[key] = Number(data.get(key));
-  if (formText(data,'price')) patch.nightlyPriceUsdMinor = Math.round(Number(data.get('price')) * 100);
+  if (formText(data,'price')) patch.nightlyPriceMinor = Math.round(Number(data.get('price')) * 100);
   return patch;
 }
 function validateRanges(items: DateRange[], prefix: string): void {

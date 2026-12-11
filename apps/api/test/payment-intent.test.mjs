@@ -48,8 +48,8 @@ function createFakeStripe() {
       if (intentId === undefined) {
         intentId = `pi_test_${intents.size + 1}`;
         byKey.set(command.idempotencyKey, intentId);
-        intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor, currency: command.currency, clientSecret: `${intentId}_secret_${randomUUID()}`, lastPaymentErrorCode: null, metadata: command.metadata });
-      } else if (intents.get(intentId).amountUsdMinor !== command.amountUsdMinor) {
+        intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountMinor: command.amountMinor, currency: command.currency, clientSecret: `${intentId}_secret_${randomUUID()}`, lastPaymentErrorCode: null, metadata: command.metadata });
+      } else if (intents.get(intentId).amountMinor !== command.amountMinor) {
         throw new StripeGatewayError('idempotency_error', false, 'Idempotency key reused with different parameters', null);
       }
       if (fault === 'interrupt-after-create') throw new Error('Simulated process interruption after the provider created the intent');
@@ -95,18 +95,18 @@ const request = (booking, overrides) => ({ actorId: ownerId, bookingKind: bookin
 const apiError = (status, pattern) => error => error.getStatus?.() === status && pattern.test(JSON.stringify(error.getResponse()));
 const count = (connection, collection) => connection.collection(collection).countDocuments();
 
-test('PAY-01/04 creates one USD payment from trusted booking facts and returns the client secret without persisting it', async () => {
+test('PAY-01/04 creates one EGP payment from trusted booking facts and returns the client secret without persisting it', async () => {
   await withPayments(async ({ connection, bookings, stripe, service }) => {
-    const booking = bookings.hold({ bookingKind: 'Hotel', totalUsdMinor: 91_500 });
+    const booking = bookings.hold({ bookingKind: 'Hotel', totalMinor: 91_500 });
     const setup = await service.createBookingPayment(request(booking));
     assert.deepEqual({ ...setup.payment, id: undefined }, {
-      id: undefined, bookingKind: 'Hotel', bookingId: booking.bookingId, stripePaymentId: 'pi_test_1', amountUsdMinor: 91_500,
-      currency: 'USD', status: 'Pending', holdExpiresAt: new Date((startEpochSeconds + 600) * 1000),
+      id: undefined, bookingKind: 'Hotel', bookingId: booking.bookingId, stripePaymentId: 'pi_test_1', amountMinor: 91_500,
+      currency: 'EGP', status: 'Pending', holdExpiresAt: new Date((startEpochSeconds + 600) * 1000),
     });
     assert.match(setup.clientSecret, /^pi_test_1_secret_/);
     const stored = await connection.collection('payments').findOne({});
     assert.equal(String(stored.payerId), ownerId);
-    assert.equal(stored.amountUsdMinor, 91_500);
+    assert.equal(stored.amountMinor, 91_500);
     assert.equal(stripe.intents.get('pi_test_1').metadata.paymentId, setup.payment.id);
     for (const collection of ['payments', 'paymentIntentAttempts', 'pendingPaymentActions']) {
       const documents = JSON.stringify(await connection.collection(collection).find({}).toArray());
@@ -174,7 +174,7 @@ test('PAY-01 repeated and concurrent creation for one booking yields one payment
     assert.equal(stripe.intents.size, 1);
     assert.equal(await count(connection, 'payments'), 1);
     assert.equal(await count(connection, 'paymentIntentAttempts'), 1);
-    bookings.update(booking, { totalUsdMinor: 1 });
+    bookings.update(booking, { totalMinor: 1 });
     await assert.rejects(service.createBookingPayment(request(booking)), apiError(409, /amount/i));
   });
 });
@@ -667,7 +667,7 @@ test('PAY-01 provider amount mismatch is durably flagged and blocks later submis
   await withPayments(async ({ connection, bookings, stripe, build }) => {
     const booking = bookings.hold({});
     const create = stripe.createPaymentIntent.bind(stripe);
-    stripe.createPaymentIntent = async command => ({ ...await create(command), amountUsdMinor: command.amountUsdMinor + 1 });
+    stripe.createPaymentIntent = async command => ({ ...await create(command), amountMinor: command.amountMinor + 1 });
     await assert.rejects(build().createBookingPayment(request(booking)), apiError(502, /PAYMENT_PROVIDER_MISMATCH/));
     assert.equal((await connection.collection('pendingPaymentActions').findOne({})).reconciliationRequired, true);
     await assert.rejects(build().createBookingPayment(request(booking)), apiError(409, /PAYMENT_RECONCILIATION_REQUIRED/));
@@ -716,7 +716,7 @@ test('PAY-01 mismatch remains flagged against concurrent provider success and fa
           firstEntered();
           await mismatchGate;
           const intent = await create(command);
-          return outcome === 'success' ? { ...intent, currency: 'EUR' } : { ...intent, amountUsdMinor: intent.amountUsdMinor + 1 };
+          return outcome === 'success' ? { ...intent, currency: 'EUR' } : { ...intent, amountMinor: intent.amountMinor + 1 };
         }
         secondEntered();
         await otherGate;

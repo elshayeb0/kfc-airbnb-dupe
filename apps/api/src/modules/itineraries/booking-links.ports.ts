@@ -11,12 +11,13 @@ export const ITINERARY_BOOKING_FACTS: unique symbol = Symbol('ITINERARY_BOOKING_
 
 /** ITN-27: the owner-reported facts a booking link needs; Itineraries never stores or changes a booking. */
 export interface LinkableBookingFacts {
+  readonly currency: 'EGP';
   readonly bookingKind: LinkedBookingKind;
   readonly bookingId: string;
   readonly ownerId: string;
   readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly totalUsdMinor: number;
-  readonly refundedUsdMinor: number;
+  readonly totalMinor: number;
+  readonly refundedMinor: number;
   readonly bookingReference: string | null;
 }
 
@@ -40,10 +41,10 @@ export class OwnerBookingFacts implements ItineraryBookingFacts {
   async readBooking(bookingKind: LinkedBookingKind, bookingId: string, scope: TransactionScope): Promise<LinkableBookingFacts | null> {
     if (bookingKind === 'Flight') {
       const flight: PaymentBookingFacts | null = await this.flights.readPaymentBookingFacts('Flight', bookingId, scope);
-      return flight === null ? null : { bookingKind, bookingId: flight.bookingId, ownerId: flight.ownerId, status: flight.status, totalUsdMinor: flight.totalUsdMinor, refundedUsdMinor: await this.refundedAmount(bookingKind, flight.bookingId, flight.ownerId, flight.status, scope), bookingReference: flight.bookingReference };
+      return flight === null ? null : { bookingKind, bookingId: flight.bookingId, ownerId: flight.ownerId, status: flight.status, totalMinor: flight.totalMinor, currency: flight.currency, refundedMinor: await this.refundedAmount(bookingKind, flight.bookingId, flight.ownerId, flight.status, scope), bookingReference: flight.bookingReference };
     }
     const hotel: HotelPaymentFacts | null = await this.hotels.readPaymentFacts(bookingId, scope);
-    return hotel === null ? null : { bookingKind, bookingId: hotel.bookingId, ownerId: hotel.ownerId, status: hotel.status, totalUsdMinor: hotel.totalUsdMinor, refundedUsdMinor: await this.refundedAmount(bookingKind, hotel.bookingId, hotel.ownerId, hotel.status, scope), bookingReference: hotel.bookingReference };
+    return hotel === null ? null : { bookingKind, bookingId: hotel.bookingId, ownerId: hotel.ownerId, status: hotel.status, totalMinor: hotel.totalMinor, currency: hotel.currency, refundedMinor: await this.refundedAmount(bookingKind, hotel.bookingId, hotel.ownerId, hotel.status, scope), bookingReference: hotel.bookingReference };
   }
 
   private refundedAmount(bookingKind: LinkedBookingKind, bookingId: string, actorId: string, status: LinkableBookingFacts['status'], scope: TransactionScope): Promise<number> {

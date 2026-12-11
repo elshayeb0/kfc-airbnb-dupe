@@ -32,7 +32,7 @@ export interface RoomCalendarFacts {
 export interface FreeRoom {
   readonly roomId: string;
   readonly maxOccupancy: number;
-  readonly nightlyPriceUsdMinor: number;
+  readonly nightlyPriceMinor: number;
 }
 
 const MILLISECONDS_PER_DAY: number = 86_400_000;
@@ -131,7 +131,7 @@ export function cheapestQualifyingNightlyPrice(freeRooms: readonly FreeRoom[], r
   return freeRooms
     .filter((room: FreeRoom): boolean => canJoinFeasibleSelection(room, freeRooms, roomCount, guests))
     .reduce((cheapest: number | null, room: FreeRoom): number | null =>
-      cheapest === null || room.nightlyPriceUsdMinor < cheapest ? room.nightlyPriceUsdMinor : cheapest, null);
+      cheapest === null || room.nightlyPriceMinor < cheapest ? room.nightlyPriceMinor : cheapest, null);
 }
 
 /**

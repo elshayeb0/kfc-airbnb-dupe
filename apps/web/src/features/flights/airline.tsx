@@ -7,14 +7,14 @@ import Link from 'next/link';
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { readResponse } from '../../lib/api';
 import { withSession } from '../../lib/community-api';
-import { changeTravel, setAirlinePolicy, usd, type Airline, type Tier } from '../../lib/flight-api';
+import { changeTravel, setAirlinePolicy, formatPlatformMoney, type Airline, type Tier } from '../../lib/flight-api';
 import { ReadNotice, Tiers, TravelFrame, useTravelAction, useTravelRead } from './travel-ui';
 import { Button } from '../../components/ui/button';
 
 export function AirlineProfile({ airline }: {airline:Airline}):ReactElement{
   return <section className="panel">{airline.logo && <Image src={airline.logo.url} alt={airline.name+' logo'} width={120} height={80} style={{objectFit:'contain'}} unoptimized/>}
     <h2>{airline.name}</h2><p>{airline.code} · {airline.status} · {airline.bookable?'Open for booking':'Unavailable for booking'}</p>
-    <h3>Baggage policy</h3>{airline.baggagePolicy ? <p>Up to {airline.baggagePolicy.maxExtraBagCount} extra bags per traveler at {usd(airline.baggagePolicy.extraBagUnitPriceUsdMinor)} each.</p>:<p>Awaiting baggage terms.</p>}
+    <h3>Baggage policy</h3>{airline.baggagePolicy ? <p>Up to {airline.baggagePolicy.maxExtraBagCount} extra bags per traveler at {formatPlatformMoney(airline.baggagePolicy.extraBagUnitPriceMinor)} each.</p>:<p>Awaiting baggage terms.</p>}
     <h3>Cancellation policy</h3>{airline.cancellationPolicy ? <Tiers tiers={airline.cancellationPolicy.tiers}/>:<p>Awaiting cancellation terms.</p>}</section>;
 }
 export function PublicAirline({id}:{id:string}):ReactElement{
@@ -59,8 +59,8 @@ export function AirlineEditor({airline,change}:{airline:Airline;change:()=>void}
   }
   function baggage(e:FormEvent<HTMLFormElement>):void {
     e.preventDefault();const form=new FormData(e.currentTarget);
-    const body={extraBagUnitPriceUsdMinor:Math.round(Number(form.get('price'))*100),maxExtraBagCount:Number(form.get('count'))};
-    void action.run('baggage',async()=>{await setAirlinePolicy('/airlines/'+airline.id+'/baggage-policy',body);change();}, { fieldsByCode: { INVALID_EXTRA_BAG_PRICE: 'extraBagUnitPriceUsdMinor', INVALID_MAX_EXTRA_BAGS: 'maxExtraBagCount' } });
+    const body={extraBagUnitPriceMinor:Math.round(Number(form.get('price'))*100),maxExtraBagCount:Number(form.get('count'))};
+    void action.run('baggage',async()=>{await setAirlinePolicy('/airlines/'+airline.id+'/baggage-policy',body);change();}, { fieldsByCode: { INVALID_EXTRA_BAG_PRICE: 'extraBagUnitPriceMinor', INVALID_MAX_EXTRA_BAGS: 'maxExtraBagCount' } });
   }
   function upload(e:FormEvent<HTMLFormElement>):void{
     e.preventDefault();const form=new FormData(e.currentTarget);
@@ -68,7 +68,7 @@ export function AirlineEditor({airline,change}:{airline:Airline;change:()=>void}
   }
   return <><AirlineProfile airline={airline}/><details className="panel"><summary>Edit profile and policies</summary>
     <form onSubmit={profile} onChange={action.clear}><ValidationScope errors={action.failedIntent === 'profile' ? action.fields : []}><ProfileFields airline={airline}/><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Save profile</Button></ValidationScope></form>
-    <form onSubmit={baggage} onChange={action.clear}><ValidationScope errors={action.failedIntent === 'baggage' ? action.fields : []}><h3>Extra baggage</h3><div className="domain-grid"><label>Price per extra bag (USD)<ValidatedInput validationField="extraBagUnitPriceUsdMinor" appearance="product" type="number" name="price" min=".01" step=".01" required defaultValue={airline.baggagePolicy?airline.baggagePolicy.extraBagUnitPriceUsdMinor/100:''}/></label>
+    <form onSubmit={baggage} onChange={action.clear}><ValidationScope errors={action.failedIntent === 'baggage' ? action.fields : []}><h3>Extra baggage</h3><div className="domain-grid"><label>Price per extra bag (EGP)<ValidatedInput validationField="extraBagUnitPriceMinor" appearance="product" type="number" name="price" min=".01" step=".01" required defaultValue={airline.baggagePolicy?airline.baggagePolicy.extraBagUnitPriceMinor/100:''}/></label>
     <label>Maximum extra bags per traveler<ValidatedInput validationField="maxExtraBagCount" appearance="product" name="count" type="number" min="0" step="1" required defaultValue={airline.baggagePolicy?.maxExtraBagCount}/></label></div><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Save baggage terms</Button></ValidationScope></form>
     <CancellationEditor airline={airline} change={change}/>
     <form onSubmit={upload} onChange={action.clear}><ValidationScope errors={action.failedIntent === 'logo' ? action.fields : []}><label>Airline logo · JPEG or PNG, up to 5 MB<ValidatedInput type="file" name="file" required accept="image/jpeg,image/png"/></label><Button appearance="product" tone="primary" type="submit" disabled={action.busy}>Upload logo</Button></ValidationScope></form>

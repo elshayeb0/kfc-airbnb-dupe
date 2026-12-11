@@ -26,9 +26,9 @@ export function createBookingFacts() {
   const reads = [];
   return {
     bookings, reads,
-    put(kind, ownerId, status, totalUsdMinor, bookingReference) {
+    put(kind, ownerId, status, totalMinor, bookingReference) {
       const bookingId = new Types.ObjectId().toHexString();
-      bookings.set(`${kind}:${bookingId}`, { bookingKind: kind, bookingId, ownerId, status, totalUsdMinor, bookingReference, refundedUsdMinor: 0 });
+      bookings.set(`${kind}:${bookingId}`, { bookingKind: kind, bookingId, ownerId, status, totalMinor, currency: 'EGP', bookingReference, refundedMinor: 0 });
       return bookingId;
     },
     setStatus(kind, bookingId, status) { bookings.set(`${kind}:${bookingId}`, { ...bookings.get(`${kind}:${bookingId}`), status }); },

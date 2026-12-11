@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import type { PaymentBookingFacts } from './payment-booking-source';
 import type { PaymentIntentStatus, PaymentState } from './payment.types';
 
@@ -7,10 +8,11 @@ export type PaymentIneligibility =
   | 'BookingInvalidated'
   | 'HoldExpired'
   | 'PolicyNotAccepted'
-  | 'InvalidBookingTotal';
+  | 'InvalidBookingTotal'
+  | 'InvalidBookingCurrency';
 
 export type PaymentEligibility =
-  | { readonly eligible: true; readonly amountUsdMinor: number; readonly currency: 'USD'; readonly holdExpiresAt: Date }
+  | { readonly eligible: true; readonly amountMinor: number; readonly currency: 'EGP'; readonly holdExpiresAt: Date }
   | { readonly eligible: false; readonly reason: PaymentIneligibility };
 
 /**
@@ -26,8 +28,9 @@ export function assessPaymentEligibility(facts: PaymentBookingFacts, actorId: st
   if (facts.invalidated) return { eligible: false, reason: 'BookingInvalidated' };
   if (!Number.isSafeInteger(facts.holdExpiresAtEpochSeconds) || nowEpochSeconds >= facts.holdExpiresAtEpochSeconds) return { eligible: false, reason: 'HoldExpired' };
   if (facts.policyAcceptedAt === null) return { eligible: false, reason: 'PolicyNotAccepted' };
-  if (!Number.isSafeInteger(facts.totalUsdMinor) || facts.totalUsdMinor <= 0) return { eligible: false, reason: 'InvalidBookingTotal' };
-  return { eligible: true, amountUsdMinor: facts.totalUsdMinor, currency: 'USD', holdExpiresAt: new Date(facts.holdExpiresAtEpochSeconds * 1000) };
+  if (facts.currency !== PLATFORM_CURRENCY) return { eligible: false, reason: 'InvalidBookingCurrency' };
+  if (!Number.isSafeInteger(facts.totalMinor) || facts.totalMinor <= 0) return { eligible: false, reason: 'InvalidBookingTotal' };
+  return { eligible: true, amountMinor: facts.totalMinor, currency: facts.currency, holdExpiresAt: new Date(facts.holdExpiresAtEpochSeconds * 1000) };
 }
 
 /** PAY-01: one stable provider idempotency key per logical payment and intent generation. */

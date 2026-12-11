@@ -17,15 +17,15 @@ export function normalizeFlightNumber(value: string): string {
 
 export interface CabinValueInput {
   readonly capacity: number | undefined;
-  readonly fareUsdMinor: number | undefined;
+  readonly fareMinor: number | undefined;
   readonly freeBagCount: number | undefined;
   readonly maxBagWeightKg: number | undefined;
 }
 
-/** FLT-04: whole seats, whole USD cents, whole bags and a positive finite weight, for every caller. */
+/** FLT-04: whole seats, whole EGP cents, whole bags and a positive finite weight, for every caller. */
 export function assertCabinValues(values: CabinValueInput): void {
   if (values.capacity !== undefined && (!Number.isSafeInteger(values.capacity) || values.capacity < 1)) throw new ApiException(400, 'INVALID_CABIN_CAPACITY', 'Cabin capacity must be a whole number of at least 1');
-  if (values.fareUsdMinor !== undefined && (!Number.isSafeInteger(values.fareUsdMinor) || values.fareUsdMinor < 1)) throw new ApiException(400, 'INVALID_CABIN_FARE', 'Cabin fare must be a positive whole number of USD cents');
+  if (values.fareMinor !== undefined && (!Number.isSafeInteger(values.fareMinor) || values.fareMinor < 1)) throw new ApiException(400, 'INVALID_CABIN_FARE', 'Cabin fare must be a positive whole number of EGP cents');
   if (values.freeBagCount !== undefined && (!Number.isSafeInteger(values.freeBagCount) || values.freeBagCount < 0)) throw new ApiException(400, 'INVALID_FREE_BAGS', 'Free bag count must be a non-negative whole number');
   if (values.maxBagWeightKg !== undefined && (!Number.isFinite(values.maxBagWeightKg) || values.maxBagWeightKg <= 0)) throw new ApiException(400, 'INVALID_BAG_WEIGHT', 'Maximum bag weight must be a positive number of kilograms');
 }

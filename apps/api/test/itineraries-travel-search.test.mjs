@@ -107,7 +107,7 @@ async function hotelWithNights(side, name, cityId, countryCode, startDate, endDa
   const hotel = await post(side, '/hotels', { name, address: '1 Street', description: 'Test hotel', cityId, countryCode, starClass: 4, amenities: ['WiFi'] }, side.admin);
   const moderator = await providerModerator(side, 'HotelModerator', 'Hotel', hotel.id);
   await put(side, `/hotels/${hotel.id}/policies`, { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 7, refundPercentage: 100 }] }, moderator);
-  const room = await post(side, `/hotels/${hotel.id}/rooms`, { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 10000 }, moderator);
+  const room = await post(side, `/hotels/${hotel.id}/rooms`, { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceMinor: 10000 }, moderator);
   await post(side, `/hotels/${hotel.id}/rooms/${room.id}/availability`, { ranges: [{ startDate, endDate }] }, moderator);
   return hotel.id;
 }
@@ -133,11 +133,11 @@ test('ITN-26 acceptance (real Flights search): flights go to every airport of th
   const { api, owner } = side;
   const airline = await post(side, '/airlines', { name: 'Itinerary Air', code: 'IA' }, side.admin);
   const moderator = await providerModerator(side, 'AirlineModerator', 'Airline', airline.id);
-  await put(side, `/airlines/${airline.id}/baggage-policy`, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 }, moderator);
+  await put(side, `/airlines/${airline.id}/baggage-policy`, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 }, moderator);
   await put(side, `/airlines/${airline.id}/cancellation-policy`, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] }, moderator);
   const flight = async (number, from, to, date) => {
     const created = await post(side, '/flights', { flightNumber: number, departureAirportCode: from, arrivalAirportCode: to, departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: '14:00' } }, moderator);
-    await post(side, `/flights/${created.id}/cabins`, { cabinClass: 'Economy', capacity: 5, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 }, moderator);
+    await post(side, `/flights/${created.id}/cabins`, { cabinClass: 'Economy', capacity: 5, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 }, moderator);
     return created.id;
   };
   const withinCairo = await flight('IA207', 'CAI', 'SPX', '2030-03-01');

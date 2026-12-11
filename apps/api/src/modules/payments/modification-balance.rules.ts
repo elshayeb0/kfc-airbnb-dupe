@@ -6,25 +6,25 @@
 export interface CapturedPaymentBalance {
   readonly paymentId: string;
   readonly capturedAt: Date;
-  readonly capturedUsdMinor: number;
+  readonly capturedMinor: number;
   /** Includes completed refunds and all unresolved/reserved refund obligations.
    * An ambiguous provider failure remains reserved until reconciliation proves
    * that the obligation can be released. */
-  readonly obligatedRefundUsdMinor: number;
+  readonly obligatedRefundMinor: number;
 }
 
 export interface RefundAllocation {
   readonly paymentId: string;
-  readonly amountUsdMinor: number;
+  readonly amountMinor: number;
 }
 
 function cents(value: number, label: string): bigint {
-  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(label + ' must be non-negative safe integer USD cents');
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError(label + ' must be non-negative safe integer EGP cents');
   return BigInt(value);
 }
 
 function safeNumber(value: bigint): number {
-  if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Money total exceeds safe integer USD cents');
+  if (value < 0n || value > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Money total exceeds safe integer EGP cents');
   return Number(value);
 }
 
@@ -36,8 +36,8 @@ export function refundableBalance(payments: readonly CapturedPaymentBalance[]): 
     if (!payment.paymentId || seen.has(payment.paymentId)) throw new RangeError('Captured payment identity must be unique');
     seen.add(payment.paymentId);
     if (!Number.isFinite(payment.capturedAt.getTime())) throw new RangeError('Invalid capture timestamp');
-    const captured: bigint = cents(payment.capturedUsdMinor, 'Captured amount');
-    const obligated: bigint = cents(payment.obligatedRefundUsdMinor, 'Refund obligations');
+    const captured: bigint = cents(payment.capturedMinor, 'Captured amount');
+    const obligated: bigint = cents(payment.obligatedRefundMinor, 'Refund obligations');
     if (captured === 0n || obligated > captured) throw new RangeError('Invalid captured payment balance');
     total += captured - obligated;
   }
@@ -50,8 +50,8 @@ export function refundableBalance(payments: readonly CapturedPaymentBalance[]): 
  * a pure calculation cannot serialize two concurrent refund requests.
  * No allocation is returned if the requested amount exceeds available funds.
  */
-export function allocateBookingRefund(payments: readonly CapturedPaymentBalance[], amountUsdMinor: number): readonly RefundAllocation[] {
-  let remaining: bigint = cents(amountUsdMinor, 'Refund amount');
+export function allocateBookingRefund(payments: readonly CapturedPaymentBalance[], amountMinor: number): readonly RefundAllocation[] {
+  let remaining: bigint = cents(amountMinor, 'Refund amount');
   if (remaining > BigInt(refundableBalance(payments))) throw new RangeError('Refund exceeds uncommitted captured funds');
   const ordered: CapturedPaymentBalance[] = [...payments].sort((left, right): number =>
     right.capturedAt.getTime() - left.capturedAt.getTime() ||
@@ -59,10 +59,10 @@ export function allocateBookingRefund(payments: readonly CapturedPaymentBalance[
   const allocations: RefundAllocation[] = [];
   for (const payment of ordered) {
     if (remaining === 0n) break;
-    const available: bigint = BigInt(payment.capturedUsdMinor) - BigInt(payment.obligatedRefundUsdMinor);
+    const available: bigint = BigInt(payment.capturedMinor) - BigInt(payment.obligatedRefundMinor);
     const amount: bigint = remaining < available ? remaining : available;
     if (amount === 0n) continue;
-    allocations.push({ paymentId: payment.paymentId, amountUsdMinor: safeNumber(amount) });
+    allocations.push({ paymentId: payment.paymentId, amountMinor: safeNumber(amount) });
     remaining -= amount;
   }
   if (remaining !== 0n) throw new Error('Refund allocation integrity failure');

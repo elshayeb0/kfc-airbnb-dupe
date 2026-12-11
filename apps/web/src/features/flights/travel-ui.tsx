@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { ApiError, type Actor, type ApiFieldError } from '../../lib/api';
 import { associateFailure } from '../foundation/validation-scope';
-import { flightError, readTravel, readable, usd, type Flight, type Page, type Tier } from '../../lib/flight-api';
+import { flightError, readTravel, readable, formatPlatformMoney, type Flight, type Page, type Tier } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
 import { useActor } from '../community/use-actor';
 
@@ -87,5 +87,5 @@ export function Pager<T>({ result, change }: { result: Page<T>; change: (page: n
   return <nav className="pagination" aria-label="Result pages"><button type="button" className="secondary" disabled={result.page <= 1} onClick={() => change(result.page - 1)}>Previous</button><span>Page {result.page}</span><button type="button" className="secondary" disabled={result.page * result.pageSize >= result.total} onClick={() => change(result.page + 1)}>Next</button></nav>;
 }
 export function CabinFacts({ flight }: { flight: Flight }): ReactElement {
-  return <dl>{flight.cabins.map(c => <div key={c.cabinClass}><dt>{readable(c.cabinClass)}</dt><dd>{usd(c.fareUsdMinor)} · {c.availableSeats} seats remaining · {c.freeBagCount} included bags, {c.maxBagWeightKg} kg each</dd></div>)}</dl>;
+  return <dl>{flight.cabins.map(c => <div key={c.cabinClass}><dt>{readable(c.cabinClass)}</dt><dd>{formatPlatformMoney(c.fareMinor)} · {c.availableSeats} seats remaining · {c.freeBagCount} included bags, {c.maxBagWeightKg} kg each</dd></div>)}</dl>;
 }

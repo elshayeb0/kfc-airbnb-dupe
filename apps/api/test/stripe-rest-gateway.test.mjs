@@ -13,8 +13,8 @@ import { nextRetryDelay } from '../dist/platform/provider-retry.js';
  */
 const secretKey = 'sk_test_fakeKey01';
 const clientSecret = 'pi_local_1_secret_localClientSecret';
-const intent = { id: 'pi_local_1', object: 'payment_intent', status: 'requires_payment_method', amount: 48250, currency: 'usd', client_secret: clientSecret, last_payment_error: null };
-const command = { idempotencyKey: 'payment-intent:65f000000000000000000001:1', amountUsdMinor: 48250, currency: 'USD', metadata: { paymentId: '65f000000000000000000001', paymentIntentAttemptId: '65f000000000000000000002', bookingKind: 'Flight', bookingId: '65f000000000000000000003' } };
+const intent = { id: 'pi_local_1', object: 'payment_intent', status: 'requires_payment_method', amount: 48250, currency: 'egp', client_secret: clientSecret, last_payment_error: null };
+const command = { idempotencyKey: 'payment-intent:65f000000000000000000001:1', amountMinor: 48250, currency: 'EGP', metadata: { paymentId: '65f000000000000000000001', paymentIntentAttemptId: '65f000000000000000000002', bookingKind: 'Flight', bookingId: '65f000000000000000000003' } };
 
 /** Scripted local server: each request takes the next reply; every request is recorded. */
 async function withFakeStripe(replies, run) {
@@ -46,9 +46,11 @@ async function withFakeStripe(replies, run) {
 const gatewayError = (code, recoverable) => error => error instanceof StripeGatewayError && error.code === code && error.recoverable === recoverable && error.retryAfterMilliseconds === null;
 const retryableAfter = (code, retryAfterMilliseconds) => error => error instanceof StripeGatewayError && error.code === code && error.recoverable && error.retryAfterMilliseconds === retryAfterMilliseconds;
 
-test('PAY-01 adapter creates an intent with pinned version, stored idempotency key and form-encoded USD amount', async () => {
+test('PAY-01 adapter creates an intent with pinned version, stored idempotency key and form-encoded EGP amount', async () => {
   await withFakeStripe([{ status: 200, body: intent }, { status: 200, body: { ...intent, status: 'requires_payment_method', last_payment_error: { code: 'card_declined', decline_code: 'insufficient_funds', message: 'Your card has insufficient funds.' } } }], async ({ gateway, requests, logged }) => {
-    assert.deepEqual(await gateway.createPaymentIntent(command), { id: 'pi_local_1', status: 'requires_payment_method', amountUsdMinor: 48250, currency: 'USD', clientSecret, lastPaymentErrorCode: null, attemptIdFromMetadata: null });
+    assert.deepEqual(await gateway.createPaymentIntent(command), { id: 'pi_local_1', status: 'requires_payment_method', amountMinor: 48250, currency: 'EGP', clientSecret, lastPaymentErrorCode: null, attemptIdFromMetadata: null });
+    await assert.rejects(gateway.createPaymentIntent({ ...command, currency: 'USD' }), gatewayError('invalid_request', false));
+    assert.equal(requests.length, 1, 'foreign transaction currency is rejected before provider submission');
     const [create] = requests;
     assert.equal(create.method, 'POST');
     assert.equal(create.url, '/v1/payment_intents');
@@ -57,7 +59,7 @@ test('PAY-01 adapter creates an intent with pinned version, stored idempotency k
     assert.equal(create.headers['idempotency-key'], command.idempotencyKey);
     assert.equal(create.headers['content-type'], 'application/x-www-form-urlencoded');
     assert.deepEqual(Object.fromEntries(new URLSearchParams(create.body)), {
-      amount: '48250', currency: 'usd', 'automatic_payment_methods[enabled]': 'true', 'metadata[paymentId]': command.metadata.paymentId,
+      amount: '48250', currency: 'egp', 'automatic_payment_methods[enabled]': 'true', 'metadata[paymentId]': command.metadata.paymentId,
       'metadata[paymentIntentAttemptId]': command.metadata.paymentIntentAttemptId, 'metadata[bookingKind]': 'Flight', 'metadata[bookingId]': command.metadata.bookingId,
     });
 
@@ -119,7 +121,7 @@ test('PAY-01 retry waits back off exponentially within the cap and never undercu
 });
 
 test('PAY-01/03 adapter cancels intents and creates/retrieves refunds with idempotency keys and safe parsing', async () => {
-  const refund = { id: 're_local_1', object: 'refund', status: 'pending', amount: 48250, currency: 'usd', payment_intent: 'pi_local_1', metadata: { refundId: '65f0000000000000000000ff' }, failure_reason: null };
+  const refund = { id: 're_local_1', object: 'refund', status: 'pending', amount: 48250, currency: 'egp', payment_intent: 'pi_local_1', metadata: { refundId: '65f0000000000000000000ff' }, failure_reason: null };
   await withFakeStripe([
     { status: 200, body: { ...intent, status: 'canceled', metadata: { paymentIntentAttemptId: command.metadata.paymentIntentAttemptId } } },
     { status: 200, body: refund },
@@ -133,8 +135,8 @@ test('PAY-01/03 adapter cancels intents and creates/retrieves refunds with idemp
     assert.equal(requests[0].headers['idempotency-key'], 'cancel-intent:65f000000000000000000002');
     assert.equal(new URLSearchParams(requests[0].body).get('cancellation_reason'), 'abandoned');
 
-    const created = await gateway.createRefund({ idempotencyKey: 'refund:65f000000000000000000001', paymentIntentId: 'pi_local_1', amountUsdMinor: 48250, currency: 'USD', metadata: { refundId: '65f0000000000000000000ff', paymentId: command.metadata.paymentId, bookingKind: 'Flight', bookingId: command.metadata.bookingId } });
-    assert.deepEqual(created, { id: 're_local_1', status: 'pending', amountUsdMinor: 48250, currency: 'USD', paymentIntentId: 'pi_local_1', refundIdFromMetadata: '65f0000000000000000000ff', failureReason: null });
+    const created = await gateway.createRefund({ idempotencyKey: 'refund:65f000000000000000000001', paymentIntentId: 'pi_local_1', amountMinor: 48250, currency: 'EGP', metadata: { refundId: '65f0000000000000000000ff', paymentId: command.metadata.paymentId, bookingKind: 'Flight', bookingId: command.metadata.bookingId } });
+    assert.deepEqual(created, { id: 're_local_1', status: 'pending', amountMinor: 48250, currency: 'EGP', paymentIntentId: 'pi_local_1', refundIdFromMetadata: '65f0000000000000000000ff', failureReason: null });
     assert.equal(requests[1].url, '/v1/refunds');
     assert.equal(requests[1].headers['idempotency-key'], 'refund:65f000000000000000000001');
     assert.deepEqual(Object.fromEntries(new URLSearchParams(requests[1].body)), {
@@ -149,7 +151,7 @@ test('PAY-01/03 adapter cancels intents and creates/retrieves refunds with idemp
     assert.equal(requests[2].url, '/v1/refunds/re_local_1');
     assert.equal((await gateway.retrieveRefund('re_local_1')).currency, 'EUR', 'preserve the refund currency so settlement can flag a mismatch');
     await assert.rejects(gateway.retrieveRefund('../v1/charges'), gatewayError('invalid_request', false));
-    await assert.rejects(gateway.createRefund({ idempotencyKey: 'k', paymentIntentId: 'pi_local_1', amountUsdMinor: 0, currency: 'USD', metadata: {} }), gatewayError('invalid_request', false));
+    await assert.rejects(gateway.createRefund({ idempotencyKey: 'k', paymentIntentId: 'pi_local_1', amountMinor: 0, currency: 'EGP', metadata: {} }), gatewayError('invalid_request', false));
     assert.ok(!JSON.stringify(logged).includes(secretKey));
   });
 });

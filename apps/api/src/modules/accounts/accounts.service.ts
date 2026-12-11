@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import {
   OAuthCompletionService,
   type OAuthFinalizationInput,
@@ -183,7 +184,7 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
         if (candidate.role === 'AirlineModerator') await this.airlines.guardAssignment(providerId, scope);
         else await this.hotels.guardAssignment(providerId, scope);
         const now: Date = new Date();
-        const user = new this.users({ eligibilityEpoch: 0, eligibilityChangedAt: now, name, email, emailNormalized: email.toLowerCase(), passwordHash, phone: null, preferredCurrency: 'USD', role: candidate.role, status: 'Active', moderatorAssignment: { kind: candidate.role === 'AirlineModerator' ? 'Airline' : 'Hotel', providerId: new Types.ObjectId(providerId) }, registrationConsent: null, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: now, updatedAt: now });
+        const user = new this.users({ eligibilityEpoch: 0, eligibilityChangedAt: now, name, email, emailNormalized: email.toLowerCase(), passwordHash, phone: null, preferredCurrency: PLATFORM_CURRENCY, role: candidate.role, status: 'Active', moderatorAssignment: { kind: candidate.role === 'AirlineModerator' ? 'Airline' : 'Hotel', providerId: new Types.ObjectId(providerId) }, registrationConsent: null, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: now, updatedAt: now });
         await user.validate();
         await this.users.collection.insertOne(user.toObject(), { session });
         await this.audit.append({ actorId, targetId: user._id.toHexString(), action: 'AccountCreated', occurredAt: now, correlationId }, scope);
@@ -355,7 +356,7 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
     if (errors.length) throw new BadRequestException('Registration violates the required fields or password/consent rules');
     const now: Date = new Date();
     const fields = { eligibilityEpoch: 0, eligibilityChangedAt: now, name: candidate.name.trim(), email: candidate.email.trim(), emailNormalized: candidate.email.trim().toLowerCase(), passwordHash: await hashPassword(candidate.password), phone: null,
-      preferredCurrency: 'USD', role: 'RegisteredUser' as const, status: 'Active' as const, moderatorAssignment: null,
+      preferredCurrency: PLATFORM_CURRENCY, role: 'RegisteredUser' as const, status: 'Active' as const, moderatorAssignment: null,
       registrationConsent: registrationConsentAt(now), mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: null, revision: 0 };
     if (!this.identity.enabled) return actorOf(await this.users.create(fields));
     // ACC-02: with the bonus enabled the account and its verification email commit together.
@@ -578,7 +579,7 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
           emailNormalized,
           passwordHash: null,
           phone: null,
-          preferredCurrency: 'USD',
+          preferredCurrency: PLATFORM_CURRENCY,
           role: 'RegisteredUser',
           status: 'Active',
           moderatorAssignment: null,
@@ -708,7 +709,7 @@ export class AccountsService implements AccountReadOperations, EmailRecipientDir
       if (existing.role !== 'Administrator') throw new ApiException(409, 'ACCOUNT_ROLE_CONFLICT', 'Admin seed email belongs to another account role');
       return actorOf(existing);
     }
-    const user = await this.users.create({ eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name: 'Administrator', email: email.trim(), emailNormalized, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role: 'Administrator', status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
+    const user = await this.users.create({ eligibilityEpoch: 0, eligibilityChangedAt: new Date(), name: 'Administrator', email: email.trim(), emailNormalized, passwordHash: await hashPassword(password), phone: null, preferredCurrency: PLATFORM_CURRENCY, role: 'Administrator', status: 'Active', moderatorAssignment: null, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0 });
     return actorOf(user);
   }
 

@@ -70,7 +70,7 @@ test('GEN-01 GET /api/notifications returns the contract NotificationPage, newes
   const bookingId = new mongoose.Types.ObjectId().toHexString();
   await append(reader.id, 'refund:1', 'FlightBooking', {
     kind: 'Refund', bookingKind: 'Flight', bookingId, bookingReference: 'FLT-ABC123', refundId: new mongoose.Types.ObjectId().toHexString(),
-    amountUsdMinor: 12550, status: 'Refunded', reason: 'UserCancellation', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
+    amountMinor: 12550, status: 'Refunded', reason: 'UserCancellation', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
   });
   await append(reader.id, 'schedule:1', 'Flight', { kind: 'FlightScheduleChange', flightNumber: 'KF101', departureAt: new Date('2030-02-01T08:00:00Z'), arrivalAt: new Date('2030-02-01T12:30:00Z') });
   await append(reader.id, 'status:1', 'User', { kind: 'AccountStatusChange', status: 'Suspended', reason: 'Policy review' });
@@ -106,7 +106,7 @@ test('GEN-01 GET /api/notifications returns the contract NotificationPage, newes
   assert.deepEqual({ page: second.page, pageSize: second.pageSize, total: second.total }, { page: 2, pageSize: 10, total: 12 });
   assert.deepEqual(second.items.map(item => [item.kind, item.subjectKind, item.message]), [
     ['FlightScheduleChanged', 'Flight', 'Flight KF101 now departs at 2030-02-01T08:00:00.000Z and arrives at 2030-02-01T12:30:00.000Z (UTC).'],
-    ['RefundStatus', 'FlightBooking', 'Your refund of USD 125.50 for flight booking FLT-ABC123 was completed.'],
+    ['RefundStatus', 'FlightBooking', 'Your refund of EGP 125.50 for flight booking FLT-ABC123 was completed.'],
   ]);
   assert.equal(new Set([...page.items, ...second.items].map(item => item.id)).size, 12);
   const beyond = await (await get('/api/notifications?page=3', reader.cookie)).json();
@@ -117,12 +117,12 @@ test('GEN-01 the refund notice renders a safe text message with amount, booking 
   const reader = await signIn('notification-refund@example.com');
   await append(reader.id, 'refund:failed', 'HotelBooking', {
     kind: 'Refund', bookingKind: 'Hotel', bookingId: new mongoose.Types.ObjectId().toHexString(), bookingReference: null, refundId: new mongoose.Types.ObjectId().toHexString(),
-    amountUsdMinor: 9900, status: 'Failed', reason: 'ExpiredBookingPayment', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
+    amountMinor: 9900, status: 'Failed', reason: 'ExpiredBookingPayment', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
   });
   const page = await (await get('/api/notifications', reader.cookie)).json();
   assert.equal(page.items.length, 1);
   assert.equal(page.items[0].kind, 'RefundStatus');
-  assert.equal(page.items[0].message, 'Your refund of USD 99.00 for a hotel booking failed.');
+  assert.equal(page.items[0].message, 'Your refund of EGP 99.00 for a hotel booking failed.');
 });
 
 test('GEN-01 PATCH /api/notifications/:id/read returns the Notification and keeps the first readAt', async () => {

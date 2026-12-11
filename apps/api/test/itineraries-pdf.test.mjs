@@ -56,9 +56,9 @@ test('ITN-28: the owner downloads a readable PDF with every day, activity, cost,
   for (const line of [
     title, 'Countries: Egypt, France', 'Start date: 2026-12-30', 'Days: 2',
     'Day 1 - 2026-12-30 - Cairo', 'Notes: Arrive (early) and rest', '  09:30 Pyramids - 100 EGP', '    Guided tour', '  Café Riche مطعم', '    Dinner',
-    '  Budget: Food 10 EUR - Snacks', '  Booking: Hotel HTL-PDF00001 (Confirmed) 200.00 USD',
+    '  Budget: Food 10 EUR - Snacks', '  Booking: Hotel HTL-PDF00001 (Confirmed) 200.00 EGP',
     'Day 2 - 2026-12-31 - Paris', '  Transport: Flight from Cairo to Paris 30 USD',
-    'Budget summary in EUR', '  Food: 10.00', '  Accommodation: 100.00', '  Activities: 1.00', '  IntercityTransport: 15.00', '  Total: 126.00 EUR',
+    'Budget summary in EUR', '  Food: 10.00', '  Accommodation: 2.00', '  Activities: 1.00', '  IntercityTransport: 15.00', '  Total: 28.00 EUR',
   ]) assert.ok(printed(text, line), `missing line: ${line}`);
 });
 

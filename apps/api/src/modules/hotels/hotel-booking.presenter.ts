@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
@@ -24,8 +25,8 @@ function bookingSummary(
   return {
     id: booking._id.toHexString(), kind: 'Hotel', reference: status === 'PendingPayment' || status === 'Expired' ? null : booking.reference ?? null,
     owner: authorView(booking.ownerId.toHexString(), authors), providerName,
-    travelStartDate: booking.checkInDate, travelEndDate: booking.checkOutDate, totalUsdMinor: booking.totalUsdMinor,
-    currency: 'USD', status, holdExpiresAt: status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
+    travelStartDate: booking.checkInDate, travelEndDate: booking.checkOutDate, totalMinor: booking.totalMinor,
+    currency: PLATFORM_CURRENCY, status, holdExpiresAt: status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
     invalidationReason: booking.invalidation?.reason ?? null, refund: null,
   };
 }
@@ -100,14 +101,14 @@ export class HotelBookingPresenter {
       rooms: booking.rooms.map((room: RoomSnapshotRecord): RoomQuoteView => ({
         room: {
           id: room.roomId.toString(), hotelId, roomNumber: room.roomNumber, type: room.type, bedCount: room.bedCount, maxOccupancy: room.maxOccupancy,
-          nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, status: roomStatus.get(room.roomId.toString()) ?? 'Deactivated',
+          nightlyPriceMinor: room.nightlyPriceMinor, status: roomStatus.get(room.roomId.toString()) ?? 'Deactivated',
         },
         adultCount: room.adultCount, childrenAges: [...room.childrenAges], nightCount: booking.nightCount,
-        nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, stayTotalUsdMinor: room.stayTotalUsdMinor,
+        nightlyPriceMinor: room.nightlyPriceMinor, stayTotalMinor: room.stayTotalMinor,
       })),
       policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null,
       cancellation: booking.cancellation
-        ? { cause: booking.cancellation.cause === 'Provider' ? 'Provider' : 'User', refundUsdMinor: booking.cancellation.refundUsdMinor, occurredAt: booking.cancellation.occurredAt.toISOString() }
+        ? { cause: booking.cancellation.cause === 'Provider' ? 'Provider' : 'User', refundMinor: booking.cancellation.refundMinor, occurredAt: booking.cancellation.occurredAt.toISOString() }
         : null,
     };
   }

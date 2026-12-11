@@ -23,7 +23,7 @@ test('explicit setup is repeatable and cleanup guard rejects mistaken targets be
     `], { env: { ...process.env, ISOLATED_URI: database.uri, ISOLATED_NAME: database.databaseName } });
     await setupCollections(connection);
     await assertSetupReady(connection);
-    await connection.collection('countries').insertOne({ _id: 'ZZ', name: 'Isolated test record', currencyCode: 'USD' });
+    await connection.collection('countries').insertOne({ _id: 'ZZ', name: 'Isolated test record', currencyCode: 'EGP' });
     assert.throws(() => assertTestTarget(connection, database.databaseName, database.databaseName), /refused/);
     assert.throws(() => assertTestTarget(connection, 'giu_airbnb_dev', 'giu_airbnb_test_wrong'), /refused/);
     assert.equal(await connection.collection('countries').countDocuments({ _id: 'ZZ' }), 1);

@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { BadRequestException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { plainToInstance, Type } from 'class-transformer';
@@ -63,8 +64,8 @@ export function parseAnalyticsQuery(input: unknown): AnalyticsRequest {
 export interface AttributedCashFact {
   readonly kind: LifecycleProviderKind;
   readonly provider: BookingProvider;
-  readonly succeededUsdMinor: number;
-  readonly refundedUsdMinor: number;
+  readonly succeededMinor: number;
+  readonly refundedMinor: number;
   readonly paymentSucceededInPeriod: boolean;
 }
 
@@ -74,10 +75,10 @@ export interface ProviderRevenueView {
   readonly providerId: string;
   readonly providerName: string;
   readonly bookingCount: number;
-  readonly grossRevenueUsdMinor: number;
-  readonly refundedUsdMinor: number;
-  readonly revenueUsdMinor: number;
-  readonly currency: 'USD';
+  readonly grossRevenueMinor: number;
+  readonly refundedMinor: number;
+  readonly revenueMinor: number;
+  readonly currency: 'EGP';
 }
 
 export interface ProviderRevenuePage {
@@ -105,21 +106,21 @@ export function providerRevenuePage(facts: readonly AttributedCashFact[], page: 
     const key: string = `${fact.kind}:${fact.provider.providerId}`;
     const current: ProviderRevenueView = grouped.get(key) ?? {
       kind: fact.kind, providerId: fact.provider.providerId, providerName: fact.provider.providerName,
-      bookingCount: 0, grossRevenueUsdMinor: 0, refundedUsdMinor: 0, revenueUsdMinor: 0, currency: 'USD',
+      bookingCount: 0, grossRevenueMinor: 0, refundedMinor: 0, revenueMinor: 0, currency: PLATFORM_CURRENCY,
     };
-    const gross: number = safeSum(current.grossRevenueUsdMinor, fact.succeededUsdMinor);
-    const refunded: number = safeSum(current.refundedUsdMinor, fact.refundedUsdMinor);
+    const gross: number = safeSum(current.grossRevenueMinor, fact.succeededMinor);
+    const refunded: number = safeSum(current.refundedMinor, fact.refundedMinor);
     const paidKey: string = key + ':' + fact.provider.bookingId;
     const count: number = fact.paymentSucceededInPeriod && !paidBookings.has(paidKey) ? 1 : 0;
     if (fact.paymentSucceededInPeriod) paidBookings.add(paidKey);
     grouped.set(key, {
       ...current,
       bookingCount: current.bookingCount + count,
-      grossRevenueUsdMinor: gross, refundedUsdMinor: refunded, revenueUsdMinor: gross - refunded,
+      grossRevenueMinor: gross, refundedMinor: refunded, revenueMinor: gross - refunded,
     });
   }
   const ordered: ProviderRevenueView[] = [...grouped.values()].sort((left: ProviderRevenueView, right: ProviderRevenueView): number =>
-    right.revenueUsdMinor - left.revenueUsdMinor || left.providerId.localeCompare(right.providerId) || left.kind.localeCompare(right.kind));
+    right.revenueMinor - left.revenueMinor || left.providerId.localeCompare(right.providerId) || left.kind.localeCompare(right.kind));
   const start: number = (page - 1) * analyticsPageSize;
   return { items: start >= ordered.length ? [] : ordered.slice(start, start + analyticsPageSize), page, pageSize: analyticsPageSize, total: ordered.length };
 }

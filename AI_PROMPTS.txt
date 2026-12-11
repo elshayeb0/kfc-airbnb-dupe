@@ -2827,3 +2827,68 @@ passed for 705 tracked and untracked files within its limited credential-pattern
 requirement IDs and workbook-source fields, and changed no `requirements.json`
 wording. No application behavior or provider acceptance was run.
 ============================================================
+
+================================================
+Date: 2026-12-11 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related requirements: FLT-27, PAY-01, PAY-03
+Entry type: FLT-27 completion candidate and owner-authorized development schema work
+
+Prompt summary:
+Continue the completed read-only readiness investigation, restore shared development safely,
+rehearse and separately authorize the financial index transition, implement default-disabled
+deployment activation in a dedicated checkout, and qualify the integrated release before issue #25 closure.
+
+Material assistance and current evidence:
+- Used the pinned Node/npm toolchain and isolated source changes from frontend design and evaluation work.
+- Restored the development-only backup to local MongoDB 8.0.38; all 3,289 records and original metadata matched.
+- Fresh shared preflight scanned 3,289 records with zero issues or planned adoption.
+- Applied reviewed additive setup, then only after explicit owner authorization removed the two exact superseded
+  financial unique indexes. Original document-value fingerprints and stored financial reconciliation were preserved.
+- Added FLT27_ENABLED, false by default, preserving the isolated acceptance gate and startup schema/index assertions.
+- Focused configuration, isolated migration and composed HTTP scenarios passed 7/7 with simulated provider responses.
+- Owner relayed an independent approved EGP cutover. Genuine Stripe work is held until its stable source handoff;
+  no monetary contracts changed here, no provider qualification or production activation is claimed.
+- No commit, push, merge, issue closure, production database operation, reset, seed or record adoption was authorized.
+- The complete browser runner exposed a stale story-fixture cookie after five minutes. A disposable real-API
+  reproduction returned ACCESS_EXPIRED for the expired credential and 201 after a fresh login. The fixture
+  now authenticates before each story creation; production authentication and its lifetime remain unchanged.
+
+
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: Codex
+Task: Step 03B evaluation foundation and PAY-04 EGP cutover
+Owner approved neutral transaction money fields, explicit EGP invariants, EGP
+account/guest defaults, unchanged USD FX base and seven itinerary currencies.
+Implemented offline official seed manifest/date planning and isolation/protected
+booking/generation guards. Existing USD databases and provider history are not
+converted. Historical synthetic fixtures remain proposals with explicit provenance;
+no natural lifecycle or genuine Stripe evidence is fabricated. Validation outcomes
+are recorded after execution. No dependency versions, production FLT-27 gate,
+shared database or deployment were changed. All infrastructure remains free.
+
+================================================
+Date: 2026-12-11 (Africa/Cairo)
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: Step 04A evaluation identity source and local regression
+Added explicit EGP target identity initialization and read-only runtime/setup gates; bound date, generation, schema and official manifest. No existing database adoption, live seed, provider transaction or deployment requested. The local test report records actual outcomes; no external acceptance claimed.
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT desktop
+Task: Evaluation seed foundation, first disposable rehearsal (A1, U1-U7, M1-M5, AL1/AL2/AL4, H1/H2).
+Uses owning account/provider APIs, verifies role scope, password replacement, U3 suspension and account pagination; U4 remains unlocked until evaluation. Synthetic names, codes, addresses, amenities/star classes and unspecified AL2/AL4/H2 policy values are implementation choices, not official reference data. No live seed, media completion, financial or historical acceptance claimed. Populated targets refuse replay; no reset implemented.
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT desktop (direct script; no Codex)
+Task: Consolidated university evaluation nonfinancial scenario seed and disposable rehearsal. Existing verified foundation retained; approved Luxor/LXR reference extension separately documented, original IDs preserved. Synthetic unspecified flight schedules, fares, room/profile data, media and supporting accounts explicitly chosen for coursework. Owning application APIs used; no genuine financial, historical, provider, full reset, rendering, or deployment completion claimed. Evidence and per-entity journal retained outside repository. Live nonfinancial execution requires separate exact target approval after local rehearsal.
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT desktop (direct terminal repair; no Codex)
+Task: Repair Step 06 repository-hygiene false positive on a dynamic MongoDB URI template by using URL construction with equivalent normalized runtime parameters. Preserve the credential scanner and prior implementation; test with synthetic passwords, rerun governance, boundaries and disposable rehearsal. No live writes without explicit target approval.

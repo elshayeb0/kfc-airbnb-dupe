@@ -10,7 +10,7 @@ import mongoose from 'mongoose';
  */
 
 const flightPolicy = { version: 3, tiers: [{ daysBefore: 7, refundPercentage: 100 }, { daysBefore: 1, refundPercentage: 50 }] };
-const baggagePolicy = { version: 2, extraBagUnitPriceUsdMinor: 4_500, maxExtraBagCount: 2 };
+const baggagePolicy = { version: 2, extraBagUnitPriceMinor: 4_500, maxExtraBagCount: 2 };
 const hotelPolicy = { version: 5, timeZone: 'Africa/Cairo', checkInTime: '14:00', checkOutTime: '12:00', tiers: [{ daysBefore: 3, refundPercentage: 100 }] };
 
 /** `ownerClock` simulates the owning domain's own server clock: acceptance time is never taken from the caller. */
@@ -23,7 +23,7 @@ export function createStandInBookings(ownerClock, defaultOwnerId) {
     calls,
     hold(overrides) {
       const record = {
-        bookingKind: 'Flight', bookingId: new mongoose.Types.ObjectId().toHexString(), ownerId: defaultOwnerId, status: 'PendingPayment', totalUsdMinor: 48_250,
+        bookingKind: 'Flight', bookingId: new mongoose.Types.ObjectId().toHexString(), ownerId: defaultOwnerId, status: 'PendingPayment', currency: 'EGP', totalMinor: 48_250,
         holdExpiresAtEpochSeconds: Math.floor(ownerClock.now().getTime() / 1000) + 600, invalidated: false, policyFingerprint: 'policy-fp-1',
         policyAcceptedAt: '2030-03-17T17:46:41.000Z', bookingReference: null, invalidationCause: null, released: false, confirmedByPaymentId: null, claimsUnavailable: false, ...overrides,
       };

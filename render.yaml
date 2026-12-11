@@ -6,7 +6,7 @@ services:
     name: giu-airbnb
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: 0.5c-512mb
+    plan: free
     region: frankfurt
     autoDeployTrigger: 'off'
     healthCheckPath: /api/health/ready
@@ -20,7 +20,11 @@ services:
       - key: DATABASE_ENABLED
         value: "true"
       - key: DATABASE_NAME
-        value: giu_airbnb_prod
+        sync: false
+      - key: AERO_EVALUATION_DATE
+        sync: false
+      - key: AERO_EVALUATION_GENERATION
+        sync: false
       - key: WEB_ORIGIN
         value: https://giu-airbnb.onrender.com
       - key: API_ORIGIN

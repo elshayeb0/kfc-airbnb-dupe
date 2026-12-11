@@ -13,7 +13,7 @@ const base = {
   API_ORIGIN: 'http://localhost:4001',
   WEB_ORIGIN: 'http://localhost:3002',
   DATABASE_ENABLED: 'true',
-  DATABASE_NAME: 'giu_airbnb_auth_dev',
+  DATABASE_NAME: 'aero_eval_egp_auth',
   MONGODB_URI: 'mongodb://localhost:27017',
   AUTH_SECRET: 'x'.repeat(48),
 };

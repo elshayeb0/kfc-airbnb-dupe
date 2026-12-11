@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Logger } from '@nestjs/common';
 import type { PaymentIntentStatus } from './payment.types';
 import {
@@ -92,7 +93,7 @@ function toProviderIntent(payload: unknown): ProviderPaymentIntent {
   }
   // Any valid currency is surfaced (uppercased) so the service can flag a provider mismatch instead of rejecting it here.
   return {
-    id, status, amountUsdMinor: amount, currency: currency.toUpperCase(), clientSecret,
+    id, status, amountMinor: amount, currency: currency.toUpperCase(), clientSecret,
     lastPaymentErrorCode: lastPaymentErrorCode(payload['last_payment_error']), attemptIdFromMetadata: metadataId(payload, 'paymentIntentAttemptId'),
   };
 }
@@ -106,7 +107,7 @@ function toProviderRefund(payload: unknown): ProviderRefund {
   }
   // As for PaymentIntents, any valid currency is surfaced (uppercased) so settlement can flag a mismatch for reconciliation.
   return {
-    id, status, amountUsdMinor: amount, currency: currency.toUpperCase(), paymentIntentId: paymentIntent,
+    id, status, amountMinor: amount, currency: currency.toUpperCase(), paymentIntentId: paymentIntent,
     refundIdFromMetadata: metadataId(payload, 'refundId'), failureReason: safeCode(payload['failure_reason']),
   };
 }
@@ -136,11 +137,11 @@ export class StripeRestGateway implements StripePaymentGateway {
   }
 
   createPaymentIntent(command: CreatePaymentIntentCommand): Promise<ProviderPaymentIntent> {
-    if (command.currency !== 'USD' || !Number.isSafeInteger(command.amountUsdMinor) || command.amountUsdMinor <= 0) {
-      return Promise.reject(new StripeGatewayError('invalid_request', false, 'PaymentIntent creation requires a positive USD amount in minor units', null));
+    if (command.currency !== PLATFORM_CURRENCY || !Number.isSafeInteger(command.amountMinor) || command.amountMinor <= 0) {
+      return Promise.reject(new StripeGatewayError('invalid_request', false, 'PaymentIntent creation requires a positive EGP amount in minor units', null));
     }
     const body: string = form([
-      ['amount', String(command.amountUsdMinor)], ['currency', 'usd'], ['automatic_payment_methods[enabled]', 'true'],
+      ['amount', String(command.amountMinor)], ['currency', PLATFORM_CURRENCY.toLowerCase()], ['automatic_payment_methods[enabled]', 'true'],
       ['metadata[paymentId]', command.metadata.paymentId], ['metadata[paymentIntentAttemptId]', command.metadata.paymentIntentAttemptId],
       ['metadata[bookingKind]', command.metadata.bookingKind], ['metadata[bookingId]', command.metadata.bookingId],
     ]);
@@ -158,11 +159,11 @@ export class StripeRestGateway implements StripePaymentGateway {
   }
 
   createRefund(command: CreateRefundCommand): Promise<ProviderRefund> {
-    if (command.currency !== 'USD' || !Number.isSafeInteger(command.amountUsdMinor) || command.amountUsdMinor <= 0 || !intentIdPattern.test(command.paymentIntentId)) {
-      return Promise.reject(new StripeGatewayError('invalid_request', false, 'Refund creation requires a PaymentIntent and a positive USD amount in minor units', null));
+    if (command.currency !== PLATFORM_CURRENCY || !Number.isSafeInteger(command.amountMinor) || command.amountMinor <= 0 || !intentIdPattern.test(command.paymentIntentId)) {
+      return Promise.reject(new StripeGatewayError('invalid_request', false, 'Refund creation requires a PaymentIntent and a positive EGP amount in minor units', null));
     }
     const body: string = form([
-      ['payment_intent', command.paymentIntentId], ['amount', String(command.amountUsdMinor)], ['reason', 'requested_by_customer'],
+      ['payment_intent', command.paymentIntentId], ['amount', String(command.amountMinor)], ['reason', 'requested_by_customer'],
       ['metadata[refundId]', command.metadata.refundId], ['metadata[paymentId]', command.metadata.paymentId],
       ['metadata[bookingKind]', command.metadata.bookingKind], ['metadata[bookingId]', command.metadata.bookingId],
     ]);

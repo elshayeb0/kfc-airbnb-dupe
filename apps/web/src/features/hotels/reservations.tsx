@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ButtonLink } from '../../components/ui/button';
 import { ProductDialog } from '../../components/ui/product-dialog';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { bookedGroups, bookingPath, displayUsd, hotelAction, readHotelResource, type Booking, type CancellationQuote, type HotelReview, type Page } from '../../lib/hotels-api';
+import { bookedGroups, bookingPath, formatPlatformMoney, hotelAction, readHotelResource, type Booking, type CancellationQuote, type HotelReview, type Page } from '../../lib/hotels-api';
 import type { Actor } from '../../lib/api';
 import { readable } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
@@ -34,7 +34,7 @@ export function ReservationList({path}: {path:string}): ReactElement {
           <p className={history.recordData}>Rooms {booking.rooms.map(item => item.room.roomNumber).join(', ')} · {guests} {guests === 1 ? 'guest' : 'guests'}</p>
           {booking.summary.reference && <p className={history.recordData}>Reference {booking.summary.reference}</p>}
         </div><div className={history.recordTotal}><span className={styles.bookingStatus} data-confirmed={booking.summary.status === 'Confirmed'}>{readable(booking.summary.status)}</span>
-          <strong>{displayUsd(booking.summary.totalUsdMinor)}</strong></div></li>;
+          <strong>{formatPlatformMoney(booking.summary.totalMinor)}</strong></div></li>;
       })}</ul>}<Pager page={page} size={state.data.pageSize} total={state.data.total} change={setPage} /></>}</section>;
 }
 export function MyReservations(): ReactElement {
@@ -62,7 +62,7 @@ function Cancellation({id,refresh}: {id:string;refresh: () => void}): ReactEleme
     }} /></div>
     {quote && <ProductDialog dialogRef={dialog} title="Cancel the entire reservation?" pending={pending}
       onClose={() => { setQuote(null); triggerRegion.current?.querySelector('button')?.focus(); }}>
-      <p>Quoted refund <strong>{displayUsd(quote.refundUsdMinor)}</strong></p>
+      <p>Quoted refund <strong>{formatPlatformMoney(quote.refundMinor)}</strong></p>
       <p>Eligible until {new Date(quote.eligibleUntil).toLocaleString()} · Policy version {quote.policyVersion}</p>
       <ActionForm key={quote.fingerprint} tone="danger" label="Confirm cancellation" onPendingChange={setPending}
         submit={async (_data, key) => {
@@ -87,12 +87,12 @@ function Reservation({id,actor}: {id:string;actor:Actor}): ReactElement {
     <p className={styles.bookingStatus} data-confirmed={b.summary.status === 'Confirmed'}>Hotel reservation · {readable(b.summary.status)}</p><h1>{b.hotel.name}</h1><p>{b.checkInDate} – {b.checkOutDate} · {b.summary.owner.name}</p>
     {b.summary.reference && <p>Booking reference <strong>{b.summary.reference}</strong></p>}</header>
     <section className={`panel ${history.bookingDetail}`}><h2>Reservation details</h2><QuotedRooms rooms={b.rooms} /><Policies policies={b.policies} />
-      <p>Total <strong>{displayUsd(b.summary.totalUsdMinor)}</strong></p>
+      <p>Total <strong>{formatPlatformMoney(b.summary.totalMinor)}</strong></p>
       {b.summary.holdExpiresAt && <p>Payment deadline {new Date(b.summary.holdExpiresAt).toLocaleString()}</p>}
       {b.summary.invalidationReason && <p role="status">{b.summary.invalidationReason}</p>}
       {b.policyAcceptedAt && <p>Policies accepted {new Date(b.policyAcceptedAt).toLocaleString()}</p>}
-      {b.cancellation && <p>Cancelled {new Date(b.cancellation.occurredAt).toLocaleString()} · Refund amount {displayUsd(b.cancellation.refundUsdMinor)}</p>}
-      {b.summary.refund && <p>Refund {b.summary.refund.status} · {displayUsd(b.summary.refund.amountUsdMinor)}</p>}
+      {b.cancellation && <p>Cancelled {new Date(b.cancellation.occurredAt).toLocaleString()} · Refund amount {formatPlatformMoney(b.cancellation.refundMinor)}</p>}
+      {b.summary.refund && <p>Refund {b.summary.refund.status} · {formatPlatformMoney(b.summary.refund.amountMinor)}</p>}
       {own && b.summary.status === 'PendingPayment' && !b.summary.invalidationReason && <ButtonLink tone="primary" href={'/checkout/Hotel/' + id}>Continue payment</ButtonLink>}
       <button type="button" className="secondary" onClick={() => refresh(x => x + 1)}>Refresh reservation status</button></section>
     {own && b.summary.status === 'Confirmed' && <Cancellation id={id} refresh={() => refresh(x => x + 1)} />}

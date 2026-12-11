@@ -31,8 +31,8 @@ export interface AdminBookingSummary {
   readonly providerName: string;
   readonly travelStartDate: string;
   readonly travelEndDate: string;
-  readonly totalUsdMinor: number;
-  readonly currency: 'USD';
+  readonly totalMinor: number;
+  readonly currency: 'EGP';
   readonly status: AdminBookingStatus;
   readonly holdExpiresAt: string | null;
   readonly invalidationReason: string | null;

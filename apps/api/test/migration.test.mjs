@@ -10,7 +10,7 @@ const adoptedAt = new Date('2030-01-01T00:00:00Z');
 // Read-only metadata captured from the previous shared Atlas schema; contains no account data.
 const legacyUserValidator = JSON.parse(await readFile(new URL('./fixtures/legacy-user-validator.json', import.meta.url), 'utf8'));
 function legacyUser() {
-  return { _id: new mongoose.Types.ObjectId(), name: 'Legacy traveller', email: 'legacy@example.com', emailNormalized: 'legacy@example.com', passwordHash: 'preserved-password-hash', phone: null, preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null, registrationConsent: { acceptedAt: adoptedAt, termsVersion: 'v1', privacyVersion: 'v1' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: adoptedAt, updatedAt: adoptedAt };
+  return { _id: new mongoose.Types.ObjectId(), name: 'Legacy traveller', email: 'legacy@example.com', emailNormalized: 'legacy@example.com', passwordHash: 'preserved-password-hash', phone: null, preferredCurrency: 'EGP', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null, registrationConsent: { acceptedAt: adoptedAt, termsVersion: 'v1', privacyVersion: 'v1' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: adoptedAt, updatedAt: adoptedAt };
 }
 
 test('read-only preflight and repeatable migration preserve credentials and initialize explicit eligibility evidence', async () => {

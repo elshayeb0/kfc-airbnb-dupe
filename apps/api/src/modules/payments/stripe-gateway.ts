@@ -7,7 +7,7 @@ import type { BookingKind, PaymentIntentStatus } from './payment.types';
 export interface ProviderPaymentIntent {
   readonly id: string;
   readonly status: PaymentIntentStatus;
-  readonly amountUsdMinor: number;
+  readonly amountMinor: number;
   readonly currency: string;
   readonly clientSecret: string;
   /** Safe provider decline/error code of the last confirmation attempt (for example `card_declined`); never card data. */
@@ -22,8 +22,8 @@ export type ProviderRefundStatus = 'pending' | 'requires_action' | 'succeeded' |
 export interface ProviderRefund {
   readonly id: string;
   readonly status: ProviderRefundStatus;
-  readonly amountUsdMinor: number;
-  /** Uppercased ISO currency as Stripe reports it; settlement flags anything other than USD for reconciliation. */
+  readonly amountMinor: number;
+  /** Uppercased ISO currency as Stripe reports it; settlement flags anything other than EGP for reconciliation. */
   readonly currency: string;
   readonly paymentIntentId: string;
   /** `metadata.refundId` set at creation; links a refund whose id was never recorded (crash recovery). */
@@ -36,8 +36,8 @@ export interface CreateRefundCommand {
   /** Sent as the Stripe `Idempotency-Key`: one logical refund per payment, never a second refund on retry. */
   readonly idempotencyKey: string;
   readonly paymentIntentId: string;
-  readonly amountUsdMinor: number;
-  readonly currency: 'USD';
+  readonly amountMinor: number;
+  readonly currency: 'EGP';
   readonly metadata: Readonly<{ refundId: string; paymentId: string; bookingKind: BookingKind; bookingId: string }>;
 }
 
@@ -52,8 +52,8 @@ export interface PaymentIntentMetadata {
 export interface CreatePaymentIntentCommand {
   /** Sent as the Stripe `Idempotency-Key`; repeating it with identical parameters returns the same intent. */
   readonly idempotencyKey: string;
-  readonly amountUsdMinor: number;
-  readonly currency: 'USD';
+  readonly amountMinor: number;
+  readonly currency: 'EGP';
   readonly metadata: PaymentIntentMetadata;
 }
 

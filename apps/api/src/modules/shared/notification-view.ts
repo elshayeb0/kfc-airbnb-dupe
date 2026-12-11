@@ -20,8 +20,8 @@ const viewSubjectKinds: Readonly<Record<NotificationSubjectKind, NotificationVie
     Hotel: 'Hotel',
 };
 
-function usd(amountUsdMinor: number): string {
-    return `USD ${Math.floor(amountUsdMinor / 100)}.${String(amountUsdMinor % 100).padStart(2, '0')}`;
+function formatPlatformMoney(amountMinor: number): string {
+    return `EGP ${Math.floor(amountMinor / 100)}.${String(amountMinor % 100).padStart(2, '0')}`;
 }
 
 /**
@@ -38,14 +38,14 @@ export function notificationText(message: NotificationMessage): string {
             const booking: string = message.bookingKind === 'Flight' ? 'flight booking' : 'hotel booking';
             const target: string = message.bookingReference === null ? `a ${booking}` : `${booking} ${message.bookingReference}`;
             const outcome: string = message.status === 'Refunded' ? 'was completed' : 'failed';
-            return `Your refund of ${usd(message.amountUsdMinor)} for ${target} ${outcome}.`;
+            return `Your refund of ${formatPlatformMoney(message.amountMinor)} for ${target} ${outcome}.`;
         }
         case 'FlightModification': {
-            const difference: number = message.replacementTotalUsdMinor - message.originalTotalUsdMinor;
-            const financial: string = difference > 0 ? ' The additional payment was ' + usd(difference) + '.'
-                : difference < 0 ? ' A fare refund of ' + usd(-difference) + ' is owed; check your refund status.' : ' No fare difference was charged.';
+            const difference: number = message.replacementTotalMinor - message.originalTotalMinor;
+            const financial: string = difference > 0 ? ' The additional payment was ' + formatPlatformMoney(difference) + '.'
+                : difference < 0 ? ' A fare refund of ' + formatPlatformMoney(-difference) + ' is owed; check your refund status.' : ' No fare difference was charged.';
             return 'Booking ' + message.bookingReference + ' changed from flight ' + message.originalFlightNumber + ' to ' + message.replacementFlightNumber +
-                ', departing ' + message.departureAt.toISOString() + ' (UTC). New total: ' + usd(message.replacementTotalUsdMinor) + '.' + financial;
+                ', departing ' + message.departureAt.toISOString() + ' (UTC). New total: ' + formatPlatformMoney(message.replacementTotalMinor) + '.' + financial;
         }
         case 'FlightScheduleChange':
             return `Flight ${message.flightNumber} now departs at ${message.departureAt.toISOString()} and arrives at ${message.arrivalAt.toISOString()} (UTC).`;

@@ -7,7 +7,7 @@ import type { BookingKind, PaymentIntentAttemptRecord, RefundRecord } from './pa
 
 interface BookingSum {
   readonly _id: { readonly bookingKind: BookingKind; readonly bookingId: Types.ObjectId; readonly modificationId?: Types.ObjectId | null };
-  readonly amountUsdMinor: number;
+  readonly amountMinor: number;
 }
 
 /** BON-01: sums leave Payments only as safe integer cents; a larger total is a data error, never a rounded value. */
@@ -63,13 +63,13 @@ export class PaymentRevenueReaderService implements PaymentRevenueReader {
     };
     for (const row of paid) {
       const fact: FactDraft = entry(row);
-      fact.succeeded = safeCents(row.amountUsdMinor, 'A succeeded payment total');
+      fact.succeeded = safeCents(row.amountMinor, 'A succeeded payment total');
       fact.paid = true;
     }
-    for (const row of refunded) entry(row).refunded = safeCents(row.amountUsdMinor, 'A refunded total');
+    for (const row of refunded) entry(row).refunded = safeCents(row.amountMinor, 'A refunded total');
     return [...facts.values()]
       .sort((left: FactDraft, right: FactDraft): number => bookingKey(left.kind, left.bookingId, left.modificationId).localeCompare(bookingKey(right.kind, right.bookingId, right.modificationId)))
-      .map((fact: FactDraft): BookingCashFact => ({ bookingKind: fact.kind, bookingId: fact.bookingId, ...(fact.modificationId ? { modificationId: fact.modificationId } : {}), succeededUsdMinor: fact.succeeded, refundedUsdMinor: fact.refunded, paymentSucceededInPeriod: fact.paid }));
+      .map((fact: FactDraft): BookingCashFact => ({ bookingKind: fact.kind, bookingId: fact.bookingId, ...(fact.modificationId ? { modificationId: fact.modificationId } : {}), succeededMinor: fact.succeeded, refundedMinor: fact.refunded, paymentSucceededInPeriod: fact.paid }));
   }
 }
 
@@ -80,7 +80,7 @@ function succeededPaymentsPipeline(period: RevenuePeriod): PipelineStage[] {
     { $lookup: { from: 'payments', localField: 'paymentId', foreignField: '_id', as: 'payment' } },
     { $unwind: '$payment' },
     { $match: { 'payment.state': 'Succeeded', $expr: { $eq: ['$payment.successfulAttemptId', '$_id'] } } },
-    { $group: { _id: { bookingKind: '$payment.bookingKind', bookingId: '$payment.bookingId', modificationId: { $ifNull: ['$payment.modificationId', null] } }, amountUsdMinor: { $sum: '$payment.amountUsdMinor' } } },
+    { $group: { _id: { bookingKind: '$payment.bookingKind', bookingId: '$payment.bookingId', modificationId: { $ifNull: ['$payment.modificationId', null] } }, amountMinor: { $sum: '$payment.amountMinor' } } },
   ];
 }
 
@@ -96,6 +96,6 @@ function refundedPipeline(period: RevenuePeriod): PipelineStage[] {
       { $eq: ['$payment.bookingKind', '$bookingKind'] }, { $eq: ['$payment.bookingId', '$bookingId'] },
       { $eq: ['$payment.successfulAttemptId', '$paymentIntentAttemptId'] },
     ] } } },
-    { $group: { _id: { bookingKind: '$bookingKind', bookingId: '$bookingId', modificationId: { $ifNull: ['$payment.modificationId', null] } }, amountUsdMinor: { $sum: '$amountUsdMinor' } } },
+    { $group: { _id: { bookingKind: '$bookingKind', bookingId: '$bookingId', modificationId: { $ifNull: ['$payment.modificationId', null] } }, amountMinor: { $sum: '$amountMinor' } } },
   ];
 }

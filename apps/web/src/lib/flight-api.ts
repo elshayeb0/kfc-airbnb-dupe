@@ -1,3 +1,4 @@
+export { formatPlatformMoney } from './platform-money';
 import { ApiError, readResponse, type ReferenceItem, type ReferencePage } from './api';
 import { getJson, send, withSession, type MediaImage } from './community-api';
 
@@ -8,7 +9,7 @@ export type BookingKind = 'Flight' | 'Hotel';
 export interface Page<T> { items: T[]; page: number; pageSize: number; total: number }
 export interface Tier { daysBefore: number; refundPercentage: number }
 export interface CancellationPolicy { version: number; tiers: Tier[] }
-export interface BaggagePolicy { version: number; extraBagUnitPriceUsdMinor: number; maxExtraBagCount: number }
+export interface BaggagePolicy { version: number; extraBagUnitPriceMinor: number; maxExtraBagCount: number }
 export interface Airline {
   id: string; name: string; code: string; logo: MediaImage | null; status: 'Active' | 'Deactivated'; bookable: boolean;
   baggagePolicy: BaggagePolicy | null; cancellationPolicy: CancellationPolicy | null;
@@ -16,7 +17,7 @@ export interface Airline {
 export interface LocalTime { date: string; time: string; utcOffset: string }
 export interface SeatLayout { firstRow: number; lastRow: number; letters: string[] }
 export interface Cabin {
-  cabinClass: CabinClass; capacity: number; availableSeats: number; fareUsdMinor: number;
+  cabinClass: CabinClass; capacity: number; availableSeats: number; fareMinor: number;
   freeBagCount: number; maxBagWeightKg: number; seatLayout: SeatLayout | null;
 }
 export interface Flight {
@@ -28,28 +29,25 @@ export interface SearchResults { outbound: Page<Flight>; return: Page<Flight> | 
 export interface SegmentChoice { flightId: string; cabinClass: CabinClass }
 export interface Passenger { fullName: string; birthDate: string; documentNumber: string; extraBags: number; bagWeightKg: number }
 export interface Selection { passengers: Passenger[]; segments: SegmentChoice[] }
-export interface Charge { passengerIndex: number; category: 'Adult' | 'Child' | 'Infant'; seatCount: number; fareUsdMinor: number; baggageUsdMinor: number; totalUsdMinor: number }
-export interface QuotedSegment { flight: Flight; cabinClass: CabinClass; charges: Charge[]; seatCount: number; totalUsdMinor: number; baggagePolicy: BaggagePolicy }
-export interface Preview { selection: Selection; segments: QuotedSegment[]; totalUsdMinor: number; fingerprint: string; cancellationPolicy: CancellationPolicy }
+export interface Charge { passengerIndex: number; category: 'Adult' | 'Child' | 'Infant'; seatCount: number; fareMinor: number; baggageMinor: number; totalMinor: number }
+export interface QuotedSegment { flight: Flight; cabinClass: CabinClass; charges: Charge[]; seatCount: number; totalMinor: number; baggagePolicy: BaggagePolicy }
+export interface Preview { selection: Selection; segments: QuotedSegment[]; totalMinor: number; fingerprint: string; cancellationPolicy: CancellationPolicy }
 export interface BookingRefundSummary {
-  amountUsdMinor: number; refundedUsdMinor: number; pendingUsdMinor: number; failedUsdMinor: number;
-  count: number; currency: 'USD'; status: 'Pending' | 'Refunded' | 'Failed'; updatedAt: string;
+  amountMinor: number; refundedMinor: number; pendingMinor: number; failedMinor: number;
+  count: number; currency: 'EGP'; status: 'Pending' | 'Refunded' | 'Failed'; updatedAt: string;
 }
 export interface Summary {
   id: string; kind: BookingKind; reference: string | null; providerName: string; travelStartDate: string; travelEndDate: string;
-  totalUsdMinor: number; currency: 'USD'; status: 'Confirmed' | 'PendingPayment' | 'Expired' | 'Completed' | 'Cancelled'; holdExpiresAt: string | null;
+  totalMinor: number; currency: 'EGP'; status: 'Confirmed' | 'PendingPayment' | 'Expired' | 'Completed' | 'Cancelled'; holdExpiresAt: string | null;
   refundSummary?: BookingRefundSummary;
-  invalidationReason: string | null; refund: {id: string; amountUsdMinor: number; status: 'Pending' | 'Refunded' | 'Failed'} | null;
+  invalidationReason: string | null; refund: {id: string; amountMinor: number; status: 'Pending' | 'Refunded' | 'Failed'} | null;
 }
 export interface Booking {
   summary: Summary; segments: QuotedSegment[]; passengers: (Passenger & {seats: {segmentIndex: number; seatNumber: string}[]})[];
-  cancellation: { cause: 'User' | 'Provider'; refundUsdMinor: number | null; occurredAt: string } | null;
+  cancellation: { cause: 'User' | 'Provider'; refundMinor: number | null; occurredAt: string } | null;
 }
-export interface CancellationQuote { refundUsdMinor: number; eligibleUntil: string; fingerprint: string }
+export interface CancellationQuote { refundMinor: number; eligibleUntil: string; fingerprint: string }
 
-export function usd(minor: number): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'code' }).format(minor / 100);
-}
 export function readable(value: string): string { return value.replace(/([a-z])([A-Z])/g, '$1 $2'); }
 
 export function flightError(cause: unknown): string {

@@ -4,29 +4,29 @@ import { allocateBookingRefund, refundableBalance } from '../dist/modules/paymen
 import { modificationDeadline, decideModificationSettlement } from '../dist/modules/flights/flight-modification.rules.js';
 
 const at = seconds => new Date(Date.UTC(2030, 0, 1) + seconds * 1000);
-const payment = (paymentId, capturedUsdMinor, obligatedRefundUsdMinor = 0, capturedAt = at(0)) =>
-  ({ paymentId, capturedUsdMinor, obligatedRefundUsdMinor, capturedAt });
+const payment = (paymentId, capturedMinor, obligatedRefundMinor = 0, capturedAt = at(0)) =>
+  ({ paymentId, capturedMinor, obligatedRefundMinor, capturedAt });
 
 test('FLT-27 balances reserve completed and unresolved refunds and allocate only remaining captured funds', () => {
   const payments = [payment('original', 20000, 5000), payment('topup', 8000, 1000, at(10))];
   assert.equal(refundableBalance(payments), 22000);
   assert.deepEqual(allocateBookingRefund(payments, 9000), [
-    { paymentId: 'topup', amountUsdMinor: 7000 },
-    { paymentId: 'original', amountUsdMinor: 2000 },
+    { paymentId: 'topup', amountMinor: 7000 },
+    { paymentId: 'original', amountMinor: 2000 },
   ]);
   assert.deepEqual(allocateBookingRefund(payments, 22000), [
-    { paymentId: 'topup', amountUsdMinor: 7000 },
-    { paymentId: 'original', amountUsdMinor: 15000 },
+    { paymentId: 'topup', amountMinor: 7000 },
+    { paymentId: 'original', amountMinor: 15000 },
   ]);
   assert.deepEqual(allocateBookingRefund(payments, 0), []);
   assert.throws(() => allocateBookingRefund(payments, 22001), /exceeds/);
-  assert.equal(payments[1].obligatedRefundUsdMinor, 1000);
+  assert.equal(payments[1].obligatedRefundMinor, 1000);
 });
 
 test('FLT-27 allocation is deterministic, rejects corrupt balances and avoids unsafe arithmetic', () => {
   const payments = [payment('b', 200), payment('a', 100)];
   assert.deepEqual(allocateBookingRefund(payments, 150), [
-    { paymentId: 'a', amountUsdMinor: 100 }, { paymentId: 'b', amountUsdMinor: 50 },
+    { paymentId: 'a', amountMinor: 100 }, { paymentId: 'b', amountMinor: 50 },
   ]);
   assert.deepEqual(allocateBookingRefund([...payments].reverse(), 150), allocateBookingRefund(payments, 150));
   for (const invalid of [
@@ -38,7 +38,7 @@ test('FLT-27 allocation is deterministic, rejects corrupt balances and avoids un
   ]) assert.throws(() => refundableBalance(invalid), RangeError);
   for (const invalid of [-1, 0.5, NaN, Infinity]) assert.throws(() => allocateBookingRefund(payments, invalid), RangeError);
   assert.deepEqual(allocateBookingRefund([payment('a', Number.MAX_SAFE_INTEGER)], Number.MAX_SAFE_INTEGER),
-    [{ paymentId: 'a', amountUsdMinor: Number.MAX_SAFE_INTEGER }]);
+    [{ paymentId: 'a', amountMinor: Number.MAX_SAFE_INTEGER }]);
 });
 
 test('FLT-27 replacement hold deadline never crosses either departure', () => {
@@ -51,20 +51,20 @@ test('FLT-27 replacement hold deadline never crosses either departure', () => {
 });
 
 test('FLT-27 verified capture is required for a higher fare; invalidated or late success must compensate', () => {
-  const facts = { differenceUsdMinor: 5000, deadline: at(600), now: at(100), factsStillValid: true, verifiedCapture: null };
-  const capture = { amountUsdMinor: 5000, currency: 'USD', succeededAt: at(99) };
+  const facts = { differenceMinor: 5000, deadline: at(600), now: at(100), factsStillValid: true, verifiedCapture: null };
+  const capture = { amountMinor: 5000, currency: 'EGP', succeededAt: at(99) };
   assert.equal(decideModificationSettlement(facts), 'AwaitPayment');
-  assert.equal(decideModificationSettlement({ ...facts, differenceUsdMinor: 0 }), 'ApplyWithoutAdditionalPayment');
-  assert.equal(decideModificationSettlement({ ...facts, differenceUsdMinor: -5000 }), 'ApplyWithoutAdditionalPayment');
+  assert.equal(decideModificationSettlement({ ...facts, differenceMinor: 0 }), 'ApplyWithoutAdditionalPayment');
+  assert.equal(decideModificationSettlement({ ...facts, differenceMinor: -5000 }), 'ApplyWithoutAdditionalPayment');
   assert.equal(decideModificationSettlement({ ...facts, verifiedCapture: capture }), 'ApplyVerifiedPayment');
   assert.equal(decideModificationSettlement({ ...facts, factsStillValid: false }), 'ReleaseReplacement');
   assert.equal(decideModificationSettlement({ ...facts, now: at(600) }), 'ReleaseReplacement');
   assert.equal(decideModificationSettlement({ ...facts, factsStillValid: false, verifiedCapture: capture }), 'CompensateVerifiedPayment');
   assert.equal(decideModificationSettlement({ ...facts, now: at(600), verifiedCapture: capture }), 'CompensateVerifiedPayment');
   assert.equal(decideModificationSettlement({ ...facts, now: at(601), verifiedCapture: { ...capture, succeededAt: at(600) } }), 'CompensateVerifiedPayment');
-  for (const bad of [{ ...capture, amountUsdMinor: 4999 }, { ...capture, currency: 'EUR' }, { ...capture, succeededAt: at(101) }]) {
+  for (const bad of [{ ...capture, amountMinor: 4999 }, { ...capture, currency: 'EUR' }, { ...capture, succeededAt: at(101) }]) {
     assert.equal(decideModificationSettlement({ ...facts, verifiedCapture: bad }), 'ReconciliationRequired');
   }
-  assert.equal(decideModificationSettlement({ ...facts, differenceUsdMinor: 0, verifiedCapture: capture }), 'ReconciliationRequired');
-  assert.throws(() => decideModificationSettlement({ ...facts, differenceUsdMinor: 1.5 }), RangeError);
+  assert.equal(decideModificationSettlement({ ...facts, differenceMinor: 0, verifiedCapture: capture }), 'ReconciliationRequired');
+  assert.throws(() => decideModificationSettlement({ ...facts, differenceMinor: 1.5 }), RangeError);
 });

@@ -42,8 +42,8 @@ class AdminBookingSummaryDto implements AdminBookingSummary {
   @ApiProperty() providerName!: string;
   @ApiProperty({ format: 'date' }) travelStartDate!: string;
   @ApiProperty({ format: 'date' }) travelEndDate!: string;
-  @ApiProperty() totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty() totalMinor!: number;
+  @ApiProperty({ enum: ['EGP'] }) currency!: 'EGP';
   @ApiProperty({ enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }) status!: AdminBookingStatus;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;

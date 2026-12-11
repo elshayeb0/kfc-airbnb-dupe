@@ -35,7 +35,7 @@ export interface RoomRecord {
   readonly type: string;
   readonly bedCount: number;
   readonly maxOccupancy: number;
-  readonly nightlyPriceUsdMinor: number;
+  readonly nightlyPriceMinor: number;
   readonly status: 'Active' | 'Deactivated';
   readonly priceVersion: number;
   readonly hasReservationHistory: boolean;
@@ -69,11 +69,12 @@ export interface RoomSnapshotRecord {
   readonly maxOccupancy: number;
   readonly adultCount: number;
   readonly childrenAges: readonly number[];
-  readonly nightlyPriceUsdMinor: number;
+  readonly nightlyPriceMinor: number;
   readonly priceVersion: number;
-  readonly stayTotalUsdMinor: number;
+  readonly stayTotalMinor: number;
 }
 export interface HotelBookingRecord {
+  readonly currency: 'EGP';
   readonly _id: Types.ObjectId;
   readonly ownerId: Types.ObjectId;
   readonly hotelId: Types.ObjectId;
@@ -83,7 +84,7 @@ export interface HotelBookingRecord {
   readonly checkOutDate: string;
   readonly rooms: readonly RoomSnapshotRecord[];
   readonly nightCount: number;
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly policySnapshot: { readonly version: number; readonly timeZone: string; readonly checkInTime: string; readonly checkOutTime: string; readonly tiers: readonly StoredTier[] };
   readonly policyAcceptedAt?: Date;
   readonly holdExpiresAt: Date;
@@ -106,7 +107,7 @@ export interface HotelBookingRecord {
 export interface BookingCancellationRecord {
   readonly actorId: Types.ObjectId;
   readonly cause: string;
-  readonly refundUsdMinor: number;
+  readonly refundMinor: number;
   readonly policyVersion: number;
   readonly occurredAt: Date;
 }
@@ -187,12 +188,12 @@ export function toHotelPoliciesView(record: HotelRecord): HotelPoliciesView | nu
 }
 
 /** HTL-01/02/09/10/12: map a stored hotel to the agreed API shape with its current photos (GEN-08). */
-export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapestNightlyPriceUsdMinor: number | null, photos: readonly MediaAttachmentRead[]): HotelView {
+export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapestNightlyPriceMinor: number | null, photos: readonly MediaAttachmentRead[]): HotelView {
   return {
     id: record._id.toString(), name: record.name, address: record.address, cityId: record.cityId, countryCode: record.countryCode,
     description: record.description, starClass: record.starClass, amenities: [...record.amenities], photos: [...photos],
     status: record.status, policies: toHotelPoliciesView(record), averageRating: rating.averageRating, ratingCount: rating.ratingCount,
-    cheapestQualifyingNightlyPriceUsdMinor: cheapestNightlyPriceUsdMinor, bookable: isHotelBookable(record),
+    cheapestQualifyingNightlyPriceMinor: cheapestNightlyPriceMinor, bookable: isHotelBookable(record),
   };
 }
 
@@ -200,24 +201,24 @@ export function toHotelView(record: HotelRecord, rating: RatingSummary, cheapest
 export function toRoomView(record: RoomRecord): RoomView {
   return {
     id: record._id.toString(), hotelId: record.hotelId.toString(), roomNumber: record.roomNumber, type: record.type,
-    bedCount: record.bedCount, maxOccupancy: record.maxOccupancy, nightlyPriceUsdMinor: record.nightlyPriceUsdMinor, status: record.status,
+    bedCount: record.bedCount, maxOccupancy: record.maxOccupancy, nightlyPriceMinor: record.nightlyPriceMinor, status: record.status,
   };
 }
 
 /** HTL-15: map a free room with the total price of the searched stay (nightly price times nights). */
 export function toPricedRoomView(record: RoomRecord, nights: number): RoomView {
-  return { ...toRoomView(record), stayTotalUsdMinor: exactStayTotalUsdMinor(record, nights) };
+  return { ...toRoomView(record), stayTotalMinor: exactStayTotalMinor(record, nights) };
 }
 
 /**
- * HTL-15: the exact stay total in USD cents (nightly price times nights), computed without floating-point
+ * HTL-15: the exact stay total in EGP cents (nightly price times nights), computed without floating-point
  * rounding. A total beyond the safe-integer money range is rejected with an actionable error, never rounded.
  */
-export function exactStayTotalUsdMinor(record: RoomRecord, nights: number): number {
-  const exact: bigint = BigInt(record.nightlyPriceUsdMinor) * BigInt(nights);
+export function exactStayTotalMinor(record: RoomRecord, nights: number): number {
+  const exact: bigint = BigInt(record.nightlyPriceMinor) * BigInt(nights);
   if (exact > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new ApiException(400, 'HOTEL_STAY_TOTAL_TOO_LARGE',
-      `The ${nights}-night total for room ${record.roomNumber} exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); search a shorter stay`);
+      `The ${nights}-night total for room ${record.roomNumber} exceeds the largest exact EGP cent amount (${Number.MAX_SAFE_INTEGER}); search a shorter stay`);
   }
   return Number(exact);
 }

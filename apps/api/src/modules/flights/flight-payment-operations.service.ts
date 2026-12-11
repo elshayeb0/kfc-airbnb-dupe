@@ -33,7 +33,7 @@ function invalidated(cause: HoldInvalidationCause): NotConfirmable {
 export function flightPolicyFingerprint(booking: Pick<FlightBookingRecord, 'policySnapshot' | 'segments'>): string {
   return fingerprintOf({
     cancellation: { version: booking.policySnapshot.version, tiers: booking.policySnapshot.tiers.map((tier) => ({ daysBeforeDeparture: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage })) },
-    baggage: booking.segments.map((segment: StoredSegment) => ({ version: segment.baggagePolicy.version, extraBagUnitPriceUsdMinor: segment.baggagePolicy.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggagePolicy.maxExtraBagCount })),
+    baggage: booking.segments.map((segment: StoredSegment) => ({ version: segment.baggagePolicy.version, extraBagUnitPriceMinor: segment.baggagePolicy.extraBagUnitPriceMinor, maxExtraBagCount: segment.baggagePolicy.maxExtraBagCount })),
   });
 }
 
@@ -76,7 +76,7 @@ export class FlightPaymentOperations implements PaymentBookingSource {
     if (booking === null) return null;
     return {
       bookingKind: 'Flight', bookingId: booking._id.toHexString(), ownerId: booking.ownerId.toHexString(), status: booking.status,
-      totalUsdMinor: booking.totalUsdMinor, holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
+      totalMinor: booking.totalMinor, currency: booking.currency, holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
       policyFingerprint: flightPolicyFingerprint(booking), policyAcceptedAt: booking.policyAcceptedAt?.toISOString() ?? null, bookingReference: booking.reference ?? null,
     };
   }
@@ -89,7 +89,7 @@ export class FlightPaymentOperations implements PaymentBookingSource {
       bookingKind: 'Flight', bookingId: booking._id.toHexString(), ownerId: booking.ownerId.toHexString(), version: booking.policySnapshot.version,
       policyFingerprint: flightPolicyFingerprint(booking), acceptedAt: booking.policyAcceptedAt?.toISOString() ?? null,
       flightPolicy: { version: booking.policySnapshot.version, tiers: toTierViews(booking.policySnapshot.tiers) },
-      baggagePolicies: booking.segments.map((segment: StoredSegment) => ({ version: segment.baggagePolicy.version, extraBagUnitPriceUsdMinor: segment.baggagePolicy.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggagePolicy.maxExtraBagCount })),
+      baggagePolicies: booking.segments.map((segment: StoredSegment) => ({ version: segment.baggagePolicy.version, extraBagUnitPriceMinor: segment.baggagePolicy.extraBagUnitPriceMinor, maxExtraBagCount: segment.baggagePolicy.maxExtraBagCount })),
       hotelPolicy: null,
     };
   }

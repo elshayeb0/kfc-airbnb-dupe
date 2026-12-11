@@ -48,7 +48,7 @@ async function traveller(name) {
 async function moderatorFor(hotelId) {
   const email = `moderator-${new Types.ObjectId()}@example.com`;
   const now = new Date();
-  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'EGP', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
   return login(email);
 }
 
@@ -60,11 +60,11 @@ function cairoDate(days) {
 }
 
 /** A configured hotel with one room bookable from today for a year. */
-async function hotelWithRoom(nightlyPriceUsdMinor) {
+async function hotelWithRoom(nightlyPriceMinor) {
   const created = await call('POST', '/hotels', { cookie: adminCookie, body: profile });
   const moderator = await moderatorFor(created.body.id);
   assert.equal((await call('PUT', `/hotels/${created.body.id}/policies`, { cookie: moderator, body: { checkInTime: '14:00', checkOutTime: '11:00', tiers } })).status, 200);
-  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: moderator, body: { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor } });
+  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: moderator, body: { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceMinor } });
   assert.equal((await call('POST', `/hotels/${created.body.id}/rooms/${room.body.id}/availability`, { cookie: moderator, body: { ranges: [{ startDate: cairoDate(0), endDate: cairoDate(365) }] } })).status, 201);
   return { id: created.body.id, roomId: room.body.id, moderator };
 }
@@ -132,7 +132,7 @@ test('HTL-20/22 owner groups, scoped details and the moderator list reconcile ex
   assert.equal((await call('GET', '/hotel-bookings', { cookie: stranger })).body.total, 0);
   assert.equal((await call('GET', `/hotel-bookings/${upcoming}`, { cookie: stranger })).body.code, 'HOTEL_BOOKING_NOT_FOUND');
   const details = await call('GET', `/hotel-bookings/${upcoming}`, { cookie: owner });
-  assert.deepEqual([details.status, details.body.summary.reference, details.body.summary.owner.name, details.body.rooms[0].stayTotalUsdMinor], [200, 'HTL-UP-0001', 'Owner One', 20000]);
+  assert.deepEqual([details.status, details.body.summary.reference, details.body.summary.owner.name, details.body.rooms[0].stayTotalMinor], [200, 'HTL-UP-0001', 'Owner One', 20000]);
   assert.equal((await call('GET', `/hotel-bookings/${upcoming}`, { cookie: adminCookie })).status, 200);
   assert.equal((await call('GET', `/hotel-bookings/${upcoming}`, { cookie: hotel.moderator })).status, 200);
   const otherModerator = await moderatorFor(new Types.ObjectId().toString());
@@ -158,7 +158,7 @@ test('HTL-21 cancellation quote uses the accepted tier, local calendar days and 
   const quote = await call('GET', `/hotel-bookings/${tenDays}/cancellation-quote`, { cookie: owner });
   assert.equal(quote.status, 200, JSON.stringify(quote.body));
   // 10 days before check-in selects the 7-day tier (50%): 3333 x 50% = 1666.5, rounded half-up to 1667.
-  assert.deepEqual([quote.body.refundUsdMinor, quote.body.currency, quote.body.policyVersion, quote.body.status], [1667, 'USD', 1, 'Confirmed']);
+  assert.deepEqual([quote.body.refundMinor, quote.body.currency, quote.body.policyVersion, quote.body.status], [1667, 'EGP', 1, 'Confirmed']);
   const deadline = Date.parse(quote.body.eligibleUntil);
   const checkInUtcMidnight = Date.parse(`${cairoDate(10)}T00:00:00Z`);
   assert.ok(deadline < checkInUtcMidnight && deadline >= checkInUtcMidnight - 3 * 3_600_000, 'local midnight of the check-in date in Cairo');
@@ -166,7 +166,7 @@ test('HTL-21 cancellation quote uses the accepted tier, local calendar days and 
 
   const farAway = await hold(owner, hotel, cairoDate(45), cairoDate(46));
   await confirm(farAway, 'HTL-Q-0002');
-  assert.equal((await call('GET', `/hotel-bookings/${farAway}/cancellation-quote`, { cookie: owner })).body.refundUsdMinor, 3333, '100% keeps the exact total');
+  assert.equal((await call('GET', `/hotel-bookings/${farAway}/cancellation-quote`, { cookie: owner })).body.refundMinor, 3333, '100% keeps the exact total');
 
   const pendingId = await hold(owner, hotel, cairoDate(20), cairoDate(21));
   assert.equal((await call('GET', `/hotel-bookings/${pendingId}/cancellation-quote`, { cookie: owner })).body.code, 'CANCELLATION_NOT_ALLOWED');

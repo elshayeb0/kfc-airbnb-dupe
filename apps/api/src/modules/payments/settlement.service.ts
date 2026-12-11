@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'node:crypto';
@@ -30,7 +31,7 @@ import {
 } from './stripe-gateway';
 
 type Stored<Record> = Record & { readonly _id: Types.ObjectId; readonly updatedAt: Date };
-type RefundStatusRecord = Pick<Stored<RefundRecord>, '_id' | 'bookingKind' | 'bookingId' | 'amountUsdMinor' | 'status' | 'updatedAt'>;
+type RefundStatusRecord = Pick<Stored<RefundRecord>, '_id' | 'bookingKind' | 'bookingId' | 'amountMinor' | 'status' | 'updatedAt'>;
 type Lease<Record> = { readonly token: string; readonly record: Stored<Record> };
 export type ReceiptOutcome = 'Processed' | 'Failed' | 'Skipped' | 'Ignored';
 export type RecoveryCounts = { readonly receipts: number; readonly refunds: number; readonly holdExpiries: number; readonly expiredIntents: number };
@@ -104,19 +105,19 @@ async function validateRefundTolerantOfNullPolicyIntegers(refund: { validate(): 
 }
 function toRefundRead(refund: Stored<RefundRecord>): RefundRead {
   return {
-    refundId: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(), amountUsdMinor: refund.amountUsdMinor,
-    currency: 'USD', status: refund.status, reason: refund.reason, invalidationCause: refund.invalidationCause, providerStatusVerifiedAt: refund.providerStatusVerifiedAt,
+    refundId: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(), amountMinor: refund.amountMinor,
+    currency: PLATFORM_CURRENCY, status: refund.status, reason: refund.reason, invalidationCause: refund.invalidationCause, providerStatusVerifiedAt: refund.providerStatusVerifiedAt,
   };
 }
 function toRefundStatusRead(refund: RefundStatusRecord): RefundStatusRead {
   return {
     id: refund._id.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString(),
-    amountUsdMinor: refund.amountUsdMinor, currency: 'USD', status: refund.status, updatedAt: refund.updatedAt,
+    amountMinor: refund.amountMinor, currency: PLATFORM_CURRENCY, status: refund.status, updatedAt: refund.updatedAt,
   };
 }
 
 function sameInstruction(refund: Stored<RefundRecord>, instruction: TrustedRefundInstruction): boolean {
-  return refund.amountUsdMinor === instruction.amountUsdMinor && refund.reason === instruction.reason && refund.invalidationCause === instruction.invalidationCause
+  return refund.amountMinor === instruction.amountMinor && refund.reason === instruction.reason && refund.invalidationCause === instruction.invalidationCause
     && refund.policyBasis.refundPercentage === instruction.policyBasis.refundPercentage && refund.paymentIntentAttemptId.toHexString() === instruction.paymentIntentAttemptId;
 }
 
@@ -321,7 +322,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     await this.assertLegacyFinancialScope(payment, session);
     return {
       paymentId: payment._id.toHexString(), paymentIntentAttemptId: payment.successfulAttemptId.toHexString(), payerId: payment.payerId.toHexString(),
-      amountUsdMinor: payment.amountUsdMinor, currency: 'USD',
+      amountMinor: payment.amountMinor, currency: PLATFORM_CURRENCY,
     };
   }
 
@@ -344,14 +345,14 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     // Coordinate any legacy cancellation refund with the adjustment funding transaction.
     const guarded = await this.payments.updateOne({ _id: payment._id, revision: payment.revision, state: 'Succeeded' }, { $inc: { revision: 1 } }, { session }).exec();
     if (guarded.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Payment changed during refund planning; retry');
-    const check = checkRefundInstruction(instruction, payment.amountUsdMinor);
+    const check = checkRefundInstruction(instruction, payment.amountMinor);
     if (!check.valid) throw new ApiException(409, 'STATE_CONFLICT', check.reason);
     const existing: Stored<RefundRecord> | null = await this.refunds.findOne({ paymentId, modificationId: null }).session(session).lean<Stored<RefundRecord>>().exec();
     if (existing !== null) {
       if (sameInstruction(existing, instruction)) return toRefundRead(existing);
       throw new ApiException(409, 'STATE_CONFLICT', 'A different refund already exists for this payment; reconciliation is required');
     }
-    const refund: Stored<RefundRecord> = await this.insertRefund(payment, instruction.reason, instruction.invalidationCause, instruction.amountUsdMinor, instruction.policyBasis, session);
+    const refund: Stored<RefundRecord> = await this.insertRefund(payment, instruction.reason, instruction.invalidationCause, instruction.amountMinor, instruction.policyBasis, session);
     return toRefundRead(refund);
   }
 
@@ -385,9 +386,9 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const refunds: RefundStatusRecord[] = await this.refunds.find({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, status: 'Refunded',
       // The current booking total already incorporates fare differences. Do not subtract them or unapplied-capture compensation again.
       reason: { $nin: ['FlightFareDifference', 'UnappliedFlightModification'] } })
-      .select('_id bookingKind bookingId amountUsdMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
+      .select('_id bookingKind bookingId amountMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
     return refunds.reduce((total: number, refund: RefundStatusRecord): number => {
-      const next: number = total + refund.amountUsdMinor;
+      const next: number = total + refund.amountMinor;
       if (!Number.isSafeInteger(next) || next < 0) throw new RangeError('Refunded booking amount exceeds safe integer cents');
       return next;
     }, 0);
@@ -409,7 +410,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       return { bookingKind: booking.bookingKind, bookingId };
     });
     const refunds: RefundStatusRecord[] = await this.refunds.find({ $or: matchedBookings })
-      .select('_id bookingKind bookingId amountUsdMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
+      .select('_id bookingKind bookingId amountMinor status updatedAt').session(session).lean<RefundStatusRecord[]>().exec();
     return refunds.map(toRefundStatusRead);
   }
 
@@ -443,7 +444,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       }
       const provider: ProviderRefund = refund.stripeRefundId === null
         ? await this.provider((): Promise<ProviderRefund> => this.stripe.createRefund({
-          idempotencyKey: refund.operationKey, paymentIntentId: intentId, amountUsdMinor: refund.amountUsdMinor, currency: 'USD',
+          idempotencyKey: refund.operationKey, paymentIntentId: intentId, amountMinor: refund.amountMinor, currency: PLATFORM_CURRENCY,
           metadata: { refundId: refund._id.toHexString(), paymentId: refund.paymentId.toHexString(), bookingKind: refund.bookingKind, bookingId: refund.bookingId.toHexString() },
         }), correlationId, refund._id.toHexString())
         : await this.provider((): Promise<ProviderRefund> => this.stripe.retrieveRefund(refund.stripeRefundId ?? ''), correlationId, refund._id.toHexString());
@@ -643,7 +644,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const payment: Stored<PaymentRecord> | null = await this.payments.findById(candidate.paymentId).lean<Stored<PaymentRecord>>().exec();
     if (payment === null) throw new SettlementIntegrityError('payment_missing', 'A recorded intent generation has no payment');
     if (payment.modificationId && !this.bookings.modificationPayments) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures require modification-aware settlement');
-    if (intent.amountUsdMinor !== payment.amountUsdMinor || intent.currency !== 'USD') throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
+    if (payment.currency !== PLATFORM_CURRENCY || intent.amountMinor !== payment.amountMinor || intent.currency !== payment.currency) throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
     const attempt: Stored<PaymentIntentAttemptRecord> = await this.linkAttempt(candidate, intent);
     // Handoff rule 3: a CreateIntent left uncertain by PAY-INTENT (cached 500, elapsed window) is now resolved.
     await this.actions.updateOne({ operationKey: attempt.providerCreateKey, kind: 'CreateIntent', state: 'Pending', reconciliationRequired: true },
@@ -735,7 +736,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
           return null;
         }
         if (result.outcome !== 'Compensate') throw new SettlementIntegrityError('invalid_modification_outcome', 'Owner returned an unsupported modification outcome');
-        return this.insertRefund(succeeded, 'UnappliedFlightModification', null, succeeded.amountUsdMinor,
+        return this.insertRefund(succeeded, 'UnappliedFlightModification', null, succeeded.amountMinor,
           { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: this.clock.now() }, session, succeeded.modificationId);
       }
       const facts: PaymentBookingFacts = await this.requireFacts(succeeded, scope);
@@ -745,7 +746,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       if (violation !== null) throw new SettlementIntegrityError(violation, 'The owner outcome breaks the confirmation contract; nothing is refunded and the receipt stays flagged for reconciliation');
       // Payments blocks intent creation before acceptance, so this outcome signals an integrity gap worth investigating.
       if (unconfirmable.reason === 'PolicyNotAccepted') this.logger.warn({ event: 'captured_without_policy_acceptance', correlationId, paymentId: current._id.toHexString() });
-      return this.insertRefund(succeeded, compensationReason(unconfirmable.reason), unconfirmable.reason === 'HoldInvalidated' ? unconfirmable.cause : null, succeeded.amountUsdMinor,
+      return this.insertRefund(succeeded, compensationReason(unconfirmable.reason), unconfirmable.reason === 'HoldInvalidated' ? unconfirmable.cause : null, succeeded.amountMinor,
         { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: this.clock.now() }, session);
     });
     this.logger.log({ event: compensation === null ? 'payment_settled' : 'payment_settled_with_compensation', correlationId, paymentId: payment._id.toHexString(), stripePaymentIntentId: intent.id });
@@ -761,7 +762,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     return result.outcome === 'NotConfirmable' ? { reason: result.reason, cause: result.invalidationCause } : null;
   }
 
-  private async insertRefund(payment: Stored<PaymentRecord>, reason: RefundRecord['reason'], invalidationCause: HoldInvalidationCause | null, amountUsdMinor: number,
+  private async insertRefund(payment: Stored<PaymentRecord>, reason: RefundRecord['reason'], invalidationCause: HoldInvalidationCause | null, amountMinor: number,
     policyBasis: RefundRecord['policyBasis'], session: ClientSession, modificationId?: Types.ObjectId): Promise<Stored<RefundRecord>> {
     const successfulAttemptId: Types.ObjectId | null = payment.successfulAttemptId;
     if (successfulAttemptId === null) throw new SettlementIntegrityError('payment_not_succeeded', 'Only a succeeded payment can be refunded');
@@ -769,7 +770,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const refund = new this.refunds({
       _id: refundId, paymentId: payment._id, paymentIntentAttemptId: successfulAttemptId, bookingKind: payment.bookingKind, bookingId: payment.bookingId,
       recipientId: payment.payerId, operationKey: modificationId ? 'refund:modification:' + modificationId.toHexString() + ':' + payment._id.toHexString() : 'refund:' + payment._id.toHexString(),
-      ...(modificationId ? { modificationId } : {}), amountUsdMinor, currency: 'USD', reason, invalidationCause, policyBasis,
+      ...(modificationId ? { modificationId } : {}), amountMinor, currency: PLATFORM_CURRENCY, reason, invalidationCause, policyBasis,
       status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
     });
     await validateRefundTolerantOfNullPolicyIntegers(refund);
@@ -803,7 +804,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
    * notification in the same transaction (distinct source event per verified change).
    */
   private async recordRefundOutcome(refund: Stored<RefundRecord>, intentId: string, provider: ProviderRefund, correlationId: string): Promise<RefundStatus> {
-    if (provider.amountUsdMinor !== refund.amountUsdMinor || provider.currency !== 'USD' || provider.paymentIntentId !== intentId) {
+    if (refund.currency !== PLATFORM_CURRENCY || provider.amountMinor !== refund.amountMinor || provider.currency !== refund.currency || provider.paymentIntentId !== intentId) {
       const mismatch: SettlementIntegrityError = new SettlementIntegrityError('provider_refund_mismatch', 'The verified refund amount, currency or intent differs from the recorded refund');
       await this.flagRefundMismatch(refund._id, mismatch, correlationId);
       throw mismatch;
@@ -831,7 +832,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
         subjectKind: current.bookingKind === 'Flight' ? 'FlightBooking' : 'HotelBooking', subjectId: current.bookingId.toHexString(),
         message: {
           kind: 'Refund', bookingKind: current.bookingKind, bookingId: current.bookingId.toHexString(), bookingReference: facts.bookingReference, refundId: current._id.toHexString(),
-          amountUsdMinor: current.amountUsdMinor, status, reason: current.reason, invalidationCause: current.invalidationCause, providerStatusVerifiedAt: verifiedAt,
+          amountMinor: current.amountMinor, status, reason: current.reason, invalidationCause: current.invalidationCause, providerStatusVerifiedAt: verifiedAt,
         },
       }, scope);
     });

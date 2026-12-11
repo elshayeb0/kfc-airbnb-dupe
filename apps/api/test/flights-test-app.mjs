@@ -38,17 +38,17 @@ export function createRecordingPorts() {
       const payment = payments.get(instruction.bookingId);
       assert.ok(payment, 'a refund is requested only for a booking with a succeeded payment');
       // PAY-03: the same pure check Payments' requestRefund applies, so an amount Payments would reject fails here too.
-      assert.deepEqual(checkRefundInstruction(instruction, payment.amountUsdMinor), { valid: true });
+      assert.deepEqual(checkRefundInstruction(instruction, payment.amountMinor), { valid: true });
       refundRequests.push(instruction);
-      return { refundId: new Types.ObjectId().toHexString(), bookingKind: 'Flight', bookingId: instruction.bookingId, amountUsdMinor: instruction.amountUsdMinor, currency: 'USD', status: 'Pending', reason: instruction.reason, invalidationCause: null, providerStatusVerifiedAt: null };
+      return { refundId: new Types.ObjectId().toHexString(), bookingKind: 'Flight', bookingId: instruction.bookingId, amountMinor: instruction.amountMinor, currency: 'EGP', status: 'Pending', reason: instruction.reason, invalidationCause: null, providerStatusVerifiedAt: null };
     },
     async readRefund(request) {
       const found = refundRequests.find(instruction => instruction.bookingId === request.bookingId);
-      return found ? { id: 'a'.repeat(24), bookingKind: 'Flight', bookingId: found.bookingId, amountUsdMinor: found.amountUsdMinor, currency: 'USD', status: 'Pending', updatedAt: found.policyBasis.quotedAt } : null;
+      return found ? { id: 'a'.repeat(24), bookingKind: 'Flight', bookingId: found.bookingId, amountMinor: found.amountMinor, currency: 'EGP', status: 'Pending', updatedAt: found.policyBasis.quotedAt } : null;
     },
   };
   /** Payments records one succeeded payment per confirmed booking; tests register it after confirming. */
-  const recordPayment = (bookingId, payerId, amountUsdMinor) => payments.set(bookingId, { paymentId: new Types.ObjectId().toHexString(), paymentIntentAttemptId: new Types.ObjectId().toHexString(), payerId, amountUsdMinor, currency: 'USD' });
+  const recordPayment = (bookingId, payerId, amountMinor) => payments.set(bookingId, { paymentId: new Types.ObjectId().toHexString(), paymentIntentAttemptId: new Types.ObjectId().toHexString(), payerId, amountMinor, currency: 'EGP' });
   // A delegate lets the integration regression attach the real payment-owned
   // funding service to this isolated connection. It otherwise fails closed.
   let funding;

@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
 import { IsIn, IsString, Matches } from 'class-validator';
@@ -29,8 +30,8 @@ export class BookingLinkDto {
   @ApiProperty() bookingId!: string;
   @ApiProperty({ type: String, nullable: true, description: 'FLT-/HTL- reference from the owning domain' }) bookingReference!: string | null;
   @ApiProperty({ enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'], description: 'Current status reported by Flights or Hotels' }) bookingStatus!: LinkedBookingStatus;
-  @ApiProperty({ example: '200.00', description: 'Current budget cost in USD: total charged, minus successful refunds after cancellation' }) amount!: string;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ example: '200.00', description: 'Current budget cost in EGP: total charged, minus successful refunds after cancellation' }) amount!: string;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ description: 'True for Confirmed or Completed bookings, and Cancelled bookings with an outstanding retained cost' }) countsInBudget!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
 }

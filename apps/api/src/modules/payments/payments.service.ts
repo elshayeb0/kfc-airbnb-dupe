@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -23,7 +24,7 @@ export const PAYMENT_CLOCK: unique symbol = Symbol('PAYMENT_CLOCK');
 type Stored<Record> = Record & { readonly _id: Types.ObjectId };
 
 interface HoldTerms {
-  readonly amountUsdMinor: number;
+  readonly amountMinor: number;
   readonly holdExpiresAt: Date;
 }
 
@@ -49,7 +50,8 @@ const ineligibilityMessages: Readonly<Record<Exclude<PaymentIneligibility, 'NotB
   BookingInvalidated: 'The booking hold is no longer valid because its inventory was released',
   HoldExpired: 'The booking hold has expired; payment can no longer be created or retried',
   PolicyNotAccepted: 'Accept the booking policies before paying',
-  InvalidBookingTotal: 'The booking total is not a payable USD amount',
+  InvalidBookingCurrency: 'The booking does not have EGP transaction provenance; do not pay historical USD records with this release',
+  InvalidBookingTotal: 'The booking total is not a payable EGP amount',
 };
 
 function parseObjectId(value: string): Types.ObjectId | null {
@@ -192,7 +194,7 @@ export class PaymentsService implements PaymentOperations {
       const action = await this.actions.exists({ paymentId: payment._id, paymentIntentAttemptId: attempt._id, kind: 'CreateIntent', operationKey: attempt.providerCreateKey }).session(session).exec();
       if (!action) throw reconciliationRequired();
       return { paymentId: payment._id, attemptId: attempt._id, providerCreateKey: attempt.providerCreateKey, stripePaymentIntentId: attempt.stripePaymentIntentId,
-        bookingKind: 'Flight', bookingId: identity.bookingId, amountUsdMinor: identity.amountUsdMinor, holdExpiresAt: identity.deadline };
+        bookingKind: 'Flight', bookingId: identity.bookingId, amountMinor: identity.amountMinor, holdExpiresAt: identity.deadline };
     });
     const provided: ProvidedSetup = await this.provideSetup(prepare, correlationId);
     // A reservation may be invalidated during provider I/O. Never disclose a
@@ -251,7 +253,7 @@ export class PaymentsService implements PaymentOperations {
     const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
     if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) throw notFound();
     const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
-    if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
+    if (payment.amountMinor !== terms.amountMinor || payment.currency !== PLATFORM_CURRENCY) throw stateConflict('The booking amount or currency no longer matches the recorded payment; reconciliation is required');
     if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
     const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
     if (attempt === null || !attempt.paymentId.equals(paymentId)) throw reconciliationRequired();
@@ -280,6 +282,7 @@ export class PaymentsService implements PaymentOperations {
       const session: ClientSession = transactionSession(this.connection, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
       if (payment === null || !payment.payerId.equals(actorId)) return null;
+      if (payment.currency !== PLATFORM_CURRENCY) throw reconciliationRequired();
       const attemptId: Types.ObjectId | null = payment.successfulAttemptId ?? payment.activeAttemptId;
       const attempt: Stored<PaymentIntentAttemptRecord> | null = attemptId === null ? null
         : await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
@@ -289,14 +292,14 @@ export class PaymentsService implements PaymentOperations {
       if (payment.modificationId) {
         const identity = modificationPaymentIdentity(payment);
         return { id: payment._id.toHexString(), bookingKind: 'Flight', bookingId: identity.bookingId,
-          stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountUsdMinor: identity.amountUsdMinor, currency: 'USD',
+          stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountMinor: identity.amountMinor, currency: PLATFORM_CURRENCY,
           status: paymentStatusView(payment.state, attempt), holdExpiresAt: identity.deadline };
       }
       const facts = await this.bookings.readPaymentBookingFacts(payment.bookingKind, payment.bookingId.toHexString(), scope);
-      if (facts === null) throw reconciliationRequired();
+      if (facts === null || facts.currency !== payment.currency) throw reconciliationRequired();
       return {
         id: payment._id.toHexString(), bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString(),
-        stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountUsdMinor: payment.amountUsdMinor, currency: 'USD',
+        stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountMinor: payment.amountMinor, currency: PLATFORM_CURRENCY,
         status: paymentStatusView(payment.state, attempt), holdExpiresAt: new Date(facts.holdExpiresAtEpochSeconds * 1000),
       };
     });
@@ -307,7 +310,7 @@ export class PaymentsService implements PaymentOperations {
     for (let round: number = 1; round <= 2; round += 1) {
       const plan: AttemptPlan = await prepare();
       const intent: ProviderPaymentIntent = await this.obtainIntent(plan, correlationId);
-      if (intent.amountUsdMinor !== plan.amountUsdMinor || intent.currency !== 'USD') {
+      if (intent.amountMinor !== plan.amountMinor || intent.currency !== PLATFORM_CURRENCY) {
         await this.flagProviderMismatch(plan);
         this.logger.error({ event: 'payment_intent_mismatch', correlationId, paymentId: plan.paymentId.toHexString(), stripePaymentIntentId: intent.id });
         throw new ApiException(502, 'PAYMENT_PROVIDER_MISMATCH', 'The provider intent does not match the payment amount; reconciliation is required');
@@ -322,7 +325,7 @@ export class PaymentsService implements PaymentOperations {
         setup: {
           payment: {
             id: plan.paymentId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId, stripePaymentId: intent.id,
-            amountUsdMinor: plan.amountUsdMinor, currency: 'USD', holdExpiresAt: plan.holdExpiresAt,
+            amountMinor: plan.amountMinor, currency: PLATFORM_CURRENCY, holdExpiresAt: plan.holdExpiresAt,
             status: paymentStatusView('Pending', { stripeStatus: intent.status, lastAttemptOutcome: intent.lastPaymentErrorCode === null ? 'Pending' : 'Failed' }),
           },
           clientSecret: intent.clientSecret,
@@ -379,14 +382,14 @@ export class PaymentsService implements PaymentOperations {
     if (facts === null || facts.bookingKind !== bookingKind || facts.bookingId !== bookingId) throw notFound();
     const eligibility = assessPaymentEligibility(facts, actorId, epochSeconds(this.clock.now()));
     if (!eligibility.eligible) throw ineligible(eligibility.reason);
-    return { amountUsdMinor: eligibility.amountUsdMinor, holdExpiresAt: eligibility.holdExpiresAt };
+    return { amountMinor: eligibility.amountMinor, holdExpiresAt: eligibility.holdExpiresAt };
   }
 
   private async openPayment(bookingKind: BookingKind, bookingId: Types.ObjectId, actorId: Types.ObjectId, terms: HoldTerms, correlationId: string, session: ClientSession): Promise<AttemptPlan> {
     const paymentId: Types.ObjectId = new Types.ObjectId();
     const attemptId: Types.ObjectId = new Types.ObjectId();
     await this.payments.create([{
-      _id: paymentId, bookingKind, bookingId, payerId: actorId, amountUsdMinor: terms.amountUsdMinor, currency: 'USD',
+      _id: paymentId, bookingKind, bookingId, payerId: actorId, amountMinor: terms.amountMinor, currency: PLATFORM_CURRENCY,
       state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: null, revision: 0,
     }], { session });
     const key: string = await this.insertGeneration(paymentId, attemptId, 1, correlationId, session);
@@ -395,7 +398,7 @@ export class PaymentsService implements PaymentOperations {
 
   private async usableAttempt(payment: Stored<PaymentRecord>, actorId: Types.ObjectId, terms: HoldTerms, correlationId: string, session: ClientSession): Promise<AttemptPlan> {
     if (!payment.payerId.equals(actorId)) throw notFound();
-    if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
+    if (payment.amountMinor !== terms.amountMinor || payment.currency !== PLATFORM_CURRENCY) throw stateConflict('The booking amount or currency no longer matches the recorded payment; reconciliation is required');
     if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
     if (payment.activeAttemptId === null) throw reconciliationRequired();
     const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
@@ -444,7 +447,7 @@ export class PaymentsService implements PaymentOperations {
         if (this.clock.now().getTime() >= plan.holdExpiresAt.getTime()) throw ineligible('HoldExpired');
         submitted = true;
         return this.stripe.createPaymentIntent({
-          idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
+          idempotencyKey: plan.providerCreateKey, amountMinor: plan.amountMinor, currency: PLATFORM_CURRENCY,
           metadata: { paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId },
         });
       }

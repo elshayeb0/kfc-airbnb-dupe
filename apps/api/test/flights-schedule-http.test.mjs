@@ -27,7 +27,7 @@ async function scheduled(number, from, to, date, departure, arrival, capacity) {
   const created = await call('POST', '/flights', moderator, { flightNumber: number, departureAirportCode: from, arrivalAirportCode: to, departureLocal: { date, time: departure }, arrivalLocal: { date, time: arrival } });
   assert.equal(created.status, 201);
   const { id } = await created.json();
-  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
   return id;
 }
 const adult = { fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0 };
@@ -60,7 +60,7 @@ before(async () => {
   await call('POST', '/auth/register', '', { name: 'Moderator', email: 'mod@example.com', password: 'travel12345', consent: true });
   await connection.collection('users').updateOne({ emailNormalized: 'mod@example.com' }, { $set: { role: 'AirlineModerator', moderatorAssignment: { kind: 'Airline', providerId: new Types.ObjectId(airline.id) }, registrationConsent: null } });
   moderator = await login('mod@example.com', 'travel12345');
-  await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+  await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 });
   await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
   await call('POST', '/auth/register', '', { name: 'Traveler', email: 'traveler@example.com', password: 'travel12345', consent: true });
   traveler = await login('traveler@example.com', 'travel12345');

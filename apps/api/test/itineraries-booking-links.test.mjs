@@ -40,7 +40,7 @@ test('ITN-27: the owner links own Confirmed bookings to a day; each feeds the bu
   const hotelLink = await created.json();
   assert.deepEqual({ ...hotelLink, id: undefined, createdAt: undefined }, {
     id: undefined, createdAt: undefined, itineraryId: trip.id, dayId: trip.dayIds[0], bookingKind: 'Hotel', bookingId: hotelId,
-    bookingReference: 'HTL-AAAA1111', bookingStatus: 'Confirmed', amount: '200.00', currency: 'USD', countsInBudget: true,
+    bookingReference: 'HTL-AAAA1111', bookingStatus: 'Confirmed', amount: '200.00', currency: 'EGP', countsInBudget: true,
   });
   assert.equal((await link(trip.id, { bookingKind: 'Flight', bookingId: flightId, dayId: trip.dayIds[1] }, owner)).status, 201);
   await api.call('POST', `/itineraries/${trip.id}/days/${trip.dayIds[0]}/budgets`, { category: 'Food', amount: '10', currency: 'EUR' }, owner, key());
@@ -57,8 +57,8 @@ test('ITN-27: the owner links own Confirmed bookings to a day; each feeds the bu
 
   const view = await summary(trip.id, owner);
   assert.equal(view.currency, 'EUR');
-  assert.deepEqual([category(view, 'Accommodation'), category(view, 'IntercityTransport'), category(view, 'Food'), view.total], ['100.00', '40.05', '10.00', '150.05']);
-  assert.deepEqual(view.days.map(day => day.total), ['110.00', '40.05']);
+  assert.deepEqual([category(view, 'Accommodation'), category(view, 'IntercityTransport'), category(view, 'Food'), view.total], ['2.00', '0.80', '10.00', '12.80']);
+  assert.deepEqual(view.days.map(day => day.total), ['12.00', '0.80']);
   const listed = await listLinks(trip.id, owner);
   assert.deepEqual([listed.total, listed.pageSize, listed.items.map(item => item.bookingKind)], [2, 10, ['Hotel', 'Flight']]);
 });
@@ -96,12 +96,12 @@ test('ITN-27: a cancelled booking retains its cost until refunded; unlinking is 
   const hotelKey = key();
   const hotelLink = await (await link(trip.id, { bookingKind: 'Hotel', bookingId: hotelId, dayId: day }, owner, hotelKey)).json();
   const flightLink = await (await link(trip.id, { bookingKind: 'Flight', bookingId: flightId, dayId: day }, owner)).json();
-  assert.equal((await summary(trip.id, owner)).total, '40.00');
+  assert.equal((await summary(trip.id, owner)).total, '0.80');
 
   facts.setStatus('Hotel', hotelId, 'Cancelled');
-  assert.equal((await summary(trip.id, owner)).total, '40.00');
-  facts.bookings.set(`Hotel:${hotelId}`, { ...facts.bookings.get(`Hotel:${hotelId}`), refundedUsdMinor: 4000 });
-  assert.equal((await summary(trip.id, owner)).total, '20.00');
+  assert.equal((await summary(trip.id, owner)).total, '0.80');
+  facts.bookings.set(`Hotel:${hotelId}`, { ...facts.bookings.get(`Hotel:${hotelId}`), refundedMinor: 4000 });
+  assert.equal((await summary(trip.id, owner)).total, '0.40');
   const listed = (await listLinks(trip.id, owner)).items.find(item => item.id === hotelLink.id);
   assert.deepEqual([listed.bookingStatus, listed.countsInBudget, listed.amount], ['Cancelled', true, '10.00']);
 
@@ -109,8 +109,8 @@ test('ITN-27: a cancelled booking retains its cost until refunded; unlinking is 
   assert.equal((await unlink(trip.id, flightLink.id, confirmed, other)).status, 404);
   assert.equal((await unlink(trip.id, flightLink.id, confirmed, owner)).status, 204);
   assert.equal((await unlink(trip.id, flightLink.id, confirmed, owner)).status, 404);
-  assert.equal((await summary(trip.id, owner)).total, '5.00');
-  facts.bookings.set(`Hotel:${hotelId}`, { ...facts.bookings.get(`Hotel:${hotelId}`), refundedUsdMinor: 5000 });
+  assert.equal((await summary(trip.id, owner)).total, '0.10');
+  facts.bookings.set(`Hotel:${hotelId}`, { ...facts.bookings.get(`Hotel:${hotelId}`), refundedMinor: 5000 });
   assert.equal((await summary(trip.id, owner)).total, '0.00');
   assert.deepEqual((await listLinks(trip.id, owner)).items.map(item => item.id), [hotelLink.id]);
   // The bookings themselves are untouched (only read), and the deleted link's key is now Gone.
@@ -130,11 +130,11 @@ test('ITN-27: the mandatory budget needs no links, and public readers and clones
 
   const bookingId = facts.put('Hotel', owner.id, 'Confirmed', 10000, 'HTL-GGGG7777');
   assert.equal((await link(trip.id, { bookingKind: 'Hotel', bookingId, dayId: trip.dayIds[1] }, owner)).status, 201);
-  assert.equal((await summary(trip.id, owner)).total, '62.34');
+  assert.equal((await summary(trip.id, owner)).total, '13.34');
   assert.equal((await api.call('PATCH', `/itineraries/${trip.id}`, { visibility: 'Public' }, owner)).status, 200);
   const publicSummary = await api.call('GET', `/itineraries/public/${trip.id}/budget-summary`, undefined, other);
   assert.equal(publicSummary.status, 200);
-  assert.equal((await publicSummary.json()).total, '24.68');
+  assert.equal((await publicSummary.json()).total, '1234.00');
   const cloned = await api.call('POST', `/itineraries/${trip.id}/clone`, undefined, other, key());
   assert.equal(cloned.status, 201);
   assert.equal((await listLinks((await cloned.json()).id, other)).total, 0);

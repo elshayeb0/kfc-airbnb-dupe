@@ -1,3 +1,4 @@
+export { formatPlatformMoney } from './platform-money';
 import { readResponse } from './api';
 import { getJson, send, withSession, type MediaImage } from './community-api';
 
@@ -7,25 +8,25 @@ export interface HotelPolicies { version: number; timeZone: string; checkInTime:
 export interface HotelProfile { name: string; address: string; cityId: string; countryCode: string; description: string; starClass: number; amenities: string[] }
 export interface Hotel extends HotelProfile {
   id: string; photos: MediaImage[]; policies: HotelPolicies | null; status: 'Active' | 'Deactivated';
-  averageRating: number | null; ratingCount: number; cheapestQualifyingNightlyPriceUsdMinor: number | null; bookable: boolean;
+  averageRating: number | null; ratingCount: number; cheapestQualifyingNightlyPriceMinor: number | null; bookable: boolean;
 }
 export interface Stay { checkInDate: string; checkOutDate: string; guests: string; rooms: string }
-export interface RoomFields { roomNumber: string; type: string; bedCount: number; maxOccupancy: number; nightlyPriceUsdMinor: number }
-export interface Room extends RoomFields { id: string; hotelId: string; status: 'Active' | 'Deactivated'; stayTotalUsdMinor?: number }
+export interface RoomFields { roomNumber: string; type: string; bedCount: number; maxOccupancy: number; nightlyPriceMinor: number }
+export interface Room extends RoomFields { id: string; hotelId: string; status: 'Active' | 'Deactivated'; stayTotalMinor?: number }
 export interface RoomGuests { roomId: string; adultCount: number; childrenAges: number[] }
 export interface Selection { hotelId: string; checkInDate: string; checkOutDate: string; rooms: RoomGuests[] }
-export interface RoomQuote { room: Room; adultCount: number; childrenAges: number[]; nightCount: number; nightlyPriceUsdMinor: number; stayTotalUsdMinor: number }
-export interface Preview { selection: Selection; rooms: RoomQuote[]; totalUsdMinor: number; policies: HotelPolicies; fingerprint: string }
+export interface RoomQuote { room: Room; adultCount: number; childrenAges: number[]; nightCount: number; nightlyPriceMinor: number; stayTotalMinor: number }
+export interface Preview { selection: Selection; rooms: RoomQuote[]; totalMinor: number; policies: HotelPolicies; fingerprint: string }
 export interface Booking {
   summary: {
-    id: string; reference: string | null; owner: {id: string | null; name: string}; providerName: string; totalUsdMinor: number;
+    id: string; reference: string | null; owner: {id: string | null; name: string}; providerName: string; totalMinor: number;
     status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled'; holdExpiresAt: string | null;
-    invalidationReason: string | null; refund: { status: 'Pending' | 'Refunded' | 'Failed'; amountUsdMinor: number } | null;
+    invalidationReason: string | null; refund: { status: 'Pending' | 'Refunded' | 'Failed'; amountMinor: number } | null;
   };
   hotel: Hotel; checkInDate: string; checkOutDate: string; rooms: RoomQuote[]; policies: HotelPolicies;
-  policyAcceptedAt: string | null; cancellation: { cause: string; refundUsdMinor: number; occurredAt: string } | null;
+  policyAcceptedAt: string | null; cancellation: { cause: string; refundMinor: number; occurredAt: string } | null;
 }
-export interface CancellationQuote { refundUsdMinor: number; policyVersion: number; eligibleUntil: string; fingerprint: string }
+export interface CancellationQuote { refundMinor: number; policyVersion: number; eligibleUntil: string; fingerprint: string }
 export interface HotelReview {
   id: string; hotelId: string; bookingId: string; author: {id: string | null; name: string}; rating: number;
   body?: string; reply: {body: string} | null; createdAt: string;
@@ -37,7 +38,6 @@ export interface Availability { roomId: string; bookableRanges: DateRange[]; blo
 export function propertyPath(id: string): string { return '/hotels/' + encodeURIComponent(id); }
 export function bookingPath(id: string): string { return '/hotel-bookings/' + encodeURIComponent(id); }
 export const bookedGroups = ['Upcoming', 'Past', 'Cancelled', 'PendingPayment', 'Expired'] as const;
-export function displayUsd(minor: number): string { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(minor / 100); }
 
 export async function readHotelResource<T>(path: string, signal: AbortSignal): Promise<T> {
   return await withSession(() => getJson(path, signal)) as T;

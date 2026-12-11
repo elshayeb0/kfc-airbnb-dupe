@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { createHash } from 'node:crypto';
@@ -5,7 +6,7 @@ import { ClientSession, Model, Types } from 'mongoose';
 import type { TransactionScope } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
 import type { RefundStatusRead } from '../payments/payment.contracts';
-import { policyRefundUsdMinor } from '../payments/settlement-rules';
+import { policyRefundMinor } from '../payments/settlement-rules';
 import { Actor, assertHotelScope } from '../accounts/actor';
 import { localToday } from './hotel-availability';
 import { canonicalJson, localTimeToInstant } from './hotel-booking-rules';
@@ -30,7 +31,7 @@ interface CancellationTerms {
   readonly eligibleUntil: Date;
   readonly daysBefore: number;
   readonly refundPercentage: number;
-  readonly refundUsdMinor: number;
+  readonly refundMinor: number;
   readonly policyVersion: number;
   readonly fingerprint: string;
 }
@@ -48,11 +49,11 @@ function cancellationTerms(booking: HotelBookingRecord, now: Date): Cancellation
   if (now.getTime() >= eligibleUntil.getTime()) throw new ApiException(409, 'CANCELLATION_CLOSED', 'Cancellation closed at the start of the local check-in date');
   const daysBefore: number = calendarDaysBetween(localToday(policy.timeZone, now), booking.checkInDate);
   const percentage: number = selectRefundPercentage(policy.tiers.map((tier: StoredTier) => ({ daysBefore: tier.daysBeforeCheckIn, refundPercentage: tier.refundPercentage })), daysBefore);
-  const refund: number = policyRefundUsdMinor(booking.totalUsdMinor, percentage);
+  const refund: number = policyRefundMinor(booking.totalMinor, percentage);
   const fingerprint: string = createHash('sha256').update(canonicalJson({
-    bookingId: booking._id.toString(), revision: booking.revision, policyVersion: policy.version, daysBefore, refundUsdMinor: refund,
+    bookingId: booking._id.toString(), revision: booking.revision, policyVersion: policy.version, daysBefore, refundMinor: refund,
   })).digest('hex');
-  return { status, eligibleUntil, daysBefore, refundPercentage: percentage, refundUsdMinor: refund, policyVersion: policy.version, fingerprint };
+  return { status, eligibleUntil, daysBefore, refundPercentage: percentage, refundMinor: refund, policyVersion: policy.version, fingerprint };
 }
 
 /** HTL-20/21/23: owner-only actions require an active registered traveller. */
@@ -115,7 +116,7 @@ export class HotelReservationsService {
     const booking: HotelBookingRecord = await this.loadVisible(actor, bookingId);
     const terms: CancellationTerms = cancellationTerms(booking, now);
     return {
-      bookingId, status: terms.status, refundUsdMinor: terms.refundUsdMinor, currency: 'USD', policyVersion: terms.policyVersion,
+      bookingId, status: terms.status, refundMinor: terms.refundMinor, currency: PLATFORM_CURRENCY, policyVersion: terms.policyVersion,
       eligibleUntil: terms.eligibleUntil.toISOString(), fingerprint: terms.fingerprint, computedAt: now.toISOString(),
     };
   }
@@ -145,15 +146,15 @@ export class HotelReservationsService {
         if (terms.fingerprint !== quoteFingerprint) throw new ApiException(409, 'CANCELLATION_QUOTE_CHANGED', 'The cancellation terms changed; get a new quote');
         const cancelled = await this.bookings.updateOne(
           { _id: booking._id, status: 'Confirmed', revision: booking.revision },
-          { $set: { status: 'Cancelled', cancelledAt: now, cancellation: { actorId: booking.ownerId, cause: 'User', refundUsdMinor: terms.refundUsdMinor, policyVersion: terms.policyVersion, occurredAt: now } }, $inc: { revision: 1 } },
+          { $set: { status: 'Cancelled', cancelledAt: now, cancellation: { actorId: booking.ownerId, cause: 'User', refundMinor: terms.refundMinor, policyVersion: terms.policyVersion, occurredAt: now } }, $inc: { revision: 1 } },
           { session },
         ).exec();
         if (cancelled.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The reservation changed while it was being cancelled; retry');
         await this.claims.deleteMany({ bookingId: booking._id, state: 'Booked' }, { session }).exec();
         const cancelledId: string = booking._id.toHexString();
-        if (terms.refundUsdMinor > 0) {
+        if (terms.refundMinor > 0) {
           await this.refunds.requestCancellationRefund({
-            bookingId: cancelledId, recipientId: booking.ownerId.toString(), amountUsdMinor: terms.refundUsdMinor, currency: 'USD',
+            bookingId: cancelledId, recipientId: booking.ownerId.toString(), amountMinor: terms.refundMinor, currency: PLATFORM_CURRENCY,
             policyBasis: { policyVersion: terms.policyVersion, remainingDays: terms.daysBefore, refundPercentage: terms.refundPercentage, quotedAt: now },
           }, scope);
         }
@@ -200,7 +201,7 @@ export class HotelReservationsService {
 
   /** PAY-03: the authorized traveller and administrator can read current refund status. */
   private async withRefund(actor: Actor, booking: HotelBookingRecord, view: HotelBookingView): Promise<HotelBookingView> {
-    if (actor.role === 'HotelModerator' || !(booking.cancellation?.refundUsdMinor || booking.invalidation || view.summary.status === 'Expired')) return view;
+    if (actor.role === 'HotelModerator' || !(booking.cancellation?.refundMinor || booking.invalidation || view.summary.status === 'Expired')) return view;
     const refund: RefundStatusRead | null = await this.refunds.readRefund({
       actorId: booking.ownerId.toHexString(), bookingKind: 'Hotel', bookingId: booking._id.toHexString(),
     });

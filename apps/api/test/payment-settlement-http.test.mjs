@@ -56,7 +56,7 @@ async function startFakeStripe() {
         if (!intentId) {
           intentId = `pi_fake_${intents.size + 1}`;
           intentByKey.set(req.headers['idempotency-key'], intentId);
-          intents.set(intentId, { id: intentId, object: 'payment_intent', status: 'requires_payment_method', amount: Number(form.get('amount')), currency: 'usd', client_secret: `${intentId}_secret_fake`, last_payment_error: null, metadata: { paymentIntentAttemptId: form.get('metadata[paymentIntentAttemptId]') } });
+          intents.set(intentId, { id: intentId, object: 'payment_intent', status: 'requires_payment_method', amount: Number(form.get('amount')), currency: 'egp', client_secret: `${intentId}_secret_fake`, last_payment_error: null, metadata: { paymentIntentAttemptId: form.get('metadata[paymentIntentAttemptId]') } });
         }
         return send(200, intents.get(intentId));
       }
@@ -65,7 +65,7 @@ async function startFakeStripe() {
         if (!refundId) {
           refundId = `re_fake_${refunds.size + 1}`;
           refundByKey.set(req.headers['idempotency-key'], refundId);
-          refunds.set(refundId, { id: refundId, object: 'refund', status: 'succeeded', amount: Number(form.get('amount')), currency: 'usd', payment_intent: form.get('payment_intent'), metadata: { refundId: form.get('metadata[refundId]') }, failure_reason: null });
+          refunds.set(refundId, { id: refundId, object: 'refund', status: 'succeeded', amount: Number(form.get('amount')), currency: 'egp', payment_intent: form.get('payment_intent'), metadata: { refundId: form.get('metadata[refundId]') }, failure_reason: null });
         }
         return send(200, refunds.get(refundId));
       }
@@ -235,18 +235,18 @@ test('PAY-01/03/GEN-11 HTTP settlement: signed success confirms once, late succe
     const paymentRead = await (await call('GET', `/api/payments/${timely.payment.id}`, { cookie: owner.cookie, origin: null })).json();
     assert.equal(paymentRead.status, 'Succeeded');
 
-    const late = await pay({ bookingKind: 'Hotel', totalUsdMinor: 61_000 });
+    const late = await pay({ bookingKind: 'Hotel', totalMinor: 61_000 });
     stripe.intents.get(late.payment.stripePaymentId).status = 'succeeded';
     await deliver('evt_late', 'payment_intent.succeeded', late.payment.stripePaymentId, late.hold.holdExpiresAtEpochSeconds + 1);
     await deliver('evt_late_again', 'payment_intent.succeeded', late.payment.stripePaymentId, late.hold.holdExpiresAtEpochSeconds + 2);
     assert.equal(bookings.facts.get(`Hotel:${late.hold.bookingId}`).status, 'PendingPayment', 'a late charge never confirms');
     assert.equal(stripe.refunds.size, 1, 'one Stripe refund for the late charge');
     const refundDoc = await connection.collection('refunds').findOne({ paymentId: new mongoose.Types.ObjectId(late.payment.id) });
-    assert.equal(refundDoc.amountUsdMinor, 61_000);
+    assert.equal(refundDoc.amountMinor, 61_000);
     const refundResponse = await call('GET', `/api/refunds/${refundDoc._id}`, { cookie: owner.cookie, origin: null });
     assert.equal(refundResponse.status, 200);
     const refund = await refundResponse.json();
-    assert.deepEqual({ ...refund, updatedAt: undefined }, { id: String(refundDoc._id), bookingKind: 'Hotel', bookingId: late.hold.bookingId, amountUsdMinor: 61_000, currency: 'USD', status: 'Refunded', updatedAt: undefined });
+    assert.deepEqual({ ...refund, updatedAt: undefined }, { id: String(refundDoc._id), bookingKind: 'Hotel', bookingId: late.hold.bookingId, amountMinor: 61_000, currency: 'EGP', status: 'Refunded', updatedAt: undefined });
     assert.match(refund.updatedAt, /Z$/);
     assert.equal((await call('GET', `/api/refunds/${refundDoc._id}`, { cookie: stranger.cookie, origin: null })).status, 404, 'another user cannot read the refund');
     assert.equal(notifications.length, 1);
@@ -267,11 +267,22 @@ test('PAY-01/03/GEN-11 HTTP settlement: signed success confirms once, late succe
 });
 
 
-test('FLT-27 composed public API: signed original and additional captures, cheaper replacement refund, equal fare, ownership and replay', async () => {
+for (const activation of ['isolated acceptance', 'deployment activation']) {
+test(`FLT-27 ${activation}: signed original and additional captures, cheaper replacement refund, equal fare, ownership and replay`, async () => {
   const database = await startTestDatabase();
   const stripe = await startFakeStripe();
-  const config = readConfig({ ...testEnvironment(database), STRIPE_WEBHOOK_SECRET: webhookSecret, FLT27_ISOLATED_ACCEPTANCE_ENABLED: 'true' });
-  const app = await createApplication(config);
+  const activationEnvironment = activation === 'isolated acceptance'
+    ? { FLT27_ISOLATED_ACCEPTANCE_ENABLED: 'true' }
+    : { NODE_ENV: 'development', API_PORT: '4000', DATABASE_NAME: database.databaseName.replace('giu_airbnb_test_', 'aero_eval_egp_'), FLT27_ENABLED: 'true', STRIPE_SECRET_KEY: fakeSecretKey };
+  const config = readConfig({ ...testEnvironment(database), ...activationEnvironment, STRIPE_WEBHOOK_SECRET: webhookSecret });
+  const evaluationEnv = { AERO_EVALUATION_DATE: '2026-12-11', AERO_EVALUATION_GENERATION: '1' };
+  if (activation === 'deployment activation') {
+    const { readEvaluationIdentity, initializeEvaluationIdentity } = await import('../dist/setup/evaluation/identity.js');
+    const connection = await mongoose.createConnection(database.uri, { dbName: config.database.name, autoIndex: false, autoCreate: false }).asPromise();
+    try { await initializeEvaluationIdentity(connection, readEvaluationIdentity(config.database.name, evaluationEnv)); }
+    finally { await connection.close(); }
+  }
+  const app = await createApplication(config, evaluationEnv);
   try {
     const { setupCollections } = await import('../dist/setup/model-registry.js');
     const { AccountsService } = await import('../dist/modules/accounts/accounts.service.js');
@@ -310,13 +321,13 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
       role: 'AirlineModerator', moderatorAssignment: { kind: 'Airline', providerId: new mongoose.Types.ObjectId(airline.id) }, registrationConsent: null,
     } });
     const mod = await login('flt27-moderator@example.com', 'travel12345');
-    await request('PUT', '/airlines/' + airline.id + '/baggage-policy', mod, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+    await request('PUT', '/airlines/' + airline.id + '/baggage-policy', mod, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 });
     await request('PUT', '/airlines/' + airline.id + '/cancellation-policy', mod, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
     async function flight(number, days, fare, inbound = false) {
       const date = new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
       const row = await request('POST', '/flights', mod, { flightNumber: number, departureAirportCode: inbound ? 'LHR' : 'CAI', arrivalAirportCode: inbound ? 'CAI' : 'LHR',
         departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: inbound ? '18:30' : '14:30' } }, 201, randomUUID());
-      await request('POST', '/flights/' + row.id + '/cabins', mod, { cabinClass: 'Economy', capacity: 4, fareUsdMinor: fare, freeBagCount: 1, maxBagWeightKg: 23 }, 201, randomUUID());
+      await request('POST', '/flights/' + row.id + '/cabins', mod, { cabinClass: 'Economy', capacity: 4, fareMinor: fare, freeBagCount: 1, maxBagWeightKg: 23 }, 201, randomUUID());
       return row.id;
     }
     const original = await flight('MA101', 60, 20000), higher = await flight('MA102', 61, 25000), lower = await flight('MA103', 62, 19000), equal = await flight('MA104', 63, 19000);
@@ -340,7 +351,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const originalCaptureSecond = JSON.parse(await capture(initial, 'evt_flt27_original')).created;
     const confirmed = await request('GET', path, owner.cookie);
     assert.equal(confirmed.summary.status, 'Confirmed');
-    assert.equal(confirmed.summary.totalUsdMinor, 20000);
+    assert.equal(confirmed.summary.totalMinor, 20000);
     // Verify the migration readiness contract on the same real composed database.
     const { assertFlightModificationIndexesReady } = await import('../dist/setup/model-registry.js');
     await assertFlightModificationIndexesReady(connection);
@@ -349,7 +360,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const quoteFor = target => request('POST', path + '/modification-quote', owner.cookie, { segmentIndex: 0, replacementFlightId: target });
     async function reserve(target, difference) {
       const quote = await quoteFor(target);
-      assert.equal(quote.differenceUsdMinor, difference);
+      assert.equal(quote.differenceMinor, difference);
       const input = { segmentIndex: 0, replacementFlightId: target, quoteFingerprint: quote.fingerprint }, key = randomUUID();
       const journal = await request('POST', path + '/modifications', owner.cookie, input, 201, key);
       assert.deepEqual(await request('POST', path + '/modifications', owner.cookie, input, 201, key), journal);
@@ -384,7 +395,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     await request('POST', statusPath + '/payment', owner.cookie, {}, 409);
     assert.equal((await stored()).segments[0].flightId.toHexString(), original);
     const prepared = await request('PATCH', path + '/change-flight', owner.cookie, change(first));
-    assert.equal(prepared.summary.totalUsdMinor, 20000);
+    assert.equal(prepared.summary.totalMinor, 20000);
     const pending = await request('GET', statusPath, owner.cookie);
     assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: pending });
     assert.ok(pending.paymentId);
@@ -394,7 +405,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const pendingRead = await request('GET', paymentPath, owner.cookie);
     assert.equal(pendingRead.status, 'Pending');
     assert.equal(pendingRead.bookingId, bookingId);
-    assert.equal(pendingRead.amountUsdMinor, 5000);
+    assert.equal(pendingRead.amountMinor, 5000);
     assert.equal(pendingRead.holdExpiresAt, pending.deadline);
     assert.ok(!('clientSecret' in pendingRead));
     await request('POST', statusPath + '/payment', stranger.cookie, {}, 404);
@@ -403,10 +414,10 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.match(session.headers.get('cache-control'), /no-store/);
     const topup = await session.json();
     assert.equal(topup.payment.id, pending.paymentId);
-    assert.equal(topup.payment.amountUsdMinor, 5000);
+    assert.equal(topup.payment.amountMinor, 5000);
     assert.equal((await request('POST', statusPath + '/payment', owner.cookie, {})).payment.stripePaymentId, topup.payment.stripePaymentId);
     assert.equal(stripe.intents.size, 2);
-    assert.equal((await stored()).totalUsdMinor, 20000);
+    assert.equal((await stored()).totalMinor, 20000);
     // Stripe event times have second granularity. The production allocator sorts
     // newest capture first, then by stable payment ID for equal timestamps.
     // This fixture deliberately requires two allocations, so establish distinct
@@ -418,7 +429,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.equal((await webhook(eventBody, sign(eventBody, Math.floor(Date.now()/1000)))).status, 200);
     await processed(connection, 'evt_flt27_topup');
     const upgraded = await stored();
-    assert.equal(upgraded.totalUsdMinor, 25000);
+    assert.equal(upgraded.totalMinor, 25000);
     assert.equal(upgraded.segments[0].flightId.toHexString(), higher);
     assert.equal((await request('GET', statusPath, owner.cookie)).status, 'Applied');
     const settledRead = await request('GET', paymentPath, owner.cookie);
@@ -429,24 +440,24 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.equal((await cabin(higher)).bookedSeats, 1);
     assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: null });
     const second = await reserve(lower, -6000);
-    assert.equal((await request('PATCH', path + '/change-flight', owner.cookie, change(second))).summary.totalUsdMinor, 19000);
+    assert.equal((await request('PATCH', path + '/change-flight', owner.cookie, change(second))).summary.totalMinor, 19000);
     const settlement = app.get(PaymentSettlementService);
     const refunds = await connection.collection('refunds').find({ modificationId: new mongoose.Types.ObjectId(second.id) }).toArray();
     assert.equal(refunds.length, 2);
-    assert.equal(refunds.reduce((sum, row) => sum + row.amountUsdMinor, 0), 6000);
-    const amountsByPayment = new Map(refunds.map(row => [row.paymentId.toHexString(), row.amountUsdMinor]));
+    assert.equal(refunds.reduce((sum, row) => sum + row.amountMinor, 0), 6000);
+    const amountsByPayment = new Map(refunds.map(row => [row.paymentId.toHexString(), row.amountMinor]));
     assert.equal(amountsByPayment.get(topup.payment.id), 5000, 'newest capture is exhausted first');
     assert.equal(amountsByPayment.get(initial.payment.id), 1000, 'remaining difference is refunded from original capture');
     for (const refund of refunds) await settlement.processRefund(refund._id.toHexString(), randomUUID());
     const cheaper = await request('GET', path, owner.cookie);
-    assert.equal(cheaper.summary.refundSummary.refundedUsdMinor, 6000);
-    assert.equal(cheaper.summary.refundSummary.pendingUsdMinor, 0);
+    assert.equal(cheaper.summary.refundSummary.refundedMinor, 6000);
+    assert.equal(cheaper.summary.refundSummary.pendingMinor, 0);
     assert.equal(stripe.refunds.size, 2);
     const third = await reserve(equal, 0);
     await request('PATCH', path + '/change-flight', owner.cookie, change(third));
     await request('PATCH', path + '/change-flight', owner.cookie, change(third));
     const final = await stored();
-    assert.equal(final.totalUsdMinor, 19000);
+    assert.equal(final.totalMinor, 19000);
     assert.equal(final.reference, confirmed.summary.reference);
     assert.equal(final.segments[0].flightId.toHexString(), equal);
     assert.equal((await cabin(lower)).bookedSeats, 0);
@@ -472,7 +483,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.equal(beforeRound.status, 'Confirmed');
     await request('PUT', '/airlines/' + airline.id + '/cancellation-policy', mod, { tiers: [{ daysBefore: 7, refundPercentage: 50 }] });
     const returnQuote = await request('POST', roundPath + '/modification-quote', owner.cookie, { segmentIndex: 1, replacementFlightId: laterInbound });
-    assert.equal(returnQuote.differenceUsdMinor, 0);
+    assert.equal(returnQuote.differenceMinor, 0);
     assert.deepEqual(returnQuote.replacementCancellationPolicy, roundPreview.cancellationPolicy);
     const returnJournal = await request('POST', roundPath + '/modifications', owner.cookie, { segmentIndex: 1, replacementFlightId: laterInbound, quoteFingerprint: returnQuote.fingerprint }, 201, randomUUID());
     assert.equal(returnJournal.segmentIndex, 1);
@@ -483,7 +494,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.deepEqual((await request('GET', roundPath + '/modifications', owner.cookie)).active, returnJournal);
     const roundUpdated = await request('PATCH', roundPath + '/change-flight', owner.cookie, change(returnJournal));
     const afterRound = await roundStored();
-    assert.equal(roundUpdated.summary.totalUsdMinor, beforeRound.totalUsdMinor);
+    assert.equal(roundUpdated.summary.totalMinor, beforeRound.totalMinor);
     assert.deepEqual(afterRound.segments[0], beforeRound.segments[0], 'outbound snapshot remains unchanged');
     assert.deepEqual(afterRound.policySnapshot, beforeRound.policySnapshot, 'return modification preserves accepted outbound policy');
     assert.equal(afterRound.segments[1].flightId.toHexString(), laterInbound);
@@ -497,3 +508,4 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     }
   } finally { await app.close(); await stripe.close(); await database.server.stop(); }
 });
+}

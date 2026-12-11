@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Clock, Luggage, Minus, Plane, Plus, ShieldCheck, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
-import { changeTravel, readable, usd, type Booking, type Flight, type Passenger, type Preview, type QuotedSegment, type SegmentChoice } from '../../lib/flight-api';
+import { changeTravel, readable, formatPlatformMoney, type Booking, type Flight, type Passenger, type Preview, type QuotedSegment, type SegmentChoice } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
 import { FlightTimes, ReadNotice, Tiers, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
 import { Button } from '../../components/ui/button';
@@ -18,7 +18,7 @@ import reservation from './flight-reservation.module.css';
 
 export function SegmentBreakdown({ segments, passengers }: {segments: QuotedSegment[]; passengers: Passenger[]}): ReactElement {
   return <>{segments.map(s => <section key={s.flight.id}><h3>{s.flight.airline.name} · {s.flight.flightNumber} · {readable(s.cabinClass)}</h3><FlightTimes flight={s.flight}/>
-    <PaginatedList items={s.charges} label={`Flight ${s.flight.flightNumber} passenger charges`}>{charges => <dl>{charges.map(c=><div key={c.passengerIndex}><dt>{passengers[c.passengerIndex]?.fullName} · {c.category}</dt><dd>{usd(c.fareUsdMinor)} fare + {usd(c.baggageUsdMinor)} baggage ({passengers[c.passengerIndex]?.extraBags} extra bags, {passengers[c.passengerIndex]?.bagWeightKg} kg each)</dd></div>)}</dl>}</PaginatedList><dl><div><dt>Segment total</dt><dd>{usd(s.totalUsdMinor)}</dd></div></dl></section>)}</>;
+    <PaginatedList items={s.charges} label={`Flight ${s.flight.flightNumber} passenger charges`}>{charges => <dl>{charges.map(c=><div key={c.passengerIndex}><dt>{passengers[c.passengerIndex]?.fullName} · {c.category}</dt><dd>{formatPlatformMoney(c.fareMinor)} fare + {formatPlatformMoney(c.baggageMinor)} baggage ({passengers[c.passengerIndex]?.extraBags} extra bags, {passengers[c.passengerIndex]?.bagWeightKg} kg each)</dd></div>)}</dl>}</PaginatedList><dl><div><dt>Segment total</dt><dd>{formatPlatformMoney(s.totalMinor)}</dd></div></dl></section>)}</>;
 }
 function PassengerForm({ initial, index, count, save, back, busy, maxBags, edited }: { initial: Passenger | undefined; index: number; count: number; save: (p: Passenger) => void; back: () => void; busy: boolean; maxBags: number | undefined; edited: () => void }): ReactElement {
   const [bags, setBags] = useState(initial?.extraBags ?? 0);
@@ -56,8 +56,8 @@ function SummarySegment({ flight, choice, index }: { flight: Flight; choice: Seg
     <p className={reservation.note}>{flight.departureLocal.date} · {readable(choice.cabinClass)} · Local times</p>
     {flight.arrivalLocal.date !== flight.departureLocal.date && <p className={reservation.note}>Arrival: {flight.arrivalLocal.date}</p>}
     {cabin && <p className={reservation.allowance}><Luggage size={15} aria-hidden="true"/> {cabin.freeBagCount} included bags · {cabin.maxBagWeightKg} kg each</p>}
-    {cabin && <div className={reservation.line}><span>Listed adult fare</span><strong>{usd(cabin.fareUsdMinor)}</strong></div>}
-    {flight.airline.baggagePolicy && <p className={reservation.note}>Extra bag: {usd(flight.airline.baggagePolicy.extraBagUnitPriceUsdMinor)} · Max {flight.airline.baggagePolicy.maxExtraBagCount} per traveller</p>}
+    {cabin && <div className={reservation.line}><span>Listed adult fare</span><strong>{formatPlatformMoney(cabin.fareMinor)}</strong></div>}
+    {flight.airline.baggagePolicy && <p className={reservation.note}>Extra bag: {formatPlatformMoney(flight.airline.baggagePolicy.extraBagUnitPriceMinor)} · Max {flight.airline.baggagePolicy.maxExtraBagCount} per traveller</p>}
   </section>;
 }
 
@@ -122,7 +122,7 @@ function Reserve({ segments, count }: {segments: SegmentChoice[]; count: number}
           const state=reads[i]; const flight=preview?.segments.find(s=>s.flight.id===choice.flightId)?.flight ?? state?.data;
           return flight ? <SummarySegment key={choice.flightId} flight={flight} choice={choice} index={i}/> : <ReadNotice key={choice.flightId} pending={state?.pending ?? false} error={state?.error ?? ''}/>;
         })}
-        {preview ? <div className={reservation.total}><span>Booking total</span><strong>{usd(preview.totalUsdMinor)}</strong></div> : <p className={reservation.note}>Listed fares are per adult. Your final quote includes traveller-specific fares and extra baggage.</p>}
+        {preview ? <div className={reservation.total}><span>Booking total</span><strong>{formatPlatformMoney(preview.totalMinor)}</strong></div> : <p className={reservation.note}>Listed fares are per adult. Your final quote includes traveller-specific fares and extra baggage.</p>}
       </aside>
     </div>
     <Link className={reservation.back} href="/flights/bookings">Check existing flight bookings <ArrowRight size={15} aria-hidden="true"/></Link>

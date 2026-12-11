@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ActivityImageCloner } from '../shared/activity-image-cloner';
 import { MediaAttachmentReader } from '../shared/media-attachment.reader';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -159,11 +160,11 @@ export class PublicItinerariesService implements PublicAuthorItineraries {
     return { items: await activityViews(this.media, records, null), page, pageSize: childPageSize, total };
   }
 
-  /** ITN-21: the public budget summary in the signed-in viewer's preferred currency, or USD for a guest; linked bookings stay private (ITN-27). */
+  /** ITN-21: the public budget summary in the signed-in viewer's preferred currency, or EGP for a guest; linked bookings stay private (ITN-27). */
   async publicSummary(viewer: Actor | null, itineraryId: string): Promise<BudgetSummaryView> {
     const id: Types.ObjectId = new Types.ObjectId(itineraryId);
     await this.readable(id);
-    return this.summaries.summarize(viewer?.preferredCurrency ?? 'USD', id, async (session: ClientSession): Promise<ItineraryRecord> => {
+    return this.summaries.summarize(viewer?.preferredCurrency ?? PLATFORM_CURRENCY, id, async (session: ClientSession): Promise<ItineraryRecord> => {
       const record: ItineraryRecord | null = await this.itineraries.findOne({ _id: id, ...publicFilter }).session(session).lean<ItineraryRecord>().exec();
       if (record === null) throw notFound();
       return record;

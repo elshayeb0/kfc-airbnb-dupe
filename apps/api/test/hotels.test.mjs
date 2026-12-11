@@ -12,7 +12,7 @@ const input = { name: 'Nile View', address: '1 Corniche', description: 'River ho
 const policies = { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 7, refundPercentage: 100 }, { daysBefore: 2, refundPercentage: 50 }] };
 
 function actor(role, hotelId) {
-  return { id: new Types.ObjectId().toString(), name: role, role, status: 'Active', preferredCurrency: 'USD', mustChangePassword: false,
+  return { id: new Types.ObjectId().toString(), name: role, role, status: 'Active', preferredCurrency: 'EGP', mustChangePassword: false,
     moderatorAssignment: hotelId ? { kind: 'Hotel', providerId: hotelId } : null };
 }
 const admin = actor('Administrator', null);

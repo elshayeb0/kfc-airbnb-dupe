@@ -4,7 +4,7 @@ import { MongooseError } from 'mongoose';
 
 import { AppRefundAdapter } from './app-refund.adapter';
 import { AppModificationFundingAdapter } from './app-modification-funding.adapter';
-import { APP_CONFIG, AppConfig } from './platform/config';
+import { APP_CONFIG, AppConfig, isFlightModificationEnabled } from './platform/config';
 import { AccountLifecycleModule } from './modules/accounts/account-lifecycle.module';
 import { AccountsModule } from './modules/accounts/accounts.module';
 import { ReferenceModule } from './modules/reference/reference.module';
@@ -34,6 +34,7 @@ import { EmailFeatureModule } from './modules/shared/email-feature';
 @Module({})
 export class AppModule {
   static register(config: AppConfig): DynamicModule {
+    const modificationsEnabled: boolean = isFlightModificationEnabled(config);
     if (!config.database) {
       return {
         module: AppModule,
@@ -45,16 +46,13 @@ export class AppModule {
 
     // Reuse one Accounts instance for all modules that need its guards.
     const accounts: DynamicModule = AccountsModule.register(config);
-    // Both entry points share one acceptance gate. Defence in depth for callers constructing config directly.
-    const modificationAcceptance: boolean = config.flightModificationAcceptance === true && config.environment === 'test' &&
-      config.database.name.startsWith('giu_airbnb_test_') && config.database.name === config.database.expectedTestName && config.database.name !== config.database.applicationName;
     const flights: DynamicModule = FlightsModule.compose(accounts, {
       imports: [],
       notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useExisting: NotificationService },
       refunds: { provide: FLIGHT_REFUND_OPERATIONS, useClass: AppRefundAdapter },
       modificationFunding: { provide: FLIGHT_MODIFICATION_FUNDING, useClass: AppModificationFundingAdapter },
       modificationMaintenanceIntervalMs: config.environment === 'test' ? 0 : 60_000,
-      modificationApiEnabled: modificationAcceptance,
+      modificationApiEnabled: modificationsEnabled,
       modificationSubmission: { provide: FLIGHT_MODIFICATION_PAYMENT_SUBMISSION, useClass: FlightModificationPaymentAdapter },
     });
     const hotels: DynamicModule = HotelsModule.register(config, accounts, {
@@ -65,7 +63,7 @@ export class AppModule {
       bookingSource: { provide: PAYMENT_BOOKING_SOURCE,
         inject: [FLIGHT_PAYMENT_BOOKING_SOURCE, HOTEL_SETTLEMENT_OPERATIONS, FlightModificationSettlementService],
         useFactory: (flightOwner: PaymentBookingSource, hotelOwner: HotelSettlementOperations, modificationOwner: FlightModificationSettlementService): PaymentBookingSource =>
-          new BookingOwnerAdapter(flightOwner, hotelOwner, modificationAcceptance ? modificationOwner : undefined),
+          new BookingOwnerAdapter(flightOwner, hotelOwner, modificationsEnabled ? modificationOwner : undefined),
       },
     });
     const itineraries: DynamicModule = ItinerariesModule.register(

@@ -26,7 +26,7 @@ German International University · Software Project I · Winter 2026
 
 ## Current status
 
-The integrated Aero release is on `develop` at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. CI for that exact revision passed; final populated Milestone 2 acceptance and deployment remain open. Read the [canonical current status](docs/CURRENT_STATUS.md) before taking an acceptance issue. It distinguishes integrated implementation, feature configuration, scoped verification and outstanding owner decisions.
+The integrated Aero release is on `develop` at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. CI for that exact revision passed; final populated Milestone 2 acceptance and deployment remain open. Read the [canonical current status](docs/CURRENT_STATUS.md) before taking an acceptance issue. It distinguishes integrated implementation, feature configuration, scoped verification and outstanding owner decisions. The [FLT-27 completion candidate](docs/FLT-27_IMPLEMENTATION.md#completion-candidate-and-deployment-configuration) remains default-disabled and unqualified against the pending EGP monetary cutover.
 
 ## Overview
 

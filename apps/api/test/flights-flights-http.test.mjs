@@ -36,7 +36,7 @@ const flightBody = (overrides = {}) => ({
   flightNumber: 'MS777', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
   departureLocal: { date: '2030-01-15', time: '10:00' }, arrivalLocal: { date: '2030-01-15', time: '14:30' }, ...overrides,
 });
-const cabinBody = (overrides = {}) => ({ cabinClass: 'Economy', capacity: 20, fareUsdMinor: 25000, freeBagCount: 1, maxBagWeightKg: 23, ...overrides });
+const cabinBody = (overrides = {}) => ({ cabinClass: 'Economy', capacity: 20, fareMinor: 25000, freeBagCount: 1, maxBagWeightKg: 23, ...overrides });
 async function fieldsOf(response) { return ((await response.json()).fieldErrors ?? []).map(error => error.field); }
 async function errorCode(response) { return (await response.json()).code; }
 async function newFlight(number) {
@@ -119,8 +119,8 @@ test('FLT-04 cabins are validated, unique per class and limited to the assigned 
 test('FLT-04/05 cabin edits keep capacity above committed seats and version changed terms', async () => {
   const flight = await newFlight('MS1100');
   await call('POST', `/flights/${flight.id}/cabins`, moderator, cabinBody());
-  const fareChange = await call('PATCH', `/flights/${flight.id}/cabins/Economy`, moderator, { fareUsdMinor: 27000 });
-  assert.equal(fareChange.status, 200); assert.equal((await fareChange.json()).cabins[0].fareUsdMinor, 27000);
+  const fareChange = await call('PATCH', `/flights/${flight.id}/cabins/Economy`, moderator, { fareMinor: 27000 });
+  assert.equal(fareChange.status, 200); assert.equal((await fareChange.json()).cabins[0].fareMinor, 27000);
   const stored = await connection.collection('flights').findOne({ _id: new Types.ObjectId(flight.id) });
   assert.equal(stored.cabins[0].priceVersion, 2);
   await connection.collection('flights').updateOne({ _id: new Types.ObjectId(flight.id) }, { $set: { 'cabins.0.bookedSeats': 5 } });
@@ -177,7 +177,7 @@ test('FLT-03 a creation key replays the created flight after its departure; new 
   const departureAt = (await connection.collection('flights').findOne({ _id: new Types.ObjectId(created.id) })).departureAt;
   const afterDeparture = { now: () => new Date(departureAt.getTime() + 3_600_000) };
   const account = await connection.collection('users').findOne({ emailNormalized: 'mod-af@example.com' });
-  const actor = { id: account._id.toHexString(), name: account.name, role: 'AirlineModerator', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: { kind: 'Airline', providerId: airline.id }, mustChangePassword: false };
+  const actor = { id: account._id.toHexString(), name: account.name, role: 'AirlineModerator', status: 'Active', preferredCurrency: 'EGP', moderatorAssignment: { kind: 'Airline', providerId: airline.id }, mustChangePassword: false };
   const flights = app.get(FlightsService, { strict: false });
   const replayed = await flights.createFlight(actor, flightBody({ flightNumber: 'MS1500' }), 'replay-after-departure', afterDeparture);
   assert.equal(replayed.id, created.id, 'the same body and key replay the original flight');

@@ -48,7 +48,7 @@ async function traveller(name) {
 async function moderatorFor(hotelId) {
   const email = `moderator-${new Types.ObjectId()}@example.com`;
   const now = new Date();
-  const { insertedId } = await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  const { insertedId } = await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'EGP', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
   return { cookie: await login(email), userId: insertedId };
 }
 
@@ -91,7 +91,7 @@ before(async () => {
   const created = await call('POST', '/hotels', { cookie: adminCookie, body: profile });
   const setup = await moderatorFor(created.body.id);
   assert.equal((await call('PUT', `/hotels/${created.body.id}/policies`, { cookie: setup.cookie, body: { checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 7, refundPercentage: 100 }] } })).status, 200);
-  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: setup.cookie, body: { roomNumber: '1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 9000 } });
+  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: setup.cookie, body: { roomNumber: '1', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceMinor: 9000 } });
   assert.equal((await call('POST', `/hotels/${created.body.id}/rooms/${room.body.id}/availability`, { cookie: setup.cookie, body: { ranges: [{ startDate: cairoDate(0), endDate: cairoDate(365) }] } })).status, 201);
   hotel = { id: created.body.id, roomId: room.body.id, moderator: setup.cookie, moderatorId: setup.userId };
   owner = await traveller('Guest Gamal');

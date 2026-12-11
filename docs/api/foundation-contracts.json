@@ -6,7 +6,7 @@
     "validation": "JSON Schema field shapes + owning-operation rules; reject unknown fields, validate real calendar/IANA/reference relationships beyond lexical patterns. PATCH only named optional mutable fields, min one field.",
     "pagination": "Every list is page10 with total after authorization/visibility filtering and deterministic id tie-breaker. Omitted page is normalized to1 at HTTP boundary. Arrays bounded to <=60 days / <=5 images / <=4 cabins may be embedded; unbounded children use paged supporting APIs.",
     "actors": "Guest means unauthenticated access permitted; RegisteredUser alone has traveler features. All roles may manage own profile/password; administrator private-itinerary exception is narrow moderation evidence only.",
-    "money": "Booking/payment/refund cents USD safe integers; original budget amounts/rates are exact decimal strings; half-up each converted entry then sum.",
+    "money": "Booking/payment/refund EGP minor units safe integers; original budget amounts/rates are exact decimal strings; half-up each converted entry then sum.",
     "policyAdapter": "API daysBefore maps explicitly to owning Flight daysBeforeDeparture / Hotel daysBeforeCheckIn; no universal booking engine.",
     "errors": "Status/code/message/requestId retained; fieldErrors additive safe [{field,code,message}] with dotted/index paths. Transport actual DTO code owns implemented shapes. Never expose credentials/passports or provider secret payloads.",
     "idempotency": "Planned POST mutation header Idempotency-Key required unless auth/webhook/read-only preview exception; scope to actor and operation; fingerprint canonical allowed input; no input mutation.",
@@ -673,7 +673,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "extraBagUnitPriceUsdMinor": {
+        "extraBagUnitPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "maxExtraBagCount": {
@@ -684,7 +684,7 @@
       },
       "required": [
         "version",
-        "extraBagUnitPriceUsdMinor",
+        "extraBagUnitPriceMinor",
         "maxExtraBagCount"
       ],
       "additionalProperties": false
@@ -692,7 +692,7 @@
     "BaggagePolicyInput": {
       "type": "object",
       "properties": {
-        "extraBagUnitPriceUsdMinor": {
+        "extraBagUnitPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "maxExtraBagCount": {
@@ -702,7 +702,7 @@
         }
       },
       "required": [
-        "extraBagUnitPriceUsdMinor",
+        "extraBagUnitPriceMinor",
         "maxExtraBagCount"
       ],
       "additionalProperties": false
@@ -962,7 +962,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "freeBagCount": {
@@ -981,7 +981,7 @@
       "required": [
         "cabinClass",
         "capacity",
-        "fareUsdMinor",
+        "fareMinor",
         "freeBagCount",
         "maxBagWeightKg"
       ],
@@ -995,7 +995,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "freeBagCount": {
@@ -1031,7 +1031,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "freeBagCount": {
@@ -1058,7 +1058,7 @@
         "cabinClass",
         "capacity",
         "availableSeats",
-        "fareUsdMinor",
+        "fareMinor",
         "freeBagCount",
         "maxBagWeightKg",
         "seatLayout"
@@ -1234,10 +1234,10 @@
         "cabinClass": {
           "$ref": "#/$defs/CabinClass"
         },
-        "minPriceUsdMinor": {
+        "minPriceMinor": {
           "$ref": "#/$defs/Money"
         },
-        "maxPriceUsdMinor": {
+        "maxPriceMinor": {
           "$ref": "#/$defs/Money"
         },
         "sort": {
@@ -1499,13 +1499,13 @@
           "minimum": 0,
           "maximum": 1
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/Money"
         },
-        "baggageUsdMinor": {
+        "baggageMinor": {
           "$ref": "#/$defs/Money"
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/Money"
         }
       },
@@ -1513,9 +1513,9 @@
         "passengerIndex",
         "category",
         "seatCount",
-        "fareUsdMinor",
-        "baggageUsdMinor",
-        "totalUsdMinor"
+        "fareMinor",
+        "baggageMinor",
+        "totalMinor"
       ],
       "additionalProperties": false
     },
@@ -1539,7 +1539,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "baggagePolicy": {
@@ -1551,7 +1551,7 @@
         "cabinClass",
         "charges",
         "seatCount",
-        "totalUsdMinor",
+        "totalMinor",
         "baggagePolicy"
       ],
       "additionalProperties": false
@@ -1570,11 +1570,11 @@
           "minItems": 1,
           "maxItems": 2
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "cancellationPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
@@ -1592,7 +1592,7 @@
       "required": [
         "selection",
         "segments",
-        "totalUsdMinor",
+        "totalMinor",
         "currency",
         "cancellationPolicy",
         "fingerprint",
@@ -1627,7 +1627,7 @@
             "Provider"
           ]
         },
-        "refundUsdMinor": {
+        "refundMinor": {
           "description": "Refund amount is hidden from airline moderators.",
           "anyOf": [
             {
@@ -1644,7 +1644,7 @@
       },
       "required": [
         "cause",
-        "refundUsdMinor",
+        "refundMinor",
         "occurredAt"
       ],
       "additionalProperties": false
@@ -1665,11 +1665,11 @@
         "bookingId": {
           "$ref": "#/$defs/Id"
         },
-        "amountUsdMinor": {
+        "amountMinor": {
           "$ref": "#/$defs/Money"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "type": "string",
@@ -1687,7 +1687,7 @@
         "id",
         "bookingKind",
         "bookingId",
-        "amountUsdMinor",
+        "amountMinor",
         "currency",
         "status",
         "updatedAt"
@@ -1729,11 +1729,11 @@
         "travelEndDate": {
           "$ref": "#/$defs/LocalDate"
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "$ref": "#/$defs/BookingStatus"
@@ -1781,7 +1781,7 @@
         "providerName",
         "travelStartDate",
         "travelEndDate",
-        "totalUsdMinor",
+        "totalMinor",
         "currency",
         "status",
         "holdExpiresAt",
@@ -1980,11 +1980,11 @@
         "status": {
           "$ref": "#/$defs/BookingStatus"
         },
-        "refundUsdMinor": {
+        "refundMinor": {
           "$ref": "#/$defs/Money"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "policyVersion": {
           "type": "integer",
@@ -2004,7 +2004,7 @@
       "required": [
         "bookingId",
         "status",
-        "refundUsdMinor",
+        "refundMinor",
         "currency",
         "policyVersion",
         "eligibleUntil",
@@ -2236,7 +2236,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         }
       },
@@ -2245,7 +2245,7 @@
         "type",
         "bedCount",
         "maxOccupancy",
-        "nightlyPriceUsdMinor"
+        "nightlyPriceMinor"
       ],
       "additionalProperties": false
     },
@@ -2268,7 +2268,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "status": {
@@ -2308,7 +2308,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "status": {
@@ -2318,7 +2318,7 @@
             "Deactivated"
           ]
         },
-        "stayTotalUsdMinor": {
+        "stayTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         }
       },
@@ -2329,7 +2329,7 @@
         "type",
         "bedCount",
         "maxOccupancy",
-        "nightlyPriceUsdMinor",
+        "nightlyPriceMinor",
         "status"
       ],
       "additionalProperties": false
@@ -2602,10 +2602,10 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "minNightlyPriceUsdMinor": {
+        "minNightlyPriceMinor": {
           "$ref": "#/$defs/Money"
         },
-        "maxNightlyPriceUsdMinor": {
+        "maxNightlyPriceMinor": {
           "$ref": "#/$defs/Money"
         },
         "minRating": {
@@ -2707,7 +2707,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "cheapestQualifyingNightlyPriceUsdMinor": {
+        "cheapestQualifyingNightlyPriceMinor": {
           "anyOf": [
             {
               "$ref": "#/$defs/PositiveMoney"
@@ -2735,7 +2735,7 @@
         "policies",
         "averageRating",
         "ratingCount",
-        "cheapestQualifyingNightlyPriceUsdMinor",
+        "cheapestQualifyingNightlyPriceMinor",
         "bookable"
       ],
       "additionalProperties": false
@@ -2850,10 +2850,10 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "stayTotalUsdMinor": {
+        "stayTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         }
       },
@@ -2862,8 +2862,8 @@
         "adultCount",
         "childrenAges",
         "nightCount",
-        "nightlyPriceUsdMinor",
-        "stayTotalUsdMinor"
+        "nightlyPriceMinor",
+        "stayTotalMinor"
       ],
       "additionalProperties": false
     },
@@ -2880,11 +2880,11 @@
           },
           "minItems": 1
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "policies": {
           "$ref": "#/$defs/HotelPolicies"
@@ -2902,7 +2902,7 @@
       "required": [
         "selection",
         "rooms",
-        "totalUsdMinor",
+        "totalMinor",
         "currency",
         "policies",
         "fingerprint",
@@ -3263,11 +3263,11 @@
             }
           ]
         },
-        "amountUsdMinor": {
+        "amountMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "type": "string",
@@ -3288,7 +3288,7 @@
         "bookingKind",
         "bookingId",
         "stripePaymentId",
-        "amountUsdMinor",
+        "amountMinor",
         "currency",
         "status",
         "holdExpiresAt"
@@ -5264,17 +5264,17 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "grossRevenueUsdMinor": {
+        "grossRevenueMinor": {
           "$ref": "#/$defs/Money"
         },
-        "refundedUsdMinor": {
+        "refundedMinor": {
           "$ref": "#/$defs/Money"
         },
-        "revenueUsdMinor": {
+        "revenueMinor": {
           "$ref": "#/$defs/SignedMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         }
       },
       "required": [
@@ -5282,9 +5282,9 @@
         "providerId",
         "providerName",
         "bookingCount",
-        "grossRevenueUsdMinor",
-        "refundedUsdMinor",
-        "revenueUsdMinor",
+        "grossRevenueMinor",
+        "refundedMinor",
+        "revenueMinor",
         "currency"
       ],
       "additionalProperties": false
@@ -7150,7 +7150,7 @@
           "$ref": "#/$defs/Decimal"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "countsInBudget": {
           "type": "boolean"
@@ -7281,16 +7281,16 @@
     "BookingRefundSummary": {
       "type": "object",
       "properties": {
-        "amountUsdMinor": {
+        "amountMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "refundedUsdMinor": {
+        "refundedMinor": {
           "$ref": "#/$defs/Money"
         },
-        "pendingUsdMinor": {
+        "pendingMinor": {
           "$ref": "#/$defs/Money"
         },
-        "failedUsdMinor": {
+        "failedMinor": {
           "$ref": "#/$defs/Money"
         },
         "count": {
@@ -7299,7 +7299,7 @@
           "maximum": 9007199254740991
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "type": "string",
@@ -7314,10 +7314,10 @@
         }
       },
       "required": [
-        "amountUsdMinor",
-        "refundedUsdMinor",
-        "pendingUsdMinor",
-        "failedUsdMinor",
+        "amountMinor",
+        "refundedMinor",
+        "pendingMinor",
+        "failedMinor",
         "count",
         "currency",
         "status",
@@ -7404,23 +7404,23 @@
         "replacement": {
           "$ref": "#/$defs/FlightSegmentQuote"
         },
-        "originalTotalUsdMinor": {
+        "originalTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "replacementTotalUsdMinor": {
+        "replacementTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "differenceUsdMinor": {
+        "differenceMinor": {
           "$ref": "#/$defs/SignedMoney"
         },
-        "additionalPaymentUsdMinor": {
+        "additionalPaymentMinor": {
           "$ref": "#/$defs/Money"
         },
-        "refundUsdMinor": {
+        "refundMinor": {
           "$ref": "#/$defs/Money"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "replacementCancellationPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
@@ -7442,11 +7442,11 @@
         "segmentIndex",
         "originalFlightId",
         "replacement",
-        "originalTotalUsdMinor",
-        "replacementTotalUsdMinor",
-        "differenceUsdMinor",
-        "additionalPaymentUsdMinor",
-        "refundUsdMinor",
+        "originalTotalMinor",
+        "replacementTotalMinor",
+        "differenceMinor",
+        "additionalPaymentMinor",
+        "refundMinor",
         "currency",
         "replacementCancellationPolicy",
         "fingerprint",
@@ -7475,17 +7475,17 @@
         "replacementFlightId": {
           "$ref": "#/$defs/Id"
         },
-        "originalTotalUsdMinor": {
+        "originalTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "replacementTotalUsdMinor": {
+        "replacementTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "differenceUsdMinor": {
+        "differenceMinor": {
           "$ref": "#/$defs/SignedMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "type": "string",
@@ -7548,9 +7548,9 @@
         "segmentIndex",
         "originalFlightId",
         "replacementFlightId",
-        "originalTotalUsdMinor",
-        "replacementTotalUsdMinor",
-        "differenceUsdMinor",
+        "originalTotalMinor",
+        "replacementTotalMinor",
+        "differenceMinor",
         "currency",
         "status",
         "deadline",
@@ -11908,7 +11908,7 @@
         "HotelModerator"
       ],
       "rules": [
-        "Assigned hotel, unique room number/name within provider; positive beds, capacity and integer USD cents."
+        "Assigned hotel, unique room number/name within provider; positive beds, capacity and integer EGP minor units."
       ],
       "errors": [
         {
@@ -12277,7 +12277,7 @@
         {
           "status": 400,
           "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
-          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER EGP minor units; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12922,12 +12922,12 @@
         {
           "status": 400,
           "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
-          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER EGP minor units, the same exact rule as the free-room search; never rounded."
         },
         {
           "status": 400,
           "code": "HOTEL_TOTAL_TOO_LARGE",
-          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER EGP minor units; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -16622,7 +16622,7 @@
         "Approved bonus owner-only linkage and budget deduplication; no mandatory dependency on linking.",
         "Only the itinerary owner may link, and only their own Flight or Hotel booking (read through the owning domain's exported operation in the same transaction); another user's or an unknown booking is 404.",
         "Only a Confirmed or Completed booking is linkable (409 BOOKING_NOT_LINKABLE). One booking is linked at most once per itinerary (unique index; 409 BOOKING_ALREADY_LINKED), so the budget counts it once.",
-        "A linked booking counts in the owner's budget summary at its exact USD total (Hotel as Accommodation, Flight as IntercityTransport), converted like any entry; after cancellation its cost is the total minus successful refunds read from Payments in the same snapshot; pending and failed refunds do not reduce cost, and Expired bookings count zero. Public summaries and clones never include links."
+        "A linked booking counts in the owner's budget summary at its exact EGP total (Hotel as Accommodation, Flight as IntercityTransport), converted like any entry; after cancellation its cost is the total minus successful refunds read from Payments in the same snapshot; pending and failed refunds do not reduce cost, and Expired bookings count zero. Public summaries and clones never include links."
       ],
       "errors": [
         {
@@ -16719,7 +16719,7 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Owner parent only; stable page of ten ordered oldest first by ID, each link with the owning domain's current booking status and current USD budget cost; the budget always counts every link independent of page."
+        "Owner parent only; stable page of ten ordered oldest first by ID, each link with the owning domain's current booking status and current EGP budget cost; the budget always counts every link independent of page."
       ],
       "errors": [
         {
@@ -18528,12 +18528,12 @@
         {
           "status": 400,
           "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
-          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER EGP minor units, the same exact rule as the free-room search; never rounded."
         },
         {
           "status": 400,
           "code": "HOTEL_TOTAL_TOO_LARGE",
-          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER EGP minor units; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -20430,8 +20430,8 @@
       ],
       "rules": [
         "BON-01: Administrator only (active, no temporary password), rechecked in the read transaction. fromDate and toDate are required real YYYY-MM-DD dates, fromDate <= toDate, inclusive UTC calendar days, at most 366 days; page defaults to 1.",
-        "BON-01 cash basis: grossRevenueUsdMinor = payments whose successful provider attempt succeeded inside the period; refundedUsdMinor = refunds with status Refunded whose completedAt is inside the period; revenueUsdMinor = gross - refunded (negative when the period only holds refunds of earlier payments); bookingCount = bookings whose payment succeeded in the period. Pending and Failed refunds never count. USD safe-integer cents.",
-        "BON-01: a provider appears when it has any counted payment or refund in the period, deactivated providers included, with its current name. A flight booking belongs to its outbound (first segment) airline. Order: revenueUsdMinor descending, then providerId ascending, then kind; ten per page with total."
+        "BON-01 cash basis: grossRevenueMinor = payments whose successful provider attempt succeeded inside the period; refundedMinor = refunds with status Refunded whose completedAt is inside the period; revenueMinor = gross - refunded (negative when the period only holds refunds of earlier payments); bookingCount = bookings whose payment succeeded in the period. Pending and Failed refunds never count. EGP safe-integer minor units.",
+        "BON-01: a provider appears when it has any counted payment or refund in the period, deactivated providers included, with its current name. A flight booking belongs to its outbound (first segment) airline. Order: revenueMinor descending, then providerId ascending, then kind; ten per page with total."
       ],
       "errors": [
         {
@@ -20811,7 +20811,7 @@
       ],
       "rules": [
         "Read-only budget of a public itinerary (ITN-21 requires viewing the budget) with the same exactly-once, half-up conversion and grouping rules as the owner summary.",
-        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
+        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise EGP for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
         "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
       ],
       "errors": [

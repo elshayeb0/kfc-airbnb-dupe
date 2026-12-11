@@ -21,10 +21,11 @@ import type { NotificationWriter } from '../shared/shared.contracts';
 
 /** PAY-01/02: the facts Payments needs about a hotel hold. */
 export interface HotelPaymentFacts {
+  readonly currency: 'EGP';
   readonly bookingId: string;
   readonly ownerId: string;
   readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly holdExpiresAtEpochSeconds: number;
   readonly invalidated: boolean;
   readonly policyFingerprint: string;
@@ -102,8 +103,8 @@ export const HOTEL_NOTIFICATION_WRITER: unique symbol = Symbol('HOTEL_NOTIFICATI
 export interface HotelCancellationRefund {
   readonly bookingId: string;
   readonly recipientId: string;
-  readonly amountUsdMinor: number;
-  readonly currency: 'USD';
+  readonly amountMinor: number;
+  readonly currency: 'EGP';
   readonly policyBasis: RefundPolicyBasis;
 }
 /**

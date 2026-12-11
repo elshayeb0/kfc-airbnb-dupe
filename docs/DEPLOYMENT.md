@@ -1,3 +1,5 @@
+> Evaluation release: EGP transaction contracts are incompatible with existing USD data. Only a fresh isolated `aero_eval_egp_` database may be selected for this source. No existing production/development database is migrated or relabeled. Render Free only; this document does not authorize deployment or database operations. Historical production checkpoints below retain their original USD-release scope.
+
 # Cloud deployment plan (PDF §7.3, optional bonus)
 
 **Current status (11 December 2026): production Atlas initialized and migrated; public hosting is not deployed.** The latest owner deployment checkpoint reports 40 production records, zero detected migration issues, and passing runtime readiness checks using setup credentials. This production readiness is separate from shared-development database readiness. Render billing restrictions block service launch; issue #31 tracks resolution or alternate hosting. `release/aero-demo` is at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. This is deployment preparation and release evidence, not a public deployment or PDF §7.3 acceptance. No secrets or credentials are recorded here.
@@ -25,13 +27,13 @@ Browser ──HTTPS──▶ platform TLS ──▶ one container
 | Need | Why Render fits |
 | --- | --- |
 | HTTPS | Managed TLS certificates for `*.onrender.com` and custom domains |
-| One long-running container | Docker web service, always-on on a paid instance (`0.5c-512mb`); the free tier sleeps, which pauses the workers and makes the first request slow |
+| One long-running container | Docker web service, Render Free only; sleeping pauses workers and makes the first request slow. No paid instance or upgrade is authorized |
 | Health-gated deploys and rollback | `healthCheckPath` gates traffic on `/api/health/ready`; any earlier successful deploy can be redeployed in one click |
 | Secrets | Dashboard environment variables (`sync: false` in [`render.yaml`](../render.yaml)), never in git |
 | Atlas network rules | Allowlist the service’s outbound CIDR ranges from the Render dashboard; dedicated static outbound IPs are a separate option |
 | GitHub | Deploys from the repository; `autoDeployTrigger: off` keeps deploys deliberate |
 
-Alternatives with the same image: Railway or Fly.io. Vercel suits only the Next.js half; the API would then need a separate public host with cross-site cookies, which conflicts with the current cookie design.
+Render Free is the sole authorized deployment target. No alternative host or paid upgrade is authorized. Sleeping-instance worker timing must be qualified separately; no deployment bonus acceptance is claimed.
 
 Prepared files:
 - [`Dockerfile`](../Dockerfile): pinned Node 24.22.2 and npm 11.21.2, `npm ci`, builds both apps, prod-only runtime dependencies, runs as the `node` user.
@@ -49,12 +51,13 @@ API (validated by `apps/api/src/platform/config.ts`; production refuses HTTP ori
 | `API_PORT` | `4000` (private, inside the container) |
 | `API_ORIGIN`, `WEB_ORIGIN` | Both the public HTTPS origin, e.g. `https://giu-airbnb.onrender.com` (single origin; exact match, no path) |
 | `DATABASE_ENABLED` | `true` |
-| `DATABASE_NAME` | A dedicated production database, e.g. `giu_airbnb_prod` (never the shared development database) |
+| `DATABASE_NAME` | A fresh isolated EGP evaluation database named `aero_eval_egp_<name>`; never any existing USD database |
 | `MONGODB_URI` | Secret: the production runtime user's SRV URI |
 | `AUTH_SECRET` | Secret: ≥ 32 random characters, new for production |
 | `STRIPE_SECRET_KEY` | Secret: `sk_test_…` (the code accepts test-mode keys only) |
 | `STRIPE_WEBHOOK_SECRET` | Secret: the `whsec_…` of the production webhook endpoint (§5) |
 | `FX_RATES_API_KEY` | Secret, optional: the daily FX refresh |
+| `FLT27_ENABLED`, `FLT27_ISOLATED_ACCEPTANCE_ENABLED` | Both default false. Keep both disabled until separately qualified and owner-approved; see [FLT-27 configuration and migration gates](FLT-27_IMPLEMENTATION.md#completion-candidate-and-deployment-configuration). Never use isolated acceptance in production. |
 | `BONUS_IDENTITY_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_PAYLOAD_KEY` | Only once the #24 identity bonus is merged and enabled; otherwise leave unset |
 
 Web:

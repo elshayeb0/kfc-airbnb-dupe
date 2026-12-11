@@ -10,6 +10,7 @@
     "dev": "tsc-watch --onSuccess \"node dist/main.js\"",
     "start": "node dist/main.js",
     "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "evaluation:identity:init": "node dist/setup/evaluation/initialize.js",
     "db:setup": "node dist/setup/indexes.js",
     "db:preflight": "node dist/setup/preflight.js",
     "db:migrate": "node dist/setup/migrate.js",
