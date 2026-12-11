@@ -358,3 +358,120 @@ Use these references for principles, technique, and inspiration; do not reproduc
 **Approved foundations:** brand name and lowercase presentation; product scope; creative direction; typeface roles; three named gradient palettes and stops; provisional neutral and functional colors; signature experience principles; intended immersive and motion technologies; accessibility and performance targets.
 
 **Unresolved:** final brand identity beyond the current wordmark and favicon, a complete contrast and theme audit, and measured Core Web Vitals and frame pacing on real devices.
+
+## Consumer optical pilot — pending visual and regression acceptance
+
+Flights is the initial consumer-workspace pilot. `aero.css` owns the
+product optical material recipe (`aero-optical` with `data-aero-material`:
+console, panel, ticket, review); `data-aero-optics="product"` enables the
+shared action and field finish. Warm/cool/violet light is confined to
+translucent fills. Neutral specular rims replace chromatic perimeter
+strokes. Use native selection controls with `SelectionOption`, shared
+`Breadcrumb`, `ProductDisclosure`, `TicketSurface`, and `FloatingReview`.
+The static `data-aero-scene="orbital"` composition uses the existing
+homepage scene capture, retaining its existing asset attribution; it does
+not start another live renderer. Daybreak, reduced transparency and
+forced colors have separate material treatments. Dense payment, staff and
+policy surfaces retain the solid role. The homepage is unchanged.
+
+Compact consumer routes may opt into `data-aero-layout="compact"`,
+`data-aero-console-density="compact"`, and, for short route titles only,
+`data-aero-heading-density="compact"` on their discovery heading. These
+are reusable composition variants, not independent material recipes.
+Keep minimum control sizes, native disclosure and selection semantics,
+and the inline `FloatingReview` actions. Use the shared ticket geometry
+only for travel objects with a genuine journey/stub composition. Daybreak
+uses a lighter environmental illumination profile; Dusk retains the
+cinematic orbital scene. The optical pilot remains pending acceptance.
+
+Do not fan out to other routes until the pilot passes visual, keyboard,
+responsive, contrast and functional review. Local browser studies are
+not production dependencies or evidence of acceptance.
+
+### Shared discovery adoption — verification pending
+
+Flights and Hotels now consume `discovery-patterns.tsx` and its CSS module for
+responsive search summaries, filter rails and groups, filter submission, result
+headings and quantity counter geometry. The feature owns query parameters,
+validation, selection and domain content. Property cards use the existing panel
+material, not ticket geometry. Both search routes opt into the static orbital
+scene and compact console; hotel detail and transactional screens retain their
+existing composition. The three canonical gradient stops and the homepage
+remain unchanged. Verify both routes and appearance variants before further
+propagation.
+
+### Shared consumer transaction adoption — verification pending
+
+The existing product-workflow component family owns TransactionHeading,
+TransactionSectionHeading and TransactionLedger. Travel detail, reservation,
+booking history and checkout screens consume these shared roles without
+duplicating navigation, material or section-heading recipes.
+
+Discovery and public travel-detail screens may use the static orbital
+environment. Transaction forms and payment surfaces remain solid.
+The actions-only optical scope adopts the existing product action treatment
+without applying optical input styles to sensitive forms.
+
+Flight cabin and hotel room selections consume a common semantic selection
+material while retaining their original domain controls. Hotel discovery
+cards use compact media geometry and honest missing-photo states.
+
+The canonical Horizon, Opal and Afterglow stops remain unchanged.
+Functional behavior, payment contracts, permissions and homepage
+composition are outside this batch. Visual, accessibility and functional
+regression acceptance remain pending.
+
+### Shared editorial discovery adoption — verification pending
+
+Community and public itinerary discovery use the existing orbital environment,
+optical console and panel materials, Breadcrumb, ResultsHeading and shared
+product actions. Card materials are owned by aero.css. Public itinerary
+filters use ProductDisclosure and native shared controls. Private library tiles
+use the same panel material; editors retain solid fields and reading layouts.
+The owner Journey Studio, homepage, API behavior and canonical gradients are
+unchanged. Visual and functional verification remains pending.
+
+
+### Shared operational adoption — verification pending
+
+Identity, account settings, notifications, administration and moderation
+consume the existing TransactionHeading, Breadcrumb, Button, ButtonLink,
+Input and ProductDisclosure components where applicable.
+
+Operational workspaces use solid theme-aware surfaces, shared spacing,
+semantic state colors and the existing actions-only optical scope.
+Moderation uses a dedicated staff hierarchy rather than Community
+story navigation. Existing permissions, native confirmations, validation
+and owning-domain API behavior remain unchanged.
+
+The canonical Horizon, Opal and Afterglow gradients remain locked.
+Provider-management route refinement, complete authenticated transaction
+coverage and final functional and accessibility acceptance remain separate.
+
+
+### Final frontend refinement consolidation
+
+The airline and hotel provider workspaces adopt the existing shared
+TransactionHeading, Breadcrumb, Button and ButtonLink components.
+Operational surfaces remain solid and destructive confirmations
+retain their existing domain behavior.
+
+Duplicate forced-colors action declarations have been consolidated
+while preserving their combined accessibility properties.
+
+The locked homepage, Journey Studio composition, canonical gradient
+stops, backend contracts and dependency versions remain unchanged.
+
+Reported local browser evidence before this final batch:
+- Discovery: 16 successful checks.
+- Consumer transactions: 56 successful checks.
+- Community and itineraries: 88 successful checks.
+- Operational matrix: 100 of 104 checks initially passed.
+- All eight moderation interaction regression checks passed after
+  correcting the active-tab state-clearing defect.
+
+Provider verification and production compilation are final local gates.
+Populated checkout, booking details, moderation evidence, comprehensive
+accessibility, performance and subjective visual acceptance remain
+separate evidence requirements. This refinement is not a declaration
+of exhaustive functional or academic release acceptance.

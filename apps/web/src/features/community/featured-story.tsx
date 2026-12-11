@@ -28,7 +28,7 @@ export function FeaturedStory({ post }: { post: PostSummary }): ReactElement {
 
   const image: MediaImage | undefined = cover.kind === 'ready' ? cover.image : undefined;
 
-  return <article className={image ? 'community-lead community-lead-with-photo' : 'community-lead'}>
+  return <article className={image ? 'community-lead community-lead-with-photo aero-optical' : 'community-lead aero-optical'} data-aero-material="panel">
     {image && <div className="community-lead-photo">
       <Image src={image.url} alt={`${post.title} image 1`} fill sizes="(max-width: 760px) 94vw, 45vw" unoptimized />
     </div>}

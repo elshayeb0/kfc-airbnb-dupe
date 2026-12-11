@@ -6,5 +6,5 @@ import { ReportQueueScreen } from '../../../features/moderation/moderation-scree
 export const metadata: Metadata = { title: 'Moderation' };
 
 export default function ModerationPage(): ReactElement {
-  return <CommunityShell><ReportQueueScreen /></CommunityShell>;
+  return <CommunityShell hideNavigation><ReportQueueScreen /></CommunityShell>;
 }

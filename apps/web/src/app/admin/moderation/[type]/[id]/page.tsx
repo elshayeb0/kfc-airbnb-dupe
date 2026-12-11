@@ -16,5 +16,5 @@ function isContentKind(value: string): value is ContentKind {
 export default async function EvidencePage({ params }: { params: Promise<{ type: string; id: string }> }): Promise<ReactElement> {
   const { type, id } = await params;
   if (!isContentKind(type)) notFound();
-  return <CommunityShell><EvidenceScreen kind={type} id={id} /></CommunityShell>;
+  return <CommunityShell hideNavigation><EvidenceScreen kind={type} id={id} /></CommunityShell>;
 }

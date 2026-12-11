@@ -1,5 +1,7 @@
 'use client';
 
+import { TransactionHeading } from '../../components/ui/product-workflow';
+
 import { PaginatedList } from '../../components/ui/paginated-list';
 
 import Link from 'next/link';
@@ -22,17 +24,18 @@ export function TravelGate({ roles, children }: { roles: readonly Actor['role'][
   return <>{children(state.actor)}</>;
 }
 export function TravelFrame({
-  title, children, headingAction
+  title, children, headingAction, trail
 }: {
   title: string;
   children: ReactNode;
   headingAction?: ReactNode;
+  trail?: { ancestors: readonly { label: string; href: string }[]; current: string };
 }): ReactElement {
-  return <main id="main" tabIndex={-1} data-aero-flight-journey="" className={`community-main ${styles.page} ${styles.workspace}`}>
-    <header className={`${styles.header}${headingAction ? ' aero-workspace-heading' : ''}`}>
+  return <main id="main" tabIndex={-1} data-aero-flight-journey="" data-aero-optics={trail ? "actions" : undefined} className={`community-main ${styles.page} ${styles.workspace}`}>
+    {trail ? <TransactionHeading {...trail} title={title} action={headingAction}/> : <header className={`${styles.header}${headingAction ? ' aero-workspace-heading' : ''}`}>
       <h1 className="page-title">{title}</h1>
       {headingAction}
-    </header>
+    </header>}
     {children}
   </main>;
 }

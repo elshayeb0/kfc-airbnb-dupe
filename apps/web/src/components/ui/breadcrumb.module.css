@@ -1,0 +1,15 @@
+/* Compact optical path; content and links remain semantic. */
+.root { width: fit-content; max-inline-size: 100%; margin-block-end: var(--aero-space-2); }
+.root ol { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; list-style: none; margin: 0; padding: 2px; border: 1px solid var(--aero-product-glass-edge); border-radius: var(--aero-radius-pill); background: var(--aero-product-glass-control); }
+.root li { display: flex; align-items: center; gap: 2px; min-inline-size: 0; font-size: var(--aero-type-meta); }
+.root :is(a, [aria-current="page"]) { display: inline-flex; align-items: center; min-block-size: 28px; padding: 0 .6rem; border-radius: var(--aero-radius-pill); color: var(--ink); text-decoration: none; font-weight: 650; }
+.root .home { padding-inline: .45rem; background: var(--aero-product-glass-control); }
+.root .home svg { inline-size: .95rem; block-size: .95rem; }
+.root .separator { inline-size: .75rem; block-size: .75rem; color: var(--muted); flex: none; }
+.root [aria-current="page"] { background: var(--aero-product-glass-selected); }
+.root a:hover { background: var(--aero-product-glass-control-hover); }
+.root a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .root ol { background: Canvas; border-color: CanvasText; }
+  .root [aria-current="page"] { color: HighlightText; background: Highlight; }
+}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState, type ReactElement } from 'react';
-import Link from 'next/link';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
 import { listTagPosts, type PostPage } from '../../lib/community-api';
 import { PostResults } from './post-results';
 
@@ -11,7 +11,7 @@ export function TagFeed({ tag }: { tag: string }): ReactElement {
   const load = useCallback((current: number, signal: AbortSignal): Promise<PostPage> => listTagPosts(tag, current, signal), [tag]);
   return <section className="community-tag" aria-labelledby="tag-title">
     <header className="community-section-heading">
-      <Link className="back-link" href="/posts">← All stories</Link>
+      <Breadcrumb ancestors={[{label: "Community", href: "/posts"}]} current="Tag results"/>
       <h1 id="tag-title" className="page-title">#{tag}</h1>
     </header>
     <PostResults load={load} page={page} onPage={setPage} emptyMessage={`No stories yet for #${tag}.`} />

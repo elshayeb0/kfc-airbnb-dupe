@@ -1,0 +1,32 @@
+/* Shared discovery patterns. Materials are owned by aero.css. */
+.columns { display: grid; align-items: start; gap: var(--aero-space-4); min-width: 0; }
+.filters { display: grid; gap: var(--aero-space-2); min-width: 0; padding: var(--aero-space-4); }
+.filters[hidden] { display: none; }
+.filterHeading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.filterHeading h2 { display: flex; gap: .55rem; align-items: center; margin: 0; font: var(--aero-weight-heading) var(--aero-type-section)/1.2 var(--font-ui); }
+.filterHeading h2 svg { color: var(--primary); }
+.filterHeading > span { font-size: var(--aero-type-meta); color: var(--primary); }
+.filterControls { display: grid; gap: var(--aero-space-2); }
+.filters button.filterToggle[data-aero-button] { display: none; min-height: 44px; padding: .4rem .75rem; margin: 0; font-size: .78rem; }
+.filters .filterGroup { display: grid; gap: var(--aero-space-2); padding-block-start: var(--aero-space-1); border-block-start: 1px solid var(--aero-product-glass-edge); }
+.filterGroup label { margin: 0; display: grid; gap: .3rem; color: var(--ink); font-size: var(--aero-type-meta); font-weight: var(--aero-weight-strong); min-inline-size: 0; }
+.filterGroup :is(input, select) { min-inline-size: 0; }
+.priceGroup > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filters .apply { inline-size: 100%; justify-content: center; margin: 0; }
+.resultHeading { display: flex; align-items: center; justify-content: space-between; gap: var(--aero-space-2); flex-wrap: wrap; }
+.resultHeading h2 { margin: 0; font: 400 clamp(1.65rem, 2.5vw, 2.15rem)/1.1 var(--font-editorial); letter-spacing: -.035em; }
+.resultHeading p { margin: 0; color: var(--ink); font-size: var(--aero-type-body); }
+.searchSummary { display: none; }
+@media (min-width: 64rem) {
+  .columns:not([data-ready="false"]) { grid-template-columns: minmax(11.5rem, 15rem) minmax(0, 1fr); }
+  .filters:not([hidden]) { position: sticky; top: var(--aero-space-4); }
+}
+@media (max-width: 63.99rem) {
+  .filters button.filterToggle[data-aero-button] { display: inline-flex; align-items: center; }
+  .filterControls[data-open="false"] { display: none; }
+  .filters:not([hidden]):has(.filterControls[data-open="false"]) { padding-block: var(--aero-space-2); }
+  .searchSummary { display: flex; align-items: center; justify-content: space-between; gap: var(--aero-space-3); padding: var(--aero-space-2) var(--aero-space-3); }
+  .searchSummary strong { font-size: var(--aero-type-item); }
+  .searchSummary p { color: var(--muted); font-size: var(--aero-type-meta); margin: var(--aero-space-1) 0 0; }
+  .searchSummary button { flex-shrink: 0; }
+}

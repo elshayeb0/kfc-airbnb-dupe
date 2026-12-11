@@ -2,7 +2,7 @@
 
 import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedTextarea, useQueryFeedback } from '../foundation/validation-scope';
 
-import Link from 'next/link';
+import { TransactionHeading } from '../../components/ui/product-workflow';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { field, filterQuery, save } from '../../lib/planner-api';
 import { readable, formatPlatformMoney, type Summary } from '../../lib/flight-api';
@@ -79,7 +79,7 @@ function Accounts(): ReactElement {
 }
 function Providers(): ReactElement {
   const [target, setTarget] = useState<{ kind: string; id: string } | null>(null);
-  return <section className="panel"><h2>Provider management</h2><p className="action-row"><Link href="/flights/manage">Airline management</Link><Link href="/hotels/create">Create hotel</Link><Link href="/hotels/manage">Hotel management</Link></p>
+  return <section className="panel"><h2>Provider management</h2><p className="action-row"><ButtonLink tone="secondary" href="/flights/manage">Airline management</ButtonLink><ButtonLink tone="secondary" href="/hotels/create">Create hotel</ButtonLink><ButtonLink tone="secondary" href="/hotels/manage">Hotel management</ButtonLink></p>
     <h3>Find a provider</h3><form className="planner-form" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); setTarget({ kind: field(data, 'kind'), id: field(data, 'id') }); }}>
       <label>Provider type<Select appearance="product" name="kind"><option>Airline</option><option>Hotel</option></Select></label><label>Provider ID<Input appearance="product" name="id" pattern="[a-fA-F0-9]{24}" minLength={24} maxLength={24} required /></label><Button appearance="product" tone="primary" type="submit">Open provider</Button>
     </form>{target && <ProviderStatus key={target.kind + target.id} kind={target.kind} id={target.id} />}</section>;
@@ -88,7 +88,7 @@ function ProviderStatus({ kind, id }: { kind: string; id: string }): ReactElemen
   const [revision, setRevision] = useState(0);
   return <Resource<{ name: string; status: 'Active' | 'Deactivated' }> path={`/${kind === 'Hotel' ? 'hotels' : 'airlines'}/${id}`} revision={revision}>{provider => {
     const action = provider.status === 'Active' ? 'deactivate' : 'reactivate';
-    return <div><h3>{provider.name}</h3><p>{kind} · {provider.status}</p><ActionForm key={action} label={provider.status === 'Active' ? 'Deactivate provider' : 'Reactivate provider'} action={data => save('PATCH', `/admin/providers/${kind}/${id}/${action}`, { confirmed: true, reason: field(data, 'reason') })} done={() => setRevision(value => value + 1)}>
+    return <div><h3>{provider.name}</h3><p>{kind} · {provider.status}</p><ActionForm appearance="product" key={action} label={provider.status === 'Active' ? 'Deactivate provider' : 'Reactivate provider'} action={data => save('PATCH', `/admin/providers/${kind}/${id}/${action}`, { confirmed: true, reason: field(data, 'reason') })} done={() => setRevision(value => value + 1)}>
       <StatusConfirmation description={`Confirm that you want to ${action} ${provider.name}.`} /></ActionForm></div>;
   }}</Resource>;
 }
@@ -120,8 +120,8 @@ function AuditLog(): ReactElement {
 }
 export function Administration(): ReactElement {
   const [area, setArea] = useState<Area>('accounts');
-  return <main id="main" data-aero-product-journey="" tabIndex={-1} className={`community-main planner-workspace ${styles.page} ${styles.workspace}`}>
-    <AdminGate><header className={styles.header}><h1>Administration</h1><ButtonLink tone="secondary" href="/admin/moderation">Moderation queue</ButtonLink></header>
+  return <main id="main" data-aero-product-journey="" data-aero-operational="admin" data-aero-optics="actions" tabIndex={-1} className={`community-main planner-workspace ${styles.page} ${styles.workspace}`}>
+    <AdminGate><TransactionHeading ancestors={[]} current="Administration" title="Administration" description="Manage accounts, providers, bookings and operational records." action={<ButtonLink tone="secondary" href="/admin/moderation">Moderation queue</ButtonLink>} />
     <OpticalSegmentedControl<Area> label="Administration areas" value={area} onChange={setArea}
       options={(Object.keys(areas) as Area[]).map(value => ({ value, label: areas[value] }))} />
     {area === 'accounts' && <Accounts />}{area === 'providers' && <Providers />}{area === 'bookings' && <Bookings />}{area === 'analytics' && <Analytics />}{area === 'audit' && <AuditLog />}

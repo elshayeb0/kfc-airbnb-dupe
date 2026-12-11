@@ -1,0 +1,103 @@
+/* Shared travel-object geometry.
+ * Theme-aware ticket material, without domain logic.
+ */
+
+.root {
+  --ticket-split: 59%;
+  --ticket-notch: .48rem;
+
+
+  --ticket-edge: light-dark(
+    color-mix(in srgb, var(--control-border) 40%, transparent),
+    color-mix(in srgb, var(--aero-horizon-4) 26%, transparent));
+
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+
+  color: var(--ink);
+}
+
+.journey, .stub {
+  min-inline-size: 0;
+  padding: var(--aero-space-2) var(--aero-space-4);
+}
+
+.journey {
+  display: grid;
+  align-content: center;
+  gap: var(--aero-space-1);
+}
+
+.stub {
+  display: grid;
+  align-content: center;
+
+  border-block-start: 1px dashed var(--ticket-edge);
+}
+
+.root[data-selected="true"] {
+  border-color: var(--aero-product-glass-edge);
+}
+
+@media (min-width: 48rem) {
+  .root {
+    grid-template-columns:
+      minmax(0, 59fr)
+      minmax(0, 41fr);
+  }
+
+  .stub {
+    border-block-start: 0;
+    border-inline-start: 1px dashed var(--ticket-edge);
+  }
+}
+
+@media (min-width: 48rem) and (forced-colors: none) {
+  @supports (mask-composite: intersect) {
+    .root {
+      mask-image:
+        radial-gradient(
+          circle at var(--ticket-split) 0,
+          transparent var(--ticket-notch),
+          black calc(var(--ticket-notch) + .04rem)
+        ),
+        radial-gradient(
+          circle at var(--ticket-split) 100%,
+          transparent var(--ticket-notch),
+          black calc(var(--ticket-notch) + .04rem)
+        );
+
+      mask-composite: intersect;
+    }
+    /* The notch cuts the material; this neutral inner edge completes its rim. */
+    .root::before, .root::after {
+      content: "";
+      position: absolute;
+      inset-inline-start: var(--ticket-split);
+      inline-size: calc(2 * var(--ticket-notch) + 2px);
+      block-size: calc(2 * var(--ticket-notch) + 2px);
+      border: 1px solid var(--ticket-edge);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .root::before { inset-block-start: 0; transform: translate(-50%, -50%); }
+    .root::after { inset-block-end: 0; transform: translate(-50%, 50%); }
+  }
+}
+
+@media (forced-colors: active) {
+  .root {
+    background: Canvas;
+    border-color: CanvasText;
+  }
+
+  .root[data-selected="true"] {
+    border-color: Highlight;
+  }
+
+  .stub {
+    border-color: CanvasText;
+  }
+}

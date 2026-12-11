@@ -1,5 +1,8 @@
 'use client';
 
+import { Button } from '../../components/ui/button';
+import { TransactionHeading } from '../../components/ui/product-workflow';
+
 import { ListPages, listPageSize, useListPage } from '../../components/ui/paginated-list';
 
 import { useEffect, useState, type ReactElement } from 'react';
@@ -70,7 +73,7 @@ export function EvidenceView({ kind, id }: { kind: ContentKind; id: string }): R
     <ReportPages reports={state.reports} resolutions={['Dismissed']} onResolved={() => setAttempt(value => value + 1)} />
   </section>;
   if (state.kind === 'notFound') return <section className="panel">{back}<h1 className="page-title">Content not found</h1><p className="muted">It may already have been deleted. Its reports stay in the queue history.</p></section>;
-  if (state.kind === 'failed') return <section className="panel">{back}<ErrorMessage message={state.message} /><button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button></section>;
+  if (state.kind === 'failed') return <section className="panel">{back}<ErrorMessage message={state.message} /><Button appearance="product" tone="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</Button></section>;
 
   const { evidence, reports } = state;
   const afterResolution = (resolution: Resolution): void => {
@@ -80,11 +83,12 @@ export function EvidenceView({ kind, id }: { kind: ContentKind; id: string }): R
   };
 
   return <article className="panel post-detail" aria-labelledby="evidence-title">
-    {back}
-    <div className="card-heading">
-      <h1 id="evidence-title" className="page-title">{evidence.targetKind} evidence</h1>
-      <span className={`status-badge status-${evidence.moderationState === 'Hidden' ? 'hidden' : 'published'}`}>{evidence.moderationState}</span>
-    </div>
+    <TransactionHeading ancestors={[
+      {label:"Administration",href:"/admin"},
+      {label:"Report queue",href:"/admin/moderation"}
+    ]} current="Evidence" title={evidence.targetKind + " evidence"}
+      headingProps={{id:"evidence-title"}}
+      action={<span className={`status-badge status-${evidence.moderationState === 'Hidden' ? 'hidden' : 'published'}`}>{evidence.moderationState}</span>} />
     <p className="post-meta"><span>By {evidence.author.name}</span><span>{reports.length} {reports.length === 1 ? 'report' : 'reports'}</span></p>
     <blockquote className="evidence-text">{evidence.plainText}</blockquote>
     <ImageGallery images={evidence.media} label="Evidence" />

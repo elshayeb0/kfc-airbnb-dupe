@@ -1,5 +1,8 @@
 'use client';
 
+import { TransactionHeading } from '../../components/ui/product-workflow';
+import styles from '../booking-browse.module.css';
+
 import { ValidationScope, ValidatedInput, ValidatedSelect } from '../foundation/validation-scope';
 
 import { useState, type FormEvent, type ReactElement } from 'react';
@@ -8,7 +11,7 @@ import { cabinClasses, changeTravel, downloadTravel, readable, type Airline, typ
 import { AirlineEditor, CreateAirline } from './airline';
 import { BookingRows } from './bookings';
 import { AirportFields } from './search';
-import { CabinFacts, FlightTimes, Pager, ReadNotice, TravelFrame, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
+import { CabinFacts, FlightTimes, Pager, ReadNotice, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
 import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 import { Button } from '../../components/ui/button';
 
@@ -62,7 +65,7 @@ function Manifest({flightId}:{flightId:string}):ReactElement{
   const result=useTravelRead<Page<Booking>>('/flights/'+flightId+'/bookings?page='+page+(status?'&status='+status:''),0);
   return <section className="panel"><h2>Passenger manifest</h2><label>Booking status<Select appearance="product" value={status} onChange={e=>{setPage(1);setStatus(e.target.value);}}><option value="">Confirmed and cancelled</option><option>Confirmed</option><option>Cancelled</option></Select></label>
     <ReadNotice {...result}/>{result.data && <><BookingRows items={result.data.items}/><Pager result={result.data} change={setPage}/></>}
-    <button type="button" disabled={action.busy} className="secondary" onClick={()=>void action.run('csv',()=>downloadTravel('/flights/'+flightId+'/passengers/export','passengers-'+flightId+'.csv'))}>Export passenger CSV</button><ReadNotice pending={false} error={action.error}/></section>;
+    <Button appearance="product" tone="secondary" type="button" disabled={action.busy} onClick={()=>void action.run('csv',()=>downloadTravel('/flights/'+flightId+'/passengers/export','passengers-'+flightId+'.csv'))}>Export passenger CSV</Button><ReadNotice pending={false} error={action.error}/></section>;
 }
 function FlightEditor({flight,saved}:{flight:Flight;saved:(f:Flight)=>void}):ReactElement{
   const action=useTravelAction();
@@ -72,9 +75,9 @@ function FlightEditor({flight,saved}:{flight:Flight;saved:(f:Flight)=>void}):Rea
       {flight.cabins.map(c=><details key={c.cabinClass}><summary>Edit {readable(c.cabinClass)}</summary><CabinForm flight={flight} cabin={c} saved={saved}/></details>)}
       {flight.cabins.length<cabinClasses.length && <details><summary>Add cabin category</summary><CabinForm flight={flight} cabin={null} saved={saved}/></details>}
       {confirm?<section className="notice"><p>Cancel this flight and release its seats? Confirmed bookings will be cancelled with a full refund.</p><div className="action-row">
-        <button className="danger" disabled={action.busy} onClick={()=>void action.run('cancel:'+flight.id,async key=>{saved(await changeTravel<Flight>('POST','/flights/'+flight.id+'/cancel',{confirmed:true},key));setConfirm(false);})}>Confirm flight cancellation</button>
-        <button disabled={action.busy} className="secondary" onClick={()=>setConfirm(false)}>Keep flight</button></div></section>:
-      <button className="secondary danger" onClick={()=>setConfirm(true)}>Cancel flight</button>}<ReadNotice pending={false} error={action.error}/></>}</section><Manifest flightId={flight.id}/></>;
+        <Button appearance="product" tone="danger" disabled={action.busy} onClick={()=>void action.run('cancel:'+flight.id,async key=>{saved(await changeTravel<Flight>('POST','/flights/'+flight.id+'/cancel',{confirmed:true},key));setConfirm(false);})}>Confirm flight cancellation</Button>
+        <Button appearance="product" tone="secondary" disabled={action.busy} onClick={()=>setConfirm(false)}>Keep flight</Button></div></section>:
+      <Button appearance="product" tone="danger" onClick={()=>setConfirm(true)}>Cancel flight</Button>}<ReadNotice pending={false} error={action.error}/></>}</section><Manifest flightId={flight.id}/></>;
 }
 function AssignedAirline({id}:{id:string}):ReactElement{
   const [version,refresh]=useState(0);
@@ -95,5 +98,15 @@ function Workspace({actor}:{actor:Actor}):ReactElement {
   return actor.moderatorAssignment?.kind==='Airline'?<AssignedAirline id={actor.moderatorAssignment.providerId}/>:<p className="panel">Your account has no assigned airline.</p>;
 }
 export function FlightWorkspace():ReactElement{
-  return <TravelFrame title="Airline management"><TravelGate roles={['Administrator','AirlineModerator']}>{actor=><Workspace actor={actor}/>}</TravelGate></TravelFrame>;
+  return <main id="main" tabIndex={-1}
+      data-aero-flight-journey="" data-aero-product-journey=""
+      data-aero-operational="provider" data-aero-optics="actions"
+      className={`community-main ${styles.page} ${styles.workspace}`}>
+      <TransactionHeading ancestors={[{label:"Account",href:"/account"}]}
+        current="Airline management" title="Airline management"
+        description="Manage airline profiles, schedules, cabins and passenger records." />
+      <TravelGate roles={['Administrator','AirlineModerator']}>
+        {actor=><Workspace actor={actor}/>}
+      </TravelGate>
+    </main>;
 }

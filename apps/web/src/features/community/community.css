@@ -4,6 +4,8 @@
 }
 
 .aero-community .community-nav {
+  display: flex;
+  flex-wrap: wrap;
   gap: .25rem clamp(.55rem, 2vw, 1.75rem);
   padding-block: 0 var(--space-1);
   margin-bottom: clamp(1.5rem, 5vw, 3rem);
@@ -11,13 +13,24 @@
 
 .aero-community .community-nav a {
   flex-shrink: 0;
-  border-bottom: 2px solid transparent;
+  padding: var(--aero-space-2) var(--aero-space-3);
+  border-radius: var(--aero-radius-pill);
   color: var(--muted);
 }
 
 .aero-community .community-nav a[aria-current="page"] {
-  border-bottom-color: var(--primary);
+  background: var(--aero-product-glass-selected);
   color: var(--ink);
+}
+
+@media (forced-colors: active) {
+  .aero-community .community-nav a[aria-current="page"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+@media (prefers-reduced-transparency: reduce) and (forced-colors: none) {
+  .aero-community .community-nav a[aria-current="page"] { background: var(--accent); }
 }
 
 .aero-community .community-nav a:hover,
@@ -92,18 +105,6 @@
   margin-top: clamp(1.5rem, 4vw, 3rem);
 }
 
-.aero-community .post-results > .result-count {
-  font-size: .82rem;
-  margin-bottom: .75rem;
-}
-
-.aero-community .community-results-heading {
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: normal;
-  margin-bottom: .35rem;
-}
-
 .aero-community h2[tabindex="-1"]:focus {
   outline: 2px solid var(--focus);
   outline-offset: 4px;
@@ -116,12 +117,7 @@
   min-width: 0;
 
   padding: var(--aero-space-5);
-  border: 1px solid var(--aero-product-edge);
-  border-radius: var(--aero-radius-card);
 
-  background: color-mix(
-    in srgb, var(--surface) 52%, transparent
-  );
 }
 
 .aero-community .post-card h3 {
@@ -139,9 +135,6 @@
   .aero-community .community-lead {
     grid-column: 1 / -1;
     display: grid;
-    background: transparent;
-    border: 1px solid var(--aero-product-edge);
-    border-radius: var(--aero-radius-card);
     overflow: hidden;
   }
 
@@ -241,6 +234,42 @@
 
 .aero-community .community-story .story-images img:only-child {
   grid-column: 1 / -1;
+}
+
+/* BLG-10: one photo per view in a native scroll-snap track; the arrow controls scroll by one track width. */
+.aero-community .community-reading-gallery {
+  min-width: 0;
+  margin: 0 0 var(--space-4);
+}
+
+.aero-community .community-gallery-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius-control);
+}
+
+.aero-community .community-gallery-frame {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.aero-community .community-gallery-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+}
+
+.aero-community .community-gallery-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 .aero-community .community-related {
@@ -398,17 +427,7 @@
 
 .aero-community .community-lead {
   min-inline-size: 0;
-  border-radius: var(--aero-radius-card);
   overflow: hidden;
-}
-
-.aero-community .community-lead:not(.community-lead-with-photo) {
-  background:
-    radial-gradient(
-      ellipse at 100% 0%,
-      color-mix(in srgb, var(--aero-horizon-3) 9%, transparent),
-      transparent 65%
-    );
 }
 
 .aero-community .community-lead-copy {
@@ -450,17 +469,7 @@
   object-fit: cover;
 }
 
-.aero-community .community-results-heading {
-  font: 400 clamp(1.8rem, 3vw, 2.5rem)/1.1
-    var(--font-editorial);
-  letter-spacing: -.025em;
-}
-
 @media (max-width: 720px) {
-  .aero-community .community-lead {
-    border: 1px solid var(--aero-product-edge);
-  }
-
   .aero-community .post-card {
     padding: var(--aero-space-4);
   }

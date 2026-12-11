@@ -562,6 +562,33 @@ main.aero-discovery-page .aero-discovery-layout {
   margin: 0;
 }
 
+/* Compact discovery uses the same rail, with more room for results. */
+body > main.aero-discovery-layout[data-aero-layout="compact"] {
+  padding-block-start: var(--aero-space-3);
+  gap: var(--aero-space-3);
+}
+
+/* A compact contextual heading can place its navigation above the title/action
+   pair on handheld screens. Only opt in where the title is a short route. */
+@media (min-width: 22.5rem) and (max-width: 37.99rem) {
+  .aero-discovery-heading[data-aero-heading-density="compact"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--aero-space-2);
+    row-gap: var(--aero-space-1);
+  }
+  .aero-discovery-heading[data-aero-heading-density="compact"] > div { display: contents; }
+  .aero-discovery-heading[data-aero-heading-density="compact"] > div > nav { grid-column: 1 / -1; }
+  .aero-discovery-heading[data-aero-heading-density="compact"] > div > h1 { grid-column: 1; grid-row: 2; min-inline-size: 0; }
+  .aero-discovery-heading[data-aero-heading-density="compact"] > a[data-aero-button] {
+    grid-column: 2; grid-row: 2;
+    padding-inline: var(--aero-space-2);
+    gap: var(--aero-space-1);
+    font-size: var(--aero-type-meta);
+  }
+}
+
 /* Shared integrated search-field composition */
 
 .aero-search-console {
@@ -663,7 +690,7 @@ input::placeholder {
 }
 
 @media (min-width: 80rem) {
-  .aero-search-console .aero-console-field {
+  .aero-search-console:not([data-aero-console-density="compact"]) .aero-console-field {
     min-block-size: 6.75rem;
   }
 }
@@ -1204,4 +1231,43 @@ body:not(:has(> main.aero-home))
   font: var(--aero-heading-workspace);
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
+}
+
+/* Compact console density is a reusable layout variant, not a material override. */
+.aero-search-console[data-aero-console-density="compact"] {
+  padding: var(--aero-space-3) var(--aero-space-4);
+  gap: var(--aero-space-1);
+}
+.aero-search-console[data-aero-console-density="compact"] .aero-console-field {
+  min-block-size: 0;
+  padding: var(--aero-space-1) var(--aero-space-3);
+}
+@media (min-width: 64rem) {
+  .aero-search-console[data-aero-console-density="compact"] {
+    --aero-console-label-height: 1rem;
+    --aero-console-field-gap: var(--aero-space-1);
+    padding: .375rem var(--aero-space-4);
+    gap: 0;
+    border-radius: var(--aero-acrylic-radius);
+  }
+  .aero-search-console[data-aero-console-density="compact"] .aero-console-field {
+    padding-block: 0;
+    gap: 0;
+  }
+  .aero-search-console[data-aero-console-density="compact"] .aero-console-field :is(input, select) {
+    min-height: var(--aero-control-standard);
+    padding-block: var(--aero-space-1);
+  }
+}
+
+/* Embedded search actions are part of the console, not a nested CTA shell. */
+@media (forced-colors: none) {
+  [data-aero-optics="product"] .aero-search-console[data-aero-material="console"] button.aero-search-action[data-aero-button="product"] {
+    color: var(--ink);
+    background: radial-gradient(ellipse at 90% 50%, var(--aero-product-glass-control-hover), transparent 90%), var(--aero-product-glass-control);
+    border-color: transparent;
+    box-shadow: inset 0 1px 0 var(--aero-product-glass-glint);
+  }
+  [data-aero-optics="product"] .aero-search-console[data-aero-material="console"] button.aero-search-action[data-aero-button="product"]:hover { background: var(--aero-product-glass-control-hover); }
+  [data-aero-optics="product"] .aero-search-console[data-aero-material="console"] .aero-search-counter > button[data-aero-button] { background: var(--aero-product-glass-control); border-color: transparent; box-shadow: none; }
 }

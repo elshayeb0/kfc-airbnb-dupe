@@ -1,5 +1,7 @@
 'use client';
 
+import { ProductDisclosure } from '../../components/ui/product-workflow';
+
 import type { FormEvent, ReactElement } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ContentKind } from '../../lib/moderation-api';
@@ -21,8 +23,7 @@ export function DirectModerationLookup(): ReactElement {
     router.push(`/admin/moderation/${kind}/${id}`);
   }
 
-  return <details>
-    <summary>Open content by ID</summary>
+  return <ProductDisclosure title="Open content by ID" variant="row">
     <form className="planner-form" onSubmit={openEvidence}>
       <label htmlFor="moderation-target-kind">Content type</label>
       <Select appearance="product" id="moderation-target-kind" name="kind">
@@ -31,5 +32,5 @@ export function DirectModerationLookup(): ReactElement {
       <label>Content ID<Input appearance="product" name="id" required pattern="[a-fA-F0-9]{24}" title="Enter a 24-character hexadecimal content ID" /></label>
       <Button appearance="product" tone="primary" type="submit">Open evidence</Button>
     </form>
-  </details>;
+  </ProductDisclosure>;
 }
