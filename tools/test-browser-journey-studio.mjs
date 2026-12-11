@@ -113,6 +113,24 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
     await filmstrip(page).getByRole('button', { name: new RegExp('^Day ' + String(position).padStart(2, '0') + ' ') }).click();
   }
   /** Collect same-origin API requests of one method, to prove a blocked action sent nothing. */
+  /**
+   * GEN-05 / ITN-08: names of the keydown listeners currently registered on the document, read through the
+   * DevTools protocol. dnd-kit's KeyboardSensor registers its handleKeyDown there one task after pickup and
+   * removes it when the drag ends, so this is direct evidence that the sensor can receive keys (issue #83).
+   */
+  async function documentKeydownListeners(cdp) {
+    const group = 'keyboard-sensor';
+    const { result } = await cdp.send('Runtime.evaluate', { expression: 'document', objectGroup: group });
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId, objectGroup: group });
+    const names = [];
+    for (const listener of listeners.filter(item => item.type === 'keydown' && item.handler)) {
+      const { result: name } = await cdp.send('Runtime.callFunctionOn', { objectId: listener.handler.objectId, functionDeclaration: 'function () { return this.name; }', returnByValue: true });
+      names.push(name.value);
+    }
+    await cdp.send('Runtime.releaseObjectGroup', { objectGroup: group });
+    return names;
+  }
+
   function recordRequests(page, method) {
     const seen = [];
     page.on('request', sent => { if (sent.method() === method && sent.url().startsWith(apiUrl('/'))) seen.push(sent.url()); });
@@ -644,8 +662,7 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
           }
         });
         const announced = () => page.evaluate(() => window.__dayAnnouncements);
-        // DIAGNOSTIC (issue #83 CI investigation, to be replaced by the fix): a passive capture listener records
-        // when each key reaches the document. Nothing else runs unless the next step fails.
+        // If a keyboard step fails, report what reached the page so the cause is visible in CI output (issue #83).
         await page.evaluate(() => {
           window.__dayKeys = [];
           document.addEventListener('keydown', event => window.__dayKeys.push([event.code, Math.round(event.timeStamp), event.defaultPrevented]), true);
@@ -671,11 +688,15 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
           });
           console.log('KEYBOARD DIAGNOSTIC ' + label + ' ' + JSON.stringify({ documentKeydown, ...state }));
         };
+        const cdp = await page.context().newCDPSession(page);
+        const sensorListeners = async () => (await documentKeydownListeners(cdp)).filter(name => name === 'handleKeyDown').length;
+        assert.equal(await sensorListeners(), 0, 'No keyboard drag may be active before pickup');
         await grip.focus();
         await page.keyboard.press('Space');
-        // The KeyboardSensor attaches its key listener in a later task; wait for its first announcement so the
-        // following keys reach it rather than being dropped on a slow runner.
-        await check.poll(announced).toEqual(['Over day 3.']);
+        // The KeyboardSensor registers its key listener one task after pickup, and keys sent before that are
+        // dropped; wait for the listener itself before sending the next key.
+        try { await check.poll(sensorListeners).toBe(1); await check.poll(announced).toEqual(['Over day 3.']); }
+        catch (error) { await reportKeyboardState('after pickup failed'); throw error; }
         await check(grip).toHaveAttribute('aria-pressed', 'true');
         await check(film.locator('ol[data-reordering="true"]')).toHaveCount(1);
         await page.keyboard.press('ArrowLeft');
@@ -687,6 +708,9 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
         await check(film.locator('[data-dragging="true"]')).toHaveCount(0);
         // Snapping is restored once the pickup ends.
         await check(film.locator('ol[data-reordering]')).toHaveCount(0);
+        // The sensor detaches its key listener once the drag has ended.
+        await check.poll(sensorListeners).toBe(0);
+        await cdp.detach();
         await page.waitForTimeout(500);
         assert.deepEqual(writes, [], 'A cancelled keyboard move must not reorder days');
         await check(film.getByRole('button', { name: /^Day 01 / })).toContainText('Cairo');
