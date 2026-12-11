@@ -62,11 +62,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       if (journal.status === 'Applied') return journal;
       const now: Date = clock.now();
       if (journal.status !== 'Held' || now < journal.heldAt || now >= journal.deadline) conflict('Replacement reservation is no longer active');
-      // Deliberate internal scope: preserve the existing payment, provider and accepted cancellation policy.
-      // Higher/lower fare and cross-provider cases must use the future financial integration.
-      if (journal.originalTotalUsdMinor !== journal.replacementTotalUsdMinor ||
-          !journal.original.airlineId.equals(journal.replacement.airlineId) ||
-          fingerprintOf(journal.originalPolicy) !== fingerprintOf(journal.replacementPolicy)) conflict('This replacement requires the full financial settlement integration');
+      if (journal.originalTotalUsdMinor !== journal.replacementTotalUsdMinor) conflict('This replacement requires the full financial settlement integration');
       const facts = await this.validateReplacement(journal, now, scope);
       const adjusted = await this.modifications.exists({ bookingId: facts.booking._id, $or: [
         { paymentAcceptance: { $ne: null } }, { 'application.financialKind': 'FareRefund' },
@@ -247,15 +243,13 @@ export class FlightModificationSettlementService implements ModificationPaymentO
   private async validateReplacement(journal: FlightModificationRecord, now: Date, scope: TransactionScope): Promise<ReplacementFacts> {
       const session: ClientSession = transactionSession(this.connection, scope);
       if (journal.status !== 'Held' || now < journal.heldAt || now >= journal.deadline) conflict('Replacement reservation is no longer active');
-      // Same airline and unchanged cancellation policy remain temporary gates;
-      // cross-provider allocation and historical policy attribution are not yet connected.
-      if (!journal.original.airlineId.equals(journal.replacement.airlineId) ||
-          fingerprintOf(journal.originalPolicy) !== fingerprintOf(journal.replacementPolicy)) conflict('This replacement requires the full financial settlement integration');
       await this.accounts.guardNewBookingEligibility(journal.ownerId.toHexString(), journal.ownerEligibilityEpoch, scope);
       const booking: FlightBookingRecord | null = await this.bookings.findById(journal.bookingId).session(session).lean<FlightBookingRecord>().exec();
       if (!booking || !booking.ownerId.equals(journal.ownerId) || booking.status !== 'Confirmed' || booking.revision !== journal.sourceBookingRevision + 1 ||
           booking.invalidation !== null || booking.inventoryReleasedAt !== null || booking.totalUsdMinor !== journal.originalTotalUsdMinor ||
           fingerprintOf(booking.policySnapshot) !== fingerprintOf(journal.originalPolicy) || !booking.reference || !booking.policyAcceptedAt) conflict('Original booking changed');
+      const expectedRevenueAirline = journal.segmentIndex === 0 ? journal.replacement.airlineId : booking.segments[0]?.airlineId;
+      if (!expectedRevenueAirline || !journal.revenueAirlineId.equals(expectedRevenueAirline)) throw new Error('Modification revenue attribution does not match the accepted outbound');
       const original: StoredSegment | undefined = booking.segments[journal.segmentIndex];
       if (!original || !original.flightId.equals(journal.original.flightId) || original.cabinClass !== journal.original.cabinClass ||
           original.seatCount !== journal.original.seatCount || original.totalUsdMinor !== journal.original.totalUsdMinor ||
@@ -318,7 +312,8 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       } : item);
       const application: ModificationApplicationEvidence = { appliedAt: now, priorBookingRevision: booking.revision, originalMembership: { ...membership, confirmedUntilRevision: oldRevision }, replacementConfirmedRevision: newRevision, ...financial };
       const changed = await this.bookings.updateOne({ _id: booking._id, revision: booking.revision, status: 'Confirmed' }, {
-        $set: { segments, inventoryClaims: claims, flightMemberships: memberships, totalUsdMinor: journal.replacementTotalUsdMinor }, $inc: { revision: 1 },
+        $set: { segments, inventoryClaims: claims, flightMemberships: memberships, totalUsdMinor: journal.replacementTotalUsdMinor,
+          policySnapshot: journal.segmentIndex === 0 ? journal.replacementPolicy : journal.originalPolicy }, $inc: { revision: 1 },
       }, { session, runValidators: true }).exec();
       if (changed.matchedCount !== 1) conflict('Original booking changed');
       const applied: FlightModificationRecord | null = await this.modifications.findOneAndUpdate({ _id: journal._id, revision: journal.revision, status: 'Held' }, {

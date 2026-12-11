@@ -802,3 +802,56 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.equal(await model('Refund').countDocuments({ bookingId }), 3);
   assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 0);
 });
+
+
+test('FLT-27 same-route cabin cross-airline outbound replacement adopts accepted policy and leaves the former airline without access to the active booking', async () => {
+  const { FlightHoldsService } = await import('../dist/modules/flights/flight-holds.service.js');
+  const { FlightModificationSettlementService } = await import('../dist/modules/flights/flight-modification-settlement.service.js');
+  const { FlightAccountLifecycleService } = await import('../dist/modules/flights/flight-account-lifecycle.service.js');
+  const holds = app.get(FlightHoldsService, { strict: false });
+  const settlement = app.get(FlightModificationSettlementService, { strict: false });
+  const accountLifecycle = app.get(FlightAccountLifecycleService, { strict: false });
+  const otherAirline = await connection.collection('airlines').findOne({ code: 'OT' });
+  const oldAirline = await connection.collection('airlines').findOne({ code: 'AT' });
+  assert.equal((await call('PUT', '/airlines/' + otherAirline._id + '/baggage-policy', otherModerator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', '/airlines/' + otherAirline._id + '/cancellation-policy', otherModerator, { tiers: [{ daysBefore: 7, refundPercentage: 50 }] })).status, 200);
+  const original = await scheduled('AT915', 'CAI', 'LHR', cairoDate(85), '10:00', '14:30', 6);
+  const created = await call('POST', '/flights', otherModerator, { flightNumber: 'OT915', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
+    departureLocal: { date: cairoDate(86), time: '10:00' }, arrivalLocal: { date: cairoDate(86), time: '14:30' } });
+  assert.equal(created.status, 201, await created.clone().text());
+  const target = (await created.json()).id;
+  assert.equal((await call('POST', '/flights/' + target + '/cabins', otherModerator, { cabinClass: 'Economy', capacity: 2, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+  const id = await confirmed(traveler, [original], [adult()], randomUUID());
+  const originalBooking = await bookingDoc(id);
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const clock = { now: () => new Date() };
+  const input = { segmentIndex: 0, replacementFlightId: target };
+  const quote = await holds.previewModification(actor, id, input, clock.now());
+  assert.equal(quote.differenceUsdMinor, 0);
+  assert.equal(quote.replacementCancellationPolicy.tiers[0].refundPercentage, 50);
+  const journal = await holds.reserveModification(actor, id, input, quote.fingerprint, randomUUID(), clock);
+  assert.equal(journal.revenueAirlineId.toHexString(), otherAirline._id.toHexString());
+  const applied = await settlement.applyEqualFare(actor, journal._id.toHexString(), quote.fingerprint, true, clock);
+  assert.equal(applied.status, 'Applied');
+  const after = await bookingDoc(id);
+  assert.deepEqual(after.policySnapshot, journal.replacementPolicy);
+  assert.deepEqual(applied.originalPolicy, originalBooking.policySnapshot);
+  assert.equal(after.policyAcceptedAt.getTime(), originalBooking.policyAcceptedAt.getTime());
+  assert.equal(after.segments[0].airlineId.toHexString(), otherAirline._id.toHexString());
+  assert.equal(after.reference, originalBooking.reference);
+  assert.equal(after.totalUsdMinor, 20000);
+  assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 0);
+  assert.equal((await flightDoc(target)).cabins[0].bookedSeats, 1);
+  const revenue = await runDatabaseTransaction(connection, scope => accountLifecycle.readBookingProviders([id], scope));
+  assert.equal(revenue[0].providerId, oldAirline._id.toHexString(), 'original capture retains its original outbound attribution');
+  assert.equal((await call('GET', '/flight-bookings/' + id, moderator)).status, 404);
+  assert.equal((await call('GET', '/flight-bookings/' + id, otherModerator)).status, 200);
+  const cancellation = await call('GET', '/flight-bookings/' + id + '/cancellation-quote', traveler);
+  assert.equal(cancellation.status, 200);
+  assert.equal((await cancellation.json()).refundUsdMinor, 10000);
+  // An old flight cancellation must never cancel the newly transferred booking.
+  const cancelledOld = await call('POST', '/flights/' + original + '/cancel', moderator, { confirmed: true }, { 'Idempotency-Key': randomUUID() });
+  assert.equal(cancelledOld.status, 200, await cancelledOld.clone().text());
+  assert.equal((await bookingDoc(id)).status, 'Confirmed');
+  assert.equal((await flightDoc(target)).cabins[0].bookedSeats, 1);
+});

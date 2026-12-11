@@ -175,6 +175,9 @@ export class FlightHoldsService {
     const replacementTotalUsdMinor: number = booking.totalUsdMinor - original.totalUsdMinor + replacement.totalUsdMinor;
     if (!Number.isSafeInteger(replacementTotalUsdMinor) || replacementTotalUsdMinor < 0) throw new ApiException(400, 'AMOUNT_TOO_LARGE', 'The booking amount is too large');
     const differenceUsdMinor: number = replacementTotalUsdMinor - booking.totalUsdMinor;
+    // Existing booking cancellation is governed by the outbound airline.
+    // Replacing the return leg must not silently replace the whole-booking policy.
+    const effectivePolicy = input.segmentIndex === 0 ? policy : booking.policySnapshot;
     const fingerprint = fingerprintOf({
       bookingId, bookingRevision: booking.revision, ownerEligibilityEpoch: eligibility.eligibilityEpoch,
       segmentIndex: input.segmentIndex, originalFlightId: original.flightId.toHexString(),
@@ -182,6 +185,7 @@ export class FlightHoldsService {
       current: current.map(flight => ({ id: flight._id.toHexString(), departureAt: flight.departureAt, arrivalAt: flight.arrivalAt, status: flight.status, epoch: flight.eligibilityEpoch })),
       replacement: selectionFingerprint({ segments: [{ flightId: input.replacementFlightId, cabinClass: original.cabinClass }], passengers }, [replacement], policy.version, replacement.totalUsdMinor),
       policy: { version: policy.version, tiers: toTierViews(policy.tiers) },
+      effectivePolicy: { version: effectivePolicy.version, tiers: toTierViews(effectivePolicy.tiers) },
     });
     const view: FlightModificationQuoteView = {
       bookingId, bookingRevision: booking.revision, segmentIndex: input.segmentIndex, originalFlightId: original.flightId.toHexString(),
@@ -193,7 +197,7 @@ export class FlightHoldsService {
       },
       originalTotalUsdMinor: booking.totalUsdMinor, replacementTotalUsdMinor, differenceUsdMinor,
       additionalPaymentUsdMinor: Math.max(0, differenceUsdMinor), refundUsdMinor: Math.max(0, -differenceUsdMinor),
-      currency: 'USD', replacementCancellationPolicy: { version: policy.version, tiers: [...toTierViews(policy.tiers)] },
+      currency: 'USD', replacementCancellationPolicy: { version: effectivePolicy.version, tiers: [...toTierViews(effectivePolicy.tiers)] },
       fingerprint, computedAt: now.toISOString(), reservesInventory: false,
     };
     return { view, booking, original, current, selected, replacement, passengers, eligibility, policy };

@@ -140,7 +140,9 @@ const bookingSchema = new Schema({
         }[]): boolean => passengers.length > 0 && new Set(passengers.map(passenger => passenger.passengerId.toString())).size === passengers.length
     // Active total is reconciled to active segments by the collection validator; the journal retains prior amounts.
     }, totalUsdMinor: positiveInteger, policySnapshot: {
-        type: cancellationSchema, required: true, immutable: true
+        // Only the owning modification settlement may replace accepted outbound terms;
+        // the journal retains both immutable policy snapshots.
+        type: cancellationSchema, required: true
     }, policyAcceptedAt: { type: Date, default: undefined }, holdExpiresAt: {
         type: Date, required: true, immutable: true
     }, clientRequestKey: text, requestFingerprint: text, confirmedAt: { type: Date, default: undefined }, completedAt: { type: Date, default: undefined }, expiredAt: { type: Date, default: undefined }, cancelledAt: { type: Date, default: undefined }, cancellation: { type: cancellationSnapshotSchema, default: undefined }, revision: integer
@@ -354,8 +356,6 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
                 { $eq: ['$paymentAcceptance', null] }, { $gt: [{ $size: '$application.refundIds' }, 0] },
                 { $eq: [{ $size: '$application.refundIds' }, { $size: { $setUnion: ['$application.refundIds', []] } }] },
             ] } } },
-            { $eq: ['$original.airlineId', '$replacement.airlineId'] },
-            { $eq: ['$originalPolicy', '$replacementPolicy'] },
         ] }, { $eq: ['$application', null] }] },
     ] } },
     FlightBooking: { $expr: { $and: [bookingClockExpression(),

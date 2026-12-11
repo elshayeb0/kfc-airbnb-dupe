@@ -23,7 +23,7 @@ export class FlightModificationQuoteDto {
   @ApiProperty() additionalPaymentUsdMinor!: number;
   @ApiProperty({ description: 'Proposed price-difference refund, not yet a refund obligation' }) refundUsdMinor!: number;
   @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
-  @ApiProperty({ type: CancellationPolicyViewDto }) replacementCancellationPolicy!: CancellationPolicyViewDto;
+  @ApiProperty({ type: CancellationPolicyViewDto, description: 'Effective whole-booking cancellation policy after the replacement. Return-leg changes preserve the accepted outbound policy.' }) replacementCancellationPolicy!: CancellationPolicyViewDto;
   @ApiProperty() fingerprint!: string;
   @ApiProperty() computedAt!: string;
   @ApiProperty({ enum: [false] }) reservesInventory!: false;
