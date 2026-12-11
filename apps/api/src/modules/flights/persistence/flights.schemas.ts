@@ -263,7 +263,7 @@ modificationSchema.pre('validate', function (): void {
         if (!application || application.appliedAt < this.heldAt || application.appliedAt >= this.deadline ||
             application.priorBookingRevision !== this.sourceBookingRevision + 1 ||
             !application.originalMembership.flightId.equals(this.original.flightId) ||
-            application.originalMembership.confirmedFromRevision === null || application.originalMembership.confirmedUntilRevision === null ||
+            application.originalMembership.confirmedFromRevision == null || application.originalMembership.confirmedUntilRevision == null ||
             application.originalMembership.confirmedUntilRevision <= application.originalMembership.confirmedFromRevision ||
             application.replacementConfirmedRevision <= this.replacement.flightRevision ||
             this.originalTotalUsdMinor !== this.replacementTotalUsdMinor) this.invalidate('application', 'Invalid equal-fare application evidence.');
@@ -289,14 +289,14 @@ export const flightCollectionRules: Readonly<Record<string, Record<string, unkno
         { $setEquals: ['$original.passengerCharges.passengerId', '$replacement.passengerCharges.passengerId'] },
         { $eq: ['$replacementTotalUsdMinor', { $add: [{ $subtract: ['$originalTotalUsdMinor', '$original.totalUsdMinor'] }, '$replacement.totalUsdMinor'] }] },
         { $allElementsTrue: { $map: { input: ['$original', '$replacement'], as: 'segment', in: { $and: [
-            { $gt: ['$segment.selectedArrivalAt', '$segment.selectedDepartureAt'] },
-            { $eq: [{ $size: '$segment.passengerCharges' }, { $size: { $setUnion: ['$segment.passengerCharges.passengerId', []] } }] },
-            { $eq: ['$segment.seatCount', { $size: { $filter: { input: '$segment.passengerCharges', as: 'charge', cond: '$charge.occupiesSeat' } } }] },
-            { $eq: ['$segment.totalUsdMinor', { $sum: { $map: { input: '$segment.passengerCharges', as: 'charge', in: { $add: ['$charge.fareUsdMinor', '$charge.extraBaggageUsdMinor'] } } } }] },
-            { $allElementsTrue: { $map: { input: '$segment.passengerCharges', as: 'charge', in: { $and: [
-                { $eq: ['$charge.occupiesSeat', { $ne: ['$charge.category', 'Infant'] }] },
-                { $lte: [{ $size: '$charge.extraBagWeightsKg' }, '$segment.baggagePolicy.maxExtraBagCount'] },
-                { $allElementsTrue: { $map: { input: '$charge.extraBagWeightsKg', as: 'weight', in: { $lte: ['$weight', '$segment.baggagePolicy.maxBagWeightKg'] } } } },
+            { $gt: ['$$segment.selectedArrivalAt', '$$segment.selectedDepartureAt'] },
+            { $eq: [{ $size: '$$segment.passengerCharges' }, { $size: { $setUnion: ['$$segment.passengerCharges.passengerId', []] } }] },
+            { $eq: ['$$segment.seatCount', { $size: { $filter: { input: '$$segment.passengerCharges', as: 'charge', cond: '$$charge.occupiesSeat' } } }] },
+            { $eq: ['$$segment.totalUsdMinor', { $sum: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $add: ['$$charge.fareUsdMinor', '$$charge.extraBaggageUsdMinor'] } } } }] },
+            { $allElementsTrue: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $and: [
+                { $eq: ['$$charge.occupiesSeat', { $ne: ['$$charge.category', 'Infant'] }] },
+                { $lte: [{ $size: '$$charge.extraBagWeightsKg' }, '$$segment.baggagePolicy.maxExtraBagCount'] },
+                { $allElementsTrue: { $map: { input: '$$charge.extraBagWeightsKg', as: 'weight', in: { $lte: ['$$weight', '$$segment.baggagePolicy.maxBagWeightKg'] } } } },
             ] } } } },
         ] } } } },
         { $gt: ['$deadline', '$heldAt'] },
