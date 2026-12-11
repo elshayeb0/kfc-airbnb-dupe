@@ -2599,3 +2599,23 @@ Relevant documentation checkpoint:
 ca060cc - Milestone 2 verification and security evidence
 
 --- end aero functional acceptance and controlled demonstration data ---
+
+--- begin FLT-27 traveller modification frontend ---
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT, GitHub connector
+Task: FLT-27 owner-facing modification and payment workflow
+
+The owner authorized continued implementation on PR #79 while keeping
+creative work, shared Atlas and external Stripe operations separate.
+Reused the existing same-origin typed clients, travel calendar, product
+controls, validation, policy tiers and Stripe Elements form. Journal
+status, not client payment submission, determines booking application.
+The client secret remains in transient component state. Pending reserve
+request identity is retained in session storage for explicit recovery;
+no provider data is persisted there. GitHub CI is the verification
+mechanism; browser and genuine Stripe acceptance remain outstanding.
+No shared data or feature activation is authorized by this change.
+
+--- end FLT-27 traveller modification frontend ---
