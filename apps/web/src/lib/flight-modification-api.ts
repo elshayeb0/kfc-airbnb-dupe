@@ -1,4 +1,4 @@
-import { changeTravel, readTravel, type Booking, type CancellationPolicy, type QuotedSegment } from './flight-api';
+import { changeTravel, readTravel, type Booking, type CabinClass, type CancellationPolicy, type QuotedSegment } from './flight-api';
 import type { PaymentSession } from './payment-api';
 
 export interface ModificationTarget { segmentIndex: number; replacementFlightId: string }
@@ -9,8 +9,13 @@ export interface ModificationQuote {
   differenceUsdMinor: number; additionalPaymentUsdMinor: number; refundUsdMinor: number; currency: 'USD';
   replacementCancellationPolicy: CancellationPolicy; fingerprint: string; computedAt: string; reservesInventory: false;
 }
+export interface ModificationSegment {
+  flightId: string; flightNumber: string; departureAirportCode: string; arrivalAirportCode: string;
+  departureAt: string; arrivalAt: string; cabinClass: CabinClass; seatCount: number;
+}
 export interface ModificationJournal {
   id: string; bookingId: string; segmentIndex: number; originalFlightId: string; replacementFlightId: string;
+  original: ModificationSegment; replacement: ModificationSegment;
   originalTotalUsdMinor: number; replacementTotalUsdMinor: number; differenceUsdMinor: number; currency: 'USD';
   status: 'Held' | 'Applied' | 'Released'; deadline: string; releaseReason: string | null;
   quoteFingerprint: string; replacementCancellationPolicy: CancellationPolicy; paymentId: string | null; appliedAt: string | null;

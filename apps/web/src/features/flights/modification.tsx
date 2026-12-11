@@ -7,7 +7,7 @@ import { Button, ButtonLink } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/form-controls';
 import { ApiError } from '../../lib/api';
 import { flightError, readable, usd, type Booking, type SearchResults } from '../../lib/flight-api';
-import { confirmModification, openModificationPayment, quoteModification, readModification, reserveModification, type ModificationAvailability, type ModificationJournal, type ModificationQuote, type ModificationReservation } from '../../lib/flight-modification-api';
+import { confirmModification, openModificationPayment, quoteModification, readModification, reserveModification, type ModificationAvailability, type ModificationJournal, type ModificationQuote, type ModificationReservation, type ModificationSegment } from '../../lib/flight-modification-api';
 import { readMatchedPayment, type Payment, type PaymentSession } from '../../lib/payment-api';
 import { ValidatedDateField, ValidatedSelect, ValidationScope } from '../foundation/validation-scope';
 import { FlightTimes, Pager, ReadNotice, Tiers, TravelFrame, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
@@ -33,6 +33,12 @@ function loadPending(id: string): PendingReservation | null {
 function savePending(id: string, pending: PendingReservation | null): void {
   if (pending) sessionStorage.setItem(storageKey(id), JSON.stringify(pending));
   else sessionStorage.removeItem(storageKey(id));
+}
+function SnapshotFlight({ label, segment }: {label:string; segment:ModificationSegment}): ReactElement {
+  const utc = (instant:string): string => new Date(instant).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  return <section aria-label={label}><h3>{label}</h3><p><strong>{segment.flightNumber}</strong> · {readable(segment.cabinClass)} · {segment.seatCount} seats</p>
+    <dl><div><dt>Departure · {segment.departureAirportCode}</dt><dd><time dateTime={segment.departureAt}>{utc(segment.departureAt)}</time></dd></div>
+    <div><dt>Arrival · {segment.arrivalAirportCode}</dt><dd><time dateTime={segment.arrivalAt}>{utc(segment.arrivalAt)}</time></dd></div></dl></section>;
 }
 function FareReview({ data }: {data: Pick<ModificationJournal, 'originalTotalUsdMinor' | 'replacementTotalUsdMinor' | 'differenceUsdMinor' | 'replacementCancellationPolicy'>}): ReactElement {
   return <><dl><div><dt>Current booking total</dt><dd>{usd(data.originalTotalUsdMinor)}</dd></div>
@@ -120,10 +126,17 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
       if (!journalId) return;
       try {
         const next = await readModification(id, journalId, abort.signal);
-        if (next.id !== journalId || next.bookingId !== id) throw new Error('Modification does not match this booking.');
+        if (next.id !== journalId || next.bookingId !== id || next.original?.flightId !== next.originalFlightId || next.replacement?.flightId !== next.replacementFlightId) throw new Error('Modification does not match this booking or its reserved flights.');
         if (abort.signal.aborted) return;
         setJournal(next); setReadError('');
-        if (next.status === 'Held') window.history.replaceState(null, '', '/flights/bookings/' + id + '/change-flight?modification=' + encodeURIComponent(next.id));
+        if (next.status === 'Held') {
+          window.history.replaceState(null, '', '/flights/bookings/' + id + '/change-flight?modification=' + encodeURIComponent(next.id));
+          // The server's matching journal supersedes an unresolved local request.
+          const stored = loadPending(id);
+          if (stored?.input.quoteFingerprint === next.quoteFingerprint && stored.input.replacementFlightId === next.replacementFlightId && stored.input.segmentIndex === next.segmentIndex) {
+            try {savePending(id,null);setPending(null);} catch { /* Server recovery remains available. */ }
+          }
+        }
         const pastDeadline = Date.parse(next.deadline) <= Date.now();
         setDeadlinePassed(pastDeadline);
         if (next.status !== 'Held' || pastDeadline) setSession(null);
@@ -147,7 +160,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
     return () => window.clearTimeout(timer);
   }, [journal?.status, journal?.deadline]);
   function rememberJournal(next: ModificationJournal): void {
-    if (next.bookingId !== id) throw new Error('Reserved modification belongs to a different booking.');
+    if (next.bookingId !== id || next.original?.flightId !== next.originalFlightId || next.replacement?.flightId !== next.replacementFlightId) throw new Error('Reserved modification does not match this booking or its reserved flights.');
     window.history.replaceState(null, '', route + '?modification=' + encodeURIComponent(next.id));
     setJournalId(next.id); setJournal(next); setPending(null);setDeadlinePassed(Date.parse(next.deadline) <= Date.now());
     try {savePending(id, null);} catch { /* The journal URL is already retained. */ }
@@ -201,7 +214,11 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
     {!journalId && !confirmed && <p role="status">Only confirmed bookings may be changed.</p>}
     {journalId && !journal && <ReadNotice pending={!readError} error={readError}/>}
     {journal && <section className="panel" aria-label="Modification settlement">
-      <h2>Modification status</h2><p role="status">{readable(journal.status)}</p><FareReview data={journal}/>
+      <h2>Modification status</h2><p role="status">{readable(journal.status)}</p>
+      <p>{journal.segmentIndex === 1 ? 'Return flight change' : 'Outbound flight change'} · Reserved schedule (UTC)</p>
+      <SnapshotFlight label="Original flight" segment={journal.original}/><SnapshotFlight label="Replacement flight" segment={journal.replacement}/>
+      {journal.segmentIndex === 1 && <p>The accepted outbound cancellation policy remains in effect.</p>}
+      <FareReview data={journal}/>
       {active && <p>Reservation expires <time dateTime={journal.deadline}>{new Date(journal.deadline).toLocaleString()}</time>.</p>}
       {expired && <p role="status">The deadline has passed. Check the server status before taking another action.</p>}
       {active && !expired && !journal.paymentId && <form onSubmit={event => {event.preventDefault();void confirm();}}>

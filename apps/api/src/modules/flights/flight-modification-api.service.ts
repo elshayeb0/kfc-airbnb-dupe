@@ -3,7 +3,8 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import type { PaymentSetup } from '../payments/payment.contracts';
 import type { FlightModificationRecord } from './flight-modification.records';
-import type { FlightModificationAvailabilityDto, FlightModificationReserveDto, FlightModificationConfirmDto, FlightModificationViewDto } from './flight-modification.dto';
+import type { StoredSegment } from './flight-booking.records';
+import type { FlightModificationAvailabilityDto, FlightModificationReserveDto, FlightModificationConfirmDto, FlightModificationSegmentDto, FlightModificationViewDto } from './flight-modification.dto';
 import { FlightHoldsService } from './flight-holds.service';
 import { FlightModificationSettlementService } from './flight-modification-settlement.service';
 import { FlightBookingReadsService } from './flight-booking-reads.service';
@@ -23,11 +24,18 @@ export class UnavailableModificationSubmission implements ModificationPaymentSub
   }
 }
 
+function segmentView(segment: StoredSegment): FlightModificationSegmentDto {
+  return { flightId: segment.flightId.toHexString(), flightNumber: segment.flightNumber,
+    departureAirportCode: segment.departureAirportCode, arrivalAirportCode: segment.arrivalAirportCode,
+    departureAt: segment.selectedDepartureAt.toISOString(), arrivalAt: segment.selectedArrivalAt.toISOString(),
+    cabinClass: segment.cabinClass, seatCount: segment.seatCount };
+}
 function view(journal: FlightModificationRecord): FlightModificationViewDto {
   const policy = journal.segmentIndex === 0 ? journal.replacementPolicy : journal.originalPolicy;
   return {
     id: journal._id.toHexString(), bookingId: journal.bookingId.toHexString(), segmentIndex: journal.segmentIndex,
     originalFlightId: journal.original.flightId.toHexString(), replacementFlightId: journal.replacement.flightId.toHexString(),
+    original: segmentView(journal.original), replacement: segmentView(journal.replacement),
     originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor,
     differenceUsdMinor: journal.replacementTotalUsdMinor - journal.originalTotalUsdMinor, currency: 'USD',
     status: journal.status, deadline: journal.deadline.toISOString(), releaseReason: journal.releaseReason,

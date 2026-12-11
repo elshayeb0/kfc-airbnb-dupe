@@ -312,10 +312,10 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const mod = await login('flt27-moderator@example.com', 'travel12345');
     await request('PUT', '/airlines/' + airline.id + '/baggage-policy', mod, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
     await request('PUT', '/airlines/' + airline.id + '/cancellation-policy', mod, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
-    async function flight(number, days, fare) {
+    async function flight(number, days, fare, inbound = false) {
       const date = new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
-      const row = await request('POST', '/flights', mod, { flightNumber: number, departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
-        departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: '14:30' } }, 201, randomUUID());
+      const row = await request('POST', '/flights', mod, { flightNumber: number, departureAirportCode: inbound ? 'LHR' : 'CAI', arrivalAirportCode: inbound ? 'CAI' : 'LHR',
+        departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: inbound ? '18:30' : '14:30' } }, 201, randomUUID());
       await request('POST', '/flights/' + row.id + '/cabins', mod, { cabinClass: 'Economy', capacity: 4, fareUsdMinor: fare, freeBagCount: 1, maxBagWeightKg: 23 }, 201, randomUUID());
       return row.id;
     }
@@ -363,6 +363,17 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     await request('GET', '/flight-bookings/' + randomId() + '/modifications', owner.cookie, undefined, 404);
     const first = await reserve(higher, 5000);
     assert.deepEqual(await request('GET', path + '/modifications', owner.cookie), { enabled: true, active: first });
+    assert.equal(first.original.flightId, original);
+    assert.equal(first.original.flightNumber, 'MA101');
+    assert.equal(first.replacement.flightId, higher);
+    assert.equal(first.replacement.flightNumber, 'MA102');
+    assert.equal(first.replacement.departureAirportCode, 'CAI');
+    assert.equal(first.replacement.arrivalAirportCode, 'LHR');
+    assert.equal(first.replacement.cabinClass, 'Economy');
+    assert.equal(first.replacement.seatCount, 1);
+    const frozen = await connection.collection('flightModifications').findOne({ _id: new mongoose.Types.ObjectId(first.id) });
+    assert.equal(first.replacement.departureAt, frozen.replacement.selectedDepartureAt.toISOString());
+    assert.equal(first.replacement.arrivalAt, frozen.replacement.selectedArrivalAt.toISOString());
     const statusPath = path + '/modifications/' + first.id;
     const change = journal => ({ modificationId: journal.id, quoteFingerprint: journal.quoteFingerprint, confirmed: true });
     await request('GET', statusPath, stranger.cookie, undefined, 404);
@@ -443,6 +454,44 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.equal(stripe.intents.size, 2);
     assert.equal(stripe.refunds.size, 2);
     assert.equal(await connection.collection('notifications').countDocuments({ subjectId: new mongoose.Types.ObjectId(bookingId), kind: 'FlightModification' }), 3);
+    // Independently confirm a round trip under the current outbound policy,
+    // then change the provider's policy before selecting a new return flight.
+    // The accepted whole-booking policy must remain the original outbound one.
+    const inbound = await flight('MA201', 70, 10000, true);
+    const laterInbound = await flight('MA202', 71, 10000, true);
+    const roundSelection = { ...selection, segments: [{ flightId: original, cabinClass: 'Economy' }, { flightId: inbound, cabinClass: 'Economy' }] };
+    const roundPreview = await request('POST', '/flight-bookings', owner.cookie, roundSelection);
+    const roundHeld = await request('POST', '/flight-bookings/hold', owner.cookie, { selection: roundSelection, expectedPreviewFingerprint: roundPreview.fingerprint }, 201, randomUUID());
+    const roundId = roundHeld.summary.id, roundPath = '/flight-bookings/' + roundId;
+    const roundPolicy = await request('GET', '/bookings/Flight/' + roundId + '/policies', owner.cookie);
+    await request('POST', '/bookings/Flight/' + roundId + '/accept-policies', owner.cookie, { accepted: true, policyFingerprint: roundPolicy.policyFingerprint }, 200, randomUUID());
+    const roundPayment = await request('POST', '/payments', owner.cookie, { bookingKind: 'Flight', bookingId: roundId }, 201, randomUUID());
+    await capture(roundPayment, 'evt_flt27_round_original');
+    const roundStored = () => connection.collection('flightBookings').findOne({ _id: new mongoose.Types.ObjectId(roundId) });
+    const beforeRound = await roundStored();
+    assert.equal(beforeRound.status, 'Confirmed');
+    await request('PUT', '/airlines/' + airline.id + '/cancellation-policy', mod, { tiers: [{ daysBefore: 7, refundPercentage: 50 }] });
+    const returnQuote = await request('POST', roundPath + '/modification-quote', owner.cookie, { segmentIndex: 1, replacementFlightId: laterInbound });
+    assert.equal(returnQuote.differenceUsdMinor, 0);
+    assert.deepEqual(returnQuote.replacementCancellationPolicy, roundPreview.cancellationPolicy);
+    const returnJournal = await request('POST', roundPath + '/modifications', owner.cookie, { segmentIndex: 1, replacementFlightId: laterInbound, quoteFingerprint: returnQuote.fingerprint }, 201, randomUUID());
+    assert.equal(returnJournal.segmentIndex, 1);
+    assert.equal(returnJournal.original.flightNumber, 'MA201');
+    assert.equal(returnJournal.replacement.flightNumber, 'MA202');
+    assert.equal(returnJournal.replacement.departureAirportCode, 'LHR');
+    assert.equal(returnJournal.replacement.arrivalAirportCode, 'CAI');
+    assert.deepEqual((await request('GET', roundPath + '/modifications', owner.cookie)).active, returnJournal);
+    const roundUpdated = await request('PATCH', roundPath + '/change-flight', owner.cookie, change(returnJournal));
+    const afterRound = await roundStored();
+    assert.equal(roundUpdated.summary.totalUsdMinor, beforeRound.totalUsdMinor);
+    assert.deepEqual(afterRound.segments[0], beforeRound.segments[0], 'outbound snapshot remains unchanged');
+    assert.deepEqual(afterRound.policySnapshot, beforeRound.policySnapshot, 'return modification preserves accepted outbound policy');
+    assert.equal(afterRound.segments[1].flightId.toHexString(), laterInbound);
+    assert.equal((await cabin(inbound)).bookedSeats, 0);
+    assert.equal((await cabin(laterInbound)).bookedSeats, 1);
+    assert.equal(stripe.intents.size, 3);
+    assert.equal(stripe.refunds.size, 2);
+
     for (const collection of ['flightModifications','payments','paymentIntentAttempts','refunds','pendingPaymentActions','stripeEventReceipts']) {
       assert.ok(!JSON.stringify(await connection.collection(collection).find({}).toArray()).includes('_secret_'), collection + ' must not persist a client secret');
     }

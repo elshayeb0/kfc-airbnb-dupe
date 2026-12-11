@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Equals, IsInt, IsMongoId, IsString, Matches, Max, Min } from 'class-validator';
 import type { SegmentQuoteView } from './flight-booking.presenter';
 import type { TierView } from './flights.rules';
+import type { FlightCabinClass } from './contracts';
 import { FlightSegmentQuoteDto } from './flight-booking-views.dto';
 import { CancellationPolicyViewDto } from './flights.dto';
 
@@ -45,12 +46,25 @@ export class FlightModificationConfirmDto {
   @ApiProperty() @IsString() @Matches(/^[a-f0-9]{64}$/) quoteFingerprint!: string;
   @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
 }
+/** Frozen segment facts, not the mutable current flight catalog. */
+export class FlightModificationSegmentDto {
+  @ApiProperty() flightId!: string;
+  @ApiProperty() flightNumber!: string;
+  @ApiProperty() departureAirportCode!: string;
+  @ApiProperty() arrivalAirportCode!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) departureAt!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) arrivalAt!: string;
+  @ApiProperty({ enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] }) cabinClass!: FlightCabinClass;
+  @ApiProperty() seatCount!: number;
+}
 export class FlightModificationViewDto {
   @ApiProperty() id!: string;
   @ApiProperty() bookingId!: string;
   @ApiProperty() segmentIndex!: number;
   @ApiProperty() originalFlightId!: string;
   @ApiProperty() replacementFlightId!: string;
+  @ApiProperty({ type: FlightModificationSegmentDto }) original!: FlightModificationSegmentDto;
+  @ApiProperty({ type: FlightModificationSegmentDto }) replacement!: FlightModificationSegmentDto;
   @ApiProperty() originalTotalUsdMinor!: number;
   @ApiProperty() replacementTotalUsdMinor!: number;
   @ApiProperty() differenceUsdMinor!: number;

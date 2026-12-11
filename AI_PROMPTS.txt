@@ -2638,3 +2638,9 @@ replacement-first checks, partial cutover/replay, index rollback and strict
 post-adjustment uniqueness. Documented separately authorized rollout and
 rollback boundaries. No shared database access or production activation;
 new test execution is delegated to repository CI and remains pending.
+
+FLT-27 recovery detail and return-leg follow-up: verified completed
+CI runs 48707130329 and 48707575583; expose frozen segment snapshots,
+render original/replacement schedules in explicit UTC, preserve outbound
+policy disclosure and extend composed HTTP/browser coverage. New runtime
+evidence pending. No shared database, real provider or release operations.

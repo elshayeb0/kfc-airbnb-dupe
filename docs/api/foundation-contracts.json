@@ -7534,6 +7534,12 @@
               "type": "null"
             }
           ]
+        },
+        "original": {
+          "$ref": "#/$defs/FlightModificationSegment"
+        },
+        "replacement": {
+          "$ref": "#/$defs/FlightModificationSegment"
         }
       },
       "required": [
@@ -7552,7 +7558,9 @@
         "quoteFingerprint",
         "replacementCancellationPolicy",
         "paymentId",
-        "appliedAt"
+        "appliedAt",
+        "original",
+        "replacement"
       ],
       "additionalProperties": false
     },
@@ -7576,6 +7584,47 @@
       "required": [
         "enabled",
         "active"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationSegment": {
+      "type": "object",
+      "properties": {
+        "flightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "flightNumber": {
+          "$ref": "#/$defs/Text"
+        },
+        "departureAirportCode": {
+          "$ref": "#/$defs/Text"
+        },
+        "arrivalAirportCode": {
+          "$ref": "#/$defs/Text"
+        },
+        "departureAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "arrivalAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "cabinClass": {
+          "$ref": "#/$defs/CabinClass"
+        },
+        "seatCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "flightId",
+        "flightNumber",
+        "departureAirportCode",
+        "arrivalAirportCode",
+        "departureAt",
+        "arrivalAt",
+        "cabinClass",
+        "seatCount"
       ],
       "additionalProperties": false
     }
