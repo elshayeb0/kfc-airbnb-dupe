@@ -1,10 +1,8 @@
-> Evaluation release: EGP transaction contracts are incompatible with existing USD data. Only a fresh isolated `aero_eval_egp_` database may be selected for this source. No existing production/development database is migrated or relabeled. Render Free only; this document does not authorize deployment or database operations. Historical production checkpoints below retain their original USD-release scope.
+# Cloud deployment (PDF §7.3, optional bonus)
 
-# Cloud deployment plan (PDF §7.3, optional bonus)
+[AERO is public on Render Free](https://aero-giu.onrender.com). The deployed revision is `b0491c6e4f55a5389aaefe14f292cafec305fa62`. The owner checkpoint recorded seven successful public route responses and backend readiness. Exact deployed functional acceptance remains open in [#31](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/31). For scoped release evidence see [current status](CURRENT_STATUS.md).
 
-**Current status (11 December 2026): production Atlas initialized and migrated; public hosting is not deployed.** The latest owner deployment checkpoint reports 40 production records, zero detected migration issues, and passing runtime readiness checks using setup credentials. This production readiness is separate from shared-development database readiness. Render billing restrictions block service launch; issue #31 tracks resolution or alternate hosting. `release/aero-demo` is at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. This is deployment preparation and release evidence, not a public deployment or PDF §7.3 acceptance. No secrets or credentials are recorded here.
-
-Read [current project status](CURRENT_STATUS.md) for release acceptance and [issue #31](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/31) for the owner follow-up. This runbook covers deployment configuration; it does not authorize deployment actions or shared-development database mutations.
+The EGP application expects a dedicated `aero_eval_egp_` database with a prepared identity matching the release manifest, scenario date and generation. Any future deployment, database setup or Stripe qualification requires separate owner approval.
 
 ## 1. Production shape
 
@@ -20,15 +18,15 @@ Browser ──HTTPS──▶ platform TLS ──▶ one container
 - This keeps the `__Host-` cookie, `SameSite=Strict` and exact-`Origin` design unchanged: there are no cross-site requests, no CORS and no second public hostname.
 - The API keeps its private localhost bind. The start script selects IPv4-first DNS for that process, so it listens on 127.0.0.1 and matches the explicit internal rewrite target. It is never exposed directly.
 - [`deploy/start-production.mjs`](../deploy/start-production.mjs) starts both built processes and stops the container if either exits, so the platform restarts it.
-- The API must run as an **always-on process**. The hotel maintenance worker, the Stripe recovery worker and (with #24) the email outbox worker are in-process timers. Serverless functions or sleeping free instances would stop them.
+- Hotel maintenance, Stripe recovery and optional email outbox workers use in-process timers. Render Free spins down after 15 minutes without inbound traffic. Waking the service takes about one minute, and in-process timers pause while it is down. Worker timing requires deployed acceptance. [Render Free limits](https://render.com/docs/free#spinning-down-on-idle).
 
-## 2. Recommended hosting: Render (one Docker web service)
+## 2. Hosting: Render (one Docker web service)
 
 | Need | Why Render fits |
 | --- | --- |
 | HTTPS | Managed TLS certificates for `*.onrender.com` and custom domains |
 | One long-running container | Docker web service, Render Free only; sleeping pauses workers and makes the first request slow. No paid instance or upgrade is authorized |
-| Health-gated deploys and rollback | `healthCheckPath` gates traffic on `/api/health/ready`; any earlier successful deploy can be redeployed in one click |
+| Health-gated deploys and rollback | `healthCheckPath` gates traffic on `/api/health/ready`; Render Free offers rollback to its two most recent previous deploys. [Render Free limits](https://render.com/docs/free#free-web-services). |
 | Secrets | Dashboard environment variables (`sync: false` in [`render.yaml`](../render.yaml)), never in git |
 | Atlas network rules | Allowlist the service’s outbound CIDR ranges from the Render dashboard; dedicated static outbound IPs are a separate option |
 | GitHub | Deploys from the repository; `autoDeployTrigger: off` keeps deploys deliberate |
@@ -49,16 +47,18 @@ API (validated by `apps/api/src/platform/config.ts`; production refuses HTTP ori
 | --- | --- |
 | `NODE_ENV` | `production` |
 | `API_PORT` | `4000` (private, inside the container) |
-| `API_ORIGIN`, `WEB_ORIGIN` | Both the public HTTPS origin, e.g. `https://giu-airbnb.onrender.com` (single origin; exact match, no path) |
+| `API_ORIGIN`, `WEB_ORIGIN` | Both the public HTTPS origin, `https://aero-giu.onrender.com` (single origin; exact match, no path) |
 | `DATABASE_ENABLED` | `true` |
 | `DATABASE_NAME` | A fresh isolated EGP evaluation database named `aero_eval_egp_<name>`; never any existing USD database |
+| `AERO_EVALUATION_DATE`, `AERO_EVALUATION_GENERATION` | Scenario date and positive generation matching the prepared database identity |
 | `MONGODB_URI` | Secret: the production runtime user's SRV URI |
 | `AUTH_SECRET` | Secret: ≥ 32 random characters, new for production |
 | `STRIPE_SECRET_KEY` | Secret: `sk_test_…` (the code accepts test-mode keys only) |
 | `STRIPE_WEBHOOK_SECRET` | Secret: the `whsec_…` of the production webhook endpoint (§5) |
 | `FX_RATES_API_KEY` | Secret, optional: the daily FX refresh |
 | `FLT27_ENABLED`, `FLT27_ISOLATED_ACCEPTANCE_ENABLED` | Both default false. Keep both disabled until separately qualified and owner-approved; see [FLT-27 configuration and migration gates](FLT-27_IMPLEMENTATION.md#completion-candidate-and-deployment-configuration). Never use isolated acceptance in production. |
-| `BONUS_IDENTITY_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_PAYLOAD_KEY` | Only once the #24 identity bonus is merged and enabled; otherwise leave unset |
+| `BONUS_IDENTITY_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `EMAIL_PAYLOAD_KEY` | Optional email identity and outbox configuration. Render Free blocks outbound SMTP on ports 25, 465 and 587. [Render Free limits](https://render.com/docs/free#other-limitations). |
+| `GOOGLE_AUTH_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in configuration, enabled by owner decision |
 
 Web:
 
@@ -90,7 +90,7 @@ Never set `ADMIN_EMAIL` / `ADMIN_PASSWORD` on the running service. They are only
 
 ## 6. MongoDB Atlas: network and users
 
-- Use a **dedicated production database** (`giu_airbnb_prod`), preferably on its own cluster or project, so a deployment can never touch shared development data.
+- Use a **dedicated production database** (`aero_eval_egp_<name>`), preferably on its own cluster or project, so a deployment can never touch shared development data.
 - Network access:
   - Add every outbound CIDR range shown for the service in Render’s Connect → Outbound panel to the Atlas access list ([Render outbound IPs](https://render.com/docs/outbound-ip-addresses)). The ranges are shared across services in the region; dedicated static IPs are a separate option.
   - Avoid `0.0.0.0/0` for production. If the plan has no static IPs, document the risk and rely on strong, unique credentials.
@@ -108,17 +108,7 @@ Never set `ADMIN_EMAIL` / `ADMIN_PASSWORD` on the running service. They are only
   - Liveness is `GET /api/health/live`.
   - At startup the API runs `assertSetupReady`; it **refuses to start** if the production validators or indexes are missing.
 
-**Migration runbook (owner only, from a trusted machine, before the first start and before deploying any schema change):**
-1. Pause the service's writers (suspend the service, or deploy during an agreed window).
-2. Point a local, never-committed environment at the production database with the **owner** login: `MONGODB_URI` and `DATABASE_NAME=giu_airbnb_prod`.
-3. `npm run db:preflight`. It is read-only; review every reported issue and stop if any needs deliberate repair.
-4. `npm run db:migrate`. This adopts existing records safely, then applies the reviewed validators and indexes. It is repeatable.
-5. First deployment only:
-   - Run `npm run seed:reference`.
-   - Set `ADMIN_EMAIL` / `ADMIN_PASSWORD` privately, run `npm run seed:admin`, then remove both values.
-6. Resume or deploy the service, then run the smoke tests (§8).
-
-Bonus PRs add collections (#71 favourites; #73 identity tokens and the email outbox) and the `users.emailVerifiedAt` validator field. Run the runbook after merging them, before deploying the image that contains them.
+**Owner setup gate for a future environment.** Review the EGP target, identity and current schema using the [developer guide](DEVELOPER_GUIDE.md) and [EGP contract](CURRENT_STATUS.md#egp-application-contract). Confirm the evaluation date, generation and manifest before any separately authorized setup. The EGP release rejects legacy USD application database names. For the existing deployment, preserve the populated data and keep schema setup credentials out of the service configuration.
 
 ## 8. Smoke-test checklist (after every deploy)
 
@@ -145,4 +135,4 @@ Bonus PRs add collections (#71 favourites; #73 identity tokens and the email out
 
 Locally verified against the production Docker image: both application builds, runtime-only dependencies, bundled Unicode PDF generation, non-root execution, migration and reference seeding on a disposable MongoDB replica set, the public web page, proxied readiness/reference/authentication, secure-cookie flags and shutdown. The API uses IPv4 localhost consistently with the image's rewrite target.
 
-No public service or public application URL is available. Production Atlas initialization and runtime readiness are recorded above, but do not establish a deployed service. Public HTTPS, webhook configuration, production SMTP/Google settings where enabled, populated browser workflows and PDF §7.3 acceptance remain outstanding.
+The public checkpoint establishes deployment and startup readiness at `b0491c6`. Populated role workflows, deployed EGP payment and signed refund settlement, worker timing, and optional SMTP/Google configuration still need exact-revision acceptance. The consolidation branch has local verification only.

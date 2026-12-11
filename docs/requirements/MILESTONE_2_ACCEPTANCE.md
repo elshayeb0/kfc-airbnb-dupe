@@ -1,18 +1,29 @@
 # Milestone 2 acceptance evidence
 
-> **Current state:** The integrated release is `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`; see [CURRENT_STATUS.md](../CURRENT_STATUS.md) for present implementation, exact-release CI, assigned acceptance issues and owner gates. Sections below that name earlier revisions are historical evidence for those revisions and environments. Their original scope is preserved; they do not describe the current branch unless explicitly stated.
+## Owner reconciliation · 11 December 2026
 
-## Integrated release — 11 December 2026
+The [public Render service](https://aero-giu.onrender.com) runs `b0491c6e4f55a5389aaefe14f292cafec305fa62`. The consolidation branch adds local QA merges and scoped fixes. Each teammate report retains its original revision, results and evidence labels.
 
-- `develop` and `release/aero-demo` point to `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. Ancestry includes Aero PR #76, Google authentication PR #77, creative checkpoint `2f8fb08517b46ce3ac43c81431e7a042268e2362`, Aero integration PR #80, and FLT-27 PR #79. Functional remediation documented in PR #78 was included in #80.
-- [CI run 48720995056](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48720995056) passed on that exact head. Its job log records 796 passed, 0 failed, 0 cancelled, 0 skipped, and 0 todo. Browser evidence includes the integrated FLT-27 contract with synthetic provider state and keyboard filmstrip reordering. It is not genuine Stripe qualification or whole-course acceptance.
-- Current exact-release representative coverage supplements, but does not replace, the earlier `deee760` candidate evidence. The earlier descriptions of unpaginated public days and budget ledgers were resolved on the candidate and the release log verifies the long-itinerary pages; the continuous filmstrip interpretation remains open under owner issue #88.
-- PR #79 implements FLT-27, but runtime acceptance is test-database-only; production activation and genuine higher/lower/equal-fare provider qualification remain deferred under #25.
-- Final populated role, product, responsive/accessibility and genuine-provider acceptance remains assigned through #81–#86. PAY-01 C-03 and GEN-05 filmstrip scope await course decisions (#87/#88). Public deployment remains blocked by hosting billing (#31).
-- Production Atlas was initialized and migrated at the latest deployment checkpoint; owner-reported checkpoint evidence is 40 records, zero detected migration issues, and passing readiness checks with setup credentials. This is separate from shared development Atlas readiness. Render billing still blocks public hosting.
-- The moderate MongoDB driver advisory GHSA-c5cf-gf4q-92vj remains under owner follow-up #89.
+| QA issue | Original tested revisions and evidence | Consolidation disposition and open acceptance |
+| --- | --- | --- |
+| [#81 Flights](../qa/m2-issue-81.md) | First round `1b8b684`, local follow-up `b19d78e`, integrated base `3988ae3`; CI passed on PR #95 head `2be38c1`. | Browser suite and screenshots incorporated, with EGP fields, quote assertions and refined selectors. Keep exact-release acceptance open for genuine EGP confirmation, tier and airline cancellation refunds, and remaining manual checks. |
+| [#82 Hotels](../qa/m2-issue-82.md) | Base `b19d78e`; initial evidence `870450b`, revised walkthrough `da464c6`, revised report `6bff22d`. | PR #96 incorporates room numbers across API and web, room-price preservation and visible-review paging regressions, amenities and guest validation fixes. Genuine EGP settlement, natural lifecycle and review-author access to their hidden reviews remain open. |
+| [#83 Journey Studio](../qa/m2-issue-83.md) | PR #91 tested on `53ecac1`; PR #93 follow-up based on `1b8b684`, with sandbox evidence cited at `f5e100b` and keyboard CI scope in the report. | Filmstrip correction, screenshots and expanded browser checks incorporated. Genuine USD flight and hotel checkout, signed confirmation/refund and live FX evidence remain historical. Formal contrast and GEN-05 interpretation (#88) remain open. |
+| [#84 Community](../qa/m2-issue-84.md) | Base `1b8b684`; CI on `b0c5ae0` and `3a97ed3` recorded 803 API passes each, and 14 and 15 Community cases respectively. | PR #94 and gallery fix are in the deployed ancestry. Manual theme/device walkthrough and authentic paid-stay review moderation are open. The hidden-review author defect belongs to Hotels. |
+| [#85 Payments](../qa/m2-issue-85.md) | Base `53ecac1`; reconciliation test `be2c9f1`, with simulated provider rows. | PR #90 regression reconciled to EGP. Genuine EGP payment/refund and manual checkout, expiry and notification acceptance remain open. PAY-01 C-03 awaits course decision (#87). |
+| [#86 Shared systems](../qa/m2-issue-86.md) | Base `53ecac1` plus the QA branch's individual test and review-fix commits. | PR #92 is in the deployed ancestry. Confirmation and refund evidence from this report uses provider simulation. Notification-copy/invitation delivery and shared reference verification remain open. |
 
-The matrix still contains 116 unique records (104 implemented, 7 partial-starter, 3 not-applicable, 2 deferred). FLT-27 source implementation is integrated, but its coverage/API-operation status remains deferred and full acceptance is unverified. Preserve that status under the existing validator; do not reimplement the source or promote the requirement. These are not accepted-requirement totals. No requirement was promoted to verified by this release summary. Original workbook wording, sheet/row provenance, legacy validation flags and existing evidence remain intact; scoped evidence was appended without changing validation rules.
+Historical verification includes CI run [48720995056](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48720995056) with 796/796 backend tests at `bb2d0d2`, 805/805 at EGP checkpoint `7699573`, and 296/296 targeted browser checks on the separate frontend refinement. At `b0491c6` the checkpoint records governance, boundaries, typecheck, lint and production builds passing, plus seven deployed HTTP 200 route checks and backend readiness. Full backend regression, the complete combined browser runner and deployed functional acceptance remain pending.
+
+### Consolidation checks
+
+- Runtime pins, repository governance and hygiene, boundary checks, workspace TypeScript, ESLint, both production builds and Git diff integrity passed. TypeScript and the web build passed after supplying the localhost API rewrite URL.
+- The focused payment and hotel API files passed 35/35 on disposable MongoDB. The refund reconciliation passed again after asserting the schema rules for original charges and refunds.
+- The targeted Chromium run passed all 11 Flights and 14 Journey Studio scenarios using the shared harness setup. Payment outcomes and FX rates in automation used simulated provider state.
+- The standalone Hotels Chromium walkthrough passed 32/32 on rerun, including room numbers, frozen prices, review paging, amenities, guest validation and three viewport widths. The first run was 29 passed and 3 failed. The rerun opened the refined sort disclosure and accounted for Unicode spacing in EGP labels.
+- The complete combined browser runner, full backend suite and deployed EGP payment, refund and lifecycle workflows are pending.
+
+The original reports identify genuine historical Stripe sandbox transactions and live FX by revision and environment. The [current status](../CURRENT_STATUS.md) records owner issue gates, FLT-27 disabled status and the moderate dependency advisory.
 
 ## Historical checkpoint — 6c44667
 
