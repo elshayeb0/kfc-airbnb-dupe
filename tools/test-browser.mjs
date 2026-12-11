@@ -504,6 +504,35 @@ try {
   const adminMe = await moderator.request.get(`${webOrigin}/api/auth/me`);
   assert.equal(adminMe.status(), 200);
   assert.equal((await adminMe.json()).role, 'Administrator');
+  // GEN-01: real account-status notices give the navigation an unread count that follows mark-as-read, on desktop and in the phone menu.
+  const adminCookie = (await moderator.context().cookies()).map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
+  const badgeRegistration = await fetch(`${apiOrigin}/api/auth/register`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ name: 'Badge Reader', email: 'badge@example.com', password: 'Badge12345', consent: true }) });
+  assert.equal(badgeRegistration.status, 201);
+  const badgeReaderId = (await badgeRegistration.json()).id;
+  for (const [index, action] of [[1, 'suspend'], [2, 'reactivate']]) {
+    const changed = await fetch(`${apiOrigin}/api/admin/accounts/${badgeReaderId}/${action}`, { method: 'PATCH', headers: { ...apiHeaders, Cookie: adminCookie }, body: JSON.stringify({ confirmed: true, reason: `Badge check ${index}` }) });
+    assert.equal(changed.status, 200, `${action} for the badge check`);
+  }
+  const badgeReader = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await badgeReader.goto(`${webOrigin}/account`);
+  await badgeReader.locator('#login-email').fill('badge@example.com');
+  await badgeReader.locator('#login-password').fill('Badge12345');
+  await badgeReader.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await badgeReader.getByRole('heading', { level: 1, name: 'Badge Reader', exact: true }).waitFor();
+  const updatesLink = badgeReader.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: /^Updates/ });
+  await expect(updatesLink).toHaveAccessibleName('Updates, 2 unread');
+  await expect(updatesLink.locator('.aero-unread-count')).toHaveText('2');
+  await badgeReader.goto(`${webOrigin}/notifications`);
+  await badgeReader.locator('.aero-notification-row').first().getByRole('button', { name: 'Mark as read' }).click();
+  await expect(badgeReader.getByRole('status').filter({ hasText: 'unread' })).toHaveText('1 unread');
+  await expect(updatesLink).toHaveAccessibleName('Updates, 1 unread');
+  await badgeReader.setViewportSize({ width: 390, height: 844 });
+  await badgeReader.locator('.aero-menu-toggle').click();
+  await expect(badgeReader.locator('.aero-menu-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(updatesLink).toBeVisible();
+  await expect(updatesLink.locator('.aero-unread-count')).toHaveText('1');
+  await badgeReader.context().close();
+  console.log('GEN-01 navigation unread count passed: real notices show 2, a mark-as-read lowers it to 1 without reload, and the phone menu shows the same count');
   await moderator.goto(`${webOrigin}/admin/moderation`);
   await moderator.getByRole('heading', { name: 'Moderation', exact: true }).waitFor();
   const queue = moderator.locator('.report-queue li');
@@ -1399,6 +1428,31 @@ try {
         await moderatorName.fill('GEN02 Airline Moderator');
         assert.equal((await createModeratorResponse()).status(), 201);
         console.log('GEN-02 administrator validation passed: real moderator rejection, retention and recovery');
+
+        await hotelPage.getByRole('button', { name: 'Audit log', exact: true }).click();
+        const auditFilters = hotelPage.getByRole('form', { name: 'Filter audit log' });
+        const actorField = auditFilters.locator('input[name="actorId"]');
+        const auditReadsByActor = [];
+        const recordAuditRead = request => { const url = new URL(request.url()); if (url.pathname === '/api/admin/audit-logs' && url.searchParams.has('actorId')) auditReadsByActor.push(url.searchParams.get('actorId')); };
+        hotelPage.on('request', recordAuditRead);
+        await actorField.fill('not-a-valid-id');
+        await auditFilters.getByRole('button', { name: 'Filter audit log', exact: true }).click();
+        await assertInline(actorField, 'Enter a 24-character actor ID using only the digits 0-9 and the letters a-f.');
+        assert.equal(await actorField.inputValue(), 'not-a-valid-id');
+        assert.deepEqual(auditReadsByActor, [], 'an invalid actor ID sends no audit read');
+        const administratorId = (await (await hotelPage.request.get(webOrigin + '/api/auth/me')).json()).id;
+        await actorField.fill(administratorId);
+        assert.notEqual(await actorField.getAttribute('aria-invalid'), 'true');
+        await auditFilters.getByRole('button', { name: 'Filter audit log', exact: true }).click();
+        await hotelPage.getByRole('group', { name: 'Audit log results' }).locator('li').first().waitFor();
+        assert.ok(auditReadsByActor.length >= 1 && auditReadsByActor.every(value => value === administratorId), 'the corrected actor ID is sent');
+        hotelPage.off('request', recordAuditRead);
+        console.log('GEN-02 audit filter validation passed: invalid actor ID shown at its field, value kept, no request sent, valid ID recovers');
+        const auditResults = hotelPage.getByRole('group', { name: 'Audit log results' });
+        const createdRow = auditResults.locator('li').filter({ has: hotelPage.getByRole('heading', { name: 'Account Created', exact: true }) }).first();
+        await expect(createdRow.locator('p').first()).toHaveText('Account Created');
+        await expect(auditResults).not.toContainText('AccountCreated');
+        console.log('GEN-07 audit wording passed: a system-recorded reason is shown as readable text, never the raw action name');
 
         const airlineContext = await browser.newContext();
         try {
