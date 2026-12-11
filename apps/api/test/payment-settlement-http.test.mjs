@@ -335,7 +335,7 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
       assert.equal(receipt.state, 'Processed', JSON.stringify(receipt));
       return body;
     }
-    await capture(initial, 'evt_flt27_original');
+    const originalCaptureSecond = JSON.parse(await capture(initial, 'evt_flt27_original')).created;
     const confirmed = await request('GET', path, owner.cookie);
     assert.equal(confirmed.summary.status, 'Confirmed');
     assert.equal(confirmed.summary.totalUsdMinor, 20000);
@@ -378,7 +378,14 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     assert.equal((await request('POST', statusPath + '/payment', owner.cookie, {})).payment.stripePaymentId, topup.payment.stripePaymentId);
     assert.equal(stripe.intents.size, 2);
     assert.equal((await stored()).totalUsdMinor, 20000);
+    // Stripe event times have second granularity. The production allocator sorts
+    // newest capture first, then by stable payment ID for equal timestamps.
+    // This fixture deliberately requires two allocations, so establish distinct
+    // capture seconds rather than depending on runner speed or ObjectId order.
+    const nextCaptureSecond = (originalCaptureSecond + 1) * 1000;
+    if (Date.now() < nextCaptureSecond) await new Promise(resolve => setTimeout(resolve, nextCaptureSecond - Date.now() + 10));
     const eventBody = await capture(topup, 'evt_flt27_topup');
+    assert.ok(JSON.parse(eventBody).created > originalCaptureSecond, 'top-up capture is strictly newer than original capture');
     assert.equal((await webhook(eventBody, sign(eventBody, Math.floor(Date.now()/1000)))).status, 200);
     await processed(connection, 'evt_flt27_topup');
     const upgraded = await stored();
@@ -393,6 +400,9 @@ test('FLT-27 composed public API: signed original and additional captures, cheap
     const refunds = await connection.collection('refunds').find({ modificationId: new mongoose.Types.ObjectId(second.id) }).toArray();
     assert.equal(refunds.length, 2);
     assert.equal(refunds.reduce((sum, row) => sum + row.amountUsdMinor, 0), 6000);
+    const amountsByPayment = new Map(refunds.map(row => [row.paymentId.toHexString(), row.amountUsdMinor]));
+    assert.equal(amountsByPayment.get(topup.payment.id), 5000, 'newest capture is exhausted first');
+    assert.equal(amountsByPayment.get(initial.payment.id), 1000, 'remaining difference is refunded from original capture');
     for (const refund of refunds) await settlement.processRefund(refund._id.toHexString(), randomUUID());
     const cheaper = await request('GET', path, owner.cookie);
     assert.equal(cheaper.summary.refundSummary.refundedUsdMinor, 6000);
