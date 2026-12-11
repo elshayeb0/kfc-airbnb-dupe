@@ -2791,3 +2791,39 @@ Standalone evidence at d149733: 795/795 backend tests and browser CI passed
 outstanding; production settlement disabled and no shared Atlas migration.
 
 --- end FLT-27 integration ---
+
+============================================================
+Date: 11 December 2026 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: Documentation-only Aero integrated-release status reconciliation
+Entry type: Documentation and evidence metadata
+
+Prompt summary:
+Reconcile the current integrated Aero release for final Milestone 2 acceptance.
+Inspect implementation, Git ancestry, pull requests, CI logs, issues and scoped
+documentation. Preserve requirement definitions and provenance, distinguish
+configuration-dependent availability from verified/accepted behavior, and make
+no product, schema, dependency, database, provider or deployment changes.
+
+Output and review:
+Created docs/CURRENT_STATUS.md as the canonical release and acceptance entry
+point. Updated project instructions, overview, architecture, handoff, requirement
+evidence, sprint work, product/design and deployment documentation to identify
+the current develop baseline and replace stale partial-frontend and FLT-27
+design-only claims. Updated current status and acceptance metadata without
+changing validator rules; retained all 116 requirement IDs and workbook
+references. Recorded the locked Aero design system, six assigned acceptance issues,
+owner gates, production Atlas checkpoint, hosting blocker and MongoDB advisory.
+No secrets or credentials were added.
+
+Verification:
+`node tools/check-project-plan.mjs` passed: exact 104 mandatory, 11 workbook
+bonus and 1 deployment records; 119 course API operations; 15 Markdown documents
+and 189 local links. `node tools/check-foundation-contracts.mjs` passed the same
+requirements/contracts/task checks. `node tools/check-repository-hygiene.mjs`
+passed for 705 tracked and untracked files within its limited credential-pattern scope;
+`git diff --check` passed. A direct baseline comparison preserved all 116 unique
+requirement IDs and workbook-source fields, and changed no `requirements.json`
+wording. No application behavior or provider acceptance was run.
+============================================================

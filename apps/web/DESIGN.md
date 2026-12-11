@@ -2,9 +2,9 @@
 
 ## Purpose and authority
 
-This document is the authoritative visual specification for **aero**. It guides the web experience as product surfaces are designed and delivered. Repository instructions, product requirements, accepted API behavior, and existing accessibility behavior remain binding. Specialist design tools and external references may inform craft, but do not supersede this specification or approved product decisions.
+This document is the authoritative visual specification for **aero**. The integrated release is based on the approved creative checkpoint [`2f8fb08`](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/2f8fb08517b46ce3ac43c81431e7a042268e2362). Preserve its locked design system, shared tokens and components. Teammates may fix scoped defects but must not independently redesign shared components. Repository instructions, product requirements, accepted API behavior, and existing accessibility behavior remain binding. Specialist design tools and external references may inform craft, but do not supersede this specification or approved product decisions. See the [current release status](../../docs/CURRENT_STATUS.md).
 
-The current Next.js application is a partial foundation. Apply this direction incrementally while preserving its routes, behavior, and working states. Final logos, slogans, spacing scales, component APIs, and business behavior remain outside this specification.
+The current Next.js application is an integrated product with final Milestone 2 acceptance still in progress. Apply this direction within existing routes, behavior, and shared components. Propose any new brand or shared-component direction to the owner instead of replacing the locked system within an acceptance issue.
 
 ## Product and creative direction
 

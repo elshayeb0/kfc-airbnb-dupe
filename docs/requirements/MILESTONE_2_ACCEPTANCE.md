@@ -1,6 +1,20 @@
 # Milestone 2 acceptance evidence
 
-## Verified release checkpoint
+> **Current state:** The integrated release is `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`; see [CURRENT_STATUS.md](../CURRENT_STATUS.md) for present implementation, exact-release CI, assigned acceptance issues and owner gates. Sections below that name earlier revisions are historical evidence for those revisions and environments. Their original scope is preserved; they do not describe the current branch unless explicitly stated.
+
+## Integrated release — 11 December 2026
+
+- `develop` and `release/aero-demo` point to `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. Ancestry includes Aero PR #76, Google authentication PR #77, creative checkpoint `2f8fb08517b46ce3ac43c81431e7a042268e2362`, Aero integration PR #80, and FLT-27 PR #79. Functional remediation documented in PR #78 was included in #80.
+- [CI run 48720995056](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48720995056) passed on that exact head. Its job log records 796 passed, 0 failed, 0 cancelled, 0 skipped, and 0 todo. Browser evidence includes the integrated FLT-27 contract with synthetic provider state and keyboard filmstrip reordering. It is not genuine Stripe qualification or whole-course acceptance.
+- Current exact-release representative coverage supplements, but does not replace, the earlier `deee760` candidate evidence. The earlier descriptions of unpaginated public days and budget ledgers were resolved on the candidate and the release log verifies the long-itinerary pages; the continuous filmstrip interpretation remains open under owner issue #88.
+- PR #79 implements FLT-27, but runtime acceptance is test-database-only; production activation and genuine higher/lower/equal-fare provider qualification remain deferred under #25.
+- Final populated role, product, responsive/accessibility and genuine-provider acceptance remains assigned through #81–#86. PAY-01 C-03 and GEN-05 filmstrip scope await course decisions (#87/#88). Public deployment remains blocked by hosting billing (#31).
+- Production Atlas was initialized and migrated at the latest deployment checkpoint; owner-reported checkpoint evidence is 40 records, zero detected migration issues, and passing readiness checks with setup credentials. This is separate from shared development Atlas readiness. Render billing still blocks public hosting.
+- The moderate MongoDB driver advisory GHSA-c5cf-gf4q-92vj remains under owner follow-up #89.
+
+The matrix still contains 116 unique records (104 implemented, 7 partial-starter, 3 not-applicable, 2 deferred). FLT-27 source implementation is integrated, but its coverage/API-operation status remains deferred and full acceptance is unverified. Preserve that status under the existing validator; do not reimplement the source or promote the requirement. These are not accepted-requirement totals. No requirement was promoted to verified by this release summary. Original workbook wording, sheet/row provenance, legacy validation flags and existing evidence remain intact; scoped evidence was appended without changing validation rules.
+
+## Historical checkpoint — 6c44667
 
 - Application checkpoint: [6c44667](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/6c44667f6071a758b0e7bdeaa760a55cdf2cb59b), including Google authentication and the GEN-02 / ACC-10 corrections.
 - [Repository checks #207](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48464987073): all 15 steps successful; backend 775/775 passed, zero failed, skipped or cancelled; complete browser regression passed.
@@ -20,7 +34,7 @@ Frontend status counts: implemented: 104; partial-starter: 7; not-applicable: 3;
 - ACC-10 / ITN-21: real guest password login restores the original public itinerary and creates an independent private clone. This does not prove every restricted action or Google callback in a live browser.
 - CI dependency installation reported zero vulnerabilities. Non-blocking log warnings: 124 Mongoose deprecated new-option warnings and one node-domexception deprecation. No dependency upgrade or persistence refactor is implied.
 
-## Outstanding release acceptance
+## Historical outstanding acceptance at 6c44667 — superseded
 
 - GEN-05: literal every-list pagination requirement remains unresolved for long public itinerary days, daily totals and city-group totals; the draggable filmstrip is a scope decision, not an accepted exception.
 - PAY-01: preserve C-03 safe operational non-card metadata under owner-approved interpretation; course staff confirmation of the literal four-field requirement remains outstanding. No payment contract change is made.

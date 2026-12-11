@@ -2,6 +2,8 @@
 
 [Developer guide](DEVELOPER_GUIDE.md) · [Repository file map](REPOSITORY_STRUCTURE.md)
 
+For the current integrated release, configuration-dependent capabilities and remaining acceptance gates, see [current project status](CURRENT_STATUS.md). This document remains the authority for backend ownership, contracts and domain rules.
+
 This is the single design reference for module ownership, persistence conventions, approved decisions and domain rules. Code/Swagger defines implemented behavior; [verification evidence](DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) and [sprint tasks](sprint-tasks.json) distinguish accepted backend behavior from remaining frontend, rollout and optional work.
 
 - [Architecture and ownership](#architecture-and-ownership)
@@ -313,7 +315,7 @@ The PDF's 119 illustrative method/path pairs (110 mandatory, nine optional) are 
 
 - Mandatory backend and Swagger evaluation: **20 November 2026**; frontend and integration: **11 December 2026**. Exact submission times remain unconfirmed.
 - Mandatory itinerary budgeting/FX belongs to backend delivery. Complete mandatory workflows before bonuses.
-- Ten workbook bonuses are implemented in the backend, including opt-in email identity/notifications, analytics and favourites. FLT-27 flight changes remain design-only; the deployment bonus has preparation but no deployed acceptance. See [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff); no optional feature is silently required by mandatory implementation.
+- Ten workbook bonus backends are implemented, including opt-in email identity/notifications, analytics and favourites. FLT-27 flight-change code is now implemented and integrated at `bb2d0d2`, but production activation and genuine provider qualification remain deferred under [issue #25](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/25). The deployment bonus has production preparation but no public deployment; see [issue #31](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/31). Optional work is not silently required by mandatory implementation.
 - Docker and AI tools remain optional. Public travel-community presentation must retain required blog pages/search/pagination.
 - DMs, following, recommendations and similar social extensions are separate future work owned by Ziad with no current teammate assignment or delivery date.
 
@@ -437,7 +439,7 @@ ACC-CORE, ACC-LIFECYCLE; REL-01 backend regression and acceptance. Existing focu
 
 ### Flights
 
-Requirement references: FLT-01/02/03/04/05/06/08/09/11/12/15/17/19/21/22/23/25/26/29/30; related PAY-01/02/03/04, ACC-11/15, GEN-01/06/11/12/13. FLT-28 seat choice is implemented (optional cabin `seatLayout`, `PATCH /api/flight-bookings/:id/seat`, private `flightSeatAssignments` with unique seat and one-seat-per-traveler indexes, free, owner of a Confirmed booking until 1 hour before departure, released on booking or flight cancellation); FLT-27 flight change is design-only.
+Requirement references: FLT-01/02/03/04/05/06/08/09/11/12/15/17/19/21/22/23/25/26/29/30; related PAY-01/02/03/04, ACC-11/15, GEN-01/06/11/12/13. FLT-28 seat choice is implemented (optional cabin `seatLayout`, `PATCH /api/flight-bookings/:id/seat`, private `flightSeatAssignments` with unique seat and one-seat-per-traveler indexes, free, owner of a Confirmed booking until 1 hour before departure, released on booking or flight cancellation). FLT-27 implementation is integrated at `bb2d0d2`; runtime acceptance is restricted to isolated tests and production activation remains disabled. See [FLT-27 gates](FLT-27_IMPLEMENTATION.md).
 
 #### Current implementation
 

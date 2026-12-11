@@ -7,7 +7,11 @@
 3. Read the relevant requirement records in `docs/requirements/requirements.json`. The original workbook remains authoritative.
 4. Inspect current code, manifests, and changes before editing. Reuse existing logic.
 
-Current stage: Milestone 1 mandatory backend implementation and acceptance are complete. Milestone 2 frontend is partial: Community browsing, authoring, interactions and administration moderation screens are integrated; other product screens and full frontend acceptance remain outstanding. Ten workbook bonus backends are implemented; FLT-27 flight changes remain deferred and deployment is preparation only. The modular NestJS API implements business workflows through private domain persistence and typed owning-domain contracts. Shared Atlas schema readiness was verified on 28 November 2026 after the reviewed migration: all 52 collections and 97 registered indexes match current definitions, and preflight has no remaining issues or record updates. Read docs/DEVELOPER_GUIDE.md for verification scope and onboarding. Stripe test-mode and live FX evidence is scoped to the recorded environments. Labs add no project obligations.
+## Current status
+
+Read [docs/CURRENT_STATUS.md](docs/CURRENT_STATUS.md) first for the verified integrated application baseline, implementation and feature gates, exact-release CI, outstanding acceptance, ownership, and deployment status. Baseline `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2` was the `develop` revision verified before this documentation update; it is not a permanent `develop` HEAD. This documentation commit advances the branch without changing application behavior. Aero is integrated; final Milestone 2 acceptance remains open. FLT-27 is implemented and merged but production-disabled pending qualification. Production Atlas readiness is separate from shared-development Atlas readiness. The current status page supersedes any older milestone or release summaries below it; those remain historical evidence with their original scope.
+
+The modular NestJS API implements business workflows through private domain persistence and typed owning-domain contracts. The coverage ledger retains all 116 workbook/PDF requirement records and their provenance; implementation labels and representative checks are not full course acceptance. Labs add no project obligations.
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 

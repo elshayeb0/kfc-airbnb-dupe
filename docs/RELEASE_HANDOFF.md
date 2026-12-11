@@ -1,8 +1,10 @@
 # Aero — Milestone 2 release handoff
 
-**Status date:** 2026-12-10 (Cairo). **Owner:** Ziad Elshayeb, technical lead. **Repository:** elshayeb0/kfc-airbnb-dupe. **Deadline:** 2026-12-11. This is a continuation checkpoint, not submission approval. Application/test baseline: deee760; the documentation commit adding this file is its child. Verify actual branch refs when resuming.
+> **Historical checkpoint:** This handoff was written on 10 December against `deee760` and the earlier `develop` head. Its branch state and outstanding steps are superseded. For the current release and active acceptance assignments, use [CURRENT_STATUS.md](CURRENT_STATUS.md). Preserve the dated evidence below only for the revision and environment it names.
 
-## 1. Resume here — branch governance
+**Historical status date:** 2026-12-10 (Cairo). **Owner:** Ziad Elshayeb, technical lead. **Repository:** elshayeb0/kfc-airbnb-dupe. **Application/test baseline at that time:** `deee760`; not the current release and not submission approval.
+
+## 1. Historical continuation checkpoint — branch governance
 
 | Ref | Verified checkpoint before this documentation commit |
 |---|---|
@@ -12,7 +14,7 @@
 | fix/GEN-05-consolidated-pagination (tested candidate) | `deee76005195e135932a2330b9b6ad7cb7b55b30` |
 | Original final-form candidate, replayed for CI | `bc74d6ad013abeef0df6d803650176b287c95237` (historical) |
 
-[PR #76](https://github.com/elshayeb0/kfc-airbnb-dupe/pull/76) is open, draft, mergeable, unmerged; target develop. Title: feat(WEB-01): deliver aero milestone 2 frontend and integrated workflows; issue #23 remains subject to owner acceptance. GEN-05 is nine commits ahead, zero behind WEB-02 before this documentation commit. No automatic permission to integrate, mark ready, merge, close issue #23 or promote develop to main. Never force push, rewrite history, bypass checks, change shared data without explicit approval, or add closing keywords before acceptance. Inspect exact refs before every write; use expected SHA and non-force update. Only develop promotes to main.
+At this checkpoint PR #76 was open and #23 remained subject to owner acceptance. That state changed: PRs #76, #80 and #79 are integrated in current `develop` at `bb2d0d2`; issue #23 remains open for acceptance. Follow current issue status, not the old branch table or directions in this snapshot. Only the owner promotes releases to `main`.
 
 Workflow: one immediate actionable step per response; owner executes local verification, assistant inspects GitHub and writes only authorized candidate scope. Preserve original checkout and untracked assets. Independent clone/worktree, pinned Node 24.22.2/npm 11.21.2, fresh disposable MongoDB 8.0.38 replica set, dynamic API/web ports, no shared Atlas or copied secrets for isolated tests. Original local WEB-02 checkout historically f25a017 with untracked assets; current local state not checked. Candidate verification clone is separate (owner log). Never commit environment files, credentials, tokens, private demo access, transient build products or logs containing sensitive material.
 

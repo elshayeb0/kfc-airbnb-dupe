@@ -1,5 +1,7 @@
 # Developer guide
 
+Start with [current project status](CURRENT_STATUS.md) for the exact integrated release, feature gates, remaining Milestone 2 issues, ownership and deployment state. It is the canonical current-status source; this guide remains authoritative for setup, shared-data boundaries and verification workflow.
+
 [Project overview](../README.md) · [Backend design](BACKEND.md) · [Repository map](REPOSITORY_STRUCTURE.md)
 
 This is the team handbook for local setup, Atlas, development workflow, verification and sprint work. Commands run from the repository root.

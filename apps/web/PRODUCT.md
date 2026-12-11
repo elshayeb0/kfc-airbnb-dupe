@@ -1,5 +1,7 @@
 # Product
 
+Current implementation and acceptance status live in the [canonical project status](../../docs/CURRENT_STATUS.md). This product brief describes the product; it is not a status ledger.
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform

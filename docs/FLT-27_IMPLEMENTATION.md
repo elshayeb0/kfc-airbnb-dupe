@@ -1,6 +1,8 @@
 # FLT-27 — implementation design and release gates
 
-Status: **in progress**. This document records proposed engineering decisions, not completed acceptance. The only exposed operation is the non-reserving modification quote. The pure financial and deadline rules are not yet wired to settlement. No active replacement hold, additional payment, refund or schema migration is enabled by this slice.
+Status at `develop` `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`: **implemented and integrated through PR #79; production activation disabled; genuine provider qualification outstanding**. Current runtime configuration accepts `FLT27_ISOLATED_ACCEPTANCE_ENABLED=true` only for `NODE_ENV=test` with an enabled isolated database; the default is false. The integrated code includes reservation, settlement journal, payment/refund obligations, recovery and browser flows, but CI uses synthetic provider state and is not genuine Stripe qualification. Production migration/activation and genuine higher-, lower- and equal-fare provider workflows remain under owner issue [#25](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/25). Do not recreate the integrated feature. The design and implementation history below records earlier checkpoints; read its named scope and date as historical evidence.
+
+For current release evidence and owner gates, see [CURRENT_STATUS.md](CURRENT_STATUS.md) and [Milestone 2 acceptance](requirements/MILESTONE_2_ACCEPTANCE.md).
 
 ## Existing constraints
 
@@ -132,6 +134,6 @@ Verified repository CI for d515923 (794/794 backend tests and expanded browser c
 
 Adds the journal's frozen original and replacement segment facts (flight number, airport codes, UTC departure and arrival, cabin and seat count) to its owner-scoped projection and canonical contract. The traveller sees both snapshots before consent even after recovery without browser storage. UTC is explicit to avoid mistaking a historical instant for the current catalog schedule. Return-leg UI identifies the leg and explains the preserved outbound cancellation policy. Matching recovered journal supersedes a matching unresolved local request. Extended composed HTTP and synthetic browser acceptance covers return selection, reverse route, unchanged outbound snapshot and effective cancellation policy. New revision evidence pending CI. No schema, settlement, financial index or activation changes.
 
-## Combined release integration
+## Historical combined release preparation — 10 December 2026
 
-Standalone checkpoint `d1497336d8f723e60a58fd4a59cbaada9def1157` passed repository run 48709991456: 795 backend tests, expanded browser recovery and return-leg contract, and isolated financial index rehearsal. Owner authorized integration of develop `32cd07582a7faad2fe3a4854516994c08fbdbbd5` into the feature branch only. Combined CI remains pending. Genuine Stripe test-mode settlement was not executed or accepted; the deployment gate stays disabled outside isolated tests. Shared Atlas migration and final PR merge remain separately authorized operations.
+Standalone checkpoint `d1497336d8f723e60a58fd4a59cbaada9def1157` passed repository run 48709991456: 795 backend tests, expanded browser recovery and return-leg contract, and isolated financial index rehearsal. At that checkpoint, owner-authorized integration of develop `32cd07582a7faad2fe3a4854516994c08fbdbbd5` into the feature branch was pending combined CI. The current integrated release and CI are recorded at the top of this document and in [CURRENT_STATUS.md](CURRENT_STATUS.md). Genuine Stripe test-mode settlement was not executed or accepted by that checkpoint; shared Atlas migration and final PR merge were then separate gates.

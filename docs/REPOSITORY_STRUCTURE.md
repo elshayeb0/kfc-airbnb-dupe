@@ -2,9 +2,11 @@
 
 [Developer guide](DEVELOPER_GUIDE.md)
 
+For the current integrated release and the assigned final acceptance work, start at [CURRENT_STATUS.md](CURRENT_STATUS.md). The map below explains where implementation and authoritative project references live.
+
 ## Start here
 
-Use the [root README](../README.md) for the overview and quick start, and the [developer guide](DEVELOPER_GUIDE.md) for setup, workflow and sprint tasks. Read [BACKEND.md](BACKEND.md) for architecture, decisions and domain business rules. This file explains filenames when you need implementation details.
+Use the [root README](../README.md) for the overview and quick start, [CURRENT_STATUS.md](CURRENT_STATUS.md) for the live baseline and acceptance gates, and the [developer guide](DEVELOPER_GUIDE.md) for setup, workflow and sprint tasks. Read [BACKEND.md](BACKEND.md) for architecture, decisions and domain business rules. This file explains filenames when you need implementation details.
 
 ## Root files and folders
 
@@ -215,7 +217,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `src/app/admin/moderation/`, `src/features/moderation/`: administrator report queue, preserved reports after content deletion, owning-domain evidence and confirmed actions for posts, comments, reviews and itineraries.
 - `src/lib/community-api.ts`, `src/lib/moderation-api.ts`: typed clients for the existing Community and moderation operations, including target-filtered reports and session refresh.
 
-The home screen remains the account/reference foundation with a link to travel stories. The Community/moderation screens are a partial Milestone 2 slice; image management, public author pages, attached-itinerary UI and the hotel, flight, itinerary, payment and other account/provider screens remain separate work.
+The integrated web application includes discovery, accounts, flights, hotels, checkout, Journey Studio, Community, moderation, notifications and administration. Final populated Milestone 2 acceptance remains open. Check [CURRENT_STATUS.md](CURRENT_STATUS.md) before assuming a screen or workflow is unimplemented; use the existing feature and shared-component paths above.
 
 ## Repository tools
 
@@ -243,7 +245,7 @@ The home screen remains the account/reference foundation with a link to travel s
 
 ## Deployment preparation (PDF §7.3)
 
-- `docs/DEPLOYMENT.md`: the HTTPS deployment plan (hosting choice, environment names, origins and cookies, Stripe webhook, Atlas access, migration runbook, smoke checklist, rollback). Prepared only; deploy after Milestone 2.
+- `docs/DEPLOYMENT.md`: the HTTPS deployment runbook, current production Atlas checkpoint, Render billing blocker, environment names, origins and cookies, Stripe webhook, Atlas access, migration runbook, smoke checklist and rollback. No public service has been deployed.
 - `Dockerfile`, `.dockerignore`: one image that builds both apps with the pinned toolchain and runs them without secrets baked in.
 - `render.yaml`: Render blueprint; every secret is `sync: false`.
 - `deploy/start-production.mjs`: starts the private API and the public Next.js server in one container and stops both if either exits.

@@ -1005,7 +1005,7 @@
     {
       "id": "BON-FLIGHT",
       "owner": "Ahmed Dakroury",
-      "title": "Optional flight changes and seat choice",
+      "title": "Optional flight changes and seat choice; FLT-27 release qualification deferred",
       "requirementIds": [
         "FLT-27",
         "FLT-28"
@@ -1015,7 +1015,7 @@
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend accepted; bonus design reviewed for the implemented scope. Flight changes remain deferred."
+        "FLT-27 implementation is integrated through PR #79 and verified by CI at bb2d0d2; production activation and genuine provider qualification remain owner-gated in issue #25. Do not reimplement the integrated workflow. FLT-28 acceptance remains in issue #81."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1027,7 +1027,7 @@
         "ask": "Optional flight changes and seat choice",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: flight-change capacity, fare difference/refund and rollback remain design-only.",
+          "FLT-27 is implemented and integrated; do not recreate it. Production activation remains disabled pending controlled migration and genuine Stripe qualification under owner issue #25.",
           "Owner selects one available seat per seated traveler and segment of a Confirmed booking; reject foreign, duplicate and closed selections, and preserve correctness across cancellation and layout changes."
         ]
       },

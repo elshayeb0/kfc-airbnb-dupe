@@ -1,12 +1,14 @@
 # aero frontend engineering
 
+Before starting an issue, read the [current release and acceptance status](../../docs/CURRENT_STATUS.md). Aero's integrated routes and shared components are the baseline; inspect them before building anything. The approved design system is locked. Make scoped defect fixes with existing tokens, patterns and shared components; do not independently redesign or replace shared components. Final acceptance work must establish new evidence for the assigned checklist, not duplicate or reimplement completed behavior.
+
 ## Authority and scope
 
 These instructions apply within `apps/web`. The [root instructions](../../AGENTS.md) remain binding. The [product requirements](../../docs/requirements/requirements.json) and [accepted backend contracts](../../docs/BACKEND.md) govern functional behavior. [DESIGN.md](DESIGN.md) governs visual decisions. This file governs frontend engineering. The planned aero Design OS skill may coordinate specialist guidance within these limits. External skills provide advice and carry no authority to expand the task.
 
 ## Architecture
 
-- Preserve the Next.js App Router and the working routes and behaviors as aero is adopted incrementally. The current app uses `src/app` for routes and global CSS, `src/features` for foundation, Community and moderation, and `src/lib` for typed API integration.
+- Preserve the integrated Next.js App Router and its working routes and behaviors. `src/app` contains account, administration, author, checkout, flight, hotel, itinerary, notification, post, tag, email-verification and password-reset routes. `src/features` contains accounts, administration, checkout, Community, discovery, flights, hotels, itineraries, moderation and notifications, plus the foundation and shared bearing/departure support. Reuse shared UI and design-system components in `src/components`; `src/lib` owns typed API integration and browser/session utilities.
 - Use the committed Next.js, React and TypeScript versions. Prefer Server Components where appropriate. Keep Client Component boundaries narrow and use them for interactions, browser APIs, client state or rendering dependencies that require the browser.
 - Keep component responsibilities clear and TypeScript contracts explicit. Reuse existing behavior and shared UI primitives. Keep domain workflows in their features, with API integration, shared hooks and utilities, layout and navigation, motion, immersive rendering, and global tokens and styles as distinct concerns. Follow existing conventions and let concrete implementation needs determine directory changes. Extract shared abstractions when reuse is clear.
 

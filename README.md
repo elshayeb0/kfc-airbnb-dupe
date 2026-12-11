@@ -24,13 +24,17 @@ German International University · Software Project I · Winter 2026
 
 ---
 
+## Current status
+
+The integrated Aero release is on `develop` at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. CI for that exact revision passed; final populated Milestone 2 acceptance and deployment remain open. Read the [canonical current status](docs/CURRENT_STATUS.md) before taking an acceptance issue. It distinguishes integrated implementation, feature configuration, scoped verification and outstanding owner decisions.
+
 ## Overview
 
 **aero** is a full-stack travel platform that connects flight and hotel reservations, personal itinerary planning, budget management and travel storytelling in one coherent experience.
 
 Developed for Software Project I at the German International University, the project combines a modular **NestJS** backend with a cinematic **Next.js** frontend. The experience is designed around the traveler's journey — from discovering a destination to managing a reservation, planning each day and sharing the story afterward.
 
-Milestone 1 established the backend and API acceptance baseline. Milestone 2 introduces the Aero frontend and integrates the product's user-facing workflows. Milestone 2 automated regression verification has passed; final populated-environment acceptance remains in progress.
+Milestone 1 established the backend and API acceptance baseline. Milestone 2 integrated the Aero frontend and user-facing workflows. Automated checks passed on the integrated release; final populated-environment acceptance remains in progress.
 
 ## The experience
 
@@ -217,8 +221,8 @@ For endpoint-level traceability, see the [course API inventory](docs/requirement
 | Evidence | Recorded result |
 | --- | --- |
 | Mandatory backend requirements | **99 verified** of 104 mandatory workbook requirements; five are frontend-only |
-| Optional workbook requirements | **10 accepted backend implementations** of 11; FLT-27 flight changes deferred |
-| API catalog | **150 implemented operations**, plus deferred FLT-27 |
+| Optional workbook requirements | **10 accepted backend implementations** of 11 at the recorded M1 checkpoint; FLT-27 implementation was integrated later |
+| API catalog | **150 implemented operations** at the recorded M1 checkpoint; FLT-27 was integrated later |
 | Integration acceptance | **653 passing API scenarios** at `a1a4b50` on 28 November 2026 |
 | Quality checks | Both workspace typechecks and lint, Docker production builds, browser and isolated production-image smoke |
 | Shared Atlas | 52 collection validators and 97 registered indexes verified on 28 November 2026 |
@@ -226,7 +230,13 @@ For endpoint-level traceability, see the [course API inventory](docs/requirement
 
 These results describe the recorded Milestone 1 baseline, not a new test run against the current frontend release candidate.
 
-### Milestone 2 — Frontend release candidate
+### Current integrated release — 11 December 2026
+
+`develop` is at [`bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2), with Aero, Google authentication, the PR #78 remediation included through #80, and FLT-27 implementation from #79. [CI run 48720995056](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48720995056) passed all executed repository checks and 796/796 backend tests; its pull-request-convention step was skipped on the push event. FLT-27 is production-disabled; populated acceptance remains open across issues #81–#86. Render billing blocks public hosting, and the MongoDB driver advisory remains under review. See [CURRENT_STATUS.md](docs/CURRENT_STATUS.md) for evidence scope, configuration gates, owner follow-ups and unresolved decisions.
+
+### Historical Aero integration checkpoint — 9 December 2026
+
+The following evidence is retained for its original checkpoint only. It predates the current integrated release and must not be used as current branch or acceptance status.
 
 Automated release verification was completed on 9 December 2026 against the reviewed source checkpoint `280be07`.
 

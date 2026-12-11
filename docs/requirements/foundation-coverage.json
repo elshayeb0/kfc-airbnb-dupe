@@ -3433,6 +3433,15 @@
             "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
           ],
           "scope": "Genuine Stripe Elements, signed settlement, retries and expiry on exact release. C-03 safe non-card metadata interpretation remains owner-approved but not course-confirmed."
+        },
+        {
+          "kind": "milestone-2-representative-verification",
+          "refs": [
+            "apps/api/test/payment-settlement-http.test.mjs",
+            "tools/test-browser.mjs",
+            "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
+          ],
+          "scope": "Integrated release bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2, CI run 48720995056 passed payment and checkout regressions using test/synthetic provider state. No genuine Stripe transaction or exact-release provider acceptance is established; PAY-01 C-03 course interpretation and populated checkout/refund acceptance remain open."
         }
       ],
       "requiredVerification": {
@@ -5711,7 +5720,15 @@
             "docs/requirements/MILESTONE_2_ACCEPTANCE.md",
             "docs/RELEASE_HANDOFF.md"
           ],
-          "scope": "Latest status at deee760 supersedes earlier remaining-acceptance description of unpaginated public days and ledgers on candidate only. Keep partial-starter pending authorized release integration, exact integrated CI, scope decision on continuous filmstrip (no course-approved exemption), broader list boundary and editable-room/date/invoice/seat/amenity coverage, responsive/keyboard review and owner acceptance. Do not promote legacy backend verification or claim exhaustive GEN-05 compliance."
+          "scope": "Historical candidate scope at deee760: earlier unpaginated public days and ledgers were superseded on that candidate. The then-pending integration and CI later passed on bb2d0d2; retain partial-starter for the still-open filmstrip interpretation, broader boundaries and responsive/accessibility acceptance. Do not promote legacy backend verification or claim exhaustive GEN-05 compliance."
+        },
+        {
+          "kind": "milestone-2-representative-verification",
+          "refs": [
+            "tools/test-browser.mjs",
+            "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
+          ],
+          "scope": "Integrated release bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2, CI run 48720995056: backend runner 796/796 passed; browser log verifies six ten-row pages for each 60-day itinerary/budget ledger and keyboard reorder of the filmstrip from day 10 to day 11. Representative CI only; continuous filmstrip course interpretation, broader boundaries, responsive/accessibility acceptance and owner approval remain open. Keep partial-starter."
         }
       ],
       "requiredVerification": {
@@ -6959,7 +6976,7 @@
       "frontendStatus": "deferred",
       "foundationStatus": "not-implemented",
       "observableAcceptance": [
-        "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation."
+        "A registered user changes a Confirmed booking on the same route and cabin, subject to seat availability; higher fares are paid through Stripe and lower fares are refunded."
       ],
       "evidence": [
         {
@@ -6967,12 +6984,20 @@
           "refs": [
             "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
           ],
-          "scope": "Deferred optional confirmed-flight change; no implementation or acceptance claim."
+          "scope": "Historical scope at the pre-implementation checkpoint: optional confirmed-flight change was deferred; no implementation or acceptance claim was then made. Current integration and remaining gates are recorded in the later evidence entry below."
+        },
+        {
+          "kind": "milestone-2-remaining-acceptance",
+          "refs": [
+            "docs/FLT-27_IMPLEMENTATION.md",
+            "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
+          ],
+          "scope": "Implementation is integrated through PR #79 at bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2; CI run 48720995056 passed its synthetic browser contract. Production activation, controlled migration gates and genuine Stripe higher/lower/equal-fare qualification remain outstanding. Source implementation is complete and integrated, but the API catalog still marks the six operations deferred and full requirement acceptance remains open and unverified. Preserve the conservative deferred coverage status; do not reimplement the integrated source."
         }
       ],
       "requiredVerification": {
         "status": "not-run-full-requirement",
-        "scenario": "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation.",
+        "scenario": "On the integrated release, qualify an eligible Confirmed booking change on the same route and cabin: verify availability, higher-fare Stripe payment, lower-fare refund and safe rollback/recovery. Keep this requirement unverified until genuine provider acceptance is recorded.",
         "taskIds": [
           "BON-FLIGHT"
         ]

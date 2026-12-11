@@ -1,6 +1,8 @@
 # Cloud deployment plan (PDF §7.3, optional bonus)
 
-**Status: prepared, not deployed. Deploy after the Milestone 2 frontend is complete.** PDF §7.3 grades this bonus only on the deployed application, with both frontend and backend working there; a local run does not count. This plan covers *how* to deploy; nothing here creates accounts, deploys services or touches the shared development database. Owner: Ziad (issue #31).
+**Current status (11 December 2026): production Atlas initialized and migrated; public hosting is not deployed.** The latest owner deployment checkpoint reports 40 production records, zero detected migration issues, and passing runtime readiness checks using setup credentials. This production readiness is separate from shared-development database readiness. Render billing restrictions block service launch; issue #31 tracks resolution or alternate hosting. `release/aero-demo` is at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. This is deployment preparation and release evidence, not a public deployment or PDF §7.3 acceptance. No secrets or credentials are recorded here.
+
+Read [current project status](CURRENT_STATUS.md) for release acceptance and [issue #31](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/31) for the owner follow-up. This runbook covers deployment configuration; it does not authorize deployment actions or shared-development database mutations.
 
 ## 1. Production shape
 
@@ -140,4 +142,4 @@ Bonus PRs add collections (#71 favourites; #73 identity tokens and the email out
 
 Locally verified against the production Docker image: both application builds, runtime-only dependencies, bundled Unicode PDF generation, non-root execution, migration and reference seeding on a disposable MongoDB replica set, the public web page, proxied readiness/reference/authentication, secure-cookie flags and shutdown. The API uses IPv4 localhost consistently with the image's rewrite target.
 
-No public service, hosting account or Atlas production database was provisioned. Public HTTPS, the deployed Stripe webhook, production SMTP delivery and the completed Milestone 2 frontend still require deployment acceptance. Local smoke results do not complete PDF §7.3.
+No public service or public application URL is available. Production Atlas initialization and runtime readiness are recorded above, but do not establish a deployed service. Public HTTPS, webhook configuration, production SMTP/Google settings where enabled, populated browser workflows and PDF §7.3 acceptance remain outstanding.
