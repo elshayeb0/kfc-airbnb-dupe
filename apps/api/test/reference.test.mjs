@@ -102,9 +102,16 @@ test('GEN-12 every seeded reference record links to existing records and every c
     await seedReferenceData(connection, sourcePath);
     const reference = new ReferenceService(...['Country', 'City', 'Airport', 'Attraction', 'SupportedCurrency'].map((name) => connection.model(name)), connection);
     const seeded = async (kind) => {
-      const page = await reference.list(kind, 1);
-      assert.equal(page.items.length, page.total, `all seeded ${kind} fit on one page`);
-      return page.items;
+      const items = [];
+      for (let page = 1; ; page += 1) {
+        const result = await reference.list(kind, page);
+        items.push(...result.items);
+        if (result.items.length === 0 || items.length >= result.total) {
+          assert.equal(items.length, result.total, `every seeded ${kind} record is collected across pages`);
+          assert.equal(new Set(items.map((item) => item.id)).size, items.length, `no seeded ${kind} record repeats across pages`);
+          return items;
+        }
+      }
     };
     const cities = await seeded('cities');
 
