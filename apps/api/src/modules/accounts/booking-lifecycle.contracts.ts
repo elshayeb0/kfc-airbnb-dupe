@@ -1,5 +1,5 @@
 import type { TransactionScope } from '../../database/transaction';
-import type { RefundStatusRead } from '../payments/payment.contracts';
+import type { BookingRefundSummary, RefundStatusRead } from '../payments/payment.contracts';
 
 export type LifecycleProviderKind = 'Airline' | 'Hotel';
 export type LifecycleProviderStatus = 'Active' | 'Deactivated';
@@ -37,6 +37,7 @@ export interface AdminBookingSummary {
   readonly holdExpiresAt: string | null;
   readonly invalidationReason: string | null;
   readonly refund: (Omit<RefundStatusRead, 'updatedAt'> & { readonly updatedAt: string }) | null;
+  readonly refundSummary?: Omit<BookingRefundSummary, 'updatedAt'> & { readonly updatedAt: string };
 }
 
 export interface AdminBookingDomainPage {

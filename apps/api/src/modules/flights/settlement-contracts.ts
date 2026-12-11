@@ -37,7 +37,7 @@ export class UnavailableFlightModificationFunding implements FlightModificationF
   }
 }
 export type FlightNotificationWriter = NotificationWriter;
-export type FlightRefundOperations = Pick<RefundOperations, 'findSucceededBookingPayment' | 'requestRefund' | 'readRefund'>;
+export type FlightRefundOperations = Pick<RefundOperations, 'findSucceededBookingPayment' | 'requestRefund' | 'readRefund' | 'readBookingRefundSummary'>;
 
 /** GEN-01: a confirmation, cancellation or schedule change cannot commit without its required notice. */
 @Injectable()

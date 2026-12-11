@@ -1215,3 +1215,56 @@ test('FLT-27 recovery retires only provably unsubmitted expired adjustments and 
     await assert.rejects(tx(scope => funding.prepareAdditionalPayment(terms(), scope)), /unresolved/);
   });
 });
+
+
+test('FLT-27 refund summary preserves verified, pending and failed amounts without fabricating an individual refund ID', async () => {
+  const { summarizeRefundRows } = await import('../dist/modules/payments/refund-summary.rules.js');
+  const bookingId = id(), updatedAt = new Date(start * 1000);
+  const row = (amountUsdMinor, status) => ({ id: id(), bookingKind: 'Flight', bookingId, amountUsdMinor, currency: 'USD', status, updatedAt });
+  const a = row(5000, 'Refunded'), b = row(1000, 'Pending'), c = row(2000, 'Failed');
+  assert.equal(summarizeRefundRows([]), null);
+  assert.deepEqual(summarizeRefundRows([a,b,c]), { amountUsdMinor: 8000, refundedUsdMinor: 5000, pendingUsdMinor: 1000,
+    failedUsdMinor: 2000, count: 3, currency: 'USD', status: 'Failed', updatedAt });
+  assert.equal(summarizeRefundRows([a,b]).status, 'Pending');
+  assert.equal(summarizeRefundRows([a]).status, 'Refunded');
+  assert.throws(() => summarizeRefundRows([a,a]), /Inconsistent/);
+  assert.throws(() => summarizeRefundRows([a,{ ...b, bookingId: id() }]), /Inconsistent/);
+  assert.throws(() => summarizeRefundRows([a,{ ...b, amountUsdMinor: Number.MAX_SAFE_INTEGER }]), /safe integer/);
+});
+
+test('FLT-27 owner refund summary exposes all obligations but never treats a pending adjustment refund as a completed cancellation refund', async () => {
+  await withSettlement(async ({ connection, clock, bookings, stripe, settlement, paidBooking, deliver, bookingOf }) => {
+    const { ModificationFundingService } = await import('../dist/modules/payments/modification-funding.service.js');
+    const original = await paidBooking({ totalUsdMinor: 20000 });
+    stripe.setIntent(original.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', original.intentId, start + 1)).outcome, 'Processed');
+    clock.current = new Date((start + 2) * 1000);
+    const model = name => connection.model(name);
+    const funding = new ModificationFundingService(connection, model('Payment'), model('PaymentIntentAttempt'), model('Refund'), model('PendingPaymentAction'), bookings, clock);
+    const read = { actorId: ownerId, bookingKind: 'Flight', bookingId: original.booking.bookingId };
+    const tx = fn => runDatabaseTransaction(connection, fn);
+    assert.equal(await settlement.readBookingRefundSummary(read), null);
+    await tx(scope => funding.reserveFareDifference({ modificationId: id(), bookingId: read.bookingId, ownerId, originalTotalUsdMinor: 20000,
+      replacementTotalUsdMinor: 19000, quoteFingerprint: 'd'.repeat(64), deadline: new Date(clock.now().getTime() + 60000) }, scope));
+    // Explicit stand-in owner state, not a real Flights replacement transaction.
+    Object.assign(bookingOf(original.booking), { totalUsdMinor: 19000, status: 'Cancelled' });
+    const reserved = await tx(scope => funding.reserveAdjustedCancellation({ bookingId: read.bookingId, ownerId, bookingTotalUsdMinor: 19000,
+      amountUsdMinor: 9500, reason: 'UserCancellation', policyBasis: { policyVersion: 1, remainingDays: 5, refundPercentage: 50, quotedAt: clock.now() } }, scope));
+    const summary = await settlement.readBookingRefundSummary(read);
+    assert.equal(summary.amountUsdMinor, 10500);
+    assert.equal(summary.pendingUsdMinor, 10500);
+    assert.equal(summary.refundedUsdMinor, 0);
+    assert.equal(summary.count, 2);
+    assert.equal(summary.status, 'Pending');
+    assert.equal('id' in summary, false);
+    assert.equal(await settlement.readBookingRefundSummary({ ...read, actorId: strangerId }), null);
+    assert.equal((await settlement.readRefund(read)).id, reserved[0].refundId);
+    assert.equal(await tx(scope => settlement.readRefundedBookingAmount(read, scope)), 0);
+    await settlement.processRefund(reserved[0].refundId, randomUUID());
+    const updated = await settlement.readBookingRefundSummary(read);
+    assert.equal(updated.refundedUsdMinor, 9500);
+    assert.equal(updated.pendingUsdMinor, 1000);
+    assert.equal(updated.status, 'Pending');
+    assert.equal(await tx(scope => settlement.readRefundedBookingAmount(read, scope)), 9500);
+  });
+});

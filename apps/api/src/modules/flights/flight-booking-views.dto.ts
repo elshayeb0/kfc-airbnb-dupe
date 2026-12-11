@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BookingRefundSummaryDto } from '../payments/payments.dto';
 import type { FlightBookingStatus, FlightCabinClass } from './contracts';
 import { FlightSelectionDto } from './flight-booking.dto';
 import { cabinClasses } from './flight-catalog.rules';
@@ -77,7 +78,8 @@ export class FlightBookingSummaryDto {
   @ApiProperty({ enum: bookingStatuses }) status!: FlightBookingStatus;
   @ApiProperty({ type: String, nullable: true, description: 'Fixed hold deadline while PendingPayment' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
-  @ApiProperty({ type: FlightRefundViewDto, nullable: true, description: 'Null when unavailable or hidden from airline moderators' }) refund!: FlightRefundViewDto | null;
+  @ApiProperty({ type: FlightRefundViewDto, nullable: true, description: 'Null when unavailable, multiple cancellation allocations exist, or hidden from airline moderators' }) refund!: FlightRefundViewDto | null;
+  @ApiPropertyOptional({ type: BookingRefundSummaryDto, description: 'All refund obligations for an adjusted or multi-refund booking; absent for airline moderators' }) refundSummary?: BookingRefundSummaryDto;
 }
 
 /** Swagger documentation of a booking cancellation (catalog `BookingCancellation`). */

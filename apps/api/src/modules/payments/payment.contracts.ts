@@ -100,6 +100,17 @@ export interface RefundStatusRead {
     status: RefundStatus;
     updatedAt: Date;
 }
+/** Read model for all obligations of a booking, not an individual refund resource. */
+export interface BookingRefundSummary {
+    readonly amountUsdMinor: number;
+    readonly refundedUsdMinor: number;
+    readonly pendingUsdMinor: number;
+    readonly failedUsdMinor: number;
+    readonly count: number;
+    readonly currency: 'USD';
+    readonly status: RefundStatus;
+    readonly updatedAt: Date;
+}
 export interface RefundOwnerReadRequest {
     actorId: string;
     refundId: string;
@@ -143,6 +154,8 @@ export interface RefundOperations {
     findSucceededBookingPayment(request: SucceededBookingPaymentRequest, scope: TransactionScope): Promise<SucceededBookingPayment | null>;
     requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead>;
     readRefund(request: AuthorizedFinancialRead): Promise<RefundStatusRead | null>;
+    /** Optional on legacy/test compositions. All adjustment-aware compositions must implement this. */
+    readBookingRefundSummary?(request: AuthorizedFinancialRead): Promise<BookingRefundSummary | null>;
 }
 export interface AdminBookingRefundReader {
     listAdminBookingRefunds(actorId: string, bookings: readonly Readonly<SucceededBookingPaymentRequest>[], scope: TransactionScope): Promise<readonly RefundStatusRead[]>;

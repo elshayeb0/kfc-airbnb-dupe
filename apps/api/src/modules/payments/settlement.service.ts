@@ -10,9 +10,10 @@ import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResul
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
 import { modificationPaymentIdentity } from './modification-payment-identity';
 import { MODIFICATION_NEVER_SUBMITTED } from './modification-recovery.rules';
+import { summarizeRefundRows } from './refund-summary.rules';
 import { mayResendProviderKey } from './payment-rules';
 import type {
-  AuthorizedFinancialRead, BookingRefundReader, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
+  AuthorizedFinancialRead, BookingRefundReader, BookingRefundSummary, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
 } from './payment.contracts';
 import type {
   HoldInvalidationCause, PaymentIntentAttemptRecord, PaymentRecord, PendingPaymentActionRecord, RefundRecord, RefundStatus, StripeEventReceiptRecord,
@@ -359,8 +360,20 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
     const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
     if (actorId === null || bookingId === null) return null;
-    const refund: Stored<RefundRecord> | null = await this.refunds.findOne({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, modificationId: null }).lean<Stored<RefundRecord>>().exec();
-    return refund === null ? null : toRefundStatusRead(refund);
+    const rows: Stored<RefundRecord>[] = await this.refunds.find({ bookingKind: request.bookingKind, bookingId, recipientId: actorId, modificationId: null }).limit(2).lean<Stored<RefundRecord>[]>().exec();
+    // This legacy field must never represent several distinct provider refunds.
+    return rows.length === 1 && rows[0] ? toRefundStatusRead(rows[0]) : null;
+  }
+
+  /** Owner-only, all obligations, including fare differences and compensation. */
+  async readBookingRefundSummary(request: AuthorizedFinancialRead): Promise<BookingRefundSummary | null> {
+    const actorId: Types.ObjectId | null = parseObjectId(request.actorId);
+    const bookingId: Types.ObjectId | null = parseObjectId(request.bookingId);
+    if (actorId === null || bookingId === null) return null;
+    const rows: Stored<RefundRecord>[] = await this.refunds.find({ bookingKind: request.bookingKind, bookingId, recipientId: actorId }).lean<Stored<RefundRecord>[]>().exec();
+    // Preserve the original contract for a single ordinary refund.
+    if (rows.length === 1 && !rows[0]?.modificationId) return null;
+    return summarizeRefundRows(rows.map(toRefundStatusRead));
   }
 
   /** ITN-27/PAY-03: verified refunded cents for this payer's booking; pending/failed refunds leave the cost outstanding. */
