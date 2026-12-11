@@ -469,3 +469,86 @@ test('FLT-06/PAY-03 returning flight cancellation refunds the whole paid trip an
     recipientId: objectId(owner.id), kind: 'BookingCancellation', subjectId: objectId(bookingId),
   }), 1);
 });
+
+test('GEN-07/GEN-05 administrator suspensions are audited once each, scoped by filters and paged ten at a time', async () => {
+  const adminId = (await call('GET', '/auth/me', admin)).body.id;
+  const from = new Date().toISOString();
+  const suspended = [];
+  for (let index = 0; index < 11; index += 1) {
+    const user = await traveller();
+    assert.equal((await call('PATCH', `/admin/accounts/${user.id}/suspend`, admin, reason)).status, 200);
+    suspended.push(user.id);
+  }
+  // A repeated suspension is not a new transition and writes no second record.
+  assert.equal((await call('PATCH', `/admin/accounts/${suspended[0]}/suspend`, admin, reason)).status, 200);
+
+  const audit = query => call('GET', `/admin/audit-logs?action=AccountSuspended&actorId=${adminId}&from=${from}${query}`, admin);
+  const first = await audit('');
+  const second = await audit('&page=2');
+  assert.equal(first.status, 200, JSON.stringify(first.body));
+  assert.deepEqual({ total: first.body.total, length: first.body.items.length, pageSize: first.body.pageSize }, { total: 11, length: 10, pageSize: 10 });
+  assert.deepEqual({ page: second.body.page, total: second.body.total, length: second.body.items.length }, { page: 2, total: 11, length: 1 });
+  assert.equal(first.body.items[0].targetId, suspended[10], 'newest first');
+  assert.equal(second.body.items[0].targetId, suspended[0], 'the oldest suspension moves to page 2');
+  const items = [...first.body.items, ...second.body.items];
+  assert.deepEqual(items.map(item => item.targetId).sort(), [...suspended].sort(), 'one record per suspended traveller, none repeated');
+  for (const item of items) {
+    assert.deepEqual(Object.keys(item).sort(), ['action', 'actorId', 'correlationId', 'id', 'occurredAt', 'reason', 'targetId', 'targetKind']);
+    assert.deepEqual([item.action, item.actorId, item.targetKind, item.reason], ['AccountSuspended', adminId, 'User', reason.reason]);
+    assert.ok(item.correlationId.length > 0);
+  }
+  assert.deepEqual((await audit('&page=3')).body.items, []);
+  assert.equal((await audit('&targetKind=Airline')).body.total, 0, 'targetKind scopes the read');
+  assert.equal((await call('GET', `/admin/audit-logs?action=AccountReactivated&actorId=${adminId}&from=${from}`, admin)).body.total, 0, 'action scopes the read');
+});
+
+test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and moderators once, and nobody else', async () => {
+  const airline = await call('POST', '/airlines', admin, { name: 'Provider Notice Air', code: 'PN' });
+  assert.equal(airline.status, 201, JSON.stringify(airline.body));
+  const airlineId = airline.body.id;
+  const host = await moderator('Airline', airlineId);
+  const hostId = (await call('GET', '/auth/me', host)).body.id;
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
+  const flight = await call('POST', '/flights', host, {
+    flightNumber: 'PN100', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
+    departureLocal: { date: '2030-05-10', time: '10:00' }, arrivalLocal: { date: '2030-05-10', time: '14:30' },
+  });
+  assert.equal(flight.status, 201, JSON.stringify(flight.body));
+  assert.equal((await call('POST', `/flights/${flight.body.id}/cabins`, host, {
+    cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+  })).status, 201);
+
+  const holder = await traveller();
+  const bystander = await traveller();
+  const selection = {
+    segments: [{ flightId: flight.body.id, cabinClass: 'Economy' }],
+    passengers: [{ fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0 }],
+  };
+  const quote = await call('POST', '/flight-bookings', holder.cookie, selection);
+  assert.equal(quote.status, 200, JSON.stringify(quote.body));
+  const held = await call('POST', '/flight-bookings/hold', holder.cookie, { selection, expectedPreviewFingerprint: quote.body.fingerprint });
+  assert.equal(held.status, 201, JSON.stringify(held.body));
+
+  const deactivate = () => call('PATCH', `/admin/providers/Airline/${airlineId}/deactivate`, admin, reason);
+  const notices = recipientId => connection.collection('notifications').find({
+    recipientId: objectId(recipientId), subjectId: objectId(airlineId), kind: 'ProviderStatusChange',
+  }).toArray();
+  assert.equal((await deactivate()).status, 200);
+  for (const recipientId of [holder.id, hostId]) {
+    const received = await notices(recipientId);
+    assert.equal(received.length, 1, `recipient ${recipientId} gets exactly one notice`);
+    assert.deepEqual([received[0].messageData.status, received[0].messageData.reason], ['Deactivated', reason.reason]);
+  }
+  assert.equal((await notices(bystander.id)).length, 0, 'an unrelated traveller is not notified');
+
+  assert.equal((await deactivate()).status, 200);
+  for (const recipientId of [holder.id, hostId]) assert.equal((await notices(recipientId)).length, 1, 'no new notice without a status change');
+
+  const inbox = await call('GET', '/notifications', holder.cookie);
+  assert.equal(inbox.status, 200, JSON.stringify(inbox.body));
+  const providerNotices = inbox.body.items.filter(item => item.kind === 'ProviderStatusChanged' && item.subjectId === airlineId);
+  assert.equal(providerNotices.length, 1);
+  assert.equal(providerNotices[0].message, `The airline associated with this notification has been deactivated. Reason: ${reason.reason}`,
+    'the traveller reads that the airline was deactivated, not their own account');
+});

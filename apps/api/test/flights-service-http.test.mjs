@@ -855,3 +855,19 @@ test('FLT-27 same-route cabin cross-airline outbound replacement adopts accepted
   assert.equal((await bookingDoc(id)).status, 'Confirmed');
   assert.equal((await flightDoc(target)).cabins[0].bookedSeats, 1);
 });
+
+test('FLT-26/GEN-01 a traveller cancellation notifies the owner once, in the cancelling transaction', async () => {
+  const flight = await scheduled('AT190', 'CAI', 'LHR', '2030-04-01', '10:00', '14:30', 10);
+  const bookingId = await confirmed(traveler, [flight], [adult()], 'notice-cancel-hold');
+  const reference = (await bookingDoc(bookingId)).reference;
+  const quote = await (await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler)).json();
+  const cancel = key => call('POST', `/flight-bookings/${bookingId}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': key });
+  const first = await cancel('notice-cancel-1');
+  assert.equal(first.status, 200, await first.clone().text());
+  // A new request (different key) on an already cancelled booking is answered from state and notifies nobody again.
+  assert.equal((await cancel('notice-cancel-2')).status, 200);
+  assert.equal((await bookingDoc(bookingId)).status, 'Cancelled');
+  const notices = ports.notices.filter(notice => notice.subjectId === bookingId && notice.message.kind === 'BookingCancellation');
+  assert.deepEqual(notices.map(notice => [notice.recipientId, notice.subjectKind, notice.sourceEventId, notice.message.bookingReference]),
+    [[travelerId, 'FlightBooking', `FlightBookingCancelledByUser:${bookingId}`, reference]]);
+});

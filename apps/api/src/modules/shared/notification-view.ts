@@ -24,11 +24,24 @@ function formatPlatformMoney(amountMinor: number): string {
     return `EGP ${Math.floor(amountMinor / 100)}.${String(amountMinor % 100).padStart(2, '0')}`;
 }
 
+const providerStatusVerbs: Readonly<Record<'Active' | 'Suspended' | 'Deactivated', string>> = {
+    Active: 'reactivated',
+    Suspended: 'suspended',
+    Deactivated: 'deactivated',
+};
+
+/** GEN-01/ACC-15: provider-status notices reach travellers and moderators alike, so they name the provider type, not the reader. */
+function providerNoun(subjectKind: NotificationSubjectKind): string {
+    if (subjectKind === 'Airline') return 'airline';
+    if (subjectKind === 'Hotel') return 'hotel';
+    throw new Error(`A provider status notification must concern an Airline or a Hotel, not ${subjectKind}`);
+}
+
 /**
  * GEN-01: the catalog `Notification.message` is plain text. The contract does not define the wording, so each
  * stored typed message renders one sentence from its own safe facts only (no provider payloads or internal ids).
  */
-export function notificationText(message: NotificationMessage): string {
+export function notificationText(message: NotificationMessage, subjectKind: NotificationSubjectKind): string {
     switch (message.kind) {
         case 'BookingConfirmation':
             return `Booking ${message.bookingReference} is confirmed.`;
@@ -52,7 +65,7 @@ export function notificationText(message: NotificationMessage): string {
         case 'AccountStatusChange':
             return `Your account status is now ${message.status}. Reason: ${message.reason}`;
         case 'ProviderStatusChange':
-            return `Your provider status is now ${message.status}. Reason: ${message.reason}`;
+            return `The ${providerNoun(subjectKind)} associated with this notification has been ${providerStatusVerbs[message.status]}. Reason: ${message.reason}`;
     }
 }
 
@@ -63,7 +76,7 @@ export function toNotificationView(record: NotificationRecord): NotificationView
         kind: viewKinds[record.kind],
         subjectKind: viewSubjectKinds[record.subjectKind],
         subjectId: record.subjectId.toHexString(),
-        message: notificationText(record.messageData),
+        message: notificationText(record.messageData, record.subjectKind),
         createdAt: record.createdAt.toISOString(),
         readAt: record.readAt ? record.readAt.toISOString() : null,
     };
