@@ -81,6 +81,9 @@ function sameTerms(terms: ModificationPaymentTerms | undefined, request: Modific
  * all durable refunds (including uncertain failures). No Stripe call, secret,
  * public endpoint or production caller. A prepared adjustment must not be
  * dispatched by the original booking payment or expiry handlers.
+ * Use validated insertMany for new immutable financial records: unlike save/create,
+ * it does not register nested documents for Mongoose's transaction rollback reset.
+ * Ordered inserts retain schema validation, indexes and strict MongoDB validation.
  */
 @Injectable()
 export class ModificationFundingService {
@@ -141,11 +144,11 @@ export class ModificationFundingService {
     const terms: ModificationPaymentTerms = { originalTotalUsdMinor: request.originalTotalUsdMinor, replacementTotalUsdMinor: request.replacementTotalUsdMinor,
       quoteFingerprint: request.quoteFingerprint, deadline: request.deadline };
     const key: string = providerCreateKey(paymentId.toHexString(), 1);
-    await this.payments.create([{ _id: paymentId, bookingKind: 'Flight', bookingId, payerId, modificationId, modificationTerms: terms,
+    await this.payments.insertMany([{ _id: paymentId, bookingKind: 'Flight', bookingId, payerId, modificationId, modificationTerms: terms,
       amountUsdMinor: delta, currency: 'USD', state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: null, revision: 0 }], { session });
-    await this.attempts.create([{ _id: attemptId, paymentId, sequence: 1, stripePaymentIntentId: null, stripeStatus: null, providerCreateKey: key,
+    await this.attempts.insertMany([{ _id: attemptId, paymentId, sequence: 1, stripePaymentIntentId: null, stripeStatus: null, providerCreateKey: key,
       lastAttemptOutcome: null, lastErrorCode: null, succeededAt: null, cancelledAt: null, revision: 0 }], { session });
-    await this.actions.create([{ paymentId, paymentIntentAttemptId: attemptId, refundId: null, kind: 'CreateIntent', operationKey: key,
+    await this.actions.insertMany([{ paymentId, paymentIntentAttemptId: attemptId, refundId: null, kind: 'CreateIntent', operationKey: key,
       state: 'Pending', attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
       correlationId: 'modification-' + modificationId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false }], { session });
     return { paymentId: paymentId.toHexString(), attemptId: attemptId.toHexString(), amountUsdMinor: delta, deadline: request.deadline };
@@ -202,14 +205,14 @@ export class ModificationFundingService {
       const payment: Stored<PaymentRecord> | undefined = captures.payments.find((row: Stored<PaymentRecord>): boolean => row._id.toHexString() === allocation.paymentId);
       if (!payment || !payment.successfulAttemptId) fail('Refund allocation lacks captured payment evidence');
       const refundId: Types.ObjectId = new Types.ObjectId();
-      await this.refunds.create([{ _id: refundId, modificationId, modificationTerms: terms,
+      await this.refunds.insertMany([{ _id: refundId, modificationId, modificationTerms: terms,
         paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, bookingKind: 'Flight', bookingId, recipientId: payerId,
         operationKey: 'refund:modification:' + modificationId.toHexString() + ':' + allocation.paymentId,
         amountUsdMinor: allocation.amountUsdMinor, currency: 'USD', reason: 'FlightFareDifference', invalidationCause: null,
         policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now },
         status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
       }], { session });
-      await this.actions.create([{ paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, refundId,
+      await this.actions.insertMany([{ paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, refundId,
         kind: 'IssueRefund', operationKey: 'issue-refund:' + refundId.toHexString(), state: 'Pending',
         attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
         correlationId: 'modification-' + modificationId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,
@@ -281,12 +284,12 @@ export class ModificationFundingService {
       const payment: Stored<PaymentRecord> | undefined = captures.payments.find((row: Stored<PaymentRecord>): boolean => row._id.toHexString() === allocation.paymentId);
       if (!payment || payment.state !== 'Succeeded' || !payment.successfulAttemptId) fail('Cancellation allocation lacks captured payment evidence');
       const refundId: Types.ObjectId = new Types.ObjectId();
-      await this.refunds.create([{ _id: refundId, paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId,
+      await this.refunds.insertMany([{ _id: refundId, paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId,
         bookingKind: 'Flight', bookingId, recipientId: payerId, operationKey: 'refund:' + payment._id.toHexString(),
         amountUsdMinor: allocation.amountUsdMinor, currency: 'USD', reason: request.reason, invalidationCause: null, policyBasis: policy,
         status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
       }], { session });
-      await this.actions.create([{ paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, refundId,
+      await this.actions.insertMany([{ paymentId: payment._id, paymentIntentAttemptId: payment.successfulAttemptId, refundId,
         kind: 'IssueRefund', operationKey: 'issue-refund:' + refundId.toHexString(), state: 'Pending',
         attemptCount: 0, nextAttemptAt: null, leaseToken: null, leaseUntil: null, leaseGeneration: 0, lastErrorCode: null,
         correlationId: 'cancellation-' + bookingId.toHexString(), firstSubmittedAt: null, lastAttemptAt: null, reconciliationRequired: false,

@@ -81,6 +81,23 @@ test('FLT-27 financial preparation uses validated capture evidence, preserves or
     assert.equal(await m('Payment').countDocuments({}), 2);
     const beforeActions = await m('PendingPaymentAction').countDocuments({});
     const beforePayments = await m('Payment').find({}).sort({ _id: 1 }).lean();
+    // A provider cancellation at this intermediate price needs two captures.
+    // Abort the outer transaction deliberately, retaining all previous obligations.
+    facts.status = 'Cancelled';
+    await assert.rejects(tx(async scope => {
+      const full = await service.reserveAdjustedCancellation({ bookingId: facts.bookingId, ownerId: facts.ownerId,
+        bookingTotalUsdMinor: 23500, amountUsdMinor: 23500, reason: 'ProviderCancellation',
+        policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now } }, scope);
+      assert.equal(full.length, 2);
+      assert.equal(full.find(row => row.paymentId === prepared.paymentId).amountUsdMinor, 3500);
+      assert.equal(full.find(row => row.paymentId === originalId.toHexString()).amountUsdMinor, 20000);
+      throw new Error('provider cancellation rollback');
+    }), /provider cancellation rollback/);
+    assert.equal(await m('Refund').countDocuments({}), 2);
+    assert.equal(await m('PendingPaymentAction').countDocuments({}), beforeActions);
+    assert.deepEqual(await m('Payment').find({}).sort({ _id: 1 }).lean(), beforePayments);
+    facts.status = 'Confirmed';
+
     // Owning-domain failure must roll back every newly reserved obligation and revision guard.
     await assert.rejects(tx(async scope => {
       const rows = await service.reserveFareDifference(later, scope);
