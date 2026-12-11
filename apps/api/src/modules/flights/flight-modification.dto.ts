@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsMongoId, Max, Min } from 'class-validator';
+import { Equals, IsInt, IsMongoId, IsString, Matches, Max, Min } from 'class-validator';
 import type { SegmentQuoteView } from './flight-booking.presenter';
 import type { TierView } from './flights.rules';
 import { FlightSegmentQuoteDto } from './flight-booking-views.dto';
@@ -34,3 +34,33 @@ export interface FlightModificationQuoteView extends Omit<FlightModificationQuot
   readonly replacement: SegmentQuoteView;
   readonly replacementCancellationPolicy: { readonly version: number; readonly tiers: readonly TierView[] };
 }
+
+
+/** Reservation binds the server's quote; clients cannot supply prices, passengers or policy. */
+export class FlightModificationReserveDto extends FlightModificationQuoteInputDto {
+  @ApiProperty() @IsString() @Matches(/^[a-f0-9]{64}$/) quoteFingerprint!: string;
+}
+export class FlightModificationConfirmDto {
+  @ApiProperty() @IsMongoId() modificationId!: string;
+  @ApiProperty() @IsString() @Matches(/^[a-f0-9]{64}$/) quoteFingerprint!: string;
+  @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
+}
+export class FlightModificationViewDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() bookingId!: string;
+  @ApiProperty() segmentIndex!: number;
+  @ApiProperty() originalFlightId!: string;
+  @ApiProperty() replacementFlightId!: string;
+  @ApiProperty() originalTotalUsdMinor!: number;
+  @ApiProperty() replacementTotalUsdMinor!: number;
+  @ApiProperty() differenceUsdMinor!: number;
+  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ enum: ['Held', 'Applied', 'Released'] }) status!: 'Held' | 'Applied' | 'Released';
+  @ApiProperty({ type: String, format: 'date-time' }) deadline!: string;
+  @ApiProperty({ type: String, nullable: true }) releaseReason!: string | null;
+  @ApiProperty() quoteFingerprint!: string;
+  @ApiProperty({ type: CancellationPolicyViewDto }) replacementCancellationPolicy!: CancellationPolicyViewDto;
+  @ApiProperty({ type: String, nullable: true, description: 'Accepted additional logical payment; never a client secret' }) paymentId!: string | null;
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' }) appliedAt!: string | null;
+}
+export class EmptyModificationBodyDto {}

@@ -436,7 +436,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     if (action === null) return;
     try {
       const refund: Stored<RefundRecord> = await this.requireRefund(refundId);
-      if (refund.modificationId && refund.reason !== 'UnappliedFlightModification') throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund dispatch is not enabled yet');
+      await this.assertFareRefundAuthorized(refund);
       const intentId: string = await this.successfulIntentId(refund);
       if (refund.stripeRefundId === null && !(await this.beginProviderSubmission(action._id))) {
         throw new ProviderReconciliationError('provider_key_retention_elapsed', 'The stored refund idempotency key is past its safe resend window; reconcile the refund instead of resending');
@@ -791,7 +791,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       this.logger.log({ event: 'stripe_refund_unmatched', correlationId });
       return;
     }
-    if (refund.modificationId && refund.reason !== 'UnappliedFlightModification') throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund reconciliation is not enabled yet');
+    await this.assertFareRefundAuthorized(refund);
     const status: RefundStatus = await this.recordRefundOutcome(refund, await this.successfulIntentId(refund), provider, correlationId);
     if (status !== 'Pending') {
       await this.actions.updateOne({ kind: 'IssueRefund', refundId: refund._id, state: { $in: ['Pending', 'Failed'] } }, { $set: { state: 'Succeeded', nextAttemptAt: null, reconciliationRequired: false, lastErrorCode: null } }).exec();
@@ -866,6 +866,18 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     const refund: Stored<RefundRecord> | null = await this.refunds.findById(refundId).lean<Stored<RefundRecord>>().exec();
     if (refund === null) throw new SettlementIntegrityError('refund_missing', 'Refund action has no refund');
     return refund;
+  }
+
+  private async assertFareRefundAuthorized(refund: Stored<RefundRecord>): Promise<void> {
+    if (!refund.modificationId || refund.reason === 'UnappliedFlightModification') return;
+    const owner = this.bookings.modificationPayments;
+    const terms = refund.modificationTerms;
+    if (refund.reason !== 'FlightFareDifference' || !terms || !owner?.authorizeFareRefund) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund dispatch is not enabled');
+    const authorized: boolean = await runDatabaseTransaction(this.connection, scope => owner.authorizeFareRefund!({
+      ...terms, modificationId: refund.modificationId!.toHexString(), bookingId: refund.bookingId.toHexString(),
+      ownerId: refund.recipientId.toHexString(), refundId: refund._id.toHexString(),
+    }, scope));
+    if (!authorized) throw new SettlementIntegrityError('modification_refund_not_applied', 'Fare refund is not part of an applied modification');
   }
 
   private async successfulIntentId(refund: Stored<RefundRecord>): Promise<string> {

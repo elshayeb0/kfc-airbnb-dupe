@@ -134,7 +134,19 @@ export interface ModificationCaptureCommand extends ModificationPaymentIdentity 
   readonly providerSucceededAt: Date;
 }
 export type ModificationCaptureResult = { readonly outcome: 'Applied' | 'Compensate' };
+export interface ModificationFareRefundIdentity {
+  readonly modificationId: string;
+  readonly bookingId: string;
+  readonly ownerId: string;
+  readonly refundId: string;
+  readonly originalTotalUsdMinor: number;
+  readonly replacementTotalUsdMinor: number;
+  readonly quoteFingerprint: string;
+  readonly deadline: Date;
+}
 export interface ModificationPaymentOwner {
+  /** Verify the exact durable allocation is part of an applied lower-fare journal. */
+  authorizeFareRefund?(identity: ModificationFareRefundIdentity, scope: TransactionScope): Promise<boolean>;
   /** Verify current accepted terms, active claim and eligible owner. Must write a revision guard. */
   authorizeSubmission(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<boolean>;
   /** Atomically apply or release the replacement. Compensate must preserve the original booking. */

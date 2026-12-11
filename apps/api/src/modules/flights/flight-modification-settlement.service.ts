@@ -10,7 +10,7 @@ import type { AirlineRecord } from './airlines.service';
 import type { FlightBookingRecord, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { assertRoundTripShape, fingerprintOf, type LegShape } from './flight-booking.rules';
 import { systemFlightClock, type FlightClock } from './flight-clock';
-import type { ModificationPaymentOwner, ModificationPaymentIdentity, ModificationCaptureCommand, ModificationCaptureResult, HoldExpiryResult } from '../payments/payment-booking-source';
+import type { ModificationPaymentOwner, ModificationPaymentIdentity, ModificationCaptureCommand, ModificationCaptureResult, HoldExpiryResult, ModificationFareRefundIdentity } from '../payments/payment-booking-source';
 import type { ModificationFundingRequest, PreparedModificationPayment, ReservedFareRefund } from '../payments/modification-funding.service';
 import { moveSeats } from './flight-inventory';
 import type { FlightModificationRecord, ModificationApplicationEvidence } from './flight-modification.records';
@@ -48,6 +48,23 @@ export class FlightModificationSettlementService implements ModificationPaymentO
     @Inject(FLIGHT_MODIFICATION_FUNDING) private readonly funding: FlightModificationFunding,
     @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
   ) {}
+
+  /** Owner-only read for the nested HTTP resource. Never returns a different booking's journal. */
+  async authorizeFareRefund(identity: ModificationFareRefundIdentity, scope: TransactionScope): Promise<boolean> {
+    const journal: FlightModificationRecord = await this.ownedJournal(identity.ownerId, identity.modificationId, identity.quoteFingerprint, transactionSession(this.connection, scope));
+    return journal.bookingId.toHexString() === identity.bookingId && journal.status === 'Applied' &&
+      journal.originalTotalUsdMinor === identity.originalTotalUsdMinor && journal.replacementTotalUsdMinor === identity.replacementTotalUsdMinor &&
+      journal.deadline.getTime() === identity.deadline.getTime() && journal.application?.financialKind === 'FareRefund' &&
+      journal.application.refundIds.some((id: Types.ObjectId): boolean => id.toHexString() === identity.refundId);
+  }
+
+  async readOwnModification(actor: Actor, bookingId: string, modificationId: string): Promise<FlightModificationRecord> {
+    this.assertActor(actor, true);
+    if (![bookingId, modificationId, actor.id].every(value => /^[a-fA-F0-9]{24}$/.test(value))) throw new ApiException(404, 'NOT_FOUND', 'Modification not found');
+    const journal: FlightModificationRecord | null = await this.modifications.findOne({ _id: new Types.ObjectId(modificationId), bookingId: new Types.ObjectId(bookingId), ownerId: new Types.ObjectId(actor.id) }).lean<FlightModificationRecord>().exec();
+    if (!journal) throw new ApiException(404, 'NOT_FOUND', 'Modification not found');
+    return journal;
+  }
 
   async applyEqualFare(actor: Actor, modificationId: string, acceptedFingerprint: string, confirmed: boolean, clock: FlightClock): Promise<FlightModificationRecord> {
     if (actor.role !== 'RegisteredUser' || actor.status !== 'Active' || actor.mustChangePassword) throw new ApiException(403, 'ROLE_FORBIDDEN', 'Only eligible travellers can apply a modification');

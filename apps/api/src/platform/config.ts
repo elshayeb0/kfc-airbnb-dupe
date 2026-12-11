@@ -46,6 +46,8 @@ export interface AppConfig {
   /** ACC-02/ACC-07/GEN-01-B: BONUS_IDENTITY_ENABLED with its SMTP and EMAIL_PAYLOAD_KEY settings. */
   readonly identity: IdentityConfig;
   readonly googleAuth: GoogleAuthConfig;
+  /** FLT-27: explicit disposable-database acceptance gate, not a production switch. */
+  readonly flightModificationAcceptance?: boolean;
 }
 function required(env: NodeJS.ProcessEnv, key: string): string {
   const value: string | undefined = env[key];
@@ -166,8 +168,12 @@ export function readConfig(env: NodeJS.ProcessEnv): AppConfig {
     );
   }
 
+  const modificationFlag: string = env['FLT27_ISOLATED_ACCEPTANCE_ENABLED']?.trim() ?? 'false';
+  if (!['true', 'false'].includes(modificationFlag)) throw new ConfigurationError('FLT27_ISOLATED_ACCEPTANCE_ENABLED must be true or false');
+  if (modificationFlag === 'true' && (environment !== 'test' || database === null)) throw new ConfigurationError('FLT-27 acceptance is restricted to isolated test databases until migration qualification');
   return {
     environment, port, apiOrigin, webOrigin, database,
+    flightModificationAcceptance: modificationFlag === 'true',
     authSecret, stripeWebhookSecret, stripeSecretKey,
     fxRatesApiKey, identity, googleAuth,
   };

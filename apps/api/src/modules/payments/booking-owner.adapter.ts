@@ -5,7 +5,7 @@ import { HOTEL_SETTLEMENT_OPERATIONS } from '../hotels/settlement-contracts';
 import type { HotelHeldPolicies, HotelPaymentFacts, HotelSettlementOperations } from '../hotels/settlement-contracts';
 import type {
   BookingConfirmationCommand, BookingConfirmationResult, HeldBookingPolicies, HoldExpiryCommand, HoldExpiryResult,
-  PaymentBookingFacts, PaymentBookingSource, PolicyAcceptanceCommand, PolicyAcceptanceResult,
+  PaymentBookingFacts, PaymentBookingSource, PolicyAcceptanceCommand, PolicyAcceptanceResult, ModificationPaymentOwner,
 } from './payment-booking-source';
 import type { BookingKind } from './payment.types';
 
@@ -15,6 +15,7 @@ export class BookingOwnerAdapter implements PaymentBookingSource {
   constructor(
     @Inject(FLIGHT_PAYMENT_BOOKING_SOURCE) private readonly flights: PaymentBookingSource,
     @Inject(HOTEL_SETTLEMENT_OPERATIONS) private readonly hotels: HotelSettlementOperations,
+    readonly modificationPayments?: ModificationPaymentOwner,
   ) {}
 
   async readPaymentBookingFacts(kind: BookingKind, id: string, scope: TransactionScope): Promise<PaymentBookingFacts | null> {
