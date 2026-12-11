@@ -10,6 +10,7 @@ import { isValidIdempotencyKey, requestFingerprint } from './payment-idempotency
 import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, PaymentRecord, PaymentRequestKeyRecord, PendingPaymentActionRecord } from './payment.types';
 import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
 import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
+import { modificationPaymentIdentity } from './modification-payment-identity';
 import { isRecoverableStripeFailure, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
@@ -164,6 +165,38 @@ export class PaymentsService implements PaymentOperations {
     const provided: ProvidedSetup = await this.provideSetup(
       (): Promise<AttemptPlan> => this.prepareForBooking(request, bookingId, actorId, record), request.correlationId);
     await this.completeRequestKey(record, provided.setup.payment.id, provided.attemptId);
+    return provided.setup;
+  }
+
+  /**
+   * FLT-27 internal submission of the already prepared adjustment generation.
+   * Uses the existing idempotent provider machinery; never creates a new payment
+   * or generation on retry. No controller exposes this operation yet.
+   */
+  async submitModificationPayment(paymentId: string, actorId: string, correlationId: string): Promise<PaymentSetup> {
+    const paymentObjectId: Types.ObjectId | null = parseObjectId(paymentId);
+    const ownerObjectId: Types.ObjectId | null = parseObjectId(actorId);
+    if (!paymentObjectId || !ownerObjectId) throw notFound();
+    const prepare = (): Promise<AttemptPlan> => runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AttemptPlan> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentObjectId).session(session).lean<Stored<PaymentRecord>>().exec();
+      if (!payment || !payment.modificationId || !payment.payerId.equals(ownerObjectId)) throw notFound();
+      const identity = modificationPaymentIdentity(payment);
+      if (payment.state !== 'Pending' || !payment.activeAttemptId || this.clock.now() >= identity.deadline) throw stateConflict('Modification payment is no longer payable');
+      const owner = this.bookings.modificationPayments;
+      if (!owner) throw new ApiException(503, 'MODIFICATION_SETTLEMENT_UNAVAILABLE', 'Modification payment integration is not available');
+      if (!await owner.authorizeSubmission(identity, scope)) throw stateConflict('Modification is no longer eligible for payment');
+      const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (!attempt || !attempt.paymentId.equals(payment._id) || !['CreateWithStoredKey', 'ReconcileExisting'].includes(decideAttemptAction(attempt))) throw reconciliationRequired();
+      const action = await this.actions.exists({ paymentId: payment._id, paymentIntentAttemptId: attempt._id, kind: 'CreateIntent', operationKey: attempt.providerCreateKey }).session(session).exec();
+      if (!action) throw reconciliationRequired();
+      return { paymentId: payment._id, attemptId: attempt._id, providerCreateKey: attempt.providerCreateKey, stripePaymentIntentId: attempt.stripePaymentIntentId,
+        bookingKind: 'Flight', bookingId: identity.bookingId, amountUsdMinor: identity.amountUsdMinor, holdExpiresAt: identity.deadline };
+    });
+    const provided: ProvidedSetup = await this.provideSetup(prepare, correlationId);
+    // A reservation may be invalidated during provider I/O. Never disclose a
+    // usable secret after the owner has rejected the same frozen terms.
+    await prepare();
     return provided.setup;
   }
 

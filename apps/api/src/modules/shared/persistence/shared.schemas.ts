@@ -37,7 +37,7 @@ const refundMessageSchema = new Schema({
     bookingKind: { ...safeText, enum: ['Flight', 'Hotel'] }, bookingId: objectId,
     bookingReference: nullableText, refundId: objectId, amountUsdMinor: { ...integer, min: 1 },
     status: { ...safeText, enum: ['Refunded', 'Failed'] },
-    reason: { ...safeText, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference'] },
+    reason: { ...safeText, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference', 'UnappliedFlightModification'] },
     invalidationCause: { ...nullableText, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] }, providerStatusVerifiedAt: instant
 }, { _id: false, strict: 'throw' });
 const scheduleMessageSchema = new Schema({ flightNumber: safeText, departureAt: instant, arrivalAt: instant }, { _id: false, strict: 'throw' });

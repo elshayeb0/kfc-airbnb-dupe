@@ -8,6 +8,7 @@ import { AccountsService } from '../accounts/accounts.service';
 import type { NotificationWriter } from '../shared/shared.contracts';
 import { BookingConfirmationResult, BookingNotConfirmableReason, HoldExpiryResult, PAYMENT_BOOKING_SOURCE, PaymentBookingFacts, PaymentBookingSource } from './payment-booking-source';
 import { PAYMENT_NOTIFICATION_WRITER } from './payment-notifications';
+import { modificationPaymentIdentity } from './modification-payment-identity';
 import { mayResendProviderKey } from './payment-rules';
 import type {
   AuthorizedFinancialRead, BookingRefundReader, RefundOperations, RefundOwnerReadRequest, RefundRead, RefundStatusRead, SucceededBookingPayment, SucceededBookingPaymentRequest, TrustedRefundInstruction,
@@ -354,7 +355,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     if (action === null) return;
     try {
       const refund: Stored<RefundRecord> = await this.requireRefund(refundId);
-      if (refund.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund dispatch is not enabled yet');
+      if (refund.modificationId && refund.reason !== 'UnappliedFlightModification') throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund dispatch is not enabled yet');
       const intentId: string = await this.successfulIntentId(refund);
       if (refund.stripeRefundId === null && !(await this.beginProviderSubmission(action._id))) {
         throw new ProviderReconciliationError('provider_key_retention_elapsed', 'The stored refund idempotency key is past its safe resend window; reconcile the refund instead of resending');
@@ -429,6 +430,12 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       const session: ClientSession = transactionSession(this.connection, scope);
       const current: Stored<PaymentRecord> | null = await this.payments.findById(attempt.paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
       if (current === null || current.state === 'Succeeded' || !current.activeAttemptId?.equals(attempt._id)) return null;
+      if (current.modificationId) {
+        const owner = this.bookings.modificationPayments;
+        if (!owner) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Modification expiry requires its owner');
+        const identity = modificationPaymentIdentity(current);
+        return await owner.shouldCancel(identity, scope) ? current : null;
+      }
       const facts: PaymentBookingFacts = await this.requireFacts(current, scope);
       return this.clock.now().getTime() < facts.holdExpiresAtEpochSeconds * 1000 ? null : current;
     });
@@ -512,9 +519,14 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       if (attempt === null || attempt.stripeStatus !== 'canceled') throw new SettlementIntegrityError('hold_expiry_without_cancellation', 'A hold is expired only after a verified Stripe cancellation');
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(action.paymentId).lean<Stored<PaymentRecord>>().exec();
       if (payment === null) throw new SettlementIntegrityError('payment_missing', 'The cancelled intent has no payment');
-      if (payment.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Modification expiry requires the modification settlement owner');
-      const expiry: HoldExpiryResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<HoldExpiryResult> =>
-        this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope));
+      const expiry: HoldExpiryResult = await runDatabaseTransaction(this.connection, (scope: TransactionScope): Promise<HoldExpiryResult> => {
+        if (payment.modificationId) {
+          const owner = this.bookings.modificationPayments;
+          if (!owner) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Modification expiry requires its owner');
+          return owner.expireCancelledIntent(modificationPaymentIdentity(payment), scope);
+        }
+        return this.bookings.expireUnpaidHold({ bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString() }, scope);
+      });
       await this.actions.updateOne({ _id: action._id, leaseToken: token }, { $set: {
         state: 'Succeeded', nextAttemptAt: null, leaseToken: null, leaseUntil: null, reconciliationRequired: false,
         lastErrorCode: expiry.outcome === 'NotYetDue' ? 'hold_not_yet_due_for_owner' : null,
@@ -549,7 +561,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
     }
     const payment: Stored<PaymentRecord> | null = await this.payments.findById(candidate.paymentId).lean<Stored<PaymentRecord>>().exec();
     if (payment === null) throw new SettlementIntegrityError('payment_missing', 'A recorded intent generation has no payment');
-    if (payment.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures require modification-aware settlement');
+    if (payment.modificationId && !this.bookings.modificationPayments) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures require modification-aware settlement');
     if (intent.amountUsdMinor !== payment.amountUsdMinor || intent.currency !== 'USD') throw new SettlementIntegrityError('provider_amount_mismatch', 'The verified intent amount differs from the payment');
     const attempt: Stored<PaymentIntentAttemptRecord> = await this.linkAttempt(candidate, intent);
     // Handoff rule 3: a CreateIntent left uncertain by PAY-INTENT (cached 500, elapsed window) is now resolved.
@@ -601,7 +613,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       const session: ClientSession = transactionSession(this.connection, scope);
       const current: Stored<PaymentRecord> | null = await this.payments.findById(payment._id).session(session).lean<Stored<PaymentRecord>>().exec();
       if (current === null) throw new SettlementIntegrityError('payment_missing', 'Payment disappeared during settlement');
-      if (current.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures cannot confirm the original booking');
+      if (current.modificationId && !this.bookings.modificationPayments) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures require their owner');
       if (current.state === 'Succeeded') {
         if (current.successfulAttemptId?.equals(attempt._id)) return null;
         throw new SettlementIntegrityError('second_successful_intent', 'A second intent succeeded for one payment');
@@ -617,6 +629,21 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
         { $set: { state: 'Succeeded', successfulAttemptId: generation._id }, $inc: { revision: 1 } }, { session }).exec();
       if (marked.modifiedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'Payment changed during settlement; retrying');
       const succeeded: Stored<PaymentRecord> = { ...current, state: 'Succeeded', successfulAttemptId: generation._id, revision: current.revision + 1 };
+      if (succeeded.modificationId) {
+        const owner = this.bookings.modificationPayments;
+        if (!owner) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Additional captures require their owner');
+        const identity = modificationPaymentIdentity(succeeded);
+        const result = await owner.settleVerifiedCapture({ ...identity, providerSucceededAt: succeededAt }, scope);
+        // A late capture must never apply a booking change, even if an adapter errs.
+        // Throwing here rolls back the owner writes as well as payment success.
+        if (result.outcome === 'Applied') {
+          if (succeededAt >= identity.deadline || this.clock.now() >= identity.deadline) throw new SettlementIntegrityError('late_modification_applied', 'Owner attempted to apply a late modification');
+          return null;
+        }
+        if (result.outcome !== 'Compensate') throw new SettlementIntegrityError('invalid_modification_outcome', 'Owner returned an unsupported modification outcome');
+        return this.insertRefund(succeeded, 'UnappliedFlightModification', null, succeeded.amountUsdMinor,
+          { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: this.clock.now() }, session, succeeded.modificationId);
+      }
       const facts: PaymentBookingFacts = await this.requireFacts(succeeded, scope);
       const unconfirmable: { reason: BookingNotConfirmableReason | 'LateSuccess'; cause: HoldInvalidationCause | null } | null = await this.confirmOrExplain(succeeded, facts, succeededAt, scope);
       if (unconfirmable === null) return null;
@@ -641,13 +668,14 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
   }
 
   private async insertRefund(payment: Stored<PaymentRecord>, reason: RefundRecord['reason'], invalidationCause: HoldInvalidationCause | null, amountUsdMinor: number,
-    policyBasis: RefundRecord['policyBasis'], session: ClientSession): Promise<Stored<RefundRecord>> {
+    policyBasis: RefundRecord['policyBasis'], session: ClientSession, modificationId?: Types.ObjectId): Promise<Stored<RefundRecord>> {
     const successfulAttemptId: Types.ObjectId | null = payment.successfulAttemptId;
     if (successfulAttemptId === null) throw new SettlementIntegrityError('payment_not_succeeded', 'Only a succeeded payment can be refunded');
     const refundId: Types.ObjectId = new Types.ObjectId();
     const refund = new this.refunds({
       _id: refundId, paymentId: payment._id, paymentIntentAttemptId: successfulAttemptId, bookingKind: payment.bookingKind, bookingId: payment.bookingId,
-      recipientId: payment.payerId, operationKey: `refund:${payment._id.toHexString()}`, amountUsdMinor, currency: 'USD', reason, invalidationCause, policyBasis,
+      recipientId: payment.payerId, operationKey: modificationId ? 'refund:modification:' + modificationId.toHexString() + ':' + payment._id.toHexString() : 'refund:' + payment._id.toHexString(),
+      ...(modificationId ? { modificationId } : {}), amountUsdMinor, currency: 'USD', reason, invalidationCause, policyBasis,
       status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0,
     });
     await validateRefundTolerantOfNullPolicyIntegers(refund);
@@ -669,7 +697,7 @@ export class PaymentSettlementService implements RefundOperations, BookingRefund
       this.logger.log({ event: 'stripe_refund_unmatched', correlationId });
       return;
     }
-    if (refund.modificationId) throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund reconciliation is not enabled yet');
+    if (refund.modificationId && refund.reason !== 'UnappliedFlightModification') throw new SettlementIntegrityError('modification_dispatch_unavailable', 'Fare-difference refund reconciliation is not enabled yet');
     const status: RefundStatus = await this.recordRefundOutcome(refund, await this.successfulIntentId(refund), provider, correlationId);
     if (status !== 'Pending') {
       await this.actions.updateOne({ kind: 'IssueRefund', refundId: refund._id, state: { $in: ['Pending', 'Failed'] } }, { $set: { state: 'Succeeded', nextAttemptAt: null, reconciliationRequired: false, lastErrorCode: null } }).exec();

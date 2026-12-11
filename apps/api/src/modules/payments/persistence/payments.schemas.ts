@@ -46,7 +46,7 @@ const refundSchema = new Schema<RefundRecord>({
     modificationId,
     paymentId: objectId, paymentIntentAttemptId: objectId, bookingKind, bookingId: objectId, recipientId: objectId,
     operationKey: { ...text, immutable: true }, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
-    reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference'] },
+    reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference', 'UnappliedFlightModification'] },
     invalidationCause: { ...nullableText, immutable: true, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] },
     policyBasis: { type: policyBasisSchema, required: true, immutable: true }, status: { ...text, enum: ['Pending', 'Refunded', 'Failed'] },
     stripeRefundId: nullableText, providerStatusVerifiedAt: nullableDate, lastErrorCode: nullableText, completedAt: nullableDate, revision: integer
@@ -117,8 +117,8 @@ export const paymentCollectionRules: Readonly<Record<string, Record<string, unkn
         { $or: [{ $eq: ['$stripeStatus', null] }, { $ne: ['$stripePaymentIntentId', null] }] }
     ] } },
     Refund: { $expr: { $and: [
-        { $eq: [{ $eq: ['$reason', 'FlightFareDifference'] }, { $eq: [{ $type: '$modificationId' }, 'objectId'] }] },
-        { $or: [{ $ne: ['$reason', 'FlightFareDifference'] }, { $eq: ['$bookingKind', 'Flight'] }] },
+        { $eq: [{ $in: ['$reason', ['FlightFareDifference', 'UnappliedFlightModification']] }, { $eq: [{ $type: '$modificationId' }, 'objectId'] }] },
+        { $or: [{ $not: [{ $in: ['$reason', ['FlightFareDifference', 'UnappliedFlightModification']] }] }, { $eq: ['$bookingKind', 'Flight'] }] },
         { $eq: [{ $eq: ['$reason', 'InvalidatedBookingPayment'] }, { $ne: ['$invalidationCause', null] }] },
         { $or: [{ $eq: ['$status', 'Pending'] }, { $and: [{ $ne: ['$providerStatusVerifiedAt', null] }, { $ne: ['$stripeRefundId', null] }] }] },
         { $eq: [{ $eq: ['$status', 'Refunded'] }, { $ne: ['$completedAt', null] }] },
