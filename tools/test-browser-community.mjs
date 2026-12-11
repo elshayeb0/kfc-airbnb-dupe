@@ -411,6 +411,29 @@ export async function verifyCommunity({ browser, connection, database, webOrigin
       });
     });
 
+    await run('BLG-12 / ACC-12 a deactivated author has no public page and their story is concealed', async () => {
+      const { ctx, user, name } = await traveller('departing');
+      const title = 'Farewell story ' + suffix;
+      const id = await story(ctx, title);
+      const guest = await context();
+      await pageFor(guest, '/authors/' + user.id, async page => {
+        await check(heading(page, name)).toBeVisible();
+        await check(page.locator('.post-card h3')).toHaveText([title]);
+      });
+      // ACC-12: the author deactivates their own account through the real API.
+      await request(ctx, 'DELETE', '/users/me', { confirmed: true }, 204);
+      await request(guest, 'GET', '/authors/' + user.id, undefined, 404);
+      await pageFor(guest, '/authors/' + user.id, async page => {
+        await check(heading(page, 'Author unavailable')).toBeVisible();
+        await check(heading(page, name)).toHaveCount(0);
+        await check(page.getByText(title, { exact: true })).toHaveCount(0);
+      });
+      await pageFor(guest, '/posts/' + id, async page => {
+        await check(heading(page, 'Post not found')).toBeVisible();
+        await check(page.getByText(title, { exact: true })).toHaveCount(0);
+      });
+    });
+
     await run('BLG-13 attach, follow and detach an own public itinerary', async () => {
       const { ctx } = await traveller('guide');
       const tripTitle = 'Attached trip ' + suffix;
