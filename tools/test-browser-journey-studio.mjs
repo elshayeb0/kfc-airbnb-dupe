@@ -644,6 +644,33 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
           }
         });
         const announced = () => page.evaluate(() => window.__dayAnnouncements);
+        // DIAGNOSTIC (issue #83 CI investigation, to be replaced by the fix): a passive capture listener records
+        // when each key reaches the document. Nothing else runs unless the next step fails.
+        await page.evaluate(() => {
+          window.__dayKeys = [];
+          document.addEventListener('keydown', event => window.__dayKeys.push([event.code, Math.round(event.timeStamp), event.defaultPrevented]), true);
+        });
+        const reportKeyboardState = async label => {
+          const cdp = await page.context().newCDPSession(page);
+          const { result } = await cdp.send('Runtime.evaluate', { expression: 'document', objectGroup: 'diagnostic' });
+          const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId, objectGroup: 'diagnostic' });
+          const documentKeydown = [];
+          for (const listener of listeners.filter(item => item.type === 'keydown' && item.handler)) {
+            const { result: name } = await cdp.send('Runtime.callFunctionOn', { objectId: listener.handler.objectId, functionDeclaration: 'function () { return this.name; }', returnByValue: true });
+            documentKeydown.push(name.value);
+          }
+          await cdp.detach();
+          const state = await film.evaluate(region => {
+            const strip = region.querySelector('ol');
+            const rect = element => { const r = element?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.right)] : null; };
+            return { now: Math.round(performance.now()), keys: window.__dayKeys, announcements: window.__dayAnnouncements,
+              active: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName,
+              scrollLeft: strip.scrollLeft, scrollWidth: strip.scrollWidth, clientWidth: strip.clientWidth, strip: rect(strip),
+              days: Array.from(strip.children).map(item => rect(item)), transforms: Array.from(strip.children).map(item => item.style.transform),
+              reordering: strip.getAttribute('data-reordering'), snap: getComputedStyle(strip).scrollSnapType };
+          });
+          console.log('KEYBOARD DIAGNOSTIC ' + label + ' ' + JSON.stringify({ documentKeydown, ...state }));
+        };
         await grip.focus();
         await page.keyboard.press('Space');
         // The KeyboardSensor attaches its key listener in a later task; wait for its first announcement so the
@@ -652,7 +679,8 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
         await check(grip).toHaveAttribute('aria-pressed', 'true');
         await check(film.locator('ol[data-reordering="true"]')).toHaveCount(1);
         await page.keyboard.press('ArrowLeft');
-        await check.poll(announced).toEqual(['Over day 3.', 'Over day 2.']);
+        try { await check.poll(announced).toEqual(['Over day 3.', 'Over day 2.']); }
+        catch (error) { await reportKeyboardState('after ArrowLeft failed'); throw error; }
         await page.keyboard.press('Escape');
         await check.poll(announced).toEqual(['Over day 3.', 'Over day 2.', 'Move cancelled.']);
         await check(grip).not.toHaveAttribute('aria-pressed', 'true');
