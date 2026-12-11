@@ -245,6 +245,7 @@ export class AvailabilityResultView {
 /** HTL-08: the status of one room on one date. */
 export class CalendarCellView {
   @ApiProperty() roomId!: string;
+  @ApiProperty() roomNumber!: string;
   @ApiProperty() date!: string;
   @ApiProperty({ enum: ['Available', 'Booked', 'Blocked', 'Held', 'Unavailable'] }) status!: 'Available' | 'Booked' | 'Blocked' | 'Held' | 'Unavailable';
   @ApiProperty({ type: String, nullable: true, description: 'Only Booked cells have a reservation reference' }) reservationReference!: string | null;

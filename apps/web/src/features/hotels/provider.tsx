@@ -54,7 +54,7 @@ function PropertyFields({hotel, errors = []}: {
       {...validation.control('description')} />
       {validation.notice('description')}</label>
     <label>Amenities, one per line<Textarea appearance="product"
-      name="amenities" defaultValue={hotel?.amenities.join('\\n')}
+      name="amenities" defaultValue={hotel?.amenities.join('\n')}
       {...validation.control('amenities')} />
       {validation.notice('amenities')}</label>
   </>;

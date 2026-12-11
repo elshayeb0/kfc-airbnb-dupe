@@ -100,7 +100,7 @@ function RangeInputs({items,change,label,prefix}: {items: DateRange[];change: (r
     <Button appearance="product" tone="secondary" type="button" data-validation-edit onClick={() => change(items.filter((_,j) => i !== j))}>Remove range {i + 1}</Button></div>}</IndexedFields>
     <Button appearance="product" tone="secondary" type="button" data-validation-edit onClick={() => change([...items,{startDate:'',endDate:''}])}>Add {label.toLowerCase()} range</Button></fieldset>;
 }
-function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:string;updated: () => void;removed: () => void}): ReactElement {
+function RoomEditor({hotelId,roomId,roomNumber,updated,removed}: {hotelId:string;roomId:string;roomNumber:string;updated: (room?: Room) => void;removed: () => void}): ReactElement {
   const [known,setKnown] = useState<Availability | null>(null);
   const [bookable,setBookable] = useState<DateRange[]>([]);
   const [blocked,setBlocked] = useState<DateRange[]>([]);
@@ -108,11 +108,11 @@ function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:str
   function received(ranges: Availability): void {
     setKnown(ranges); setBookable(ranges.bookableRanges); setBlocked(ranges.blockedRanges); updated();
   }
-  return <div className="panel"><h3>Manage room</h3><p>{roomId}</p><details><summary>Edit room details</summary><p>Only filled fields will change.</p>
+  return <div className="panel"><h3>Manage room</h3><p style={{overflowWrap:'anywhere'}}>Room {roomNumber}</p><details><summary>Edit room details</summary><p>Only filled fields will change.</p>
     <ActionForm label="Save room changes" submit={async data => {
       const patch = roomFields(data); const status = formText(data,'status');
       if (!Object.keys(patch).length && !status) throw new Error('Enter at least one change.');
-      const room = await saveRoom('PATCH',path,{...patch,...(status ? {status} : {})},null); updated(); return 'Updated room ' + room.roomNumber + '.';
+      const room = await saveRoom('PATCH',path,{...patch,...(status ? {status} : {})},null); updated(room); return 'Updated room ' + room.roomNumber + '.';
     }} fieldFeedback={{
       names: roomFieldNames,
       render: errors => <RoomInputs required={false} errors={errors} />
@@ -139,23 +139,23 @@ function RoomEditor({hotelId,roomId,updated,removed}: {hotelId:string;roomId:str
     <details><summary>Delete room</summary><ActionForm tone="danger" label="Delete room" submit={async () => {await hotelAction('DELETE',path,{confirmed:true},null); removed();}}>
       <label className="consent"><Checkbox appearance="product" required />Permanently delete this room.</label></ActionForm></details></div>;
 }
-function Calendar({id,range,revision,select}: {id:string;range:DateRange;revision:number;select: (id:string) => void}): ReactElement {
+function Calendar({id,range,revision,select}: {id:string;range:DateRange;revision:number;select: (room: Pick<Room, 'id' | 'roomNumber'>) => void}): ReactElement {
   const [page,setPage] = useState(1);
   const query = new URLSearchParams({...range,page:String(page)});
   const list = useProductRead<Page<CalendarCell>>(propertyPath(id) + '/availability?' + query,revision);
   if (list.phase !== 'ready') return <Loading state={list} />;
   return <>{list.data.total === 0 && <p>No rooms are configured.</p>}<ul className="reference-list">{list.data.items.map(cell => <li key={cell.roomId + cell.date}><div>
-    <strong>{cell.date} · {cell.status}</strong><span>{cell.roomId}</span>{cell.reservationReference && <p>Reference {cell.reservationReference}</p>}
+    <strong>{cell.date} · {cell.status}</strong><span className="muted">Room {cell.roomNumber}</span>{cell.reservationReference && <p>Reference {cell.reservationReference}</p>}
     {cell.holdExpiresAt && <p>Held until {new Date(cell.holdExpiresAt).toLocaleString()}</p>}</div>
-    <Button appearance="product" tone="secondary" onClick={() => select(cell.roomId)}>Manage room</Button></li>)}</ul><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>;
+    <Button appearance="product" tone="secondary" onClick={() => select({id:cell.roomId,roomNumber:cell.roomNumber})}>Manage room</Button></li>)}</ul><Pager page={page} total={list.data.total} size={list.data.pageSize} change={setPage} /></>;
 }
 export function ProviderRooms({id}: {id:string}): ReactElement {
-  const [selected,select] = useState('');
+  const [selected,select] = useState<Pick<Room, 'id' | 'roomNumber'> | null>(null);
   const [range,setRange] = useState<DateRange | null>(null);
   const [revision,refresh] = useState(0);
   return <section id="room-inventory" tabIndex={-1} className="panel"><h2>Rooms &amp; availability</h2><details><summary>Add a room</summary>
     <ActionForm label="Create room" submit={async (data,key) => {
-      const room = await saveRoom('POST',propertyPath(id) + '/rooms',roomFields(data),key); select(room.id); refresh(x => x + 1); return 'Created room ' + room.roomNumber + '.';
+      const room = await saveRoom('POST',propertyPath(id) + '/rooms',roomFields(data),key); select({id:room.id,roomNumber:room.roomNumber}); refresh(x => x + 1); return 'Created room ' + room.roomNumber + '.';
     }} fieldFeedback={{
       names: roomFieldNames,
       render: errors => <RoomInputs required errors={errors} />
@@ -163,5 +163,5 @@ export function ProviderRooms({id}: {id:string}): ReactElement {
     <h3>Room calendar</h3><ActionForm label="View room calendar" submit={async data => {const next = {startDate:formText(data,'start'),endDate:formText(data,'end')}; if (next.endDate <= next.startDate) throw validationFailure('endDate', 'End date must be after start date.'); setRange(next); refresh(x => x + 1);}}>
       <div className="domain-grid"><label>Start date<ValidatedInput validationField="startDate" appearance="product" type="date" name="start" required /></label><label>End date (exclusive)<ValidatedInput validationField="endDate" appearance="product" name="end" type="date" required /></label></div>
     </ActionForm>{range && <Calendar key={range.startDate + range.endDate} id={id} range={range} revision={revision} select={select} />}
-    {selected && <RoomEditor key={selected} hotelId={id} roomId={selected} updated={() => refresh(x => x + 1)} removed={() => {select(''); refresh(x => x + 1);}} />}</section>;
+    {selected && <RoomEditor key={selected.id} hotelId={id} roomId={selected.id} roomNumber={selected.roomNumber} updated={room => {if (room) select({id:room.id,roomNumber:room.roomNumber}); refresh(x => x + 1);}} removed={() => {select(null); refresh(x => x + 1);}} />}</section>;
 }

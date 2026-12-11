@@ -206,7 +206,7 @@ export class RoomsService {
         const status: CalendarStatus = calendarStatus(facts.get(cell.room._id.toString()) as RoomCalendarFacts, cell.date, now);
         const claim: ClaimRecord | undefined = claims.find((item: ClaimRecord): boolean => item.roomId.equals(cell.room._id) && item.stayDate === cell.date);
         return {
-          roomId: cell.room._id.toString(), date: cell.date, status,
+          roomId: cell.room._id.toString(), roomNumber: cell.room.roomNumber, date: cell.date, status,
           reservationReference: status === 'Booked' && claim !== undefined ? references.get(claim.bookingId.toString()) ?? null : null,
           holdExpiresAt: status === 'Held' && claim?.holdExpiresAt ? claim.holdExpiresAt.toISOString() : null,
         };

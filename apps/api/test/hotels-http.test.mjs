@@ -167,6 +167,7 @@ test('HTL-03/04/05/06/08 rooms, calendar ranges and the moderator calendar respe
   const calendar = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-01-03&endDate=2030-01-11`, { cookie: hotel.moderator });
   assert.equal(calendar.status, 200); assert.equal(calendar.body.total, 8); assert.equal(calendar.body.pageSize, 10);
   assert.deepEqual(calendar.body.items.map(cell => cell.status), ['Booked', 'Booked', 'Available', 'Held', 'Available', 'Available', 'Blocked', 'Available']);
+  assert.ok(calendar.body.items.every(cell => cell.roomId === roomId && cell.roomNumber === '101'), 'calendar identifies the room by id and human-readable number');
   assert.equal(calendar.body.items[0].reservationReference, 'HTL-TEST-0001');
   assert.equal(calendar.body.items[3].reservationReference, null); assert.ok(calendar.body.items[3].holdExpiresAt);
   const outside = await call('GET', `/hotels/${hotel.id}/availability?startDate=2030-01-13&endDate=2030-01-14`, { cookie: hotel.moderator });
