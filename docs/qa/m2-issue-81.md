@@ -4,7 +4,7 @@ Part of #23. Requirement IDs: FLT-01, FLT-02, FLT-03, FLT-04, FLT-05, FLT-06, FL
 
 ## Scope and evidence labels
 
-- **Tested release SHA:** `1b8b6847cba9cd1e6399cf7a6e036a5bd167b20a` (`develop`, 11 Dec 2026). The baseline `bb2d0d2` is an ancestor.
+- **Tested release SHA:** `1b8b6847cba9cd1e6399cf7a6e036a5bd167b20a` (`develop`, 11 Dec 2026). The baseline `bb2d0d2` is an ancestor. Before the PR, the branch merged later `develop` `b19d78e` (#92: shared notifications, browser styles and tests; no Flights source change). CI reruns the full API and browser suites on the PR head.
 - **Commit SHA of the new browser checks:** see the PR (the report is committed with them).
 - **Environment:** Windows 11, Node v24.22.2, npm 11.21.2, Playwright Chromium 1.65.0 (headless), disposable MongoDB replica sets created by the test harness (`giu_airbnb_test_<32 hex>` names), Next.js development server and the built API. No shared database, no production access, no real payments, no secrets.
 - **REAL** = the real browser drives the real Next.js UI against the real API and database. **SIMULATED** = a fixture stands in for an external provider. **GENUINE** = a live external provider. Nothing in this report is GENUINE.
