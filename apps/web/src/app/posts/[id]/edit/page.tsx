@@ -7,5 +7,5 @@ export const metadata: Metadata = { title: 'Edit story' };
 
 export default async function EditPostPage({ params }: { params: Promise<{ id: string }> }): Promise<ReactElement> {
   const { id } = await params;
-  return <CommunityShell><EditPostScreen id={id} /></CommunityShell>;
+  return <CommunityShell current="read"><EditPostScreen id={id} /></CommunityShell>;
 }

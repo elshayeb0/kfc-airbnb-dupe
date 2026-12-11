@@ -6,5 +6,5 @@ import { CommunityShell } from '../../../features/community/community-shell';
 export const metadata: Metadata = { title: 'Write a story' };
 
 export default function NewPostPage(): ReactElement {
-  return <CommunityShell><NewPostScreen /></CommunityShell>;
+  return <CommunityShell current="write"><NewPostScreen /></CommunityShell>;
 }

@@ -1,0 +1,123 @@
+
+/* Aero floating review: shared non-modal booking progression. */
+
+.floating {
+  position: fixed;
+
+  inset: auto
+    var(--aero-space-4)
+    var(--aero-space-4)
+    auto;
+
+  margin: 0;
+  padding: 0;
+
+  inline-size: fit-content;
+
+  max-inline-size: calc(
+    100% - 2 * var(--aero-space-4)
+  );
+
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: visible;
+}
+
+.floating[data-expanded="true"] {
+  inline-size: 25rem;
+}
+
+.panel {
+  display: grid;
+  gap: var(--aero-space-3);
+
+  padding: var(--aero-space-4);
+
+  max-block-size: calc(
+    100dvh - 2 * var(--aero-space-4)
+  );
+
+  overflow-y: auto;
+
+  border: 1px solid var(--aero-product-edge);
+
+  border-radius: var(
+    --aero-radius-card,
+    var(--radius-surface)
+  );
+
+  background: var(--aero-material-solid);
+  box-shadow: var(--elevation);
+  color: var(--ink);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aero-space-2);
+}
+
+.heading h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-section);
+  font-weight: var(--aero-weight-heading);
+}
+
+.heading .close {
+  inline-size: var(--aero-control-standard);
+  padding: 0;
+  margin: 0;
+}
+
+.content {
+  display: grid;
+  gap: var(--aero-space-3);
+  min-inline-size: 0;
+}
+
+.content p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+  overflow-wrap: anywhere;
+}
+
+.content > a[data-aero-button="product"] {
+  inline-size: 100%;
+  justify-content: space-between;
+  white-space: normal;
+}
+
+.compare {
+  justify-self: center;
+  margin: 0;
+}
+
+@media (max-width: 38rem) {
+  .floating[data-expanded="true"] {
+    inset-inline: var(--aero-space-2);
+    inset-block-end: var(--aero-space-2);
+    inline-size: auto;
+    max-inline-size: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .panel {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* Inline booking summary remains the compatibility fallback. */
+
+@supports not selector(:popover-open) {
+  .floating {
+    display: none;
+  }
+}

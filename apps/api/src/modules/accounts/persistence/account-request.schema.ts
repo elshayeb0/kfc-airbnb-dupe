@@ -14,7 +14,7 @@ const responseSchema = new Schema({
   phone: { type: String, default: null }, preferredCurrency: { type: String, required: true },
   role: { type: String, enum: roles, required: true }, status: { type: String, enum: ['Active', 'Suspended', 'Deactivated'], required: true },
   registeredAt: { type: Date, required: true }
-}, { _id: false, strict: 'throw' });
+}, { _id: false, strict: 'throw', versionKey: false });
 export const AccountRequestSchema: Schema<AccountRequestRecord> = new Schema<AccountRequestRecord>({
   actorId: { type: Schema.Types.ObjectId, required: true }, operation: { type: String, enum: ['ResetPassword', 'CreateModerator'], required: true },
   requestKey: { type: String, required: true, match: /^[\x21-\x7e]{1,128}$/ }, fingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/ },

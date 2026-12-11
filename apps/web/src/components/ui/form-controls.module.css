@@ -1,0 +1,125 @@
+
+/* Aero shared native form control material. */
+
+:is(input, select, textarea).control[data-aero-field="product"] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--aero-control-standard);
+  padding: var(--aero-space-2) var(--aero-space-3);
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-regular);
+  line-height: var(--aero-leading-body);
+  color: var(--ink);
+  background: var(--aero-optics-solid, var(--surface));
+  border: 1px solid var(--control-border);
+  border-radius: var(--aero-space-3);
+}
+
+.control[data-aero-field="product"]::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.control[data-aero-field="product"]:focus-visible {
+  outline: 2px solid var(--focus, currentColor);
+  outline-offset: 1px;
+}
+
+.control[data-aero-field="product"][aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.control[data-aero-field="product"]:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+textarea.control[data-aero-field="product"] {
+  resize: vertical;
+}
+
+@media (forced-colors: active) {
+  .control[data-aero-field="product"] {
+    background: Field;
+    color: FieldText;
+    border-color: FieldText;
+  }
+
+  .control[data-aero-field="product"]:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .control[data-aero-field="product"]:disabled {
+    color: GrayText;
+    border-color: GrayText;
+    opacity: 1;
+  }
+}
+
+
+/* Aero — reusable native selection material */
+
+.selection[data-aero-selection="product"] {
+  --product-selection-bg:
+    light-dark(#b8dcfe, #284a70);
+
+  --product-selection-ink:
+    light-dark(#132b46, #f4f6fa);
+  min-inline-size: 0;
+}
+
+.checkbox[data-aero-selection-control="checkbox"] {
+  accent-color: var(--product-action-bg, var(--primary));
+  flex: none;
+  cursor: pointer;
+}
+
+.checkbox[data-aero-selection-control="checkbox"]:focus-visible {
+  outline: 2px solid var(--focus, currentColor);
+  outline-offset: 3px;
+}
+
+.checkbox[data-aero-selection-control="checkbox"]:disabled {
+  cursor: not-allowed;
+}
+
+.selection[data-aero-selection="product"] :global(.aero-picker-chips) > button {
+  min-block-size: var(--aero-control-compact);
+  color: var(--product-selection-ink);
+  background: var(--product-selection-bg);
+  border-color: var(--control-border);
+  border-radius: var(--aero-radius-pill);
+  font-size: var(--aero-type-control);
+  font-weight: var(--aero-weight-strong);
+}
+
+.selection[data-aero-selection="product"] :global(.aero-picker-chips) > button:hover:not(:disabled) {
+  filter: brightness(.94);
+}
+
+/* Shared product selection states */
+
+.selection[data-aero-selection="product"] :global(.aero-picker-option):has(> input:checked) {
+  color: var(--product-selection-ink);
+  background: var(--product-selection-bg);
+  border-color: var(--control-border);
+}
+
+.selection[data-aero-selection="product"] :global(.aero-picker-option):has(> input:checked) span,
+.selection[data-aero-selection="product"] :global(.aero-picker-option):has(> input:checked) small {
+  color: inherit;
+}
+
+.selection[data-aero-selection="product"] :global(.aero-picker-option) > input {
+  accent-color: var(--product-action-bg, var(--primary));
+}
+
+@media (forced-colors: active) {
+  .selection[data-aero-selection="product"] :global(.aero-picker-option):has(> input:checked),
+  .selection[data-aero-selection="product"] :global(.aero-picker-chips) > button {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+}

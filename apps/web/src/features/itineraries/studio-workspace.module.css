@@ -1,0 +1,953 @@
+/* The owner Studio supplies its own navigation. Keep the application shell elsewhere. */
+:global(body):has(> :global(main) .entry) > :global(.aero-header),
+:global(body):has(> :global(main) .entry) > :global(.aero-footer) { display: none; }
+:global(main):has(.entry) { max-width: none; padding: 0; grid-template-columns: minmax(0, 1fr); }
+.entry { min-width: 0; min-height: 100svh; background: var(--paper); color: var(--ink); }
+.entryNav { display: flex; align-items: center; gap: .85rem; min-height: 5rem; padding: 1rem clamp(.85rem, 4.25vw, 5rem); }
+.entryNav > a:last-child { font-size: .85rem; }
+.entry:has(.studio) > .entryNav { display: none; }
+.entry > :not(.studio, .entryNav) { margin-inline: clamp(.85rem, 4.25vw, 5rem); max-width: 34rem; }
+.studio {
+  composes: scene from "../../components/ui/adaptive-workspace.module.css";
+  position: relative; isolation: isolate; min-width: 0; min-height: 100svh;
+  color-scheme: dark;
+  --surface: #17243b; --paper: #0e182a; --line: #465771;
+  --ink: #f4f6fa; --muted: #c4d2e7; --primary: #b8dcfe; --primary-text: #10223b;
+  --primary-hover: #d5e9fb; --focus: #b8dcfe; --quiet: #25364d; --control-border: #839ab9;
+  --warning-bg: #403322; --danger-bg: #3c2735; --danger: #ffd2c4; --danger-line: #a9716d;
+  --success-bg: #193e36; --success: #a6ead4;
+  --studio-action: var(--primary); --studio-action-ink: var(--primary-text);
+  --studio-solid: color-mix(in srgb, var(--surface) 94%, var(--paper));
+  --studio-foreground: color-mix(in srgb, var(--paper) 59%, transparent);
+  --studio-selection: #284a70; --studio-title-accent: #ffc3a6; --studio-map-marker: #ffc6a5;
+  --studio-padding: clamp(2rem, 4.25vw, 5rem);
+  background: var(--aero-environment-depth);
+  color: var(--ink);
+}
+:global([data-aero-theme="daybreak"]) .studio {
+  color-scheme: light;
+  --surface: #f0f5fc; --paper: #e8eff8; --line: #a6b8d0;
+  --ink: #132742; --muted: #344e6b; --primary: #1d5089; --primary-text: #f7fbff;
+  --primary-hover: #163f6d; --focus: #195885; --quiet: #d9e7f5; --control-border: #697f9d;
+  --warning-bg: #fff3e6; --danger-bg: #ffefeb; --danger: #842c31; --danger-line: #b47777;
+  --success-bg: #e2f2e9; --success: #225b49;
+  --studio-foreground: color-mix(in srgb, #eff5fc 77%, transparent);
+  --studio-environment-highlight: radial-gradient(ellipse at 17% 29%, #fbe0d165, transparent 59%), radial-gradient(ellipse at 91% 8%, #d0e6fb90, transparent 57%);
+  --studio-selection: #d0e3f6; --studio-title-accent: #a64030; --studio-map-marker: #aa4b31;
+}
+@media (prefers-color-scheme: light) {
+  :global(html:not([data-aero-theme])) .studio {
+    color-scheme: light;
+    --surface: #f0f5fc; --paper: #e8eff8; --line: #a6b8d0;
+    --ink: #132742; --muted: #344e6b; --primary: #1d5089; --primary-text: #f7fbff;
+    --primary-hover: #163f6d; --focus: #195885; --quiet: #d9e7f5; --control-border: #697f9d;
+    --warning-bg: #fff3e6; --danger-bg: #ffefeb; --danger: #842c31; --danger-line: #b47777;
+    --success-bg: #e2f2e9; --success: #225b49;
+    --studio-foreground: color-mix(in srgb, #eff5fc 77%, transparent);
+    --studio-environment-highlight: radial-gradient(ellipse at 17% 29%, #fbe0d165, transparent 59%), radial-gradient(ellipse at 91% 8%, #d0e6fb90, transparent 57%);
+  --studio-selection: #d0e3f6; --studio-title-accent: #a64030; --studio-map-marker: #aa4b31;
+  }
+}
+.studio::before, .studio::after {
+  position: absolute; z-index: -2; inset: 0; content: ""; pointer-events: none;
+}
+.studio::before { background: var(--studio-environment-highlight, none), var(--aero-environment); }
+.studio::after {
+  z-index: -1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--aero-environment-depth) 83%, transparent), color-mix(in srgb, var(--aero-environment-depth) 38%, transparent) 45%, transparent 72%),
+    linear-gradient(180deg, var(--aero-environment-depth), transparent 28%, transparent 78%, var(--aero-environment-depth));
+}
+.backdrop {
+  position: absolute; inset: 0 0 auto auto; z-index: -2;
+  width: min(88%, 105rem); height: min(56rem, 100svh);
+  pointer-events: none; overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 46%), linear-gradient(180deg, transparent 5%, #000 40%, #000 84%, transparent 100%);
+  mask-composite: intersect;
+}
+.photoLayer { position: absolute; inset: 0; opacity: 0; }
+.photoLayer[data-visible="true"] { opacity: 1; }
+.backdrop img { object-fit: cover; object-position: 77% 56%; }
+:global([data-aero-theme="daybreak"]) .studio .backdrop { opacity: .48; }
+@media (prefers-color-scheme: light) { :global(html:not([data-aero-theme])) .studio .backdrop { opacity: .48; } }
+.studio .backdrop[data-daybreak-photo="true"] { opacity: .76; }
+.studio [hidden] { display: none !important; }
+.studio :where(button, a, summary, input, select, textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.studioInner {
+  composes: frame from "../../components/ui/adaptive-workspace.module.css";
+  max-width: 110rem; margin-inline: auto; min-height: 100svh; position: relative;
+  display: flex; flex-direction: column; gap: 0;
+  padding: clamp(1rem, 2.4vh, 1.65rem) var(--studio-padding) 1.25rem;
+}
+.topbar {
+  composes: fixed from "../../components/ui/adaptive-workspace.module.css";
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 1rem; margin-bottom: clamp(1.4rem, 4vh, 2.8rem);
+}
+.breadcrumb, .headerActions, .sections, .tripMeta { display: flex; align-items: center; gap: .65rem; min-width: 0; }
+.breadcrumb { font-size: .81rem; color: var(--muted); white-space: nowrap; }
+.breadcrumb :global(.aero-wordmark) { font-size: 2rem; color: var(--ink); margin-right: .4rem; line-height: 1; }
+.breadcrumb a { text-decoration: none; }
+.breadcrumb a:not(:global(.aero-wordmark)):hover { text-decoration: underline; text-underline-offset: .2em; }
+.breadcrumb [aria-current] { color: var(--ink); font-weight: 800; }
+.sections {
+  gap: .2rem; justify-content: center; width: max-content; max-width: 100%; padding: .23rem;
+  border-radius: var(--aero-acrylic-pill-radius); border: 1px solid var(--aero-glass-edge);
+  background: var(--aero-glass-light), var(--aero-glass-surface); box-shadow: var(--aero-glass-finish);
+  backdrop-filter: blur(15px) saturate(var(--aero-material-saturation));
+}
+.studio .sections button {
+  display: inline-flex; align-items: center; white-space: nowrap; gap: .42rem; background: transparent;
+  color: var(--ink); border: 1px solid transparent; border-radius: var(--aero-acrylic-pill-radius);
+  padding: .45rem .95rem; min-height: 38px; font-size: .79rem;
+}
+.studio .sections button[aria-pressed="true"] {
+  color: var(--ink); border-color: var(--aero-glass-edge);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--aero-environment-rim) 36%, var(--studio-solid)),
+    color-mix(in srgb, var(--aero-environment-solar) 43%, var(--studio-solid)));
+  box-shadow: var(--aero-glass-finish);
+}
+.studio .sections button:not([aria-pressed="true"]):hover { background: var(--quiet); }
+.headerActions { justify-content: end; }
+.headerActions :global(.planner-form), .headerActions :global(.planner-form) button { margin: 0; }
+.studio .headerActions :global(.planner-form) button[type="submit"],
+.studio .themeButton {
+  background: var(--aero-glass-surface); color: var(--ink); border-color: var(--aero-glass-edge); border-radius: 999px;
+  padding: .45rem .9rem; font-size: .74rem; font-weight: 750; min-height: 40px;
+}
+.studio .themeButton { display: grid; place-items: center; flex: none; padding: 0; width: var(--aero-control-standard); min-height: var(--aero-control-standard); border-radius: var(--aero-radius-pill); }
+.themeButton svg:last-child { display: none; }
+:global([data-aero-theme="daybreak"]) .studio .themeButton svg:first-child { display: none; }
+:global([data-aero-theme="daybreak"]) .studio .themeButton svg:last-child { display: block; }
+@media (prefers-color-scheme: light) {
+  :global(html:not([data-aero-theme])) .studio .themeButton svg:first-child { display: none; }
+  :global(html:not([data-aero-theme])) .studio .themeButton svg:last-child { display: block; }
+}
+.grid {
+  composes: content from "../../components/ui/adaptive-workspace.module.css";
+  display: grid; grid-template-columns: minmax(0, .91fr) minmax(0, 1.09fr);
+  grid-template-areas: "title overview" "plan overview";
+  grid-template-rows: min-content 1fr; column-gap: clamp(1.5rem, 3vw, 3rem);
+  align-items: start; flex: 1; min-width: 0; margin-bottom: clamp(1rem, 3vh, 2rem);
+}
+.header { composes: titleRegion from "../../components/ui/adaptive-workspace.module.css"; grid-area: title; min-width: 0; padding: .55rem 0 1.4rem; position: relative; }
+.studio .header h1 {
+  font: 400 clamp(3.25rem, 6.4vw, 7.45rem)/.91 var(--font-editorial);
+  letter-spacing: -.035em; margin: 0 0 1.1rem; overflow-wrap: anywhere;
+}
+.header h1 em { color: var(--studio-title-accent); font-weight: 400; }
+:global([data-aero-theme="dusk"]) .studio .header h1 em {
+  background: linear-gradient(115deg, #ffe0c8, var(--studio-title-accent) 62%, #f5b798);
+  background-clip: text; -webkit-text-fill-color: transparent;
+}
+@media (prefers-color-scheme: dark) {
+  :global(html:not([data-aero-theme])) .studio .header h1 em {
+    background: linear-gradient(115deg, #ffe0c8, var(--studio-title-accent) 62%, #f5b798);
+    background-clip: text; -webkit-text-fill-color: transparent;
+  }
+}
+.tripMeta { flex-wrap: wrap; row-gap: .5rem; color: var(--muted); font-size: var(--aero-type-meta); }
+.tripMeta > span, .tripMeta > a { display: inline-flex; align-items: center; gap: .42rem; }
+.tripMeta > a { text-underline-offset: .2em; }
+.tripMeta > * + * { margin-left: .6rem; }
+.tripMeta svg { color: var(--primary); flex: none; }
+.attribution { font-size: .78rem; margin: .6rem 0 0; color: var(--muted); }
+.center { grid-area: plan; min-width: 0; padding-top: .15rem; }
+.view { min-width: 0; }
+.view > :global(.panel) + :global(.panel) { margin-top: .9rem; }
+.dayWorkspace { min-width: 0; padding: clamp(.85rem, 1.4vw, 1.25rem) clamp(.85rem, 1.7vw, 1.5rem); border: 1px solid var(--aero-glass-edge); border-radius: var(--radius-surface); background: var(--studio-foreground); }
+.dayHeader { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .45rem .7rem; }
+.dayHeader > div { flex: 1 1 8rem; min-width: 0; }
+.dayHeader h2 { font: 400 clamp(2.55rem, 3.5vw, 3.7rem)/.93 var(--font-editorial); letter-spacing: -.026em; margin: 0; font-size: var(--aero-type-editorial-section); font-weight: var(--aero-weight-regular); }
+.dayDate { display: flex; flex-wrap: wrap; gap: .25rem .65rem; margin: 0 0 .45rem; color: var(--muted); font-size: var(--aero-type-meta); }
+.dayEditor { max-width: 100%; }
+.dayEditor[open] { flex-basis: 100%; padding: .9rem; background: var(--studio-solid); border: 1px solid var(--line); border-radius: var(--radius-control); }
+.dayEditor > summary, .addAction > summary { display: inline-flex; align-items: center; gap: .38rem; cursor: pointer; min-height: 36px; padding: .2rem .65rem; color: var(--ink); font-size: .74rem; font-weight: 750; line-height: 1.2; }
+.dayEditor > summary { border: 1px solid var(--aero-glass-edge); min-height: var(--aero-control-standard); font-size: var(--aero-type-control); font-weight: var(--aero-weight-strong); line-height: var(--aero-leading-control); border-radius: var(--aero-radius-pill); padding: var(--aero-control-padding-block) var(--aero-control-padding-inline); gap: var(--aero-control-gap); }
+.dayEditor > summary::-webkit-details-marker, .addAction > summary::-webkit-details-marker, .activityMenu > summary::-webkit-details-marker, .addDay > summary::-webkit-details-marker { display: none; }
+.dayNotes { color: var(--muted); white-space: pre-wrap; margin: .68rem 0 0; max-width: 62ch; font-size: var(--aero-type-body); font-weight: var(--aero-weight-regular); line-height: var(--aero-leading-body); }
+.dayContent { margin-top: .9rem; }
+.studio .compactDayIndex { display: none; }
+@media (max-width: 830px) {
+  .studio .compactDayIndex { display: flex; min-width: 0; width: fit-content; max-width: 100%; align-items: center; white-space: nowrap; gap: .48rem; margin: 0 0 .55rem; color: var(--ink); font-size: .75rem; }
+  .compactDayIndex select { width: auto; flex: 0 1 auto; min-width: 0; min-height: 36px; padding: .4rem .55rem; font-size: .75rem; }
+}
+.sectionHeading { margin: 0 0 .65rem; }
+.sectionHeading h2, .sectionHeading h3 { margin: 0; letter-spacing: -.015em; font-size: var(--aero-type-section); font-weight: var(--aero-weight-heading); line-height: var(--aero-leading-heading); }
+.activityComposer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem .75rem; }
+.activityComposer .sectionHeading { margin: 0; }
+.studio .addActivityButton {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--studio-action) 94%, var(--aero-opal-2)), var(--studio-action));
+  color: var(--studio-action-ink); border-color: var(--aero-glass-edge); min-height: var(--aero-control-standard); font-size: var(--aero-type-control); font-weight: var(--aero-weight-strong); line-height: var(--aero-leading-control); border-radius: var(--aero-radius-pill); padding: var(--aero-control-padding-block) var(--aero-control-padding-inline); gap: var(--aero-control-gap);
+}
+.activities :global([aria-label="Activities results"]):has(> :global([role="status"])) {
+  min-height: max(3rem, calc(var(--studio-visible-activities) * 3.55rem + .55rem));
+}
+.expenses :global([aria-label="Day expenses results"]):has(> :global([role="status"])) { min-height: 4.1rem; }
+.activities :global(.planner-rows) { margin: .45rem 0; padding: 0; display: grid; }
+.activities :global(.planner-rows) > li { display: grid; grid-template-columns: 2.8rem minmax(0, 1fr); gap: .64rem; align-items: start; border: 0; padding: 0; position: relative; }
+.activities :global(.planner-rows) > li:not(:last-child)::before { content: ""; position: absolute; top: 1.8rem; bottom: -1.8rem; left: 2.69rem; width: 1px; background: var(--aero-glass-edge); }
+.activityTime { color: var(--muted); font-weight: 750; padding-top: 1.48rem; font-variant-numeric: tabular-nums; font-size: var(--aero-type-meta); }
+.activityCard { position: relative; border-block-start: 1px solid var(--aero-glass-edge); min-width: 0; padding: .45rem 0 .42rem .45rem; }
+.activityCard::before { content: ""; position: absolute; top: 1.58rem; left: -.88rem; width: .46rem; height: .46rem; border: 1px solid var(--primary); border-radius: 50%; background: var(--studio-solid); }
+.activityCard.activitySelected { border-color: var(--primary); border-radius: .45rem; background: var(--studio-selection); }
+.activityMain { display: flex; align-items: center; gap: .58rem; }
+.activityText { flex: 1; min-width: 0; }
+.activityMain h3 { overflow-wrap: anywhere; margin: 0; font-size: var(--aero-type-item); font-weight: var(--aero-weight-strong); }
+.activityMain p { color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; margin: .14rem 0 0; font-size: var(--aero-type-body); font-weight: var(--aero-weight-regular); line-height: var(--aero-leading-body); }
+.activityMain .activityCost { color: var(--ink); font-weight: 800; font-size: .7rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activityThumb, .activityGlyph { position: relative; width: 3.95rem; height: 2.65rem; flex: none; border-radius: .54rem; overflow: hidden; }
+.activityThumb img { object-fit: cover; }
+.activityGlyph { display: grid; place-items: center; background: var(--aero-glass-light), var(--aero-glass-surface); border: 1px solid var(--aero-glass-edge); color: var(--primary); }
+.activityActions { display: flex; flex-wrap: wrap; justify-content: end; align-items: start; gap: .18rem; margin-top: .04rem; }
+.studio .activityEditButton, .activityActions summary, .studio .iconControl {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 33px; padding: 0 .45rem;
+  background: transparent; color: var(--ink); border: 1px solid transparent; border-radius: .6rem; font-size: .69rem; cursor: pointer;
+}
+.studio .activityEditButton:not(:disabled):hover, .activityActions summary:hover, .activityActions details[open] > summary { background: var(--quiet); border-color: var(--aero-glass-edge); }
+.activityActions > details[open] { flex-basis: 100%; }
+.activityMenu { min-width: 0; }
+.activityMenu > summary { float: right; }
+.activityMenu > details { clear: both; }
+.activityActions > :global(.planner-fold) > summary { color: var(--danger); }
+.activityTool > :global(.planner-form) { margin: .4rem 0 0; padding: .5rem 0 0; border-top: 1px solid var(--line); }
+.activityCard :global(.story-images) { display: flex; flex-wrap: wrap; gap: .4rem; }
+.activityCard :global(.story-images) img { width: auto; height: auto; max-width: 100%; max-height: 7rem; object-fit: contain; }
+.expenses { margin-top: .55rem; padding-top: .65rem; border-top: 1px solid var(--aero-glass-edge); display: flow-root; }
+.expenses > h3 { margin: .25rem 0 .3rem; font-size: var(--aero-type-section); font-weight: var(--aero-weight-heading); line-height: var(--aero-leading-heading); }
+.expenses :global(.planner-rows) { margin: .3rem 0 0; }
+.expenses :global(.planner-rows) > li { padding: .5rem 0 0; font-size: .77rem; }
+.expenses :global(.planner-rows) > li p { margin: .16rem 0; color: var(--muted); }
+.expenses :global(.planner-fold) { padding: .15rem 0; border: 0; }
+.expenses :global(.planner-rows) details:not([open]) { display: inline-block; margin-right: .65rem; }
+.expenses :global(.planner-fold) > summary { padding: .15rem 0; color: var(--muted); }
+.expenses .addAction > summary { color: var(--primary); padding-inline: 0; }
+.empty { border: 1px dashed var(--aero-glass-edge); border-radius: var(--radius-surface); padding: clamp(1.25rem, 4vw, 2.5rem); background: var(--studio-foreground); }
+.empty h2 { margin: .6rem 0; font-weight: 750; }
+.empty p { color: var(--muted); margin: 0; }
+
+.overview {
+  grid-area: overview; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) clamp(12.5rem, 19vw, 18.1rem);
+  align-items: start; isolation: isolate;
+}
+.overview > div { grid-column: 1/-1; grid-row: 1; min-width: 0; }
+.inspector { grid-column: 2; grid-row: 1; min-width: 0; z-index: 1; }
+.atlas {
+  position: relative; min-height: clamp(30rem, 62vh, 42rem);
+  display: flex; flex-direction: column; justify-content: space-between;
+  overflow: visible; isolation: isolate; padding: .25rem 0 0 .35rem;
+}
+.atlasTop { position: relative; z-index: 1; align-self: start; max-width: calc(100% - clamp(12.5rem, 19vw, 18.1rem) - 1rem); }
+.atlasTop h2 { font-size: .9rem; font-weight: 800; letter-spacing: -.01em; margin: 0 0 .25rem; }
+.atlasTop p { display: flex; align-items: center; gap: .3rem; color: var(--muted); margin: 0 0 .5rem; font-size: .73rem; }
+.studio .atlasOpen {
+  display: inline-flex; align-items: center;
+  background: var(--aero-glass-light), var(--aero-glass-surface); color: var(--ink);
+  border: 1px solid var(--aero-glass-edge); min-height: var(--aero-control-standard); font-size: var(--aero-type-control); font-weight: var(--aero-weight-strong); line-height: var(--aero-leading-control); border-radius: var(--aero-radius-pill); padding: var(--aero-control-padding-block) var(--aero-control-padding-inline); gap: var(--aero-control-gap); --aero-atlas-control-min: var(--aero-control-standard);
+}
+.atlasGraphic { position: absolute; top: 1.9rem; left: -3.7%; width: 105%; height: auto; z-index: -1; overflow: visible; pointer-events: none; }
+.atlasStreets { opacity: .82; mask-image: radial-gradient(ellipse at 48% 47%, #000 20%, #000b 50%, transparent 75%), linear-gradient(#000 50%, #0009 69%, transparent 93%); mask-composite: intersect; }
+.atlasRiver { opacity: .75; mask-image: linear-gradient(180deg, transparent, #000 21%, #000 72%, transparent 96%); }
+.atlasFoot { align-self: start; position: relative; gap: .18rem; max-width: 75%; background: var(--studio-foreground); border-radius: .5rem; padding: .35rem .5rem; }
+.atlasFoot p { margin: 0; font-size: .66rem; color: var(--muted); }
+.atlasFoot a { text-underline-offset: .13em; }
+.atlasRoute { stroke: var(--aero-environment-rim); stroke-dasharray: 3 5; stroke-width: 1.7; fill: none; opacity: .86; }
+.markerAura { fill: var(--studio-map-marker); opacity: .22; }
+.markerCore { fill: var(--studio-solid); stroke: var(--studio-map-marker); stroke-width: 1.8px; }
+.markerNumber, .markerName, .riverLabel { fill: var(--ink); font-weight: 800; font-family: var(--font-ui); }
+.markerName { font-size: 15px; paint-order: stroke; stroke: var(--studio-solid); stroke-width: 2.5px; stroke-linejoin: round; }
+.riverLabel { font-size: 10px; letter-spacing: .25em; text-transform: uppercase; opacity: .83; }
+.atlasMarker:not([data-active="true"]) .markerCore { stroke: var(--aero-environment-rim); }
+.studio .budgetPanel, .studio .activityInspector {
+  padding: clamp(.85rem, 1.4vw, 1.25rem); border: 1px solid var(--aero-glass-edge);
+  border-radius: var(--radius-surface); background: radial-gradient(ellipse at 103% -12%, color-mix(in srgb, var(--aero-environment-rim) 26%, transparent), transparent 56%), var(--aero-glass-light), var(--studio-solid);
+  box-shadow: var(--aero-glass-finish), 0 12px 36px #0b193726; min-width: 0;
+}
+.budgetPanel h2 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0; font-size: var(--aero-type-section); font-weight: var(--aero-weight-heading); line-height: var(--aero-leading-heading); }
+.budgetPanel h2 svg { color: var(--primary); }
+.budgetTotal { display: flex; flex-wrap: wrap; align-items: baseline; gap: .44rem; margin: .42rem 0 .15rem; line-height: 1.04; }
+.budgetTotal span { font-size: .74rem; font-weight: 800; color: var(--muted); }
+.budgetTotal strong { font-size: clamp(1.75rem, 3.15vw, 3.25rem); letter-spacing: -.05em; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; min-width: 0; }
+.budgetPanel > :global(.muted), .budgetRegularDetails > :global(.muted) { font-size: .69rem; margin: .42rem 0 .65rem; }
+.budgetPanel :global(.planner-fold) { padding: .25rem 0; }
+.budgetPanel :global(.planner-fold) > summary { font-size: .73rem; }
+.budgetPanel :global(.planner-ledger) { margin: .32rem 0 .28rem; }
+.budgetPanel :global(.planner-ledger) > div { padding-block: .38rem; min-width: 0; }
+.budgetBreakdown > div { font-size: .74rem; }
+.budgetBreakdown dd { color: var(--ink); font-weight: 780; }
+.budgetComposition { display: flex; height: .45rem; overflow: hidden; border-radius: 999px; background: var(--quiet); }
+.budgetComposition > span { flex-basis: 0; min-width: 0; background: var(--category-ink, var(--primary)); }
+.budgetComposition > span + span { box-shadow: inset 1px 0 var(--surface); }
+.budgetComposition [data-category="Food"], .budgetBreakdown [data-category="Food"] { --category-ink: var(--aero-horizon-4); }
+.budgetComposition [data-category="Accommodation"], .budgetBreakdown [data-category="Accommodation"] { --category-ink: var(--aero-opal-2); }
+.budgetComposition [data-category="LocalTransport"], .budgetBreakdown [data-category="LocalTransport"] { --category-ink: var(--aero-afterglow-2); }
+.budgetComposition [data-category="Activities"], .budgetBreakdown [data-category="Activities"] { --category-ink: var(--aero-opal-3); }
+.budgetComposition [data-category="IntercityTransport"], .budgetBreakdown [data-category="IntercityTransport"] { --category-ink: var(--aero-horizon-2); }
+.budgetBreakdown dt { display: inline-flex; align-items: center; gap: .36rem; }
+.budgetBreakdown dt svg { display: none; }
+.budgetBreakdown dt::before { content: ""; width: .42rem; height: .42rem; border-radius: 50%; background: var(--category-ink, var(--primary)); flex: none; }
+.budgetPanel :global(.notice) { margin: .7rem 0 .6rem; }
+.budgetPanel :global(.notice) + button { min-height: 34px; padding: .3rem .65rem; font-size: .73rem; }
+.filmstrip {
+  composes: dock from "../../components/ui/adaptive-workspace.module.css";
+  position: relative; z-index: 2; min-width: 0; margin-top: auto;
+  border-radius: clamp(1.05rem, 2.9vw, 2.55rem); border: 1px solid var(--aero-glass-edge);
+  padding: .48rem clamp(.65rem, 1.35vw, 1.25rem) .7rem;
+  background: var(--aero-glass-light), var(--aero-glass-surface);
+  box-shadow: var(--aero-glass-finish), 0 14px 48px #0b193730; backdrop-filter: blur(16px) saturate(120%);
+}
+.filmstripTop { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding-inline: .4rem; margin-bottom: .18rem; color: var(--muted); font-size: .68rem; }
+.dayIndex { margin: 0; }
+.dayIndex select { min-height: 29px; padding: .2rem .4rem; font-size: .69rem; }
+.filmstripBody { display: flex; align-items: center; gap: clamp(.38rem,1.2vw,.95rem); min-width: 0; }
+.filmList { flex: 1; min-width: 0; display: flex; gap: clamp(.45rem, 1vw, .9rem); margin: 0; padding: 5px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; scrollbar-color: var(--aero-glass-edge) transparent; list-style: none; }
+.filmList > li { position: relative; flex: 1 0 clamp(10rem, 18vw, 18rem); min-width: 0; scroll-snap-align: start; }
+.studio .filmFrame {
+  width: 100%; position: relative; display: flex; flex-direction: column; justify-content: end; align-items: start;
+  isolation: isolate; gap: .21rem; text-align: left; overflow: hidden;
+  min-height: clamp(5.5rem, 10.7vh, 8.5rem); padding: .55rem .9rem;
+  background: linear-gradient(128deg, #29486b, #253951 54%, #695268);
+  border: 1px solid var(--aero-glass-edge); border-radius: clamp(.65rem, 1.15vw, 1.2rem); color: #f8faff;
+}
+.studio .filmFrame[data-atmosphere="electric-twilight"] { background-color: #4d4a7b; }
+.filmItem[data-dragging="true"] { z-index: 2; }
+.studio .filmGrip {
+  position: absolute; top: .25rem; right: .27rem; z-index: 1; display: grid; place-items: center; padding: 0;
+  width: 33px; min-height: 28px; border-radius: .48rem; background: #142238b9; border-color: #bbd9f490;
+  color: #f5f8ff; touch-action: none; cursor: grab;
+}
+.studio .filmGrip:active { cursor: grabbing; }
+.filmFeedback { color: var(--ink); font-size: .72rem; margin: .32rem .45rem 0; }
+.filmFeedback[role="alert"] { color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .filmList > li { transition: none !important; } }
+.filmFrame img { z-index: -2; object-fit: cover; object-position: 54% 57%; }
+.filmFrame::before { position: absolute; z-index: -1; inset: 0; content: ""; background: linear-gradient(95deg, #10203bdb, #1422384d 73%), linear-gradient(0deg, #121d34bb, transparent 67%); }
+.studio .filmFrame[aria-current] { border-color: #ffceb2; box-shadow: inset 0 0 0 1px #bfe2ff, 0 2px 12px #f4b99f54; }
+.studio .filmFrame:not([aria-current]):hover { border-color: var(--aero-environment-rim); }
+.filmDate { font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; text-wrap: balance; }
+.filmFrame strong { font: italic 400 clamp(1.65rem, 2.6vw, 2.7rem)/.98 var(--font-editorial); overflow-wrap: anywhere; }
+.studio .filmArrow, .studio .mapClose {
+  display: grid; place-items: center; flex: none; width: 41px; min-height: 41px; border-radius: 50%;
+  padding: 0; color: var(--ink); border-color: var(--aero-glass-edge); background: var(--aero-glass-surface);
+}
+.addDay { position: relative; flex: 0 0 clamp(5rem, 10vw, 9.5rem); }
+.addDay > summary {
+  display: grid; gap: .25rem; align-content: center; justify-items: center;
+  color: var(--ink); border: 1px dashed var(--aero-glass-edge); background: var(--aero-glass-surface);
+  border-radius: clamp(.65rem, 1.15vw, 1.2rem); min-height: clamp(5.5rem, 10.7vh, 8.5rem);
+  cursor: pointer; font-size: .74rem; text-align: center;
+}
+.addDay > summary:hover, .atlasOpen:hover, .filmArrow:not(:disabled):hover, .themeButton:hover { border-color: var(--aero-environment-rim); background-color: var(--quiet); }
+.addDay > :global(.planner-form) {
+  position: absolute; bottom: calc(100% + .6rem); right: 0; width: min(20rem, calc(100vw - 2.7rem));
+  padding: .85rem; margin: 0; background: var(--studio-solid); border: 1px solid var(--aero-glass-edge); border-radius: var(--radius-surface);
+  box-shadow: 0 10px 35px #05112050;
+}
+
+.studio :global(.planner-form) button[type="submit"]:not([data-aero-button="product"]) { background: var(--studio-action); color: var(--studio-action-ink); border-color: var(--aero-glass-edge); white-space: normal; max-width: 100%; }
+.studio :global(.planner-form) :global(.domain-grid) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+.studio :global(.planner-form) label { overflow-wrap: anywhere; }
+.studio :global(.planner-form) :is(input, select, textarea) { max-width: 100%; min-width: 0; }
+.studio :global(.pagination) { flex-wrap: wrap; }
+.studio :global(.planner-form)[aria-label^="Delete"] button[type="submit"]:not([data-aero-button="product"]),
+.studio :global(.planner-form)[aria-label^="Remove"] button[type="submit"]:not([data-aero-button="product"]),
+.studio :global(.planner-form)[aria-label^="Unlink"] button[type="submit"]:not([data-aero-button="product"]) {
+  background: var(--danger-bg); color: var(--danger); border-color: var(--danger-line);
+}
+.grid[data-editing="true"] .overview { grid-template-columns: minmax(0,1fr) clamp(15rem, 22vw, 21rem); }
+.grid[data-editing="true"] .atlasTop { max-width: calc(100% - clamp(15rem, 22vw, 21rem) - 1rem); }
+.grid[data-section]:not([data-section="days"]) .overview .inspector { position: sticky; top: .75rem; }
+.inspectorHeading { display: flex; align-items: start; justify-content: space-between; gap: .5rem; }
+.inspectorHeading h2 { font-size: 1.18rem; font-weight: 800; margin: 0; }
+.inspectorHeading h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.studio .iconControl { width: 35px; flex: none; padding: 0; background: var(--quiet); color: var(--ink); border: 1px solid var(--line); }
+.inspectorContext { display: flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .74rem; margin: .48rem 0 .22rem; }
+.inspectorContext svg { flex: none; color: var(--primary); }
+.inspectorActivityName { font-size: .79rem; font-weight: 750; overflow-wrap: anywhere; margin: 0 0 .4rem; }
+.activityInspector :global(.planner-form) { margin: .35rem 0 0; }
+.activityInspector :global(.planner-form) label { margin: .45rem 0 .2rem; font-size: .74rem; }
+.activityInspector :global(.planner-form) :is(input, select, textarea) { min-height: 34px; padding: .36rem .55rem; font-size: .78rem; background: var(--paper); color: var(--ink); }
+.activityInspector :global(.planner-form) textarea { min-height: 3.5rem; }
+.activityInspector :global(.planner-form) :global(.domain-grid) { grid-template-columns: minmax(0, .65fr) minmax(0, 1.35fr); column-gap: .55rem; }
+.activityInspector :global(.planner-form) button[type="submit"] { width: 100%; margin-top: .6rem; }
+.discardPrompt { padding: .6rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--quiet); }
+.discardPrompt p { font-size: .75rem; margin: 0; }
+.discardPrompt :global(.action-row) { gap: .35rem; }
+.discardPrompt button { white-space: normal; }
+.editorStatus { color: var(--primary); font-size: .78rem; margin: -.7rem 0 .35rem; }
+
+.mapDialog { width: min(85rem, calc(100% - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); padding: .75rem; color: var(--ink); background: var(--studio-solid); border: 1px solid var(--aero-glass-edge); border-radius: 1.2rem; }
+.mapDialog::backdrop { background: #081124b8; }
+.mapDialogHeader { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: .25rem .3rem .65rem; }
+.mapDialogHeader h2 { font-size: 1.15rem; font-weight: 800; margin: 0; }
+.mapDialogHeader p { font-size: .72rem; color: var(--muted); margin: .15rem 0 0; }
+.mapInteractive { min-height: min(31rem, 72dvh); position: relative; background: var(--paper); }
+.mapViewport { height: min(70dvh, 55rem); min-height: 14rem; }
+.mapViewport[aria-hidden="true"] { visibility: hidden; }
+.mapFallback { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; background: var(--aero-environment); isolation: isolate; overflow: hidden; }
+.mapFallback .atlasGraphic { position: static; height: 100%; max-width: 100%; max-height: 100%; }
+.mapDialog > .mapFallback { position: relative; height: min(60dvh, 42rem); }
+.mapFallbackCredit { position: absolute; inset: auto .25rem .2rem auto; padding: .15rem .35rem; color: var(--ink); background: var(--studio-solid); font-size: .66rem; pointer-events: auto; }
+.mapMessage { position: absolute; inset: auto 1rem 2rem; margin: 0; z-index: 1; width: fit-content; max-width: calc(100% - 2rem); padding: .65rem .85rem; background: var(--studio-solid); border-radius: .65rem; border: 1px solid var(--aero-glass-edge); font-size: .79rem; }
+.mapDialog > .mapMessage { position: static; min-height: 6rem; }
+.mapMessage p { margin: 0 0 .4rem; }
+.studio .mapReset { position: absolute; top: .55rem; left: .55rem; min-height: 34px; padding: .38rem .65rem; color: var(--ink); background: var(--studio-solid); border: 1px solid var(--line); font-size: .76rem; }
+.mapDialog :global(.maplibregl-ctrl-attrib) { color: #172b3d; }
+.mapDialog :global(.maplibregl-ctrl-attrib a) { color: #172b3d; }
+
+@media (max-width: 1040px) {
+  .studio { --studio-padding: clamp(1.2rem, 3vw, 2.5rem); }
+  .topbar { column-gap: .5rem; }
+  .sections { gap: .1rem; }
+  .studio .sections button { padding-inline: .58rem; }
+  .grid { grid-template-columns: minmax(0,1.08fr) minmax(0,.92fr); column-gap: 1.1rem; }
+  .overview, .grid[data-editing="true"] .overview { display: flex; flex-direction: column; gap: .7rem; }
+  .overview > *, .inspector { width: 100%; }
+  .atlas { min-height: clamp(17.5rem, 31vw, 24rem); }
+  .atlasTop, .grid[data-editing="true"] .atlasTop { max-width: 100%; }
+  .atlasGraphic { top: 2.15rem; left: 0; width: 100%; max-height: calc(100% - 2.3rem); }
+  .grid[data-editing="true"] .inspector { order: -1; }
+  .atlasFoot { max-width: 100%; }
+}
+@media (max-width: 740px) {
+  .studio { --studio-padding: .85rem; }
+  .studioInner { padding-top: .65rem; }
+  .topbar { grid-template-columns: minmax(0,1fr) auto; row-gap: .65rem; margin-bottom: 1rem; }
+  .breadcrumb { gap: .32rem; }
+  .breadcrumb :global(.aero-wordmark) { font-size: 1.65rem; margin-right: .1rem; }
+  .breadcrumb > a:nth-child(2) { display: none; }
+  .sections { grid-column: 1/-1; grid-row: 2; justify-self: stretch; width: auto; }
+  .studio .sections button { flex: 1 1 auto; justify-content: center; min-height: 38px; padding-inline: .4rem; gap: .32rem; font-size: .71rem; }
+  .sections svg { width: 14px; }
+  .studio .headerActions :global(.planner-form) button[type="submit"] { font-size: .67rem; padding: .3rem .5rem; }
+  .grid { grid-template-columns: minmax(0,1fr); grid-template-areas: "title" "plan" "overview"; gap: .78rem; }
+  .header { padding: .25rem 0 .35rem; }
+  .studio .header h1 { font-size: clamp(3rem, 12vw, 4.45rem); margin-bottom: .64rem; }
+  .tripMeta { gap: .45rem; font-size: var(--aero-type-meta); }
+  .tripMeta > * + * { margin-left: .2rem; }
+  .backdrop { width: 100%; height: 46rem; }
+  .atlas { min-height: clamp(18rem, 65vw, 28rem); }
+  .overview .inspector { max-width: none; }
+  .filmstrip { padding-inline: .42rem; }
+  .filmstripBody { gap: .2rem; }
+  .filmList > li { flex-basis: 8.55rem; }
+  .studio .filmFrame { padding-inline: .48rem; min-height: 5rem; }
+  .studio .filmArrow { display: none; }
+  .addDay { flex-basis: 4.6rem; }
+  .addDay > summary { min-height: 5rem; }
+}
+@media (max-width: 390px) {
+  .activityThumb, .activityGlyph { width: 2.6rem; }
+  .activityMain { gap: .35rem; }
+  .activityMain h3 { font-size: var(--aero-type-item); font-weight: var(--aero-weight-strong); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photoLayer { transition: opacity 360ms var(--aero-ease-expressive); }
+  @starting-style { .photoLayer[data-visible="true"] { opacity: 0; } }
+  .studio { transition: --aero-environment-blue 360ms var(--aero-ease-expressive), --aero-environment-reflection 360ms var(--aero-ease-expressive), --aero-environment-solar 360ms var(--aero-ease-expressive); }
+  .studio :is(.filmFrame, .activityEditButton, .addActivityButton, .themeButton, .atlasOpen) {
+    transition: background-color var(--aero-motion-hover) var(--ease-out), border-color var(--aero-motion-hover) var(--ease-out), transform var(--aero-motion-press) var(--ease-out);
+  }
+  .studio :is(.addActivityButton, .themeButton, .atlasOpen):active { transform: scale(.98); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .sections, .filmstrip { backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .backdrop, .atlasGraphic, .budgetComposition, .filmFrame img { display: none; }
+  .studio .header h1 em { -webkit-text-fill-color: CanvasText; }
+  .studio .filmFrame[aria-current], .studio .sections button[aria-pressed="true"], .activityCard.activitySelected { border: 2px solid Highlight; }
+}
+
+.activityCard { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: .28rem; min-height: 3.55rem; }
+.activityCard .activityActions { grid-column: 2; grid-row: 1; margin-top: 0; }
+.activityCard :global(.story-images) { grid-column: 1 / -1; }
+.activityCard:has(.activityActions > details[open]) .activityActions { grid-column: 1 / -1; grid-row: auto; }
+.activityCard:has(.activityActions > details[open]) .activityActions > details[open] { flex-basis: 100%; }
+.activityActions > button, .activityActions > details > summary { padding-inline: 0; width: var(--aero-control-compact); min-height: var(--aero-control-compact); }
+.expenseMain { display: grid; grid-template-columns: 1.25rem minmax(0,1fr) auto; align-items: start; gap: .55rem; }
+.expenseMain > svg { color: var(--primary); margin-top: .1rem; }
+.expenseMain > span { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.budgetUnavailable { padding: .58rem .65rem; margin: .66rem 0 .55rem; background: var(--warning-bg); border-radius: .58rem; color: var(--ink); }
+.budgetUnavailable p { margin: 0 0 .25rem; font-size: .74rem; }
+.budgetUnavailable details { font-size: .66rem; }
+.budgetUnavailable + button { min-height: 34px; padding: .3rem .65rem; font-size: .73rem; }
+.budgetDetails, .dayChapter { display: none; }
+.budgetRegularDetails { display: contents; }
+.expenseActionIcon { display: none; }
+
+@media (min-width: 1041px) {
+  .studio {
+    --studio-reading-shade: light-dark(#eaf4ff, #0b192d);
+    --studio-scene-floor: light-dark(#d5e7fa, #161929);
+    --studio-photo-exposure: light-dark(.88, 1);
+    background-color: light-dark(#ecf4ff, #0a1730);
+  }
+  .studio::before {
+    background:
+      radial-gradient(ellipse 37% 45% at 9% 12%, color-mix(in srgb, var(--aero-environment-opal) calc(var(--aero-environment-strength) * 65%), transparent), transparent 77%),
+      radial-gradient(ellipse 66% 65% at 68% 17%, color-mix(in srgb, var(--aero-environment-sky) calc(var(--aero-environment-strength) * 95%), transparent), transparent 83%),
+      radial-gradient(ellipse 66% 35% at 80% 77%, color-mix(in srgb, var(--aero-environment-afterglow) calc(var(--aero-environment-strength) * 78%), transparent), transparent 85%),
+      radial-gradient(ellipse 60% 28% at 28% 97%, color-mix(in srgb, var(--aero-environment-solar) calc(var(--aero-environment-strength) * 47%), transparent), transparent 92%);
+  }
+  .studio::after {
+    background: linear-gradient(94deg, color-mix(in srgb, var(--studio-reading-shade) 59%, transparent), color-mix(in srgb, var(--studio-reading-shade) 20%, transparent) 44%, transparent 73%),
+      linear-gradient(180deg, color-mix(in srgb, var(--aero-environment-depth) 18%, transparent), transparent 24%, transparent 84%, color-mix(in srgb, var(--studio-scene-floor) 51%, transparent));
+  }
+  .studio[data-atmosphere="solar-dusk"] .backdrop {
+    inset: min(16svh, 9rem) 0 auto auto;
+    width: min(84%, 115rem);
+    height: max(34rem, 84svh);
+    opacity: var(--studio-photo-exposure);
+    mask-image: linear-gradient(97deg, transparent 8%, #0005 40%, #000 67%),
+      linear-gradient(180deg, transparent 2%, #0004 24%, #000 51%, #000 94%, #000a 100%);
+  }
+  .studio[data-atmosphere="solar-dusk"] .backdrop img {
+    object-position: 80% 91%;
+  }
+  .studio[data-atmosphere="solar-dusk"] .backdrop[data-daybreak-photo="false"] {
+    --studio-photo-width: min(71vw, 96rem);
+    --studio-photo-height: calc(var(--studio-photo-width) * 2 / 3);
+    inset-block-start: max(6rem, calc(100svh - var(--studio-photo-height) - 1.9rem));
+    width: var(--studio-photo-width);
+    height: var(--studio-photo-height);
+    mask-image: linear-gradient(92deg, transparent 2%, #0005 28%, #000 58%),
+      linear-gradient(180deg, transparent 2%, #0004 24%, #000 54%, #000 88%, #0008 100%);
+  }
+  .studio[data-atmosphere="solar-dusk"] .backdrop[data-daybreak-photo="true"] {
+    inset-block-start: min(13svh, 7.25rem);
+    height: max(33rem, 77svh);
+    mask-image: linear-gradient(96deg, transparent 11%, #0004 41%, #000 67%),
+      linear-gradient(180deg, transparent 2%, #0003 23%, #000 62%, #000 89%, transparent);
+  }
+  .studio[data-atmosphere="solar-dusk"] .backdrop[data-daybreak-photo="true"] img {
+    object-position: 75% 100%;
+  }
+  .studioInner { padding-bottom: clamp(1rem, 2.6vh, 1.65rem); }
+  .studioInner::before {
+    position: absolute;
+    inset: 3.85rem 44% auto 0;
+    height: 4.8rem;
+    z-index: -1;
+    pointer-events: none;
+    content: "";
+    background: radial-gradient(ellipse 80% 190% at 30% 208%,
+      transparent 98.6%, light-dark(#ba759340, #ffb18c7d) 99.25%, transparent 100%);
+    mask-image: linear-gradient(92deg, #0008, #000 22%, transparent 94%);
+  }
+  .topbar { margin-bottom: clamp(1rem, 3.2svh, 2.85rem); }
+  .breadcrumb, .studio .sections button,
+  .studio .headerActions :global(.planner-form) button[type="submit"] { font-size: var(--aero-workspace-control); }
+  .breadcrumb :global(.aero-wordmark) { margin-right: .65rem; }
+  .sections, .filmstrip, .studio .budgetPanel, .studio .activityInspector {
+    border-color: var(--aero-optics-rim);
+    background: var(--aero-optics-reflections), var(--aero-optics-depth);
+    box-shadow: var(--aero-optics-specular), var(--aero-optics-elevation);
+    backdrop-filter: var(--aero-optics-softness);
+  }
+  .studio .sections button { padding-inline: 1rem; }
+  .studio .sections button[aria-pressed="true"] {
+    background: var(--aero-optics-selected);
+    border-color: var(--aero-optics-rim);
+    box-shadow: var(--aero-optics-active-finish);
+  }
+  .studio .headerActions :global(.planner-form) button[type="submit"] {
+    min-height: 40px;
+    padding-inline: .65rem;
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    font-weight: 690;
+  }
+  .studio .headerActions :global(.planner-form) button[type="submit"]:not(:disabled):hover {
+    background: var(--quiet);
+    color: var(--ink);
+  }
+  .header { padding: var(--aero-space-1) 0 clamp(var(--aero-space-3), 2.5svh, var(--aero-space-5)); }
+  .studio .header h1 { font-size: clamp(2.75rem, min(5.27vw, 8.5svh), 4.75rem); line-height: .96; margin-bottom: .9rem; text-wrap: pretty; }
+  .tripMeta { font-size: var(--aero-type-meta); }
+  .tripMeta > * + * { margin-left: .7rem; }
+  .dayWorkspace {
+    padding: 1.06rem .25rem .3rem 0;
+    border: 0;
+    border-block-start: 1px solid var(--aero-optics-line);
+    border-radius: 0;
+    background: none;
+  }
+  .dayHeader { gap: var(--aero-space-3); }
+  .dayHeader h2 { line-height: 1; font-size: var(--aero-type-editorial-section); font-weight: var(--aero-weight-regular); }
+  .dayChapter { display: inline; color: var(--primary); font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+  .dayNotes { font-size: var(--aero-type-body); font-weight: var(--aero-weight-regular); line-height: var(--aero-leading-body); margin-top: var(--aero-space-2); }
+  .dayEditor[open], .addDay > :global(.planner-form) { background: var(--aero-optics-reflections), var(--aero-optics-solid); border-color: var(--aero-optics-rim); box-shadow: var(--aero-optics-specular), var(--aero-optics-elevation); }
+  .dayEditor > summary, .addAction > summary {
+    font-size: var(--aero-workspace-control); min-height: 38px; padding-inline: .65rem;
+    list-style: none;
+  }
+  .dayEditor > summary { border-color: var(--aero-optics-rim); min-height: var(--aero-control-standard); font-size: var(--aero-type-control); font-weight: var(--aero-weight-strong); line-height: var(--aero-leading-control); border-radius: var(--aero-radius-pill); padding: var(--aero-control-padding-block) var(--aero-control-padding-inline); gap: var(--aero-control-gap); }
+  .dayEditor > summary:hover, .addAction > summary:hover {
+    background: color-mix(in srgb, var(--quiet) 72%, transparent);
+    border-radius: 999px;
+  }
+  .dayContent { margin-top: var(--aero-space-4); }
+  .sectionHeading h2, .sectionHeading h3, .expenses > h3 { font-size: var(--aero-workspace-section); }
+  .studio .addActivityButton { padding-inline: .85rem;
+    background: linear-gradient(115deg, light-dark(#f6fbff, #dde5ff), light-dark(#d7eafb, #a8d9fa));
+    color: #132b46;
+    border-color: var(--aero-optics-rim);
+    box-shadow: inset 0 1px 0 #ffffffe0, 0 3px 10px #0d376528;
+    min-height: var(--aero-control-standard);
+    font-size: var(--aero-type-control);
+    font-weight: var(--aero-weight-strong);
+    line-height: var(--aero-leading-control);
+    border-radius: var(--aero-radius-pill);
+    padding: var(--aero-control-padding-block) var(--aero-control-padding-inline);
+    gap: var(--aero-control-gap);
+  }
+  .studio .addActivityButton:not(:disabled):hover { background: #e6f4ff; }
+  .activities :global(.planner-rows) { margin: .56rem 0 0; }
+  .activities :global(.planner-rows) > li { grid-template-columns: 3.2rem minmax(0, 1fr); gap: .54rem; }
+  .activities :global(.planner-rows) > li:not(:last-child)::before { left: 3.16rem; top: 2rem; bottom: -2rem; background: var(--aero-optics-rim); }
+  .activityTime { padding-top: 1.56rem; font-size: var(--aero-type-meta); }
+  .activityCard {
+    min-height: 4rem; padding: .48rem .15rem .49rem .62rem;
+    border-color: color-mix(in srgb, var(--aero-optics-line) 71%, transparent);
+  }
+  .activityCard:where(:hover, :focus-within):not(.activitySelected) {
+    background: linear-gradient(105deg, color-mix(in srgb, var(--quiet) 46%, transparent), transparent);
+    border-radius: .58rem;
+  }
+  .activityCard::before { top: 1.79rem; left: -.85rem; width: .47rem; height: .47rem; }
+  .activityCard.activitySelected {
+    background: linear-gradient(105deg, color-mix(in srgb, var(--studio-selection) 62%, transparent), transparent);
+    border-color: var(--aero-optics-rim);
+    border-radius: .58rem;
+  }
+  .activityMain { gap: .65rem; }
+  .activityMain h3 { line-height: 1.28; font-size: var(--aero-type-item); font-weight: var(--aero-weight-strong); }
+  .activityMain p { font-size: var(--aero-type-body); font-weight: var(--aero-weight-regular); line-height: var(--aero-leading-body); }
+  .activityMain .activityCost { font-size: var(--aero-workspace-meta); }
+  .activityThumb, .activityGlyph { width: clamp(3.4rem, 5.15vw, 4.85rem); height: 3.04rem; border-radius: .58rem; }
+  .activityGlyph { border-color: var(--aero-optics-line); background: var(--aero-optics-reflections), var(--aero-optics-depth); }
+  .activityActions { gap: .1rem; }
+  .activityActions > button, .activityActions > details > summary { width: var(--aero-control-compact); min-height: var(--aero-control-compact); }
+  .activityMenu > summary { list-style: none; }
+  .expenses { margin-top: .45rem; padding-top: .65rem; border-color: color-mix(in srgb, var(--aero-optics-line) 61%, transparent); }
+  .expenses > h3 { margin: 0 0 .42rem; font-size: var(--aero-type-section); font-weight: var(--aero-weight-heading); line-height: var(--aero-leading-heading); }
+  .expenses :global(.planner-rows) > li { font-size: var(--aero-workspace-control); padding-top: .32rem; }
+  .expenseMain > div > p { font-size: var(--aero-workspace-meta); }
+  .studio :is(.expenses, .activityActions, .budgetPanel) :global(.planner-fold) > summary,
+  .budgetUnavailable summary {
+    display: flex; align-items: center; gap: .37rem; min-height: 31px;
+    list-style: none;
+  }
+  .studio :is(.expenses, .activityActions, .budgetPanel) :global(.planner-fold) > summary::-webkit-details-marker,
+  .budgetUnavailable summary::-webkit-details-marker, .budgetDetails > summary::-webkit-details-marker { display: none; }
+  .studio :is(.expenses, .activityActions, .budgetPanel) :global(.planner-fold) > summary::before,
+  .budgetUnavailable summary::before {
+    content: ""; inline-size: .36rem; block-size: .36rem; border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0; rotate: -45deg; translate: 0 -1px; flex: none;
+  }
+  .studio :is(.expenses, .activityActions, .budgetPanel) :global(.planner-fold)[open] > summary::before,
+  .budgetUnavailable details[open] > summary::before { rotate: 45deg; }
+  .studio :is(.expenses, .activityActions, .budgetPanel) :global(.planner-fold) > summary:hover { color: var(--ink); }
+  .expenses .addAction > summary { padding-inline: .35rem; }
+  .expenses :global(.planner-rows) > li:has(.expenseMain) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: .55rem;
+  }
+  .expenseActions { display: flex; gap: .18rem; }
+  .expenseActions:has(details[open]) { grid-column: 1 / -1; display: block; }
+  .studio .expenseActions :global(.planner-fold):not([open]) { margin: 0; }
+  .studio .expenseActions :global(.planner-fold) > summary {
+    display: grid; place-items: center; width: 34px; min-height: 34px; padding: 0;
+    border-radius: .54rem;
+  }
+  .studio .expenseActions :global(.planner-fold) > summary::before { display: none; }
+  .studio .expenseActions :global(.planner-fold) > summary > span {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .studio .expenseActions :global(.planner-fold) > summary:hover,
+  .studio .expenseActions :global(.planner-fold)[open] > summary {
+    background: var(--quiet);
+    color: var(--ink);
+  }
+  .expenseActionIcon { display: block; }
+  .overview { grid-template-columns: minmax(0, 1fr) clamp(12.5rem, 17.7vw, 17.1rem); }
+  .grid[data-editing="true"] .atlas > .atlasGraphic[data-cairo="true"] {
+    translate: clamp(-5rem, -4.8vw, -2.8rem) 0;
+  }
+  .studio .budgetPanel {
+    padding: var(--aero-space-4);
+    border-radius: var(--aero-radius-card);
+  }
+  .studio .budgetPanel:has(> [role="status"]) { min-height: 13.5rem; }
+  .budgetPanel h2 { font-size: var(--aero-type-section); font-weight: var(--aero-weight-heading); line-height: var(--aero-leading-heading); }
+  .budgetPanel h2 svg { width: 17px; height: 17px; }
+  .budgetTotal { margin: .36rem 0 .65rem; }
+  .budgetTotal strong { font-size: clamp(2.25rem, 3vw, 2.75rem); font-weight: 760; }
+  .budgetTotal span { font-size: var(--aero-workspace-meta); }
+  .budgetComposition { height: .43rem; }
+  .budgetComposition > span { background: linear-gradient(105deg, color-mix(in srgb, var(--category-ink, var(--primary)) 78%, #fff), var(--category-ink, var(--primary))); }
+  .budgetPanel :global(.planner-ledger) { margin: .4rem 0 .13rem; }
+  .budgetPanel :global(.planner-ledger) > div { padding-block: .25rem; border-color: var(--aero-optics-line); }
+  .budgetPanel :global(.planner-ledger) > div:last-child { border-block-end: 0; }
+  .budgetBreakdown > div { font-size: var(--aero-workspace-meta); }
+  .budgetPanel :global(.planner-fold) { padding-block: .07rem; border-color: var(--aero-optics-line); }
+  .budgetPanel :global(.planner-fold) > summary { font-size: var(--aero-workspace-meta); }
+  .budgetRegularDetails { display: none; }
+  .budgetDetails { display: block; margin-top: .16rem; }
+  .budgetDetails > summary {
+    display: flex; justify-content: space-between; align-items: center; gap: .75rem;
+    min-height: 35px; list-style: none; color: var(--primary); font-weight: 750;
+    font-size: var(--aero-workspace-control); cursor: pointer;
+  }
+  .budgetDetails > summary:hover { color: var(--ink); }
+  .budgetDetails[open] > summary > svg { rotate: 180deg; }
+  .budgetDetailsContent { padding: .02rem 0 .16rem; font-size: var(--aero-workspace-meta); }
+  .budgetDetailsContent > p { margin: .16rem 0 .42rem; }
+  .budgetUnavailable { margin-block: .56rem .45rem; font-size: var(--aero-workspace-meta); }
+  .budgetUnavailable p { font-size: var(--aero-workspace-meta); }
+  .filmstrip {
+    background: var(--aero-optics-reflections), var(--aero-optics-dock);
+    padding: var(--aero-space-2) var(--aero-space-4) var(--aero-space-3);
+    border-radius: var(--aero-radius-dock);
+  }
+  .filmstripTop { font-size: var(--aero-workspace-meta); margin-bottom: .08rem; }
+  .filmstripTop:not(:has(.dayIndex)) { display: none; }
+  .filmList { gap: var(--aero-space-3); }
+  .studio .filmFrame, .addDay > summary {
+    min-height: clamp(5.55rem, 11.5vh, 8.15rem);
+    border-radius: var(--aero-radius-card);
+  }
+  .studio .filmFrame { border-color: #c6dfef54; padding: var(--aero-space-3) var(--aero-space-4); }
+  .filmFrame img { object-position: 65% 57%; }
+  .filmFrame::before {
+    background: linear-gradient(96deg, #101c35db, #12203952 39%, transparent 76%),
+      linear-gradient(0deg, #101d35af, transparent 59%);
+  }
+  .studio .filmFrame[aria-current] {
+    border-color: var(--aero-optics-selected-edge);
+    box-shadow: var(--aero-optics-active-finish);
+  }
+  .studio .filmFrame[aria-current]::after {
+    content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+    background: var(--aero-optics-active-light);
+    opacity: .54;
+  }
+  .filmDate { font-size: var(--aero-workspace-meta); }
+  .filmFrame strong { font-size: clamp(1.9rem, 2.5vw, 2.6rem); }
+  .studio .filmGrip {
+    top: .36rem; right: .38rem; width: 30px; min-height: 28px;
+    background: linear-gradient(#18283fd6, #18283f91);
+    border-color: transparent; border-radius: .45rem; color: #eff6ff;
+  }
+  .studio .filmGrip:is(:hover, :focus-visible), .filmItem[data-dragging="true"] .filmGrip { background: #152846; border-color: #b9dcff; }
+  .filmItem[data-dragging="true"] .filmFrame { box-shadow: var(--aero-optics-selected-glow); }
+  .studio .filmArrow { border-color: var(--aero-optics-rim); background: var(--aero-optics-depth); }
+  .addDay > summary { font-size: var(--aero-workspace-control); border-color: var(--aero-optics-rim); background: var(--aero-optics-depth); }
+  .studio .activityInspector {
+    background: var(--aero-optics-reflections), color-mix(in srgb, var(--aero-optics-solid) 90%, transparent);
+    padding: 1rem;
+    border-radius: var(--aero-workspace-radius);
+  }
+  .inspectorHeading h2 { font-size: var(--aero-workspace-section); }
+  .inspectorContext { margin: .28rem 0 .35rem; font-size: var(--aero-workspace-meta); }
+  .inspectorActivityName { font-size: var(--aero-workspace-control); }
+  .inspectorHeading .iconControl { width: 34px; min-height: 34px; border-color: var(--aero-optics-rim); }
+  .activityInspector :global(.planner-form) label { margin: .45rem 0 .25rem; font-size: var(--aero-workspace-control); }
+  .activityInspector :global(.planner-form) :is(input, select, textarea) {
+    min-height: 38px; font-size: var(--aero-workspace-control);
+    border-color: var(--control-border); background: var(--aero-optics-solid);
+  }
+  .activityInspector :global(.planner-form) textarea { min-height: 4rem; }
+  .activityInspector :global(.planner-form) button[type="submit"] { min-height: 39px; font-size: var(--aero-workspace-control); }
+  .activityInspector .inspectorFields { margin-top: .65rem; padding-top: .3rem; border-top: 1px solid var(--aero-optics-line); }
+  .activityInspector .inspectorFields [role="group"] { border-top: 1px solid var(--aero-optics-line); margin-top: .58rem; padding-top: .35rem; }
+  .activityInspector .inspectorFields [role="group"] > p {
+    color: var(--muted); font-size: var(--aero-workspace-meta); margin: 0;
+  }
+  .activityInspector :global(.planner-form) :global(.domain-grid) { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+}
+
+.costLabel { display: none; }
+
+@media (min-width: 1041px) {
+  .activityInspector .costLabel { display: block; }
+}
+
+@keyframes revealWorkspace {
+  from { opacity: .58; translate: 0 4px; }
+  to { opacity: 1; translate: 0; }
+}
+@keyframes exitWorkspace { to { opacity: 0; translate: 0 4px; } }
+@media (min-width: 1041px) and (prefers-reduced-motion: no-preference) {
+  .studio[data-atmosphere="solar-dusk"] .backdrop { transition: opacity var(--aero-motion-settle) var(--aero-ease-expressive); }
+  .dayWorkspace:not([hidden]), .activityInspector, .budgetDetails[open] .budgetDetailsContent {
+    animation: revealWorkspace var(--aero-workspace-reveal) var(--ease-out) both;
+  }
+  .budgetDetails > summary > svg { transition: rotate var(--aero-workspace-reveal) var(--ease-out); }
+  .studio .filmFrame { transition: border-color var(--aero-motion-hover) var(--ease-out), box-shadow var(--aero-motion-hover) var(--ease-out); }
+  .studio .activityCard { transition: border-color var(--aero-motion-hover) var(--ease-out); }
+  .activityInspector[data-dismissed="true"] {
+    animation: exitWorkspace var(--aero-motion-press) var(--ease-out) both;
+    pointer-events: none;
+  }
+}
+@media (max-width: 440px) {
+  .activities :global([aria-label="Activities results"]):has(> :global([role="status"])) {
+    min-height: max(3rem, calc(var(--studio-visible-activities) * 5.35rem + .55rem));
+  }
+  .activityCard { grid-template-columns: minmax(0,1fr); }
+  .activityCard .activityActions { grid-column: 1; grid-row: auto; }
+}
+
+/* Shared optical control: Studio-specific placement only. */
+.sectionPlacement {
+  justify-self: center;
+  min-inline-size: 0;
+}
+
+@media (max-width: 740px) {
+  .sectionPlacement {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    inline-size: 100%;
+  }
+}
+
+
+/* Workspace-relative photographic composition.
+ * Existing geometry remains the pre-measurement fallback.
+ */
+@media (min-width: 1041px) {
+  .studio[data-atmosphere="solar-dusk"]
+  [data-daybreak-photo] {
+    --aero-backdrop-mask-inline:
+      linear-gradient(
+        90deg,
+        transparent 0%,
+        #000 38%,
+        #000 82%,
+        transparent 100%
+      );
+
+    --aero-backdrop-mask-block:
+      linear-gradient(
+        180deg,
+        transparent 0%,
+        #000 28%,
+        #000 80%,
+        transparent 100%
+      );
+  }
+
+  .studio[data-atmosphere="solar-dusk"][data-workspace-backdrop-ready="true"]
+  .backdrop[data-daybreak-photo] {
+    inset:
+      var(--aero-backdrop-top)
+      var(--aero-backdrop-right)
+      auto auto;
+
+    width: var(--aero-backdrop-width);
+    height: var(--aero-backdrop-height);
+
+    max-width: none;
+    max-height: none;
+
+    mask-image:
+      var(--aero-backdrop-mask-inline),
+      var(--aero-backdrop-mask-block);
+
+    mask-composite: intersect;
+  }
+}
+
+
+/* Studio workspace compositions */
+
+.workspaceContext {
+  margin: 0 0 var(--aero-space-2);
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-strong);
+  line-height: var(--aero-leading-body);
+  color: var(--muted);
+}
+
+/* Operational workspaces retain the atmosphere,
+ * without competing photographic or day-navigation layers.
+ * Keep components mounted to preserve their local state.
+ */
+.studio[data-workspace-mode="flow"] .filmstrip {
+  display: none;
+}
+
+.studio[data-workspace-mode="flow"] .backdrop {
+  visibility: hidden;
+}
+
+/* Shared product heading hierarchy. */
+.studio .grid[data-section]:not([data-section="days"]) .header h1 {
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-page);
+  font-weight: var(--aero-weight-heading);
+  line-height: var(--aero-leading-heading);
+  letter-spacing: -.025em;
+  margin-block-end: var(--aero-space-3);
+}
+
+.studio .grid[data-section]:not([data-section="days"]) .header {
+  padding-block: 0 var(--aero-space-4);
+}
+
+/* Travel: operational content with contextual budget. */
+.studio .grid[data-section="travel"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "title"
+    "plan"
+    "overview";
+  grid-template-rows: auto;
+  align-content: start;
+  gap: var(--aero-space-5);
+}
+
+.studio .grid[data-section="travel"] > .overview {
+  display: block;
+  align-self: stretch;
+  min-inline-size: 0;
+}
+
+@media (min-width: 1041px) {
+  .studio .grid[data-section="travel"] {
+    grid-template-columns:
+      minmax(0, 1fr)
+      clamp(14rem, 22vw, 19rem);
+
+    grid-template-areas:
+      "title title"
+      "plan overview";
+
+    column-gap: var(--aero-space-6);
+    row-gap: var(--aero-space-4);
+  }
+}
+
+/* Settings: focused reading and configuration region.
+ * The next batch introduces structured internal field groups.
+ */
+.studio .grid[data-section="settings"] {
+  inline-size: 100%;
+  max-inline-size: 68rem;
+  margin-inline: auto;
+
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "title"
+    "plan";
+
+  grid-template-rows: auto;
+  align-content: start;
+  gap: var(--aero-space-4);
+}

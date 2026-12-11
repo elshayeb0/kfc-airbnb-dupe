@@ -1464,3 +1464,1274 @@ Prompt summary: Integrate and audit the existing Community/moderation frontend s
 Output and review: Reused the clean main checkout on a temporary codex integration branch and preserved all 21 unmerged source-stack commits. Resolved only the AI-log conflict by retaining both contributions; kept the accepted backend schemas, bonus DTO fields and current Atlas readiness. A focused independent review found four concrete user-flow defects plus obsolete moderation assumptions. Existing uploaded images now render through typed, same-origin browser-authorized URLs in post and evidence views; deleting a comment reloads offset paging, deleting the last story on a page returns to a valid page, and reports remain dismissible after their author deletes the target. Removed the obsolete Review/Itinerary moderation gate and replaced whole-queue scans with the existing target filters. Kept all business mutations in owning API operations. The only backend changes are the source stack's friendly DTO field-validation messages. No new dependencies, schemas, generalized infrastructure or shared Atlas changes. Updated WEB-01 and requirement evidence as a partial frontend slice; image management, public author pages, attached-itinerary UI and other product domains remain separate work. The first reviewer attempt hit a usage limit; retried at the user's request, and the final focused re-review reported no additional important findings.
 Verification: The original browser smoke passed. All five added real-browser regressions failed before the repairs and passed afterward against disposable MongoDB: comment deletion paging, own-story last-page deletion, deleted-target dismissal, authorized image display, and Itinerary/Review moderation. Both application type checks/lint, API and Next production builds, planning/contracts, boundaries, repository hygiene and whitespace checks passed. The complete API suite passed all 653 scenarios with zero failures/skips. Tests never target shared Atlas.
 ================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop; exact model identifier not recorded
+Related task: Foundational aero web design specification
+Entry type: Documentation-only design foundation
+
+Prompt summary:
+Create apps/web/DESIGN.md from the supplied product identity, approved brand
+gradients, provisional colors, signature experience, motion, immersive,
+accessibility, performance, and reference requirements. Inspect repository
+guidance and existing frontend architecture first. Preserve application
+behavior. Do not implement UI, install dependencies, initialize Impeccable,
+create governance files, commit, push, or merge. Run the project-plan check.
+
+How output was used:
+Recorded the supplied visual foundations as project guidance, distinguished
+provisional colors and unresolved design decisions, and scoped immersive and
+motion technology as intended but not installed or validated. The existing
+Next.js foundation and community/moderation behavior remain implementation
+constraints. No components, styles, or dependencies were changed.
+
+Verification:
+node tools/check-project-plan.mjs passed: exact requirement/API coverage,
+source identifiers, local Markdown links, and CRAFT blockers. No application
+behavior, visual contrast, accessibility conformance, Core Web Vitals, or frame
+rate was tested.
+============================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: WEB-02 aero frontend engineering governance
+Entry type: Documentation-only frontend instructions
+
+Prompt summary:
+Create scoped instructions in apps/web/AGENTS.md after reviewing existing
+architecture, contracts, manifests, frontend tests and CI. Record proposed
+tools separately from the current stack and keep external skills advisory.
+
+How output was used and review decisions:
+Documented the existing App Router, feature and API client boundaries,
+including same-origin session handling. Kept visual authority in DESIGN.md
+and business authority in the accepted backend contracts. Left dependency
+adoption, directory changes and rendering choices for implementation review.
+Recorded the skill exclusions and source inspection requirements from the brief.
+
+Verification:
+node tools/check-project-plan.mjs and git diff --check passed. Application
+builds and browser tests were outside this documentation check.
+================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related task: WEB-02 aero Design OS orchestration skill
+Entry type: Project-local skill authoring
+
+Prompt summary:
+Create .agents/skills/aero-design-os/SKILL.md to guide aero frontend work and
+route selectively to installed specialists. Preserve project authority and
+skill exclusions. Inspect external instructions as reference material and
+validate the new skill without running external workflows.
+
+How output was used and review decisions:
+Wrote one skill entrypoint with routes for all 44 installed specialists.
+Preserved explicit invocation for review-animations, prototype and learn-taste.
+Referenced existing project authorities and retained authorization boundaries for
+scripts, dependencies and Git actions. Kept the existing lockfile as recorded.
+
+Verification:
+YAML frontmatter and directory name matched. Verified 44 specialist entries,
+five authority links, 45 active project skill directories, both excluded skills
+absent and clean whitespace in the new file. node tools/check-project-plan.mjs
+and git diff --check passed. External workflows and runtime invocation were
+outside this structural verification.
+================================================
+
+Date: 2026-12-05 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop with installed impeccable and aero-design-os skills
+Related task: WEB-02 aero Impeccable design-context initialization
+
+Prompt summary:
+Initialize Impeccable from approved product and visual decisions. Keep
+apps/web/DESIGN.md authoritative and preserve governance, provisional
+values, and open decisions. Inspect bundled code before execution and
+leave dependency, hook, and telemetry settings alone.
+
+How output was used and review decisions:
+Inspected the installed init reference and launcher, then used the
+checksum-matched cached engine 0.1.36 to resolve apps/web context. Wrote
+schema 1 apps/web/PRODUCT.md from confirmed facts and linked the existing
+authorities. Ziad selected leaving buildPath unset. Live mode and the design
+hook were outside this context setup. Engine output suggested compacting
+DESIGN.md and reported gaps in canonical section coverage. Preserved the
+existing specification and its layout.
+
+Verification:
+The targeted read-only Impeccable doctor report resolved apps/web/PRODUCT.md
+and apps/web/DESIGN.md with platform web. The new untracked file passed direct
+schema, link, and whitespace checks. Authority and local configuration hashes
+matched the starting state. Quarantined skills remained absent.
+node tools/check-project-plan.mjs and git diff --check passed. Live mode,
+rendered UI, and application behavior were outside verification.
+================================================
+
+--- aero design reconstruction: semantic foundation ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience design foundation
+
+Prompt summary:
+Translate the approved Orbital Passage x Atmospheric
+Descent direction into a coherent semantic token system.
+
+Contribution:
+Extracted approved gradient primitives and introduced
+cinematic atmosphere, material, typography and motion
+roles while retaining existing theme contracts.
+
+Decisions:
+Preserve native scrolling, existing fonts, existing
+dependencies and operational light/dark tokens.
+Reject arbitrary homepage color overrides.
+
+Verification:
+PostCSS syntax parsing passed.
+Browser fidelity, contrast, performance and integration
+acceptance remain pending. Developer diff review pending.
+--- end aero design reconstruction ---
+
+--- aero design reconstruction: planetary framing ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Implement the monumental Earth horizon and vibrant
+atmosphere from the approved master reference.
+
+Contribution:
+Replaced existing homepage atmospheric declarations,
+consolidated duplicated glow styling and repositioned
+the existing Earth canvas without changing its renderer.
+
+Decisions:
+Preserve shader coordinate assumptions and existing
+business logic. Use approved semantic color tokens.
+
+Verification:
+PostCSS syntax parsing passed.
+Rendered composition, contrast and GPU performance
+remain pending developer verification.
+--- end planetary framing ---
+
+--- aero design reconstruction: responsive projection ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Implement fluid, aspect-ratio-aware planetary framing
+without optimizing the application for a particular
+monitor or using CSS canvas enlargement.
+
+Contribution:
+Introduced asymmetric perspective projection,
+container-relative Earth framing, adaptive drawing
+buffer resolution and fluid hero/navigation widths.
+
+Decisions:
+Preserve world-origin shader assumptions.
+Retain existing mobile composition and operational
+page widths during the desktop scene reconstruction.
+Use a provisional four-million-pixel rendering budget.
+
+Verification:
+Analytical projection tests passed at ten example
+dimensions. PostCSS syntax parsing passed.
+Browser fidelity, GPU performance, static fallback
+equivalence and full responsive acceptance pending.
+--- end responsive projection ---
+
+--- aero design reconstruction: responsive unification ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Correct mobile renderer eligibility, tablet planetary
+framing and redundant hero search entry points.
+
+Contribution:
+Unified planetary projection rules across viewports.
+Replaced width-based WebGL exclusion with existing
+device-capability checks. Compacted narrow hero
+composition and removed duplicate flight/hotel links.
+
+Decisions:
+Preserve native scrolling, actual search behavior,
+reduced-motion support and resource-saving fallbacks.
+Do not optimize for a particular monitor.
+
+Verification:
+PostCSS syntax parsing passed.
+Typecheck, lint and browser verification pending.
+--- end responsive unification ---
+
+--- aero design reconstruction: integrated welcome ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Integrate planetary atmosphere, editorial typography
+and functional search into one responsive composition.
+
+Contribution:
+Moved the existing search into the semantic hero,
+removed negative-margin positioning, consolidated
+layout declarations and added Instrument Serif italic
+with approved Opal gradient emphasis.
+
+Decisions:
+Use content-driven sizing and fluid viewport gutters.
+Preserve form behavior, native scrolling, routes and
+device-capability-based rendering.
+
+Verification:
+Font import resolution and PostCSS parsing passed.
+Typecheck, lint, contrast and browser acceptance
+pending at time of source modification.
+--- end integrated welcome ---
+
+--- aero design reconstruction: atmospheric lighting ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Refine planetary illumination, atmospheric scattering,
+localized optical glare and narrow-screen art direction.
+
+Contribution:
+Adjusted directional lighting, introduced grazing-angle
+sunlit scattering, refined token-driven atmosphere,
+and corrected mobile horizon placement and italic
+glyph overhang.
+
+Decisions:
+Preserve the responsive camera architecture,
+existing shader coordinate assumptions, adaptive DPR
+and demand-based rendering. No new dependencies.
+
+Verification:
+PostCSS syntax parsing passed.
+GLSL runtime compilation, rendered lighting,
+contrast and GPU performance remain unverified.
+--- end atmospheric lighting ---
+
+--- aero design reconstruction: atmospheric search ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Implement the approved atmospheric search material,
+fluid active-mode highlight and optical edge treatment.
+
+Contribution:
+Consolidated duplicate surface declarations, replaced
+opaque styling with semantic atmospheric materials,
+removed the nested search rectangle and introduced
+a curved luminous active-mode indicator.
+
+Decisions:
+Preserve existing flight form behavior and hotel
+navigation. Maintain readable controls, focus states
+and forced-colors treatment. No new dependencies.
+
+Verification:
+PostCSS syntax parsing passed.
+Visual fidelity, numerical contrast, browser behavior
+and performance acceptance remain pending.
+--- end atmospheric search ---
+
+--- aero design reconstruction: acrylic refinement ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: WEB-02 — welcome experience
+
+Prompt summary:
+Correct the mismatch between implemented search
+materials and the approved master visual reference.
+
+Contribution:
+Established shared acrylic curvature, directional
+reflections and inset geometry across navigation
+and search. Removed the detached glowing dash.
+Introduced integrated selection illumination and
+fluid search proportions.
+
+Decisions:
+Prioritize desktop visual fidelity while preserving
+responsive functionality and existing route behavior.
+Use CSS optical compositing without new dependencies.
+
+Verification:
+PostCSS parsing passed.
+Visual fidelity, contrast and runtime performance
+remain pending.
+--- end acrylic refinement ---
+
+--- aero design reconstruction: continuous discovery stage ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Prompt summary:
+Connect arrival, search and editorial discovery
+within a continuous atmospheric composition.
+
+Contribution:
+Established a shared desktop stage, token-driven
+environment, decorative orbital ribbon, functional
+exploration anchor and expressive editorial typography.
+
+Decisions:
+Prioritize desktop art direction while preserving
+mobile layout and existing functional routes.
+Defer expensive physical optical simulation.
+
+Verification:
+PostCSS parsing passed.
+Rendered composition, contrast, responsive behavior
+and scroll acceptance remain pending.
+--- end continuous discovery stage ---
+
+--- aero design reconstruction: seamless transition ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Prompt summary:
+Eliminate the visible boundary between the hero
+and editorial discovery environment.
+
+Contribution:
+Introduced desktop alpha masking of the decorative
+planetary layer, softened the atmospheric ribbon,
+and removed the opaque exploration cue background.
+
+Decisions:
+Preserve existing search functionality, renderer,
+native scrolling and narrow-screen layout.
+Defer dynamic orbital choreography to its own stage.
+
+Verification:
+PostCSS parsing passed.
+Rendered blending, contrast and scroll behavior
+remain pending browser verification.
+--- end seamless transition ---
+
+--- aero design reconstruction: compositing correction ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Contribution:
+Isolated the visible atmospheric seam through browser
+compositing diagnostics and corrected desktop hero
+overflow behavior.
+
+Preserved existing isolation, alpha masking,
+acrylic filtering and mobile layout.
+
+Verification:
+Browser diagnostic confirmed visible improvement.
+Permanent correction and overflow regression
+verification remain pending.
+--- end compositing correction ---
+
+--- aero design reconstruction: geographic night illumination ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Prompt summary:
+Introduce real geographical city illumination using
+NASA Black Marble imagery.
+
+Contribution:
+Extended the existing Three.js standard material
+with a night-light emission texture and directional
+day-night masking in world space.
+
+Decisions:
+Preserve existing responsive camera, surface
+textures, clouds, atmospheric shader and native
+scrolling. Introduce no additional dependencies.
+
+Verification:
+Installed Three.js shader insertion points verified.
+Runtime GLSL compilation, texture alignment, visual
+fidelity and GPU performance remain pending.
+--- end geographic night illumination ---
+
+--- aero design reconstruction: twilight lighting ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Prompt summary:
+Correct insufficient visible geographical night
+illumination in the monumental Earth composition.
+
+Contribution:
+Synchronized grazing backlight across the planetary
+surface, atmosphere and night-emission shader.
+Adjusted planetary orientation, ambient illumination
+and city-light emission intensity.
+
+Decisions:
+Preserve responsive projection, existing textures,
+native scrolling and rendering dependencies.
+
+Verification:
+Visual illumination, geographical alignment and
+runtime shader behavior require browser verification.
+--- end twilight lighting ---
+
+--- aero design reconstruction: cinematic atmosphere ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Contribution:
+Introduced geometry-aware atmospheric limb
+scattering and cool planetary fill illumination.
+
+Decisions:
+Preserve geographical night emission, existing
+camera projection and demand-based rendering.
+Use lightweight artistic scattering instead of
+additional post-processing dependencies.
+
+Verification:
+Runtime shader compilation, visual fidelity
+and rendering performance remain pending.
+--- end cinematic atmosphere ---
+
+--- aero design reconstruction: orbital motion ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Contribution:
+Implemented reversible screen-space orbital
+projection, cached responsive scene geometry
+and frame-independent pointer damping.
+
+Decisions:
+Preserve world-space planetary geometry,
+existing shaders, native scrolling and demand
+rendering. Keep interactive search controls
+outside the motion system.
+
+Verification:
+Source structure assertions passed.
+Typecheck, lint, runtime motion and visual
+acceptance remain pending.
+--- end orbital motion ---
+
+--- aero design reconstruction: persistent choreography ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Contribution:
+Relocated the planetary renderer into a stage-owned
+decorative layer, unified discovery scroll progress,
+introduced word-level typography choreography,
+and expanded pointer interaction across the stage.
+
+Decisions:
+Use native sticky positioning, direct GSAP scrub,
+separate pointer damping and responsive measurement.
+Preserve search behavior, routes, shaders, acrylic
+materials and reduced-motion fallback.
+
+Verification:
+Source structure assertions and PostCSS parsing
+passed before writing. Runtime motion, visual
+continuity, accessibility and performance require
+browser verification.
+--- end persistent choreography ---
+
+--- aero design reconstruction: atmospheric motion refinement ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: ChatGPT
+
+Contribution:
+Synchronized decorative solar glare with orbital
+progression and introduced a reversible planetary
+exit at the end of the discovery stage.
+
+Decisions:
+Preserve existing shaders, native sticky scene,
+search controls, mobile layout and reduced-motion
+behavior. Introduce no new dependencies.
+
+Verification:
+Source assertions and PostCSS parsing passed.
+Runtime motion and visual continuity pending.
+--- end atmospheric motion refinement ---
+
+--- WEB-02: aero homepage interactions and editorial discovery ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: Codex
+Task: WEB-02. Existing flight search entry point: FLT-11.
+
+Prompt summary:
+Continue from the approved orbital homepage and implement the next visual
+batch directly, with focused verification.
+
+Accepted:
+Refined navigation and search focus, hover and press feedback. Gave the
+emphasized words distinct entrances within the existing GSAP timeline.
+Replaced destination cards with a native scroll-snap carousel using the
+two existing photographs, controls, keyboard navigation and touch input.
+Preserved links to the general Flights and Hotels pages and photo credits,
+including source and license details. Kept the existing flight form and
+orbital scene integration. Added no dependencies.
+
+Verification:
+Web lint, typecheck and production build passed. A Chromium smoke against the local web app
+passed desktop arrow controls, keyboard navigation, destination links and
+credits, flight query parameter propagation, mobile touch, reduced motion
+and no horizontal page overflow at the two checked viewport sizes.
+--- end WEB-02 homepage interactions ---
+
+--- aero frontend continuation: homepage, booking UI and workflow fixes ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: Codex with specialist agents
+Tasks: WEB-02, FLT-11/12/15/17, HTL-11/12/15, ITN-25 and GEN-01/02
+
+Prompt summary:
+Continue the approved aero handoff and implement the remaining work
+as far as practicable, using direct browser verification.
+
+Accepted:
+Completed the lower homepage journey and stories presentation, linked
+directly to the itinerary studio and community stories, and retained
+the existing reference and account tools. Scoped the atmosphere in the
+editorial footer to the homepage. Applied shared semantic tokens to
+flight and hotel browse and detail screens.
+Made the canvas own its adaptive DPR so React Three Fiber keeps the
+computed ratio during configuration. Added a static WebP rendered from
+the existing Earth scene, a favicon and verifiable asset credits.
+Preserved the selected itinerary hotel dates, guests and rooms into room
+detail. Added field-level API errors to itinerary create and edit while
+retaining other error details and idempotent retry behavior. Restored
+skip targets to itinerary and notification screens. Exposed Updates to
+active account roles that may access the recipient-owned notification inbox.
+
+Verification:
+Web lint, typecheck, production build, and project plan validation passed.
+The repository browser suite passed with an isolated MongoDB replica set.
+Chromium checked the homepage fallback at all six target viewports and
+measured 1.5× adaptive drawing-buffer density on desktop and mobile at
+device DPR 3. The orbit reversed while scrolling and the live canvas
+unmounted and remounted when reduced motion changed. Fixture browser
+checks covered Updates for all active roles, populated flight and hotel
+layout, itinerary hotel date propagation, itinerary create/edit errors,
+and skip focus. Separate live searches encountered an empty catalog.
+The isolated flight and hotel HTTP integration run passed 47 tests,
+including populated search, preview, hold, idempotency and expiry.
+GEN-02 coverage is partial. Browser checkout and Stripe settlement
+remain unverified.
+--- end aero frontend continuation ---
+
+--- aero master-led homepage and product-screen design ---
+Date: 2026-12-06
+Student: Ziad Elshayeb
+Tool: Codex with specialist agents
+Tasks: Milestone 2 frontend, WEB-02 through WEB-11 design propagation
+
+Prompt summary:
+Implement the full master-led homepage and carry aero's design system
+through the following product pages and screens.
+
+Accepted:
+Aligned the welcome composition to Beyond the Horizon with a brighter
+twilight limb, directional sunrise, layered sky, compact acrylic desktop
+navigation, and a mobile menu. Reframed the discovery gallery to show
+both images at desktop widths and retain focused one-at-a-time browsing
+on mobile. Added genuine hotel and itinerary entry points to the search
+console and retained flight search, the reversible orbit, and the static
+reduced-motion experience using a new capture of the updated scene.
+Extended editorial styling to Community and public itineraries. Used
+solid operational surfaces across story and itinerary editing, accounts,
+notifications, booking and checkout, provider management, administration,
+and moderation. Kept existing workflows, API contracts and role gates.
+
+Verification:
+Web lint, typecheck, production build, planning and whitespace checks
+passed. Chromium verified the live welcome and menu on desktop and mobile
+and the static fallback at six viewport sizes. Focused fixture browser
+checks covered representative community, itinerary, account, notification,
+booking, checkout, provider and administration layouts and interactions.
+The integrated repository browser suite passed against isolated MongoDB.
+No live Stripe settlement was exercised for this design pass.
+--- end aero master-led design ---
+
+--- aero welcome art direction ---
+Date: 2026-12-07
+Student: Ziad Elshayeb
+Tool: Codex and built-in OpenAI ImageGen
+Task: WEB-02 welcome experience
+
+Prompt summary:
+Prioritize the approved master-led visual experience and stop additional
+verification and smoke runs.
+
+Accepted:
+Generated an original sky plate with cobalt refraction ribbons, sparse
+stars, a small crescent and warm haze. The reference supplied the art
+direction. The plate excludes the Earth and interface so they remain
+separate. Integrated a mobile crop, cohesive dark travel tools, clearer
+itinerary preview, and a back-to-top link in the editorial footer. Recorded
+the artwork provenance beside the WebP and in the page credits.
+--- end aero welcome art direction ---
+
+--- aero final frontend convergence sprint ---
+Date: 2026-12-07
+Student: Ziad Elshayeb
+Tool: Codex and specialist agents
+Task: frontend performance, cross-route design convergence and acceptance
+
+Prompt summary:
+Use the screen recording, the approved master and the running app to
+resolve the highest-impact homepage, performance and product UI defects.
+
+Accepted:
+Diagnosed a stopped localhost API behind the proxy errors in the
+recording. Kept raw proxy diagnostics in development and provided useful
+recovery in search, directory and account tools. Exercised the frontend
+with a disposable, reference-seeded MongoDB and Nest API.
+Measured the SwiftShader slowdown against a no-WebGL control. Retained
+hardware WebGL and selected the static artwork on reported software
+renderers. Faded the live sunrise via opacity, removed live blur from the
+static composition, clipped the static Earth at the hero boundary, moved
+the sunrise onto the limb and remade the poster at 1536 × 1536.
+Restored keyboard focus after flight and Community pagination and after
+marking a notification read. Retained flight selections across pages.
+Added accessible itinerary duration and hotel fare-range validation.
+Improved account retry/save feedback and the studio link. Added a shared
+aero missing-page screen with the keyboard skip target.
+
+Evidence:
+Production Chromium used local 1440 × 900 at device scale 2, with
+identical scripted scroll and pointer phases for the software comparison.
+The paired production comparison measured p95 scroll frames at 183.3 ms
+with the software canvas forced and 16.7 ms with the poster selected.
+The final production recapture after clipping measured 16.7 ms p95 for
+scroll and pointer interaction, with zero frames over 25 ms in both
+sampled phases. Six homepage viewport checks passed. The guest mobile
+sweep visited all 34 route patterns without overflow or a missing main.
+The isolated repository browser suite passed before the final poster-edge
+and missing-page adjustments. Scoped production checks were used for
+those final changes. Real accelerated WebGL frame pacing and browser
+payment settlement remain open.
+--- end aero final frontend convergence sprint ---
+
+--- aero desktop planetary rendering ---
+Date: 2026-12-07
+Student: Ziad Elshayeb
+Tool: Codex
+Task: WEB-02 welcome experience, Step 21 and atmospheric refinement
+
+Prompt summary:
+Continue from the supplied handoff and compare the live scene with the
+master reference. Preserve the existing working tree, UI and Discovery
+motion. Return desktop renders for creative approval.
+
+Implemented:
+Reframed arrival around the North Atlantic and Europe while retaining
+the existing Discovery endpoint. Classified dark Blue Marble water by
+relative chroma, compressed bright terrain and grazing glare, and
+reshaped the existing cloud coverage while retaining the mapped city
+lights. Sharpened the atmospheric limb and placed a concentrated sunrise
+on the projected disk. Recaptured the static Earth for the same horizon
+with its existing source credits. Bounded the fading desktop light
+layers to the area they cover.
+
+Evidence:
+Hardware Chromium captures compare arrival, mid-orbit and Discovery
+against the recovered starting state. At 1440 × 900 on Apple M2, the
+scripted 125-frame scroll sample measured 20.6 ms p95 at DPR 1 and
+20.5 ms at DPR 2 after bounding the light layers, versus 40.7 ms and
+59.6 ms in the starting build. The settled globe issued zero draw calls
+during both idle samples. An induced context loss selected the poster
+and restored the live scene. The repository browser suite passed on a
+disposable database before the final desktop-only compositing change.
+Creative acceptance is pending.
+--- end aero desktop planetary rendering ---
+
+--- begin mandatory workflow follow-up ---
+Date: 7 December 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Requirements: ACC-10, BLG-02, GEN-10
+Prompt summary: Apply small mandatory fixes while parallel aero UI work continues.
+Use: Routed Community sign-in prompts through the existing account return
+path and added an admin-only content-ID lookup for unreported moderation
+targets. Reused the existing evidence view and owning-domain actions.
+Deferred hotel field-level feedback and itinerary pagination to avoid
+overlap with the ongoing screen work.
+Verification: Scoped ESLint, web type checking in an isolated copy, browser
+script syntax, and Git whitespace checks passed. Extended the existing
+browser smoke for the post sign-in destination and unreported review lookup.
+The isolated browser smoke passed with disposable MongoDB, including
+opening and hiding the unreported review through the lookup.
+--- end mandatory workflow follow-up ---
+
+--- begin aero desktop product continuation ---
+Date: 7 December 2026
+Student: Ziad Elshayeb
+Tool: Codex
+Task: WEB-02 desktop Passes 07B–09
+Requirement references: ITN-01/03/05/07/08/09/10/14/18/20/21/25/26/27/28,
+BLG-01/02/03/04/09, ACC-01/04, BON-02, GEN-01/09/10, FLT-19/22, HTL-16/18
+
+Prompt summary
+Resume the approved aero implementation at the populated Cairo studio. Finish
+the product passes on desktop without overlapping the separate planet work.
+
+Material assistance
+Used the existing design specification and feature modules. Made the desktop
+day navigator sticky, moved activity creation above the timeline, grouped
+per-activity editing and kept the selected day stable after reordering a new
+trip. The budget lists recorded expenses first and exposes zero-cost categories
+on demand. Public trips open the first day's activities. The personal library
+and sign-up use native disclosures. Added a desktop Community lead treatment,
+keyboard focus on result pagination, unread notification treatment, consistent
+booking status and price placement, and hotel moderator section links.
+
+Files for this pass, relative to apps/web unless shown otherwise
+- DESIGN.md
+- src/features/itineraries/{budget.tsx,collections.tsx,day-content.tsx,
+  planner.css,studio-workspace.module.css,trip.tsx,workflow.tsx}
+- src/features/community/{community.css,post-feed.tsx,post-form.tsx}
+- src/features/accounts/{account-screen.tsx,account.css}
+- src/features/notifications/inbox.tsx
+- src/features/administration/{operations.tsx,operations.module.css}
+- src/features/booking-history.module.css
+- src/features/flights/bookings.tsx
+- src/features/hotels/{provider.tsx,provider-rooms.tsx,reservations.tsx}
+
+Verification
+Desktop Chromium at 1440×900 and 1280×800, with dark and light renders,
+keyboard focus, reduced motion and forced colors. Verified private and public
+itinerary flows, USD 143.00 with an isolated test FX snapshot, PDF export,
+Community search and draft editing, notifications and admin/provider access.
+A combined eight-route desktop smoke passed. Flight USD 189 and hotel USD
+435 passed through quote, hold and policy acceptance. Stripe test payment
+was unavailable. The original QA database has no complete FX snapshot.
+Web lint, typecheck, production build, planning and whitespace checks passed.
+The product changes were confined to frontend feature areas. Existing work
+and the planet pass were preserved. No Git publication or Atlas changes.
+--- end aero desktop product continuation ---
+
+--- begin aero Studio master scene exploration ---
+Date: 2026-12-08
+Student: Ziad Elshayeb
+Tool: Codex
+Task: WEB-02 Phase 1, private Itinerary Studio design exploration
+Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/25/26/27/28
+
+Prompt summary
+Compare Spatial Command Center, Atmospheric Journey Canvas and Precision
+Travel OS using the same populated private itinerary. Preserve the approved
+aero identity and wait for the owner's selection before production work.
+
+Material assistance
+Read the visual authorities, active Studio implementation and existing
+QA evidence. Captured the live Cairo workspace and contextual editor.
+Built three standalone browser prototypes outside the repository with a
+shared QA fixture, keyboard-operable picker and local editing interactions.
+Explored a fixed-pane inspector, an editor attached to the activity row and
+a grouped itinerary ledger. Used the previously recorded isolated USD 143.00
+budget snapshot and separately showed the verified QA FX-unavailable state.
+
+Verification
+Chromium exercised all three layouts at 1440×900 and 1280×800, including
+focus restoration, validation, discard, local edits, FX-unavailable state,
+editor action visibility and picker clearance. Narrow layout, light
+theme, reduced motion and forced-colors keyboard checks were scoped
+probes. The prototype ran locally with no network requests or console
+errors. Production routes, backend behavior and the parallel homepage
+implementation were outside the design changes. No composition was selected.
+--- end aero Studio master scene exploration ---
+
+--- begin aero Journey Studio production delivery ---
+Date: 2026-12-08
+Student: Ziad Elshayeb
+Tool: Codex and built-in OpenAI ImageGen
+Task: WEB-02, approved Atmospheric Cartography owner Studio
+Requirement references: ITN-01/03/05/07/08/09/10/12/14/16/18/20/25/26/27/28
+
+Prompt summary
+Build the approved Journey Studio first. Keep the local geographical
+overview automatic after a saved destination or day change, and make the
+full interactive map an explicit action. Review the Studio before adapting
+the atmosphere across other routes.
+
+Material assistance
+Preserved the active uncommitted baseline in a local recovery checkpoint
+and saved the three approved reference boards. Rebuilt the owner layout,
+Dusk and Daybreak atmospheres, photographic day controls, native map
+dialog and compact budget. Kept the owning CRUD, confirmation, request-key,
+authorization, travel, budget and PDF boundaries. Used MapLibre GL JS for
+opt-in OpenFreeMap tiles and dnd-kit for pointer and keyboard reordering
+through the existing exact-permutation API. Recorded source geography,
+generated-image prompts, attribution and provenance alongside the assets.
+
+Verification
+Used the real owner browser flow on disposable MongoDB to verify private
+access, saved city changes and map redraw, day creation and reorder,
+activity validation, expense totals, real PDF download, confirmed deletion,
+and the 60-day mobile index with missing coordinates. Thirty focused API
+checks passed. Chromium checked all six requested viewport sizes in both
+themes, map-provider opt-in and network failure, draft preservation and
+focus return. Web lint, typecheck, production build, project-plan and
+whitespace checks passed. The broader community browser run timed out on
+the admin Itinerary evidence screen. Visual score, lab metrics and
+remaining limitations accompany the captured evidence.
+--- end aero Journey Studio production delivery ---
+
+--- begin aero Journey Studio desktop refinement ---
+Date: 2026-12-08
+Student: Ziad Elshayeb
+Tool: Codex, Playwright Chromium
+Task: WEB-02, desktop Journey Studio creative second pass
+
+Prompt summary
+Refine the desktop Studio against the approved Dusk, Daybreak and optical
+references. Keep creative acceptance with the owner and defer adoption on
+other routes.
+
+Material assistance
+Refined the existing Cairo imagery, planner, budget, filmstrip and contextual
+activity editor. Centralized optical primitives and destination profiles.
+Built an isolated Cairo atlas study from sourced geography before integrating
+it. Refined the opt-in map in both themes and retained the local overview
+during loading and provider failure. Kept the existing itinerary APIs.
+
+Verification scope
+Production Chromium exercised the same three-day Cairo and USD 143.00
+fixture as the first delivery. Desktop evidence includes the original
+full-resolution views, map zooms, motion, computed styles and the comparison
+against the approved references. The earlier itinerary moderation timeout
+was investigated separately in an isolated desktop browser run.
+--- end aero Journey Studio desktop refinement ---
+
+--- begin aero Journey Studio desktop finish ---
+Date: 2026-12-08
+Student: Ziad Elshayeb
+Tool: Codex and Playwright Chromium
+Task: WEB-02, final desktop visual refinement for owner review
+
+Prompt summary
+Address the remaining atmosphere, materials, embedded Atlas and component
+issues after the owner's 83/100 review. Retain the accepted engineering
+foundation, MapLibre and compact budget.
+
+Material assistance
+Refined the shared atmospheric and optical roles, widened the existing Cairo
+Dusk plate, and used the same mapped roads for a denser embedded Atlas study.
+The reference attraction records provide names and city associations, so the
+Atlas continued to represent itinerary cities. Moved expense edit and
+confirmed deletion into row actions and cleaned the attraction picker labels.
+
+Verification scope
+Compared the production Cairo fixture with the earlier capture and the
+approved references. Checked desktop navigation, budget disclosure and
+expense mutations, attraction values, editor focus and Atlas label clearance.
+Ran the existing itinerary activity and budget tests with disposable data.
+--- end aero Journey Studio desktop finish ---
+
+--- begin aero itinerary desktop consistency ---
+Date: 2026-12-08
+Student: Ziad Elshayeb
+Tool: Codex and Playwright Chromium
+Task: WEB-02, My Itineraries and Journey Studio
+Requirement references: ITN-01/03/05/07/08/10/12/14, GEN-02/13
+
+Prompt summary
+Use the homepage's visual language to simplify the owner library and
+Studio. Review hierarchy and reflow across desktop and laptop window
+sizes before moving to another workflow.
+
+Material assistance
+Consolidated the private library heading and creation controls, reduced
+repeated filmstrip labels, prioritized the active day and its activities,
+and adopted the shared confirmation dialog for day and activity removal.
+
+Verification
+Compared the populated Studio before and after against an isolated API
+and disposable MongoDB. Swept 26 desktop widths with changing heights in
+both appearances. Verified itinerary creation across reload, day
+selection, editor Escape and focus return, and confirmation cancellation.
+The isolated fixture had no FX snapshot and showed the
+existing unavailable-rate state.
+--- end aero itinerary desktop consistency ---
+
+--- begin aero flight journey desktop design ---
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: Codex and Playwright Chromium
+Task: WEB-02, flight booking visual continuity
+Requirement references: ACC-10, FLT-11/12/15/17/19/21/22/23, PAY-01/02/03
+
+Prompt summary
+Apply the homepage palette and product components through the complete
+flight booking journey and verify desktop reflow with a visual pass.
+
+Material assistance
+Applied the shared product canvas and removed the duplicate product
+footer. Unified discovery, flight detail, passenger forms, payment
+review, and the final booking receipt. Added the shared keyboard date
+calendar, filter reset, sign-in return, and cancellation dialog using
+the existing application contracts.
+
+Verification
+The production build ran against an isolated Nest API and disposable
+MongoDB. Chromium traversed homepage search, calendar, filter reset,
+flight details, sign-in return, booking review, hold, policy acceptance,
+confirmation, e-ticket download, and cancellation dismissal with focus
+return. Desktop sweeps used 17 widths per state with changing heights.
+Confirmation used the owning flight settlement operation in the fixture;
+the browser did not send a Stripe payment.
+--- end aero flight journey desktop design ---
+
+--- begin aero remaining journeys desktop design ---
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: Codex and Playwright Chromium
+Task: WEB-02, shared aero design adoption
+Requirement references: HTL-13/14/15/17/18/20/23, ACC-04/10,
+ITN-01/03/05, BLG-01/03/04, GEN-01/02/10
+
+Prompt summary
+Extend the flight journey's design system across the remaining traveler,
+provider, and administrator screens. Check desktop hierarchy and reflow.
+
+Material assistance
+Reused the shared date calendar, optical selection, filters, form
+controls, actions, and solid transaction material across hotel discovery
+and booking. Applied shared controls to itinerary, identity, story,
+notification, provider, and administrator workflows. Hotel cancellation
+and story deletion use the shared accessible confirmation surface.
+
+Verification
+Chromium exercised the production build with an isolated Nest API and
+disposable MongoDB. The desktop pass covered traveler, provider, and
+administrator screens at 13 changing widths and varied window heights.
+The browser verified hotel date limits, filter reset, room selection,
+checkout, confirmation and cancellation dismissal, plus story field
+validation, publishing, and deletion-dialog focus return. Hotel settlement
+used the owning domain operation in the fixture without a Stripe charge.
+--- end aero remaining journeys desktop design ---
+
+--- begin aero release governance and regression alignment ---
+
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: ChatGPT, Codex and Playwright Chromium
+Task: WEB-01, Milestone 2 release preparation
+
+Prompt summary
+
+Review the integrated frontend implementation, preserve the approved
+Aero design direction, establish a recoverable baseline, organize the
+changes into coherent commits and verify the release without disrupting
+parallel functional acceptance work.
+
+Material assistance
+
+ChatGPT assisted with staged Git review, commit boundaries, recovery
+verification, repository hygiene and documentation. Ziad executed and
+reviewed the local commands and retained control of commits and merges.
+
+The browser regression harness was aligned with the current dedicated
+account route and Community navigation. Existing behavioral assertions
+were preserved rather than bypassed. Generated files, unreviewed local
+tooling and private configuration were excluded from release commits.
+
+Verification
+
+The reviewed baseline passed repository and architectural checks,
+workspace typechecks, lint, production builds and 653 backend tests.
+The updated browser suite passed authentication, session rotation,
+Community interactions, moderation, keyboard and responsive checks.
+
+Relevant checkpoints:
+e8a4545 - product and engineering README
+460f7a8 - browser regression alignment
+
+--- end aero release governance and regression alignment ---
+
+
+--- begin aero dependency security remediation ---
+
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: ChatGPT, npm and local verification tools
+Task: WEB-01, dependency security and release integrity
+
+Prompt summary
+
+Investigate reported dependency vulnerabilities without introducing
+unnecessary production dependency changes or breaking existing behavior.
+Validate each proposed change before integration.
+
+Material assistance
+
+Identified 13 reported findings affecting development dependencies.
+Evaluated patched versions and prepared a detached verification
+worktree. Updated cross-spawn and minimatch overrides and upgraded
+mongodb-memory-server from 11.3.0 to 12.0.0.
+
+Compared complete production dependency lockfile entries and verified
+that all changed dependency entries were development-only.
+Preserved the application source and production dependency versions.
+
+Verification
+
+Clean installation, isolated MongoDB 8.0.38 replica-set initialization,
+transaction checks, typechecks, lint and both production builds passed.
+
+The full backend suite passed 653 of 653 tests with zero failures,
+cancellations, skips or todos.
+
+An initial browser run timed out while waiting for visible reference
+data. The original-dependency control run passed, and the unchanged
+security candidate subsequently passed the complete browser suite.
+The initial intermittent failure was not conclusively diagnosed.
+
+Both full and production-only npm audits reported zero vulnerabilities.
+Only the verified package manifest and lockfile were transferred.
+Committed source equivalence was checked against the tested candidate.
+
+Relevant checkpoint:
+280be07 - development dependency security remediation
+
+The results establish local regression acceptance, not a guarantee
+against all vulnerabilities or untested cross-platform behavior.
+
+--- end aero dependency security remediation ---
+
+
+--- begin aero functional acceptance and controlled demonstration data ---
+
+Date: 2026-12-09
+Student: Ziad Elshayeb
+Tool: Codex, ChatGPT, Playwright Chromium, Stripe test mode
+Task: WEB-01, integrated product acceptance and demonstration readiness
+
+Prompt summary
+
+Exercise real integrated travel workflows, distinguish genuine provider
+settlement from simulated tests, and prepare a realistic demonstration
+dataset without damaging existing shared Atlas records.
+
+Material assistance
+
+Codex exercised isolated production-build workflows. ChatGPT reviewed
+reported evidence, population manifests, financial reconciliation,
+execution safeguards and acceptance boundaries.
+
+The owner approved staged population gates, deterministic fixture
+identities, scoped provider operations, durable checkpoints and
+verification-only replay. Existing records were to be preserved.
+Shared database writes required separate owner authorization.
+
+Verification
+
+Isolated UAT recorded genuine browser-originated Stripe test-mode
+Flight and Hotel payments, signed settlement events, cancellation
+refunds and inventory restoration. Flight evidence included PDF
+e-ticket generation and a partial refund. Hotel evidence included
+a full refund. Live FX refresh and itinerary conversion were observed.
+
+Additional targeted API and browser checks covered traveler, provider
+and administrator workflows. Overlapping test totals are not counted
+as distinct acceptance scenarios.
+
+The representative shared Atlas batch created 12 travelers, one
+additional administrator, two assigned moderators, one airline,
+one flight with two cabins, one hotel, one room and an availability
+range. The owner explicitly approved retaining the additional
+administrator while preserving the original administrator.
+
+Browser catalog search and moderator access were verified in the
+reported evidence. Verification-only replay showed unchanged record
+counts and storage. No booking, payment, refund, itinerary or media
+records were created by this batch.
+
+Full catalog expansion remains ongoing. Subsequent itinerary,
+Community and financial population gates require separate approval.
+
+Final representative payment replay against the exact committed
+release, populated analytics, remaining role-based browser workflows
+and broader accessibility acceptance remain outstanding. SMTP
+delivery and public deployment are not claimed.
+
+No credentials or private execution logs are included in this record.
+
+Relevant documentation checkpoint:
+ca060cc - Milestone 2 verification and security evidence
+
+--- end aero functional acceptance and controlled demonstration data ---
+
+--- begin aero unified design-system refinement ---
+
+Date: 2026-12-11
+Tool: ChatGPT
+Workstream: Frontend creative refinement and design governance
+Branch: refactor/aero-unified-design-system
+Baseline: 754e2f7
+
+Owner direction (paraphrased)
+
+Preserve the approved cinematic homepage while extending its
+visual identity throughout the application. Establish global
+System, Daybreak and Dusk appearance, shared navigation and search
+geometry, consistent product boundaries, natural scrolling and
+coherent typography.
+
+Avoid independent visual systems, decorative clutter, nested
+rectangular controls and unnecessary sticky forms.
+
+Treat the implemented homepage as the primary creative reference.
+Preserve functional behavior and coordinate final acceptance with
+the separate academic and integration workstream.
+
+AI-assisted contributions
+
+- Global appearance resolution, persistence and selection.
+- Shared navigation and acrylic discovery-console composition.
+- Reusable airport picker and travel-calendar components.
+- Responsive homepage search and keyboard interaction refinements.
+- Shared product content rails, heading roles and spacing tokens.
+- Community and public itinerary editorial composition.
+- Account, booking-history and notification workspace refinement.
+- Removal of unnecessary sticky transaction layouts.
+- Limited texture-loading and redundant layout-write optimization.
+- Source-level CSS governance, duplicate styling cleanup and
+  design-system documentation.
+
+Execution and approval boundaries
+
+The assistant proposed source transformations and local verification
+commands. The owner executed them in the isolated creative worktree
+and supplied terminal evidence and browser screenshots.
+
+The assistant did not independently execute the local implementation,
+commit, push or merge these changes.
+
+No backend security changes, shared database population, payment
+operations or dependency additions were included in this creative
+workstream.
+
+Additional targeted OS high-contrast compatibility rules were
+introduced during shared-control implementation despite the owner's
+earlier preference against additional forced-colors rules. Their
+retention was recommended to preserve accessibility behavior;
+the distinction and deviation were disclosed during governance
+review.
+
+Verification
+
+Reported evidence included 10 appearance checks, 12 Flight/Hotel
+discovery checks, responsive homepage search interactions,
+18 content-rail checks, eight heading-hierarchy checks and
+12 Community/Itinerary discovery checks.
+
+The CSS governance audit inspected 22 changed stylesheets,
+reported no newly unresolved tokens within its detection coverage
+and no net increase in important declarations.
+
+The final surgical CSS cleanup passed TypeScript, ESLint and
+diff-integrity verification.
+
+The owner visually reviewed the homepage, public discovery and
+representative authenticated traveler workspaces. The owner
+confirmed authentication after returning the frontend to the
+configured trusted origin.
+
+Evidence limitations
+
+The reported checks overlap and must not be combined into an
+inflated total of distinct accepted requirements.
+
+Populated booking details, checkout, administrator and moderator
+visual acceptance remain incomplete.
+
+Comprehensive accessibility conformance, cross-browser acceptance,
+quantified performance improvement and final production regression
+acceptance are not claimed by this record.
+
+Final integration and release approval remain with the owner.
+
+No credentials or private execution logs are included.
+
+Final production verification addendum
+
+Optimized compilation and TypeScript passed, with 24 of 24
+static pages generated and the production frontend started
+on the configured trusted origin.
+
+The initial targeted browser regression passed 46 of 50 checks.
+Four calendar locators timed out because the test incorrectly
+assumed every accessible calendar label contained "date".
+
+The corrected semantic test passed six route-theme combinations
+and eight individual controls without application changes.
+
+Reconciled targeted production evidence:
+
+- Global appearance: 8/8.
+- Responsive geometry: 36/36.
+- Shared calendar route-theme checks: 6/6.
+- Uncaught browser errors: 0.
+- Live Earth scene and intended optical materials verified.
+- Live Dusk runtime verification was reported; complete subjective
+  visual acceptance in both appearances was not explicitly recorded.
+
+These are reported owner-executed checks, not independently
+executed assistant tests or comprehensive requirement acceptance.
+
+The exact creative revision remains subject to owner-authorized
+checkpoint creation and integration verification.
+
+--- end aero unified design-system refinement ---
+
+--- begin Aero release candidate packaging ---
+
+Owner request: combine the Aero base, PR #78 and creative checkpoint on an
+isolated branch, fix the two Docker gaps, run one combined CI cycle, and
+check Google sign-in before deployment. Keep FLT-27 separate.
+
+The production Docker build accepts the frontend's public Stripe test key
+from Render at compile time. The runtime stage includes Next.js public
+assets for the homepage and product routes. The deployment runbook names
+the required build input. Google OAuth behavior is inherited from the base.
+
+--- end Aero release candidate packaging ---

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import Link from 'next/link';
 import { listMyPosts, type PostPage, type PostSummary } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
@@ -34,6 +34,7 @@ export function MyPosts(): ReactElement {
   const [data, setData] = useState<PostPage | null>(null);
   const [error, setError] = useState<string>('');
   const [attempt, setAttempt] = useState<number>(0);
+  const listHeading = useRef<HTMLHeadingElement>(null);
 
   useEffect((): (() => void) => {
     const controller: AbortController = new AbortController();
@@ -55,12 +56,19 @@ export function MyPosts(): ReactElement {
   }, [page, attempt]);
 
   const pages: number = data === null ? 1 : Math.max(1, Math.ceil(data.total / data.pageSize));
-  return <section className="panel" aria-labelledby="mine-title">
-    <div className="panel-heading">
-      <div><p className="eyebrow">Your journeys</p><h1 id="mine-title" className="page-title">My stories</h1></div>
-      <Link className="hero-link" href="/posts/new">Write a new story</Link>
+  function goToPage(nextPage: number): void {
+    listHeading.current?.focus();
+    setData(null);
+    setPage(nextPage);
+  }
+
+  return <section className="community-mine" aria-labelledby="mine-title">
+    <div className="panel-heading community-section-heading">
+      <h1 id="mine-title" className="page-title">My stories</h1>
+      <Link className="button-link" href="/posts/new">Write a new story</Link>
     </div>
     <div className="post-results" aria-busy={data === null && error === ''}>
+      <h2 className="community-results-heading" ref={listHeading} tabIndex={-1}>Your story list</h2>
       {data === null && error === '' && <p role="status" className="muted">Loading your stories…</p>}
       <ErrorMessage message={error} />
       {error && <button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button>}
@@ -70,9 +78,9 @@ export function MyPosts(): ReactElement {
           ? <p className="empty-state">You have not written any stories yet.</p>
           : <div className="post-grid">{data.items.map((post: PostSummary): ReactElement => <MyPostCard key={post.id} post={post} onDeleted={(): void => setAttempt(attempt + 1)} />)}</div>}
         {data.total > data.pageSize && <nav className="pagination" aria-label="My story pages">
-          <button className="secondary" disabled={page <= 1} onClick={(): void => setPage(page - 1)}>Previous</button>
+          <button type="button" className="secondary" disabled={page <= 1} onClick={(): void => goToPage(page - 1)}>Previous</button>
           <span>Page {data.page} of {pages}</span>
-          <button className="secondary" disabled={page >= pages} onClick={(): void => setPage(page + 1)}>Next</button>
+          <button type="button" className="secondary" disabled={page >= pages} onClick={(): void => goToPage(page + 1)}>Next</button>
         </nav>}
       </>}
     </div>

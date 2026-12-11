@@ -1,5 +1,7 @@
 'use client';
 
+import { ListPages, listPageSize, useListPage } from '../../components/ui/paginated-list';
+
 import { useEffect, useState, type ReactElement } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -21,6 +23,17 @@ type EvidenceState =
   | { readonly kind: 'ready'; readonly evidence: ModerationEvidence; readonly reports: readonly ModerationReport[] };
 
 const deletedNotice: string = 'Deleted. Its reports were resolved.';
+
+/** Retain per-report drafts and local resolution state while displaying ten rows. */
+function ReportPages({ reports, resolutions, onResolved }: {
+  reports: readonly ModerationReport[]; resolutions: readonly Resolution[]; onResolved: (resolution: Resolution) => void;
+}): ReactElement {
+  const [page, setPage] = useListPage(reports.length);
+  return <><ol className="comment-list" start={(page - 1) * listPageSize + 1}>{reports.map((report, index) =>
+    <ReportResolution key={report.id + '-' + report.status} report={report} resolutions={resolutions} onResolved={onResolved}
+      hidden={Math.floor(index / listPageSize) + 1 !== page} />)}</ol>
+    <ListPages label="Target reports" page={page} total={reports.length} change={setPage} /></>;
+}
 
 /** GEN-10: owning-domain evidence and preserved reports, including reports on deleted targets. */
 export function EvidenceView({ kind, id }: { kind: ContentKind; id: string }): ReactElement {
@@ -54,8 +67,7 @@ export function EvidenceView({ kind, id }: { kind: ContentKind; id: string }): R
   if (state.kind === 'missing') return <section className="panel">
     {back}<h1 className="page-title">Content not found</h1>
     <p className="muted">The content is unavailable. Its preserved reports can still be reviewed and dismissed.</p>
-    <ol className="comment-list">{state.reports.map((report: ModerationReport): ReactElement =>
-      <ReportResolution key={`${report.id}-${report.status}`} report={report} resolutions={['Dismissed']} onResolved={(): void => setAttempt(attempt + 1)} />)}</ol>
+    <ReportPages reports={state.reports} resolutions={['Dismissed']} onResolved={() => setAttempt(value => value + 1)} />
   </section>;
   if (state.kind === 'notFound') return <section className="panel">{back}<h1 className="page-title">Content not found</h1><p className="muted">It may already have been deleted. Its reports stay in the queue history.</p></section>;
   if (state.kind === 'failed') return <section className="panel">{back}<ErrorMessage message={state.message} /><button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button></section>;
@@ -80,7 +92,7 @@ export function EvidenceView({ kind, id }: { kind: ContentKind; id: string }): R
       <h2 id="evidence-reports-title">Reports</h2>
       {reports.length === 0
         ? <p className="muted">No reports. You can still moderate this content directly.</p>
-        : <ol className="comment-list">{reports.map((report: ModerationReport): ReactElement => <ReportResolution key={`${report.id}-${report.status}`} report={report} resolutions={['Dismissed', 'Hidden', 'Deleted']} onResolved={afterResolution} />)}</ol>}
+        : <ReportPages reports={reports} resolutions={['Dismissed', 'Hidden', 'Deleted']} onResolved={afterResolution} />}
     </section>
     <ContentActions
       hidden={evidence.moderationState === 'Hidden'}

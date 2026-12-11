@@ -24,8 +24,8 @@ export function TagLinks({ tags }: { tags: readonly string[] }): ReactElement | 
 /** BLG-02/09: author, first publication date and visible like and comment counts. */
 export function PostMeta({ post }: { post: PostSummary }): ReactElement {
   return <p className="post-meta">
-    <span>By {post.author.name}</span>
-    {post.publishedAt !== null && <span>{formatDate(post.publishedAt)}</span>}
+    <span>By {post.author.id ? <Link href={`/authors/${post.author.id}`}>{post.author.name}</Link> : post.author.name}</span>
+    {post.publishedAt !== null && <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>}
     <span>{plural(post.likeCount, 'like')}</span>
     <span>{plural(post.commentCount, 'comment')}</span>
   </p>;

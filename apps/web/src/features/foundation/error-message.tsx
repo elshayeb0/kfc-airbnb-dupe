@@ -4,11 +4,12 @@ import { ApiError, type ApiFieldError } from '../../lib/api';
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const context: string = error.requestId ? ` Request: ${error.requestId}.` : '';
-    const setup: string = error.status === 404 ? ' Start the API with database integration enabled and seed the reference records.' : '';
-    return `${error.message}${!error.fieldErrors.length && error.details.length ? ` ${error.details.join(' ')}` : ''}${setup}${context}`;
+    if (error.status >= 500) return `This service is temporarily unavailable. Please try again.${context}`;
+    return `${error.message}${!error.fieldErrors.length && error.details.length ? ` ${error.details.join(' ')}` : ''}${context}`;
   }
+  if (error instanceof TypeError) return 'The connection was interrupted. Please try again.';
   if (error instanceof Error) return error.message;
-  return 'An unexpected request failure occurred. Retry the request and inspect the API logs.';
+  return 'We couldn’t complete this request. Please try again.';
 }
 
 export function fieldErrors(error: unknown): readonly ApiFieldError[] {

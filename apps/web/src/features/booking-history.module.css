@@ -1,0 +1,125 @@
+.history {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.history .filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(10rem, 18rem);
+  align-items: center;
+  gap: var(--aero-space-3);
+
+  max-width: none;
+  margin: 0;
+  padding: var(--aero-space-4) var(--aero-space-5);
+
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-strong);
+}
+
+.history .filter select {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.list {
+  display: grid;
+  gap: .7rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: .7rem 1.2rem;
+  min-width: 0;
+  padding: clamp(.95rem, 2.2vi, 1.4rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.record h3, .record p { margin: 0; }
+.record h3 a { text-underline-offset: .2em; text-decoration-color: var(--control-border); }
+.record h3 a:hover { color: var(--primary); text-decoration-color: currentColor; }
+.record p { margin-block-start: .28rem; }
+.recordData { color: var(--muted); font-size: .86rem; }
+.recordTotal { display: grid; justify-items: end; gap: .35rem; font-variant-numeric: tabular-nums; }
+.recordTotal > :first-child { margin: 0; }
+
+@media (max-width: 38rem) {
+  .record { grid-template-columns: minmax(0, 1fr); }
+  .recordTotal { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+}
+
+.bookingDetail {
+  background: var(--aero-product-ledger, var(--surface));
+  border-color: var(--aero-product-edge);
+  padding: clamp(1.3rem, 3vw, 2.5rem);
+}
+
+.receiptHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+
+.receiptHeader :is(h2, p) { margin: 0; }
+.receiptHeader p { color: var(--muted); font-size: var(--aero-type-meta); }
+.receiptHeader h2 { overflow-wrap: anywhere; }
+.receiptTotal { display: grid; justify-items: end; gap: var(--space-1); }
+.receiptTotal strong { font-size: clamp(1.25rem, 2.4vi, 2rem); font-variant-numeric: tabular-nums; }
+
+/* Shared booking history states */
+
+.history {
+  gap: var(--aero-page-gap);
+  min-inline-size: 0;
+}
+
+.empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--aero-space-2);
+
+  min-height: 12rem;
+  padding: var(--aero-panel-padding);
+
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+
+  background: color-mix(
+    in srgb, var(--surface) 40%, transparent
+  );
+
+  text-align: center;
+}
+
+.history .empty h2 {
+  margin: 0;
+  font: 400 1.85rem/1.1 var(--font-editorial);
+}
+
+.empty p {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .history .filter {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--aero-space-4);
+  }
+}

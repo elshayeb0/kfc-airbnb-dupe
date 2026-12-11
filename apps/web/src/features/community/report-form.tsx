@@ -5,6 +5,8 @@ import { useReturnFocus } from './focus';
 import { ApiError, type ApiFieldError } from '../../lib/api';
 import { reportContent, type ReportTargetKind } from '../../lib/community-api';
 import { ErrorMessage, errorMessage, fieldErrors } from '../foundation/error-message';
+import { Textarea } from '../../components/ui/form-controls';
+import { Button } from '../../components/ui/button';
 
 const maximumReasonLength: number = 1000;
 
@@ -17,7 +19,7 @@ export function ReportForm({ targetKind, targetId }: { targetKind: ReportTargetK
   const [outcome, setOutcome] = useState<'none' | 'reported' | 'already'>('none');
   const [error, setError] = useState<unknown>(null);
   const [idempotencyKey, setIdempotencyKey] = useState<string>((): string => crypto.randomUUID());
-  const label: string = targetKind === 'Post' ? 'Report story' : 'Report comment';
+  const label: string = ({Post: 'Report story', Comment: 'Report comment', Review: 'Report review', Itinerary: 'Report itinerary'})[targetKind];
   const [triggerRef, requestTrigger] = useReturnFocus<HTMLButtonElement>(open);
   const outcomeRef = useRef<HTMLParagraphElement | null>(null);
   // WEB-01: the form disappears after sending, so focus moves to the confirmation that replaces it.
@@ -47,12 +49,12 @@ export function ReportForm({ targetKind, targetId }: { targetKind: ReportTargetK
     <fieldset disabled={pending}>
       <legend className="sr-only">{label}</legend>
       <label htmlFor={`${id}-reason`}>Reason</label>
-      <textarea id={`${id}-reason`} autoFocus rows={3} maxLength={maximumReasonLength} value={reason} aria-invalid={reasonErrors !== ''}
+      <Textarea appearance="product" id={`${id}-reason`} autoFocus rows={3} maxLength={maximumReasonLength} value={reason} aria-invalid={reasonErrors !== ''}
         aria-describedby={reasonErrors ? `${id}-reason-error` : undefined} onChange={(event): void => setReason(event.target.value)} />
       {reasonErrors && <p id={`${id}-reason-error`} className="notice error" role="alert">{reasonErrors}</p>}
       {error !== null && reasonErrors === '' && <ErrorMessage message={errorMessage(error)} />}
       <div className="action-row">
-        <button type="submit" className="danger">{pending ? 'Sending…' : 'Send report'}</button>
+        <Button appearance="product" tone="danger" type="submit" className="danger">{pending ? 'Sending…' : 'Send report'}</Button>
         <button type="button" className="secondary" onClick={(): void => { requestTrigger(); setOpen(false); setError(null); setIdempotencyKey(crypto.randomUUID()); }}>Cancel</button>
       </div>
     </fieldset>

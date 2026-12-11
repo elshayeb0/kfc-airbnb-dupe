@@ -7,5 +7,5 @@ export const metadata: Metadata = { title: 'Travel story' };
 
 export default async function PostPage({ params }: { params: Promise<{ id: string }> }): Promise<ReactElement> {
   const { id } = await params;
-  return <CommunityShell><PostView id={id} /></CommunityShell>;
+  return <CommunityShell current="read"><PostView id={id} /></CommunityShell>;
 }

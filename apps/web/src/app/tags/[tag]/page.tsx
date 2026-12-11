@@ -7,5 +7,5 @@ export const metadata: Metadata = { title: 'Stories by tag' };
 
 export default async function TagPage({ params }: { params: Promise<{ tag: string }> }): Promise<ReactElement> {
   const { tag } = await params;
-  return <CommunityShell><TagFeed tag={decodeURIComponent(tag)} /></CommunityShell>;
+  return <CommunityShell current="read"><TagFeed tag={decodeURIComponent(tag)} /></CommunityShell>;
 }

@@ -1,0 +1,770 @@
+/* Product discovery: compact controls, spatial hierarchy and selection feedback.
+   Theme-aware; no independent palette or continuous animation. */
+.page {
+  display: grid;
+  min-width: 0;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.heading > div { min-width: 0; }
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  color: var(--primary);
+  font-size: .8rem;
+  font-weight: 750;
+  margin: 0 0 .6rem;
+}
+.heading h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .1em .22em;
+  margin: 0;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.heading h1 em { color: var(--aero-product-editorial, var(--primary)); font-weight: 400; padding-inline-end: .12em; }
+.headingArrow { width: .57em; height: .57em; color: var(--primary); align-self: center; }
+.lede { color: var(--muted); margin: .65rem 0 0; max-width: 55ch; }
+.bookingLink {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px;
+  font-size: .85rem; font-weight: 750; text-decoration: none; color: var(--primary);
+}
+.bookingLink:hover { text-decoration: underline; text-underline-offset: .22em; }
+
+
+
+
+
+.tripRow { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+
+
+
+.searchGrid { display: grid; gap: var(--aero-console-field-gap); min-width: 0; }
+.airports { display: grid; grid-template-columns: minmax(0,1fr) 44px minmax(0,1fr); gap: .35rem; min-width: 0; }
+.airports > label:first-child { grid-area: 1 / 1; }
+.airports > label:nth-child(2) { grid-area: 1 / 3; }
+.airports > :global(.notice) { grid-column: 1 / -1; margin: 0; }
+.airports > p { grid-column: 1 / -1; }
+
+
+
+
+
+
+
+
+
+.page .swap {
+  grid-area: 1 / 2;
+  align-self: center;
+  inline-size: var(--aero-control-standard);
+  padding: 0;
+  margin: 0;
+}
+
+
+
+
+
+
+.columns { display: grid; align-items: start; gap: clamp(1.2rem, 2.5vw, 2.25rem); min-width: 0; }
+.filters {
+  display: grid;
+  gap: .9rem;
+  min-width: 0;
+  padding: 0 .1rem;
+}
+.filterHeading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.filterHeading h2 { display: flex; gap: .55rem; align-items: center; font-size: 1.13rem; font-weight: 750; margin: 0; }
+.filterHeading h2 svg { color: var(--primary); }
+.filterHeading > span { font-size: .72rem; color: var(--primary); }
+.filterControls { display: grid; gap: .9rem; }
+.page .filterToggle { display: none; min-height: 44px; padding: .4rem .75rem; margin: 0; font-size: .78rem; }
+.filterGroup { display: grid; gap: .65rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.filterGroup h3 { display: flex; justify-content: space-between; align-items: center; gap: .35rem; margin: 0; font-size: .85rem; }
+.filterGroup h3 span { color: var(--muted); font-size: .72rem; font-weight: 500; }
+.filterGroup label { margin: 0; display: grid; gap: .3rem; color: var(--muted); font-size: .78rem; }
+
+.filterGroup :is(input, select) {
+  min-inline-size: 0;
+}
+
+
+.page .apply {
+  inline-size: 100%;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.results { display: grid; gap: var(--space-3); min-width: 0; }
+.resultSection { gap: .85rem; }
+.resultHeading { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.resultHeading h2 { font: 750 clamp(1.2rem, 2vw, 1.65rem)/1.2 var(--font-ui); letter-spacing: -.035em; }
+.resultHeading p { margin: 0; }
+
+.page .flightCard {
+  position: relative;
+  display: grid;
+  align-items: start;
+  min-inline-size: 0;
+  gap: var(--aero-space-2);
+  padding: var(--aero-space-3);
+  border-radius: var(--aero-radius-card);
+  border: 1px solid var(--line);
+  background: var(--aero-material-solid);
+}
+
+.page .flightCard:hover { border-color: var(--aero-product-edge); }
+
+.page .flightCard[data-selected='true'] {
+  border-color: var(--aero-product-edge);
+}
+
+
+.page .flightCard h3 { font-size: .95rem; }
+.page .flightCard h3 a { text-decoration: none; }
+.page .flightCard h3 a:hover { text-decoration: underline; }
+.page .fares { min-width: 0; }
+
+.page .fares label {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--aero-space-2);
+  min-block-size: var(--aero-control-standard);
+  padding: var(--aero-space-2) var(--aero-space-3);
+  border-radius: var(--radius-control);
+  border-color: var(--line);
+  background: var(--aero-product-panel, var(--surface));
+  color: var(--ink);
+  font-size: var(--aero-type-control);
+}
+
+.page .fares label:hover { border-color: var(--aero-product-edge); background: var(--aero-product-surface); }
+
+.page .fares label:has(input:checked) {
+  border-color: var(--control-border);
+  background: var(--product-selection-bg);
+  color: var(--product-selection-ink);
+}
+
+.page .fares label:has(input:checked) small {
+  color: inherit;
+}
+
+.page .fares label:active { transform: scale(.99); }
+
+.page .fares label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.page .fares input { padding: 0; flex-shrink: 0; }
+.farePrice { text-align: right; }
+.farePrice strong { display: block; font-size: clamp(.96rem, 1.3vw, 1.22rem); letter-spacing: -.04em; line-height: 1.15; white-space: nowrap; }
+.page .fares small { font-size: .69rem; font-weight: 600; margin-top: .2rem; }
+.empty {
+  min-height: 15rem;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: .65rem;
+  padding: clamp(1.4rem,4vw,3rem);
+  background: var(--aero-product-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+}
+.empty svg { color: var(--primary); }
+.empty :is(h2,h3) { margin: 0; font: 400 clamp(1.9rem,3.2vw,2.8rem)/1.1 var(--font-editorial); }
+.empty p { margin: 0; color: var(--muted); max-width: 43ch; }
+.selection {
+  position: static;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--aero-space-2) var(--aero-space-3);
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: var(--aero-space-2) var(--aero-space-3);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: var(--elevation);
+}
+.selection h2 { font: 750 .93rem/1.3 var(--font-ui); margin: 0 0 .25rem; }
+.selection p { margin: 0; color: var(--muted); font-size: .77rem; }
+.selectionFare { display: grid; gap: .1rem; }
+.selectionFare span { color: var(--muted); font-size: .72rem; }
+.selectionFare strong { color: var(--ink); font-size: 1.3rem; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+
+
+@media (min-width: 38rem) {
+  .searchGrid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .airports { grid-column: 1 / -1; }
+}
+@media (min-width: 64rem) {
+  .searchGrid { grid-template-columns: minmax(0, 2.3fr) minmax(8.2rem, 1fr) minmax(5.5rem,.58fr) auto; align-items: stretch; }
+  .airports { grid-column: auto; }
+  .columns { grid-template-columns: minmax(11.5rem, 15rem) minmax(0, 1fr); }
+  .filters { padding-inline-end: .9rem; border-inline-end: 1px solid var(--line); }
+}
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .searchGrid[data-round='true'] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .searchGrid[data-round='true'] .airports { grid-column: 1 / -1; }
+}
+@media (min-width: 80rem) {
+  .searchGrid[data-round='true'] { grid-template-columns: minmax(0, 1.9fr) repeat(2,minmax(8.1rem, .85fr)) minmax(5.5rem,.55fr) auto; }
+}
+@media (max-width: 63.99rem) {
+  .page .filterToggle { display: inline-flex; align-items: center; }
+  .filterControls[data-open='false'] { display: none; }
+}
+@media (min-width: 70rem) {
+  .page .flightCard { grid-template-columns: minmax(0,1.2fr) minmax(14rem,1fr); }
+}
+@media (max-width: 69.99rem) {
+  .page .flightCard { grid-template-columns: minmax(0,1fr); }
+  .page .fares { border-inline-start: 0; padding-inline-start: 0; margin-block-start: 0; padding-block-start: .75rem; border-block-start: 1px solid var(--line); }
+}
+@media (max-width: 37.99rem) {
+  .consoleHint { display: none; }
+  .selection { position: static; }
+  .page .continue { width: 100%; }
+  .page .fares label { grid-template-columns: auto minmax(0,1fr) auto; }
+  .page .fares label > span:last-child { grid-column: auto; }
+  .farePrice strong { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page :is(.searchField, .airports label, .searchButton, .continue, .flightCard, .fares label) { transition: none; }
+  .page :is(.searchButton, .continue, .fares label):active { transform: none; }
+}
+@media (forced-colors: active) {
+  .console::before, .flightCard::before { display: none; }
+  .page .flightCard[data-selected='true'], .page .fares label:has(input:checked) { border: 2px solid Highlight; }
+}
+
+/* Discovery controls: keep the existing form contract and disclose directory results on demand. */
+.airports > .airportField:first-child { grid-area: 1 / 1; }
+.airports > .airportField:nth-child(2) { grid-area: 1 / 3; }
+
+.airportField { position: relative; }
+
+
+
+
+
+.airportField label, .passengerField label {
+  display: flex;
+  align-items: center;
+  gap: var(--aero-space-1);
+  margin: 0;
+  font-size: var(--aero-type-control);
+  font-weight: var(--aero-weight-strong);
+}
+
+.airportField label svg { flex-shrink: 0; color: var(--primary); }
+
+.airportHint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .69rem; }
+.console:focus-within { z-index: 5; }
+.airportField[data-open='true'] { z-index: 2; }
+.airportPopup {
+  position: absolute; top: calc(100% + .45rem); inset-inline-start: 0;
+  width: min(21rem, calc(100vw - 2rem)); max-width: none; padding: .45rem;
+  color: var(--ink);
+  z-index: 6;
+  animation: directory-enter var(--duration-fast) var(--ease-out);
+}
+.airportField:nth-child(2) .airportPopup { inset-inline-start: auto; inset-inline-end: 0; }
+.airportPopup[hidden] { display: none; }
+@keyframes directory-enter { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+.popupHeading { padding: .45rem .55rem; font-size: .72rem; color: var(--muted); font-weight: 700; }
+.airportOptions { list-style: none; margin: 0; padding: 0; }
+.airportPopup button.airportOption {
+  display: flex; align-items: center; justify-content: space-between; gap: .7rem; text-align: start;
+  width: 100%; min-height: 44px; margin: 0; padding: .55rem; color: var(--ink); background: transparent;
+  border: 1px solid transparent; border-radius: var(--aero-radius-control); font-size: .8rem;
+}
+.airportPopup button.airportOption:hover,
+.airportPopup button.airportOption[aria-selected='true'] { background: var(--aero-product-selection); border-color: var(--aero-product-edge); }
+.airportOption > span { display: grid; min-width: 0; gap: .1rem; }
+.airportOption strong { overflow-wrap: anywhere; }
+.airportOption small { color: var(--muted); font-size: .7rem; font-weight: 500; }
+.airportOption b { color: var(--primary); font-size: .9rem; flex-shrink: 0; }
+.popupNote { margin: .4rem .55rem; color: var(--muted); font-size: .78rem; }
+
+
+
+
+
+
+
+
+
+
+.filters[hidden] { display: none; }
+.columns[data-ready='false'] { grid-template-columns: minmax(0,1fr); }
+
+.startGuide {
+  display: grid;
+  gap: var(--aero-space-2);
+  padding-block: var(--aero-space-4);
+}
+
+
+.startGuide h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-section);
+  font-weight: var(--aero-weight-heading);
+}
+
+.startGuide p:last-child { margin: 0; color: var(--muted); max-width: 48ch; }
+
+@media (min-width: 64rem) {
+  .searchGrid { grid-template-columns: minmax(0, 2.3fr) minmax(8.2rem, 1fr) minmax(10rem,.85fr) auto; }
+}
+@media (min-width: 64rem) and (max-width: 79.99rem) {
+  .searchGrid[data-round='true'] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@media (min-width: 80rem) {
+  .searchGrid[data-round='true'] { grid-template-columns: minmax(0,1.9fr) repeat(2,minmax(8.1rem,.85fr)) minmax(10rem,.85fr) auto; }
+}
+@media (max-width: 37.99rem) {
+  .airports { position: relative; }
+  .airportField { position: static; padding-inline: .5rem; }
+  .airportField .airportPopup, .airportField:nth-child(2) .airportPopup { inset-inline: 0; width: auto; }
+  .airportField label { font-size: .68rem; }
+  .airportField label svg { display: none; }
+  .startGuide > svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .airportPopup { animation: none; }
+  .airportField { transition: none; }
+
+}
+@media (forced-colors: active) {
+  .page .airportOption[aria-selected='true'] { border-color: Highlight; }
+}
+
+
+/* Flights composition — Aero materials are inherited. */
+
+.page[data-aero-flight-search] {
+  position: relative;
+  isolation: isolate;
+}
+
+.page .searchButton {
+  align-self: center;
+  justify-self: stretch;
+  inline-size: auto;
+  white-space: nowrap;
+}
+
+.console input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+@media (forced-colors: none) {
+
+
+  :global([data-aero-theme="dusk"]) .heading h1 em {
+    background: var(--aero-editorial-emphasis);
+    background-clip: text;
+    color: transparent;
+  }
+
+}
+
+
+
+@media (prefers-reduced-transparency: reduce) {
+  .console {
+    background: var(--surface);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .console {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .console :is(input, label) {
+    color: CanvasText;
+  }
+
+  .airportField, .searchField {
+    border-color: CanvasText;
+  }
+}
+
+
+/* Flights result composition */
+
+
+.resultDetails {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  margin: 0;
+}
+
+
+
+.resultDetails summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aero-space-2);
+  min-block-size: var(--aero-control-standard);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0;
+  padding-inline: var(--aero-space-1);
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--aero-type-control);
+  font-weight: var(--aero-weight-strong);
+  cursor: pointer;
+}
+
+
+.resultDetails[open] summary {
+  color: var(--ink);
+}
+
+.airportDetailsGrid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit, minmax(min(100%, 15rem), 1fr)
+  );
+  gap: var(--aero-space-4);
+  padding-block: var(--aero-space-2);
+}
+
+.airportDetailsGrid > div {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--aero-space-1);
+}
+
+.airportDetailsGrid :is(span, small) {
+  color: var(--muted);
+  font-size: var(--aero-type-control);
+  overflow-wrap: anywhere;
+}
+
+.airportDetailsGrid :is(strong, time) {
+  font-size: var(--aero-type-body);
+}
+
+.selection {
+  border-color: var(--aero-product-edge);
+  border-radius: var(--aero-radius-card);
+  background: var(--aero-material-solid);
+}
+
+@media (forced-colors: active) {
+  .page .fares label:has(input:checked) {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+}
+
+
+/* Flights result spatial refinement */
+
+.resultSection > fieldset {
+  gap: var(--aero-space-2);
+}
+
+.page .resultTimeline {
+  margin-block-start: var(--aero-space-2);
+}
+
+.page .flightCard > div:first-child {
+  min-inline-size: 0;
+}
+
+.page .fares {
+  gap: var(--aero-space-2);
+  align-content: start;
+}
+
+.resultDetails summary::-webkit-details-marker {
+  display: none;
+}
+
+.resultDetails summary::marker {
+  content: '';
+}
+
+.resultDetails summary svg {
+  inline-size: var(--aero-icon-standard);
+  block-size: var(--aero-icon-standard);
+  stroke-width: var(--aero-icon-stroke);
+  flex: none;
+}
+
+.resultDetails summary:hover {
+  color: var(--ink);
+}
+
+.resultDetails .detailCollapse,
+.resultDetails[open] .detailExpand {
+  display: none;
+}
+
+.resultDetails[open] .detailCollapse {
+  display: block;
+}
+
+.resultDetails[open] {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: var(--aero-space-2);
+}
+
+.page .fares label input:focus-visible {
+  outline: none;
+}
+
+.flightCard :is(input, summary, a) {
+  scroll-margin-block-end: calc(
+    var(--aero-control-standard) * 2 + var(--aero-space-4)
+  );
+}
+
+
+/* Flight results: independent content and booking dock. */
+
+.results {
+  min-inline-size: 0;
+  min-block-size: 0;
+  gap: var(--aero-space-3);
+}
+
+.resultsViewport {
+  display: grid;
+  align-content: start;
+  gap: var(--aero-space-3);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.selection {
+  align-self: end;
+  min-inline-size: 0;
+}
+
+.resultsViewport:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: var(--aero-space-1);
+}
+
+
+/* Floating review takes ownership of booking progression. */
+
+@supports selector(:popover-open) {
+  .page:has([data-aero-floating-review]:popover-open)
+  [data-aero-flight-selection] {
+    display: none;
+  }
+
+
+}
+
+
+/* Aero Flights composition and hierarchy */
+
+.page[data-aero-flight-search] {
+  align-content: start;
+  gap: var(--aero-space-5);
+}
+
+.page .columns {
+  align-items: start;
+  gap: var(--aero-space-5);
+}
+
+.page .results,
+.page .resultsViewport {
+  block-size: auto;
+  max-block-size: none;
+  min-block-size: 0;
+
+  grid-template-rows: none;
+  overflow: visible;
+
+  padding: 0;
+  scrollbar-gutter: auto;
+
+  gap: var(--aero-space-4);
+}
+
+/* Results hierarchy */
+
+.page .resultSection {
+  gap: var(--aero-space-3);
+}
+
+.page .resultHeading {
+  align-items: center;
+  gap: var(--aero-space-2);
+}
+
+.page .resultHeading h2,
+.page .filterHeading h2 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-section);
+  font-weight: var(--aero-weight-heading);
+}
+
+.page .resultHeading p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--aero-type-body);
+}
+
+.page .resultSection > fieldset {
+  gap: var(--aero-space-3);
+}
+
+/* Filters: solid operational surface */
+
+.page .filters:not([hidden]) {
+  padding: var(--aero-space-4);
+  gap: var(--aero-space-3);
+
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+}
+
+.page .filterControls {
+  gap: var(--aero-space-3);
+}
+
+.page .filterGroup {
+  gap: var(--aero-space-2);
+  padding-block-start: var(--aero-space-3);
+}
+
+.page .filterGroup label {
+  margin: 0;
+  color: var(--ink);
+
+  font-size: var(--aero-type-control);
+  font-weight: var(--aero-weight-strong);
+}
+
+.page .filterGroup h3 {
+  color: var(--ink);
+  font-size: var(--aero-type-body);
+}
+
+.page .filterGroup h3 span {
+  color: var(--muted);
+}
+
+/* Flight cards: compact but readable */
+
+.page .flightCard {
+  padding: var(--aero-space-4);
+  gap: var(--aero-space-2);
+
+  background: var(--surface);
+}
+
+.page .flightCard h3 {
+  margin: 0;
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-strong);
+}
+
+.page .flightCard p {
+  color: var(--muted);
+}
+
+.page .resultTimeline {
+  margin-block-start: var(--aero-space-3);
+}
+
+.page .fares {
+  gap: var(--aero-space-2);
+}
+
+.page .fares label {
+  margin: 0;
+  border-radius: var(--radius-control);
+}
+
+.page .fares small {
+  color: var(--muted);
+}
+
+.page .fares label:has(input:checked) small {
+  color: inherit;
+}
+
+/* Compact disclosure with readable interaction text. */
+
+.page .resultDetails summary {
+  color: var(--ink);
+  font-size: var(--aero-type-control);
+}
+
+.page .resultDetails summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: var(--aero-space-1);
+  border-radius: var(--radius-control);
+}
+
+.page .airportDetailsGrid {
+  padding-block: var(--aero-space-2);
+  gap: var(--aero-space-3);
+}
+
+/* Normal document flow at every viewport size. */
+
+@media (min-width: 64rem) {
+  .page .columns {
+    grid-template-columns:
+      minmax(11.5rem, 15rem)
+      minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .page .filters:not([hidden]),
+  .page .flightCard {
+    background: Canvas;
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .page .resultDetails summary {
+    color: CanvasText;
+  }
+
+  .page .fares label:has(input:checked) {
+    color: HighlightText;
+    background: Highlight;
+    border-color: Highlight;
+  }
+}
+
+.console { min-width: 0; }
