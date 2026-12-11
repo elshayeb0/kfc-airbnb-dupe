@@ -41,6 +41,10 @@ Part of #23. Related: #85 (booking evidence), #88 (GEN-05 filmstrip interpretati
 | `npm run test:browser`, first run with the fix | Exit 1: the existing release check "GEN-05 / GEN-14 filmstrip keyboard reorder" counted two `[data-dragging="true"]` elements, because the first version of the fix reused the per-day attribute name on the list. Renamed to `data-reordering` |
 | `npm run test:browser`, final | Exit 0: every existing browser and release remediation check (including the filmstrip keyboard reorder) and all 14 Journey Studio scenarios passed |
 | `npm run typecheck`, `npm run lint`, `check:repo`, `check:boundaries`, `check-project-plan`, `git diff --check` after the rename | All exit 0 |
+| CI on `e9d6013` and `bed21c0` | Failed: the keyboard-cancel step sent ArrowLeft and Escape before the dnd-kit keyboard sensor attached its key listener (it attaches one task after pickup), so both keys were dropped and the grip stayed pressed. Reproduced locally with 20× CPU throttling |
+| Isolated keyboard-cancel sequence that waits for each announcement | 15/15 runs (10 at 20× CPU throttling, 5 unthrottled): "Over day 3." → "Over day 2." → "Move cancelled.", grip released, `data-reordering` cleared, no `PATCH` |
+| Journey Studio scenarios with the readiness-aware check, three consecutive runs | 14/14 PASS in each run |
+| `npm run test:browser` with the readiness-aware check | Exit 0: all existing browser and release remediation checks plus all 14 Journey Studio scenarios PASS |
 
 ## Defect found and fixed: filmstrip auto-scroll on long itineraries (ITN-08, GEN-05)
 
@@ -64,7 +68,7 @@ Part of #23. Related: #85 (booking evidence), #88 (GEN-05 filmstrip interpretati
 | Listing order and 10/11 pagination (ITN-03) | 11 trips → page 1 newest first, "Page 1 of 2"; page 2 holds the oldest, Next disabled | PASS (REAL) |
 | Add and edit days; 60-day limit (ITN-05) | Days added from the empty state and the filmstrip; at 60 days there is no "Add day"; a 61st `POST` → 409 `STATE_CONFLICT` | PASS (REAL) |
 | Reorder through the day editor (ITN-08) | Day 3 moved to position 2; IDs and notes kept, dates follow positions | PASS (REAL) |
-| Keyboard filmstrip reorder (ITN-08, GEN-14) | Existing release check (day 10 ↔ 11) plus a new check: Space picks up (grip pressed), Escape cancels: the grip is released, no day stays marked as dragging, and no `PATCH` is sent | PASS (REAL) |
+| Keyboard filmstrip reorder (ITN-08, GEN-14) | Existing release check (day 10 ↔ 11) plus a new check: Space picks up and the test waits for "Over day 3." (the dnd-kit keyboard sensor attaches its key listener one task later, so keys sent sooner are dropped on a slow runner). ArrowLeft is confirmed by "Over day 2.", Escape by "Move cancelled." (each recorded as the live region is written). Afterwards the grip is released, no day is marked as dragging, the list-level `data-reordering` state (snapping suspended) clears, no `PATCH` is sent, and the displayed and saved order are unchanged | PASS (REAL) |
 | Pointer drag reorder: persistence, selection, dates, city groups | Day 3 (London) dragged onto day 1: one `PATCH …/days/reorder` → 200, "Day moved to position 1.", the moved day stays selected, frames renumber; after reload and through the API the order is London, Cairo, Cairo, dates are start…start+2, city groups London 1 / Cairo 2 | PASS (REAL) |
 | Pointer drag at 10/11 and 60 days | 60-day trip: day 11 → 10, day 60 → 59 and day 1 → 2, each saved exactly and persisted. Failed before the fix (see the defect section) | PASS (REAL, after fix) |
 | Delete day, renumbering and dates (ITN-07) | Dialog blocks submit without the tick; after delete the remaining days renumber and dates follow the start date | PASS (REAL) |

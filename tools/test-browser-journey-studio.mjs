@@ -633,16 +633,38 @@ export async function verifyJourneyStudio({ browser, connection, database, webOr
         await goToDay(page, 3);
         const grip = button(film, 'Reorder day 3, London');
         const writes = recordRequests(page, 'PATCH');
+        // dnd-kit clears its live region after each message, so record every announcement as it is written.
+        await page.evaluate(() => {
+          window.__dayAnnouncements = [];
+          for (const region of document.querySelectorAll('[id^="DndLiveRegion"]')) {
+            new MutationObserver(() => {
+              const text = region.textContent.trim();
+              if (text) window.__dayAnnouncements.push(text);
+            }).observe(region, { childList: true, characterData: true, subtree: true });
+          }
+        });
+        const announced = () => page.evaluate(() => window.__dayAnnouncements);
         await grip.focus();
         await page.keyboard.press('Space');
+        // The KeyboardSensor attaches its key listener in a later task; wait for its first announcement so the
+        // following keys reach it rather than being dropped on a slow runner.
+        await check.poll(announced).toEqual(['Over day 3.']);
         await check(grip).toHaveAttribute('aria-pressed', 'true');
+        await check(film.locator('ol[data-reordering="true"]')).toHaveCount(1);
         await page.keyboard.press('ArrowLeft');
+        await check.poll(announced).toEqual(['Over day 3.', 'Over day 2.']);
         await page.keyboard.press('Escape');
-        // Assert the cancelled state itself; dnd-kit's transient live-region wording is not stable across runners.
+        await check.poll(announced).toEqual(['Over day 3.', 'Over day 2.', 'Move cancelled.']);
         await check(grip).not.toHaveAttribute('aria-pressed', 'true');
         await check(film.locator('[data-dragging="true"]')).toHaveCount(0);
+        // Snapping is restored once the pickup ends.
+        await check(film.locator('ol[data-reordering]')).toHaveCount(0);
         await page.waitForTimeout(500);
         assert.deepEqual(writes, [], 'A cancelled keyboard move must not reorder days');
+        await check(film.getByRole('button', { name: /^Day 01 / })).toContainText('Cairo');
+        await check(film.getByRole('button', { name: /^Day 03 / })).toContainText('London');
+        const unchanged = await request(ctx, 'GET', path, undefined, 200);
+        assert.deepEqual(unchanged.days.map(item => item.id), [firstCairo, secondCairo, london], 'Cancelled move must keep the saved order');
 
         const dayIds = await pointerDrag(page, grip, film.getByRole('button', { name: /^Day 01 / }));
         assert.deepEqual(dayIds, [london, firstCairo, secondCairo]);
