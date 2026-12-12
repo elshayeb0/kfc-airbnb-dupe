@@ -10,7 +10,10 @@ import { field, filterQuery, save, type Itinerary } from '../../lib/planner-api'
 import { FieldErrorMessage, fieldMessage } from '../foundation/error-message';
 import { DestinationPicker, RefSelect, usePlaceName } from './references';
 import { ActionForm, Paged, TravelerGate } from './workflow';
-import { Button } from '../../components/ui/button';
+import { Button, ButtonLink } from '../../components/ui/button';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
+import { ProductDisclosure } from '../../components/ui/product-workflow';
+import { ResultsHeading } from '../../components/ui/discovery-patterns';
 
 export const itineraryFieldNames: readonly string[] = ['title', 'startDate', 'countryCodes'];
 
@@ -46,7 +49,7 @@ export function itineraryInput(data: FormData): { title: string; startDate: stri
 function TripList({ path, owner }: { path: string; owner: boolean }): ReactElement {
   const name = usePlaceName('countries');
   return <Paged<Itinerary> key={path} path={path} revision={0} name="Itineraries" empty={owner ? 'Create a private itinerary to start planning.' : 'No public itineraries match this search.'}>{trip => owner ? <li className="aero-journey-tile" key={trip.id}>
-    <Link className="aero-journey-tile-link" href={`/itineraries/${trip.id}`} aria-labelledby={`itinerary-title-${trip.id}`} aria-describedby={`itinerary-meta-${trip.id}`}>
+    <Link className="aero-journey-tile-link aero-optical" data-aero-material="panel" href={`/itineraries/${trip.id}`} aria-labelledby={`itinerary-title-${trip.id}`} aria-describedby={`itinerary-meta-${trip.id}`}>
       <div className="aero-journey-tile-top"><span><MapPin size={17} aria-hidden="true" />{trip.countryCodes.map(name).join(' · ')}</span>
         <span>{trip.visibility === 'Private' ? <Lock size={15} aria-hidden="true" /> : <Globe size={15} aria-hidden="true" />}{trip.visibility}</span></div>
       <h2 id={`itinerary-title-${trip.id}`}>{trip.title}</h2>
@@ -55,7 +58,7 @@ function TripList({ path, owner }: { path: string; owner: boolean }): ReactEleme
       {trip.moderationState === 'Hidden' && <p className="notice">Hidden by moderation</p>}
     </Link>
   </li> : <li className="aero-itinerary-result" key={trip.id}>
-    <Link className="aero-itinerary-result-link" href={`/itineraries/${owner ? '' : 'public/'}${trip.id}`} aria-labelledby={`itinerary-title-${trip.id}`} aria-describedby={`itinerary-meta-${trip.id}`}>
+    <Link className="aero-itinerary-result-link aero-optical" data-aero-material="panel" href={`/itineraries/${owner ? '' : 'public/'}${trip.id}`} aria-labelledby={`itinerary-title-${trip.id}`} aria-describedby={`itinerary-meta-${trip.id}`}>
       <div><p className="aero-itinerary-location">{trip.countryCodes.map(name).join(' · ')}</p><h3 id={`itinerary-title-${trip.id}`}>{trip.title}</h3></div>
       <div id={`itinerary-meta-${trip.id}`} className="aero-itinerary-result-meta"><span><time dateTime={trip.startDate}>{trip.startDate}</time> · {trip.days.length} {trip.days.length === 1 ? 'day' : 'days'}</span>
         <span>{owner ? trip.visibility : trip.owner.name}</span></div>
@@ -89,22 +92,18 @@ export function PublicCollection(): ReactElement {
     setQuery(filterQuery(fields));
   }
 
-  return <div className="aero-discovery-layout aero-itinerary-discovery">
+  return <div className="aero-discovery-layout aero-itinerary-discovery" data-aero-scene="orbital" data-aero-optics="product">
     <header className="aero-discovery-heading aero-itinerary-discovery-heading">
       <div>
-        <p className="aero-discovery-kicker">
-          <Globe size={15} aria-hidden="true" /> Itineraries
-        </p>
+        <Breadcrumb ancestors={[]} current="Itineraries"/>
         <h1>Explore <em>itineraries.</em></h1>
         <p className="aero-discovery-description">
           Discover plans shared by other travelers or create your own journey.
         </p>
       </div>
-      <Link className="aero-itinerary-header-link" href="/itineraries/mine">
-        My itinerary studio <ArrowRight size={17} aria-hidden="true" />
-      </Link>
+      <ButtonLink tone="secondary" href="/itineraries/mine">My itinerary studio <ArrowRight aria-hidden="true"/></ButtonLink>
     </header>
-    <section className="aero-itinerary-search" aria-labelledby="public-trips-heading"><form className="aero-search-console aero-compact-search" role="search" aria-label="Public itineraries" onSubmit={search}>
+    <section className="aero-itinerary-search" aria-labelledby="public-trips-heading"><form className="aero-search-console aero-compact-search aero-optical" data-aero-material="console" role="search" aria-label="Public itineraries" onSubmit={search}>
       <div className="aero-compact-search-row">
         <div className="aero-compact-search-field">
           <label htmlFor="public-itinerary-search">Search itineraries</label>
@@ -112,29 +111,30 @@ export function PublicCollection(): ReactElement {
             name="keyword" type="search"
             placeholder="Title, country or city" maxLength={100} />
         </div>
-        <Button appearance="product" tone="primary"
+        <Button appearance="product" tone="secondary"
           density="large" className="aero-search-action"
           type="submit">
           Search public trips <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </div>
-      <details className="planner-fold"><summary>Filter by place and duration</summary><div className="aero-itinerary-filter-grid">
-        <RefSelect kind="countries" name="countryCode" label="Country" />
-        <RefSelect kind="cities" name="cityId" label="City" />
+      <ProductDisclosure variant="compact" title="Filter by place and duration"><div className="aero-itinerary-filter-grid">
+        <RefSelect appearance="product" kind="countries" name="countryCode" label="Country" />
+        <RefSelect appearance="product" kind="cities" name="cityId" label="City" />
         <label>Minimum days<Input appearance="product" type="number" min="0" max="60" name="minDays" aria-invalid={durationError ? true : undefined} aria-describedby={durationError ? durationErrorId : undefined} onChange={() => setDurationError('')} /></label>
         <label>Maximum days<Input appearance="product" type="number" min="0" max="60" name="maxDays" onChange={() => setDurationError('')} /></label>
-      </div>{durationError && <p id={durationErrorId} role="alert" className="notice error">{durationError}</p>}</details></form>
-      <h2 id="public-trips-heading">Explore public trips</h2>
+      </div>{durationError && <p id={durationErrorId} role="alert" className="notice error">{durationError}</p>}</ProductDisclosure></form>
+      <ResultsHeading id="public-trips-heading" title="Explore public trips"/>
       <TripList path={`/itineraries/public/search?${query}`} owner={false} />
     </section></div>;
 }
 
 export function OwnCollection(): ReactElement {
   const router = useRouter();
-  return <section className="aero-itinerary-library-content" aria-labelledby="my-itineraries-heading">
+  return <section className="aero-itinerary-library-content" aria-labelledby="my-itineraries-heading" data-aero-optics="actions">
     <header className="planner-title aero-itinerary-masthead aero-itinerary-library">
+      <Breadcrumb ancestors={[{label: "Itineraries", href: "/itineraries"}]} current="My itineraries"/>
       <h1 id="my-itineraries-heading">My itineraries</h1>
-      <Link className="aero-itinerary-header-link" href="/itineraries">Explore public trips <ArrowRight size={17} aria-hidden="true" /></Link>
+      <ButtonLink tone="secondary" href="/itineraries">Explore public trips <ArrowRight aria-hidden="true"/></ButtonLink>
     </header>
     <TravelerGate>
       <details className="aero-itinerary-create">

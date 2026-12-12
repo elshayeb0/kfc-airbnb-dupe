@@ -79,9 +79,9 @@ test('FLT-01/08/09 the assigned moderator edits the profile and configures polic
   assert.equal(renamed.status, 200); assert.equal((await renamed.json()).name, 'Renamed Air');
   assert.equal((await call('PATCH', `/airlines/${airline.id}`, moderator, {})).status, 400);
   assert.equal((await call('PATCH', `/airlines/${airline.id}`, foreign, { name: 'Hijack' })).status, 403);
-  assert.equal((await call('PUT', `/airlines/${airline.id}/baggage-policy`, foreign, { extraBagUnitPriceUsdMinor: 100, maxExtraBagCount: 1 })).status, 403);
-  assert.equal((await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 100, maxExtraBagCount: 1, version: 99 })).status, 400);
-  const baggage = await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 4500, maxExtraBagCount: 2 });
+  assert.equal((await call('PUT', `/airlines/${airline.id}/baggage-policy`, foreign, { extraBagUnitPriceMinor: 100, maxExtraBagCount: 1 })).status, 403);
+  assert.equal((await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 100, maxExtraBagCount: 1, version: 99 })).status, 400);
+  const baggage = await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 4500, maxExtraBagCount: 2 });
   assert.equal(baggage.status, 200); assert.equal((await baggage.json()).baggagePolicy.version, 1);
   assert.equal((await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 2, refundPercentage: 50 }, { daysBefore: 2, refundPercentage: 10 }] })).status, 400);
   const threeDecimals = await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 1, refundPercentage: 33.333 }] });

@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable } from '@nestjs/common';
 import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
@@ -36,8 +37,8 @@ function view(journal: FlightModificationRecord): FlightModificationViewDto {
     id: journal._id.toHexString(), bookingId: journal.bookingId.toHexString(), segmentIndex: journal.segmentIndex,
     originalFlightId: journal.original.flightId.toHexString(), replacementFlightId: journal.replacement.flightId.toHexString(),
     original: segmentView(journal.original), replacement: segmentView(journal.replacement),
-    originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor,
-    differenceUsdMinor: journal.replacementTotalUsdMinor - journal.originalTotalUsdMinor, currency: 'USD',
+    originalTotalMinor: journal.originalTotalMinor, replacementTotalMinor: journal.replacementTotalMinor,
+    differenceMinor: journal.replacementTotalMinor - journal.originalTotalMinor, currency: PLATFORM_CURRENCY,
     status: journal.status, deadline: journal.deadline.toISOString(), releaseReason: journal.releaseReason,
     quoteFingerprint: journal.quoteFingerprint, replacementCancellationPolicy: { version: policy.version, tiers: toTierViews(policy.tiers) },
     paymentId: journal.paymentAcceptance?.paymentId.toHexString() ?? null, appliedAt: journal.application?.appliedAt.toISOString() ?? null,
@@ -75,7 +76,7 @@ export class FlightModificationApiService {
     const journal: FlightModificationRecord = await this.settlement.readOwnModification(actor, bookingId, input.modificationId);
     if (input.confirmed !== true || journal.quoteFingerprint !== input.quoteFingerprint) throw new ApiException(409, 'MODIFICATION_NOT_APPLICABLE', 'Review and confirm the reserved quote');
     if (journal.status !== 'Applied') {
-      const delta: number = journal.replacementTotalUsdMinor - journal.originalTotalUsdMinor;
+      const delta: number = journal.replacementTotalMinor - journal.originalTotalMinor;
       if (delta > 0) await this.settlement.prepareHigherFare(actor, input.modificationId, input.quoteFingerprint, true, systemFlightClock);
       else if (delta < 0) await this.settlement.applyLowerFare(actor, input.modificationId, input.quoteFingerprint, true, systemFlightClock);
       else await this.settlement.applyEqualFare(actor, input.modificationId, input.quoteFingerprint, true, systemFlightClock);

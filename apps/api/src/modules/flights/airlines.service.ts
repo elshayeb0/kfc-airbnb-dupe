@@ -11,7 +11,7 @@ import { isAssignedAirlineModerator } from './optional-actor.guard';
 import { AirlineInputDto, AirlinePatchDto, BaggagePolicyInputDto, CancellationPolicyInputDto } from './flights.dto';
 import { assertBaggagePolicyValues, StoredTier, TierView, toStoredTiers, toTierViews } from './flights.rules';
 
-interface StoredBaggagePolicy { readonly version: number; readonly extraBagUnitPriceUsdMinor: number; readonly maxExtraBagCount: number }
+interface StoredBaggagePolicy { readonly version: number; readonly extraBagUnitPriceMinor: number; readonly maxExtraBagCount: number }
 interface StoredCancellationPolicy { readonly version: number; readonly tiers: readonly StoredTier[] }
 
 export interface AirlineRecord {
@@ -116,9 +116,9 @@ export class AirlinesService {
 
   /** FLT-04/08: the assigned moderator replaces the complete extra-baggage policy; the server assigns the next version. */
   async setBaggagePolicy(actor: Actor, airlineId: string, input: BaggagePolicyInputDto): Promise<AirlineView> {
-    assertBaggagePolicyValues(input.extraBagUnitPriceUsdMinor, input.maxExtraBagCount);
+    assertBaggagePolicyValues(input.extraBagUnitPriceMinor, input.maxExtraBagCount);
     const airline: AirlineRecord = await this.loadForModerator(actor, airlineId);
-    const policy: StoredBaggagePolicy = { version: (airline.extraBaggagePolicy?.version ?? 0) + 1, extraBagUnitPriceUsdMinor: input.extraBagUnitPriceUsdMinor, maxExtraBagCount: input.maxExtraBagCount };
+    const policy: StoredBaggagePolicy = { version: (airline.extraBaggagePolicy?.version ?? 0) + 1, extraBagUnitPriceMinor: input.extraBagUnitPriceMinor, maxExtraBagCount: input.maxExtraBagCount };
     await this.commit(airline, { extraBaggagePolicy: policy });
     return this.view({ ...airline, extraBaggagePolicy: policy, revision: airline.revision + 1 });
   }

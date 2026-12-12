@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { createHash } from 'node:crypto';
 import { ApiException } from '../../platform/http';
 
@@ -28,7 +29,7 @@ export interface RoomPriceFacts {
   readonly type: string;
   readonly bedCount: number;
   readonly maxOccupancy: number;
-  readonly nightlyPriceUsdMinor: number;
+  readonly nightlyPriceMinor: number;
   readonly priceVersion: number;
 }
 
@@ -47,13 +48,13 @@ export interface RoomQuoteFacts {
   readonly adultCount: number;
   readonly childrenAges: readonly number[];
   readonly nightCount: number;
-  readonly stayTotalUsdMinor: number;
+  readonly stayTotalMinor: number;
 }
 
 /** HTL-16: a complete, non-reserving quote. */
 export interface QuoteFacts {
   readonly rooms: readonly RoomQuoteFacts[];
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
 }
 
 /** HTL-18: a hold lasts exactly ten minutes, counted in whole UTC seconds. */
@@ -83,26 +84,26 @@ export function assertGuestRules(selection: HotelSelection, rooms: ReadonlyMap<s
 
 /**
  * HTL-16: total = sum over rooms of nights x that room's current nightly price, never rounded. Each room's stay
- * total uses the same exact rule as the free-room search (`exactStayTotalUsdMinor`, HTL-15): beyond the safe
+ * total uses the same exact rule as the free-room search (`exactStayTotalMinor`, HTL-15): beyond the safe
  * integer range it is 400 HOTEL_STAY_TOTAL_TOO_LARGE. A multi-room sum beyond the range is 400
  * HOTEL_TOTAL_TOO_LARGE; floating-point addition of safe totals is monotonic, so that one check on the sum is exact.
  */
 export function quoteSelection(selection: HotelSelection, rooms: ReadonlyMap<string, RoomPriceFacts>, nights: number): QuoteFacts {
   const quoted: RoomQuoteFacts[] = selection.rooms.map((selected: RoomGuests): RoomQuoteFacts => {
     const room: RoomPriceFacts = rooms.get(selected.roomId) as RoomPriceFacts;
-    const exactStayTotal: bigint = BigInt(room.nightlyPriceUsdMinor) * BigInt(nights);
+    const exactStayTotal: bigint = BigInt(room.nightlyPriceMinor) * BigInt(nights);
     if (exactStayTotal > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new ApiException(400, 'HOTEL_STAY_TOTAL_TOO_LARGE',
-        `The ${nights}-night total for room ${room.roomNumber} exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); select a shorter stay`);
+        `The ${nights}-night total for room ${room.roomNumber} exceeds the largest exact EGP cent amount (${Number.MAX_SAFE_INTEGER}); select a shorter stay`);
     }
-    return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalUsdMinor: Number(exactStayTotal) };
+    return { room, adultCount: selected.adultCount, childrenAges: [...selected.childrenAges], nightCount: nights, stayTotalMinor: Number(exactStayTotal) };
   });
-  const totalUsdMinor: number = quoted.reduce((sum: number, room: RoomQuoteFacts): number => sum + room.stayTotalUsdMinor, 0);
-  if (!Number.isSafeInteger(totalUsdMinor)) {
+  const totalMinor: number = quoted.reduce((sum: number, room: RoomQuoteFacts): number => sum + room.stayTotalMinor, 0);
+  if (!Number.isSafeInteger(totalMinor)) {
     throw new ApiException(400, 'HOTEL_TOTAL_TOO_LARGE',
-      `The reservation total exceeds the largest exact USD cent amount (${Number.MAX_SAFE_INTEGER}); select fewer rooms or a shorter stay`);
+      `The reservation total exceeds the largest exact EGP cent amount (${Number.MAX_SAFE_INTEGER}); select fewer rooms or a shorter stay`);
   }
-  return { rooms: quoted, totalUsdMinor };
+  return { rooms: quoted, totalMinor };
 }
 
 /** Deterministic JSON: object keys sorted at every level, so equal facts always hash the same. */
@@ -127,13 +128,13 @@ function sha256(text: string): string {
  */
 export function previewFingerprint(selection: HotelSelection, quote: QuoteFacts, policies: PolicyFacts): string {
   return sha256(canonicalJson({
-    hotelId: selection.hotelId, checkInDate: selection.checkInDate, checkOutDate: selection.checkOutDate,
+    currency: PLATFORM_CURRENCY, hotelId: selection.hotelId, checkInDate: selection.checkInDate, checkOutDate: selection.checkOutDate,
     rooms: quote.rooms.map((room: RoomQuoteFacts) => ({
       roomId: room.room.roomId, roomNumber: room.room.roomNumber, type: room.room.type, bedCount: room.room.bedCount,
       adultCount: room.adultCount, childrenAges: room.childrenAges, maxOccupancy: room.room.maxOccupancy,
-      nightlyPriceUsdMinor: room.room.nightlyPriceUsdMinor, priceVersion: room.room.priceVersion,
+      nightlyPriceMinor: room.room.nightlyPriceMinor, priceVersion: room.room.priceVersion,
     })),
-    totalUsdMinor: quote.totalUsdMinor, policies,
+    totalMinor: quote.totalMinor, policies,
   }));
 }
 

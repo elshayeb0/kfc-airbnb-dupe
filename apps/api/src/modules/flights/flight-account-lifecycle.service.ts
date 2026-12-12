@@ -175,7 +175,7 @@ export class FlightAccountLifecycleService implements BookingLifecycleOperations
       ...(Object.keys(date).length === 0 ? {} : { 'departure.departureLocalDate': date }),
     };
     const selection: PipelineStage[] = [
-      { $project: { ownerId: 1, status: 1, reference: 1, totalUsdMinor: 1, holdExpiresAt: 1, invalidation: 1, cancellation: 1, 'segments.flightId': 1 } },
+      { $project: { ownerId: 1, status: 1, reference: 1, totalMinor: 1, holdExpiresAt: 1, invalidation: 1, cancellation: 1, 'segments.flightId': 1 } },
       lookupDeparture, lookupArrival, setArrival,
       {
         $set: {

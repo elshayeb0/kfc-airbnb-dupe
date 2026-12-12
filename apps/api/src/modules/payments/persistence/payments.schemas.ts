@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../../platform/money';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { Schema } from 'mongoose';
 import { PaymentRecord, PaymentIntentAttemptRecord, PaymentRequestKeyRecord, RefundPolicyBasis, RefundRecord, StripeEventReceiptRecord, PendingPaymentActionRecord, ModificationPaymentTerms } from '../payment.types';
@@ -10,17 +11,17 @@ const positiveInteger = { ...integer, min: 1 } as const;
 const nullableDate = { type: Date, default: null } as const;
 const nullableText = { type: String, default: null, trim: true, minlength: 1, maxlength: 250 } as const;
 const bookingKind = { ...text, enum: ['Flight', 'Hotel'], immutable: true } as const;
-const currency = { ...text, enum: ['USD'], immutable: true } as const;
+const currency = { ...text, enum: [PLATFORM_CURRENCY], immutable: true } as const;
 const modificationId = { type: Schema.Types.ObjectId, immutable: true, default: undefined } as const;
 const modificationTermsSchema = new Schema<ModificationPaymentTerms>({
-    originalTotalUsdMinor: { ...positiveInteger, immutable: true },
-    replacementTotalUsdMinor: { ...positiveInteger, immutable: true },
+    originalTotalMinor: { ...positiveInteger, immutable: true },
+    replacementTotalMinor: { ...positiveInteger, immutable: true },
     quoteFingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/, immutable: true },
     deadline: { type: Date, required: true, immutable: true },
 }, { _id: false, strict: 'throw' });
 const paymentSchema = new Schema<PaymentRecord>({
     modificationId, modificationTerms: { type: modificationTermsSchema, immutable: true, default: undefined },
-    bookingKind, bookingId: objectId, payerId: objectId, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
+    bookingKind, bookingId: objectId, payerId: objectId, amountMinor: { ...positiveInteger, immutable: true }, currency,
     state: { ...text, enum: ['Pending', 'Succeeded'] }, activeAttemptId: nullableObjectId, successfulAttemptId: nullableObjectId, revision: integer
 }, { collection: 'payments', timestamps: true, strict: 'throw' });
 // Missing modificationId is the original payment slot; each adjustment has its own identity.
@@ -46,7 +47,7 @@ const policyBasisSchema = new Schema<RefundPolicyBasis>({
 const refundSchema = new Schema<RefundRecord>({
     modificationId, modificationTerms: { type: modificationTermsSchema, immutable: true, default: undefined },
     paymentId: objectId, paymentIntentAttemptId: objectId, bookingKind, bookingId: objectId, recipientId: objectId,
-    operationKey: { ...text, immutable: true }, amountUsdMinor: { ...positiveInteger, immutable: true }, currency,
+    operationKey: { ...text, immutable: true }, amountMinor: { ...positiveInteger, immutable: true }, currency,
     reason: { ...text, immutable: true, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference', 'UnappliedFlightModification'] },
     invalidationCause: { ...nullableText, immutable: true, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] },
     policyBasis: { type: policyBasisSchema, required: true, immutable: true }, status: { ...text, enum: ['Pending', 'Refunded', 'Failed'] },
@@ -105,8 +106,8 @@ export const paymentCollectionRules: Readonly<Record<string, Record<string, unkn
         { $eq: [{ $eq: ['$state', 'Succeeded'] }, { $ne: ['$successfulAttemptId', null] }] },
         { $cond: [{ $eq: [{ $type: '$modificationId' }, 'objectId'] }, { $and: [
             { $eq: ['$bookingKind', 'Flight'] }, { $eq: [{ $type: '$modificationTerms' }, 'object'] },
-            { $gt: ['$modificationTerms.replacementTotalUsdMinor', '$modificationTerms.originalTotalUsdMinor'] },
-            { $eq: ['$amountUsdMinor', { $subtract: ['$modificationTerms.replacementTotalUsdMinor', '$modificationTerms.originalTotalUsdMinor'] }] },
+            { $gt: ['$modificationTerms.replacementTotalMinor', '$modificationTerms.originalTotalMinor'] },
+            { $eq: ['$amountMinor', { $subtract: ['$modificationTerms.replacementTotalMinor', '$modificationTerms.originalTotalMinor'] }] },
         ] }, { $and: [
             { $in: [{ $type: '$modificationId' }, ['missing', 'null']] },
             { $in: [{ $type: '$modificationTerms' }, ['missing', 'null']] },
@@ -122,8 +123,8 @@ export const paymentCollectionRules: Readonly<Record<string, Record<string, unkn
         { $or: [{ $not: [{ $in: ['$reason', ['FlightFareDifference', 'UnappliedFlightModification']] }] }, { $eq: ['$bookingKind', 'Flight'] }] },
         { $eq: [{ $eq: ['$reason', 'FlightFareDifference'] }, { $eq: [{ $type: '$modificationTerms' }, 'object'] }] },
         { $cond: [{ $eq: ['$reason', 'FlightFareDifference'] }, { $and: [
-            { $gt: ['$modificationTerms.originalTotalUsdMinor', '$modificationTerms.replacementTotalUsdMinor'] },
-            { $lte: ['$amountUsdMinor', { $subtract: ['$modificationTerms.originalTotalUsdMinor', '$modificationTerms.replacementTotalUsdMinor'] }] },
+            { $gt: ['$modificationTerms.originalTotalMinor', '$modificationTerms.replacementTotalMinor'] },
+            { $lte: ['$amountMinor', { $subtract: ['$modificationTerms.originalTotalMinor', '$modificationTerms.replacementTotalMinor'] }] },
             { $eq: ['$policyBasis.policyVersion', null] }, { $eq: ['$policyBasis.remainingDays', null] },
         ] }, { $in: [{ $type: '$modificationTerms' }, ['missing', 'null']] }] },
         { $cond: [{ $eq: ['$policyBasis.policyVersion', null] }, true, { $eq: ['$policyBasis.policyVersion', { $trunc: '$policyBasis.policyVersion' }] }] },

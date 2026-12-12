@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { PostPage, PostSummary } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { PostCard } from './post-parts';
+import { ResultsHeading } from '../../components/ui/discovery-patterns';
 
 interface PostResultsProps {
   /** Loads one page; it must be stable for the same filter (useCallback), or the list reloads on every render. */
@@ -50,12 +51,11 @@ export function PostResults({ load, page, onPage, emptyMessage, renderLead }: Po
   }
 
   return <div className="post-results" aria-busy={loading}>
-    <h2 className="community-results-heading" ref={resultsHeading} tabIndex={-1}>Story results</h2>
+    <ResultsHeading headingRef={resultsHeading} title="Story results" count={!loading && data ? `${data.total} ${data.total === 1 ? 'story' : 'stories'} · Page ${data.page} of ${pages}` : undefined}/>
     {loading && <p role="status" className="muted">Loading stories…</p>}
     <ErrorMessage message={error} />
     {error && <button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button>}
     {!loading && data && <>
-      <p className="result-count" role="status">{data.total} {data.total === 1 ? 'story' : 'stories'} · Page {data.page} of {pages}</p>
       {data.items.length === 0
         ? <p className="empty-state">{emptyMessage}</p>
         : <div className="post-grid">{data.items.map((post: PostSummary, index: number): ReactElement =>

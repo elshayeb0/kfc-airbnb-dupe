@@ -1,10 +1,12 @@
 'use client';
 
+import { TransactionLedger } from '../../components/ui/product-workflow';
+
 import { PaginatedList } from '../../components/ui/paginated-list';
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
-import { bookingGroups, changeTravel, downloadTravel, readTravel, readable, usd, type Booking, type CancellationQuote, type Page } from '../../lib/flight-api';
+import { bookingGroups, changeTravel, downloadTravel, readTravel, readable, formatPlatformMoney, type Booking, type CancellationQuote, type Page } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
 import history from '../booking-history.module.css';
 import { Button, ButtonLink } from '../../components/ui/button';
@@ -23,7 +25,7 @@ export function BookingRows({ items }: {items: Booking[]}): ReactElement {
       <p className={history.recordData}>{booking.passengers.map(passenger => passenger.fullName + (passenger.seats.length ? ` (${passenger.seats.map(seat => seat.seatNumber).join(', ')})` : '')).join(', ')}</p>
     </div>
     <div className={history.recordTotal}><span className={styles.bookingStatus} data-confirmed={booking.summary.status === 'Confirmed'}>{readable(booking.summary.status)}</span>
-      <strong>{usd(booking.summary.totalUsdMinor)}</strong></div>
+      <strong>{formatPlatformMoney(booking.summary.totalMinor)}</strong></div>
   </li>)}</ul> : <div className={history.empty}>
       <h2>No flight bookings</h2>
       <p>No bookings in this group.</p>
@@ -38,7 +40,7 @@ function History(): ReactElement {
     <ReadNotice {...result}/>{result.data && <><BookingRows items={result.data.items}/><Pager result={result.data} change={setPage}/></>}</section>;
 }
 export function FlightHistory(): ReactElement {
-  return <TravelFrame title="My flight bookings"
+  return <TravelFrame title="My flight bookings" trail={{ancestors:[{label:"Flights",href:"/flights"}],current:"Bookings"}}
     headingAction={<ButtonLink tone="secondary" href="/flights">
       Find a flight
     </ButtonLink>}><TravelGate roles={['RegisteredUser']}>{()=><History/>}</TravelGate></TravelFrame>;
@@ -76,7 +78,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
   const action=useTravelAction();
   const b=result.data;
   const modification = useTravelRead<ModificationAvailability>(traveler && b?.summary.status === 'Confirmed' ? '/flight-bookings/'+encodeURIComponent(id)+'/modifications' : null, version);
-  return <><ReadNotice {...result}/>{b && <><section className={`panel ${history.bookingDetail}`}>
+  return <><ReadNotice {...result}/>{b && <><TransactionLedger as="section" className={`panel ${history.bookingDetail}`}>
     <div className={history.receiptHeader}>
       <div>
         {b.summary.reference && <p>Booking reference</p>}
@@ -84,7 +86,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
       </div>
       <div className={history.receiptTotal}>
         <span role="status" className={styles.bookingStatus} data-confirmed={b.summary.status === 'Confirmed'}>{readable(b.summary.status)}</span>
-        <strong>{usd(b.summary.totalUsdMinor)}</strong>
+        <strong>{formatPlatformMoney(b.summary.totalMinor)}</strong>
       </div>
     </div>
     <SegmentBreakdown segments={b.segments} passengers={b.passengers}/>
@@ -92,8 +94,8 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
     <PaginatedList items={b.passengers.map((passenger, index) => ({passenger, index})).filter(row => row.passenger.seats.length > 0)} label="Assigned passenger seats">{rows => rows.map(({passenger:p,index:i})=><p key={i}>{p.fullName} · {p.seats.map(s=>b.segments[s.segmentIndex]?.flight.flightNumber+' seat '+s.seatNumber).join(' / ')}</p>)}</PaginatedList>
     {b.summary.holdExpiresAt && <p>Hold expires {new Date(b.summary.holdExpiresAt).toLocaleString()}.</p>}
     {b.summary.status==='PendingPayment' && traveler && <ButtonLink tone="primary" href={'/checkout/Flight/'+id}>Continue to checkout</ButtonLink>}
-    {b.cancellation && <p>Cancelled by {b.cancellation.cause.toLowerCase()} · {new Date(b.cancellation.occurredAt).toLocaleString()}{b.cancellation.refundUsdMinor!==null?' · Refund amount '+usd(b.cancellation.refundUsdMinor):''}</p>}
-    {b.summary.refundSummary ? <section aria-label="Booking refund summary"><h3>Refunds</h3><p>Verified refunded: {usd(b.summary.refundSummary.refundedUsdMinor)} · Pending: {usd(b.summary.refundSummary.pendingUsdMinor)} · Failed: {usd(b.summary.refundSummary.failedUsdMinor)}</p></section> : b.summary.refund && <p>Refund · {usd(b.summary.refund.amountUsdMinor)} · {b.summary.refund.status}</p>}
+    {b.cancellation && <p>Cancelled by {b.cancellation.cause.toLowerCase()} · {new Date(b.cancellation.occurredAt).toLocaleString()}{b.cancellation.refundMinor!==null?' · Refund amount '+formatPlatformMoney(b.cancellation.refundMinor):''}</p>}
+    {b.summary.refundSummary ? <section aria-label="Booking refund summary"><h3>Refunds</h3><p>Verified refunded: {formatPlatformMoney(b.summary.refundSummary.refundedMinor)} · Pending: {formatPlatformMoney(b.summary.refundSummary.pendingMinor)} · Failed: {formatPlatformMoney(b.summary.refundSummary.failedMinor)}</p></section> : b.summary.refund && <p>Refund · {formatPlatformMoney(b.summary.refund.amountMinor)} · {b.summary.refund.status}</p>}
     {b.summary.status==='Confirmed' && traveler && <div className="action-row"><Button appearance="product" disabled={action.busy} onClick={()=>void action.run('ticket',()=>downloadTravel('/flight-bookings/'+id+'/e-ticket','e-ticket-'+id+'.pdf'))}>Download e-ticket</Button>
       {modification.data?.enabled && <ButtonLink tone="secondary" href={'/flights/bookings/'+id+'/change-flight'}>{modification.data.active ? 'Resume flight change' : 'Change flight'}</ButtonLink>}
       <Button ref={cancellationTrigger} appearance="product" tone="quiet" disabled={action.busy} aria-haspopup="dialog" onClick={()=>void action.run('quote',async()=>setQuote(await readTravel<CancellationQuote>('/flight-bookings/'+id+'/cancellation-quote',new AbortController().signal)))}>Review cancellation</Button></div>}
@@ -103,7 +105,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
       pending={action.busy}
       onClose={() => { setQuote(null); cancellationTrigger.current?.focus(); }}
     >
-      <p>Quoted refund <strong>{usd(quote.refundUsdMinor)}</strong></p>
+      <p>Quoted refund <strong>{formatPlatformMoney(quote.refundMinor)}</strong></p>
       <p>Eligible until {new Date(quote.eligibleUntil).toLocaleString()}.</p>
       <ReadNotice pending={false} error={action.error}/>
       <Button appearance="product" tone="danger" loading={action.busy}
@@ -114,7 +116,7 @@ function Detail({ id, traveler }: { id:string; traveler:boolean }): ReactElement
           setVersion(value => value + 1);
         })}>Confirm cancellation</Button>
     </ProductDialog>}
-    <ReadNotice pending={false} error={action.error}/><button className="secondary" disabled={action.busy} onClick={()=>{setQuote(null);setVersion(v=>v+1);}}>Refresh booking status</button></section>
+    <ReadNotice pending={false} error={action.error}/><button className="secondary" disabled={action.busy} onClick={()=>{setQuote(null);setVersion(v=>v+1);}}>Refresh booking status</button></TransactionLedger>
     {traveler && b.summary.status==='Confirmed' && <SeatForm booking={b} changed={()=>setVersion(v=>v+1)}/>}</>}</>;
 }
 export function FlightBookingDetail({id}: {id:string}): ReactElement {

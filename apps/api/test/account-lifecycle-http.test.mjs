@@ -144,7 +144,7 @@ async function hotelFixture() {
   assert.equal((await call('PUT', `/hotels/${id}/policies`, host, {
     checkInTime: '14:00', checkOutTime: '11:00', tiers: [{ daysBefore: 7, refundPercentage: 100 }],
   })).status, 200);
-  const room = await call('POST', `/hotels/${id}/rooms`, host, { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 10000 });
+  const room = await call('POST', `/hotels/${id}/rooms`, host, { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceMinor: 10000 });
   assert.equal(room.status, 201, JSON.stringify(room.body));
   const roomId = room.body.id;
   assert.equal((await call('POST', `/hotels/${id}/rooms/${roomId}/availability`, host, {
@@ -248,7 +248,7 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
   assert.equal(airline.status, 201);
   const id = airline.body.id;
   const host = await moderator('Airline', id);
-  assert.equal((await call('PUT', `/airlines/${id}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${id}/baggage-policy`, host, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', `/airlines/${id}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
   const flight = await call('POST', '/flights', host, {
     flightNumber: 'AX100', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
@@ -256,7 +256,7 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
   });
   assert.equal(flight.status, 201, JSON.stringify(flight.body));
   assert.equal((await call('POST', `/flights/${flight.body.id}/cabins`, host, {
-    cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+    cabinClass: 'Economy', capacity: 6, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
   })).status, 201);
 
   const owner = await traveller();
@@ -275,7 +275,7 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
   const settlement = app.get(PaymentSettlementService);
   let intent;
   t.mock.method(gateway, 'createPaymentIntent', async command => {
-    intent = { id: 'pi_lifecycle_race', status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor, currency: 'USD',
+    intent = { id: 'pi_lifecycle_race', status: 'requires_payment_method', amountMinor: command.amountMinor, currency: 'EGP',
       clientSecret: 'pi_lifecycle_race_secret_test', lastPaymentErrorCode: null, attemptIdFromMetadata: command.metadata.paymentIntentAttemptId };
     return intent;
   });
@@ -287,7 +287,7 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
     return { ...intent, status: 'succeeded' };
   });
   const providerRefund = t.mock.method(gateway, 'createRefund', async command => ({
-    id: 're_lifecycle_race', status: 'succeeded', amountUsdMinor: command.amountUsdMinor, currency: 'USD',
+    id: 're_lifecycle_race', status: 'succeeded', amountMinor: command.amountMinor, currency: 'EGP',
     paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null,
   }));
 
@@ -315,7 +315,7 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
   assert.equal(booking.invalidation.reason, 'TravellerIneligible');
   assert.equal(booking.inventoryClaims[0].disposition, 'Released');
   const refund = await connection.collection('refunds').findOne({ bookingId: objectId(bookingId) });
-  assert.equal(refund.amountUsdMinor, 20000);
+  assert.equal(refund.amountMinor, 20000);
   assert.equal(refund.invalidationCause, 'TravellerIneligible');
   assert.equal(refund.status, 'Refunded');
   assert.equal(providerRefund.mock.callCount(), 1);
@@ -327,7 +327,7 @@ test('ACC-16 C-04: capture processing racing with traveler suspension refunds on
   assert.equal(page.status, 200, JSON.stringify(page.body));
   assert.deepEqual(page.body.items.map(item => [item.kind, item.travelStartDate]), [['Flight', '2030-03-19']]);
   assert.equal(page.body.items[0].refund.status, 'Refunded');
-  assert.equal(page.body.items[0].refund.amountUsdMinor, 20000);
+  assert.equal(page.body.items[0].refund.amountMinor, 20000);
 });
 
 test('HTL-21/PAY-03/GEN-01 a paid stay cancellation releases all nights and records a verified refund once', async t => {
@@ -340,15 +340,15 @@ test('HTL-21/PAY-03/GEN-01 a paid stay cancellation releases all nights and reco
   let intent;
   let providerRefund;
   t.mock.method(gateway, 'createPaymentIntent', async command => {
-    intent = { id: 'pi_paid_stay_cancel', status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor,
-      currency: 'USD', clientSecret: 'pi_paid_stay_cancel_secret_test', lastPaymentErrorCode: null,
+    intent = { id: 'pi_paid_stay_cancel', status: 'requires_payment_method', amountMinor: command.amountMinor,
+      currency: 'EGP', clientSecret: 'pi_paid_stay_cancel_secret_test', lastPaymentErrorCode: null,
       attemptIdFromMetadata: command.metadata.paymentIntentAttemptId };
     return intent;
   });
   t.mock.method(gateway, 'retrievePaymentIntent', async () => ({ ...intent, status: 'succeeded' }));
   const createRefund = t.mock.method(gateway, 'createRefund', async command => {
-    providerRefund = { id: 're_paid_stay_cancel', status: 'pending', amountUsdMinor: command.amountUsdMinor,
-      currency: 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null };
+    providerRefund = { id: 're_paid_stay_cancel', status: 'pending', amountMinor: command.amountMinor,
+      currency: 'EGP', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null };
     return providerRefund;
   });
   t.mock.method(gateway, 'retrieveRefund', async () => ({ ...providerRefund, status: 'succeeded' }));
@@ -367,7 +367,7 @@ test('HTL-21/PAY-03/GEN-01 a paid stay cancellation releases all nights and reco
   assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
   assert.equal(cancelled.body.summary.status, 'Cancelled');
   assert.equal(cancelled.body.summary.refund.status, 'Pending');
-  assert.equal(cancelled.body.summary.refund.amountUsdMinor, booking.totalUsdMinor);
+  assert.equal(cancelled.body.summary.refund.amountMinor, booking.totalMinor);
   assert.equal(await connection.collection('roomNightInventory').countDocuments({ bookingId: objectId(booking.id) }), 0);
 
   const refundId = cancelled.body.summary.refund.id;
@@ -392,7 +392,7 @@ test('FLT-06/PAY-03 returning flight cancellation refunds the whole paid trip an
   assert.equal(airline.status, 201, JSON.stringify(airline.body));
   const airlineId = airline.body.id;
   const host = await moderator('Airline', airlineId);
-  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
 
   const schedule = async (flightNumber, departureAirportCode, arrivalAirportCode, date, arrivalTime) => {
@@ -403,7 +403,7 @@ test('FLT-06/PAY-03 returning flight cancellation refunds the whole paid trip an
     assert.equal(result.status, 201, JSON.stringify(result.body));
     const id = result.body.id;
     assert.equal((await call('POST', `/flights/${id}/cabins`, host, {
-      cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+      cabinClass: 'Economy', capacity: 6, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
     })).status, 201);
     return id;
   };
@@ -427,14 +427,14 @@ test('FLT-06/PAY-03 returning flight cancellation refunds the whole paid trip an
   const settlement = app.get(PaymentSettlementService);
   let intent;
   t.mock.method(gateway, 'createPaymentIntent', async command => {
-    intent = { id: 'pi_round_trip_cancel', status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor,
-      currency: 'USD', clientSecret: 'pi_round_trip_cancel_secret_test', lastPaymentErrorCode: null,
+    intent = { id: 'pi_round_trip_cancel', status: 'requires_payment_method', amountMinor: command.amountMinor,
+      currency: 'EGP', clientSecret: 'pi_round_trip_cancel_secret_test', lastPaymentErrorCode: null,
       attemptIdFromMetadata: command.metadata.paymentIntentAttemptId };
     return intent;
   });
   t.mock.method(gateway, 'retrievePaymentIntent', async () => ({ ...intent, status: 'succeeded' }));
   const createRefund = t.mock.method(gateway, 'createRefund', async command => ({
-    id: 're_round_trip_cancel', status: 'succeeded', amountUsdMinor: command.amountUsdMinor, currency: 'USD',
+    id: 're_round_trip_cancel', status: 'succeeded', amountMinor: command.amountMinor, currency: 'EGP',
     paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null,
   }));
   const payment = await call('POST', '/payments', owner.cookie, { bookingKind: 'Flight', bookingId });
@@ -460,7 +460,7 @@ test('FLT-06/PAY-03 returning flight cancellation refunds the whole paid trip an
   const details = await call('GET', `/flight-bookings/${bookingId}`, owner.cookie);
   assert.equal(details.status, 200, JSON.stringify(details.body));
   assert.equal(details.body.summary.refund.status, 'Pending');
-  assert.equal(details.body.summary.refund.amountUsdMinor, held.body.summary.totalUsdMinor);
+  assert.equal(details.body.summary.refund.amountMinor, held.body.summary.totalMinor);
   assert.equal(await connection.collection('refunds').countDocuments({ bookingId: objectId(bookingId) }), 1);
   await settlement.runRecovery(10);
   assert.equal(createRefund.mock.callCount(), 1);
@@ -508,7 +508,7 @@ test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and mo
   const airlineId = airline.body.id;
   const host = await moderator('Airline', airlineId);
   const hostId = (await call('GET', '/auth/me', host)).body.id;
-  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, host, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, host, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
   const flight = await call('POST', '/flights', host, {
     flightNumber: 'PN100', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
@@ -516,7 +516,7 @@ test('GEN-01/ACC-15 airline deactivation notifies its affected travellers and mo
   });
   assert.equal(flight.status, 201, JSON.stringify(flight.body));
   assert.equal((await call('POST', `/flights/${flight.body.id}/cabins`, host, {
-    cabinClass: 'Economy', capacity: 6, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
+    cabinClass: 'Economy', capacity: 6, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23,
   })).status, 201);
 
   const holder = await traveller();

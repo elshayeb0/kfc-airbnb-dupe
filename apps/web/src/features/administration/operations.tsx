@@ -2,10 +2,10 @@
 
 import { ValidationScope, ValidatedInput, ValidatedSelect, ValidatedTextarea, useQueryFeedback } from '../foundation/validation-scope';
 
-import Link from 'next/link';
+import { TransactionHeading } from '../../components/ui/product-workflow';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { field, filterQuery, save } from '../../lib/planner-api';
-import { readable, usd, type Summary } from '../../lib/flight-api';
+import { readable, formatPlatformMoney, type Summary } from '../../lib/flight-api';
 import styles from '../booking-browse.module.css';
 import operations from './operations.module.css';
 import { ActionForm, Paged, Resource } from '../itineraries/workflow';
@@ -17,7 +17,7 @@ import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-c
 
 type Area = 'accounts' | 'providers' | 'bookings' | 'analytics' | 'audit';
 interface Account { id: string; name: string; email: string; registeredAt: string; role: Actor['role']; status: Actor['status'] }
-interface Revenue { kind: string; providerId: string; providerName: string; bookingCount: number; grossRevenueUsdMinor: number; refundedUsdMinor: number; revenueUsdMinor: number }
+interface Revenue { kind: string; providerId: string; providerName: string; bookingCount: number; grossRevenueMinor: number; refundedMinor: number; revenueMinor: number }
 interface Audit { id: string; actorId: string; action: string; targetKind: string; targetId: string; reason: string; occurredAt: string; correlationId: string }
 const areas: Readonly<Record<Area, string>> = { accounts: 'Accounts', providers: 'Providers', bookings: 'Bookings', analytics: 'Provider revenue', audit: 'Audit log' };
 const statuses = ['Active','Suspended','Deactivated'];
@@ -79,7 +79,7 @@ function Accounts(): ReactElement {
 }
 function Providers(): ReactElement {
   const [target, setTarget] = useState<{ kind: string; id: string } | null>(null);
-  return <section className="panel"><h2>Provider management</h2><p className="action-row"><Link href="/flights/manage">Airline management</Link><Link href="/hotels/create">Create hotel</Link><Link href="/hotels/manage">Hotel management</Link></p>
+  return <section className="panel"><h2>Provider management</h2><p className="action-row"><ButtonLink tone="secondary" href="/flights/manage">Airline management</ButtonLink><ButtonLink tone="secondary" href="/hotels/create">Create hotel</ButtonLink><ButtonLink tone="secondary" href="/hotels/manage">Hotel management</ButtonLink></p>
     <h3>Find a provider</h3><form className="planner-form" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); setTarget({ kind: field(data, 'kind'), id: field(data, 'id') }); }}>
       <label>Provider type<Select appearance="product" name="kind"><option>Airline</option><option>Hotel</option></Select></label><label>Provider ID<Input appearance="product" name="id" pattern="[a-fA-F0-9]{24}" minLength={24} maxLength={24} required /></label><Button appearance="product" tone="primary" type="submit">Open provider</Button>
     </form>{target && <ProviderStatus key={target.kind + target.id} kind={target.kind} id={target.id} />}</section>;
@@ -88,7 +88,7 @@ function ProviderStatus({ kind, id }: { kind: string; id: string }): ReactElemen
   const [revision, setRevision] = useState(0);
   return <Resource<{ name: string; status: 'Active' | 'Deactivated' }> path={`/${kind === 'Hotel' ? 'hotels' : 'airlines'}/${id}`} revision={revision}>{provider => {
     const action = provider.status === 'Active' ? 'deactivate' : 'reactivate';
-    return <div><h3>{provider.name}</h3><p>{kind} · {provider.status}</p><ActionForm key={action} label={provider.status === 'Active' ? 'Deactivate provider' : 'Reactivate provider'} action={data => save('PATCH', `/admin/providers/${kind}/${id}/${action}`, { confirmed: true, reason: field(data, 'reason') })} done={() => setRevision(value => value + 1)}>
+    return <div><h3>{provider.name}</h3><p>{kind} · {provider.status}</p><ActionForm appearance="product" key={action} label={provider.status === 'Active' ? 'Deactivate provider' : 'Reactivate provider'} action={data => save('PATCH', `/admin/providers/${kind}/${id}/${action}`, { confirmed: true, reason: field(data, 'reason') })} done={() => setRevision(value => value + 1)}>
       <StatusConfirmation description={`Confirm that you want to ${action} ${provider.name}.`} /></ActionForm></div>;
   }}</Resource>;
 }
@@ -98,8 +98,8 @@ function Bookings(): ReactElement {
   return <section className="panel"><h2>Booking register</h2><Filters feedback={feedback} label="Filter bookings" submit={setQuery}><SelectFilter label="Booking type" name="type" values={['Flight','Hotel']} /><SelectFilter label="Status" name="status" values={['PendingPayment','Confirmed','Completed','Expired','Cancelled']} />
     <label>Travel starts from<ValidatedInput appearance="product" type="date" name="fromDate" /></label><label>Travel starts through<ValidatedInput appearance="product" type="date" name="toDate" /></label></Filters>
     <Paged<Summary & { owner: { name: string } }> key={query} path={`/admin/bookings?${query}`} revision={0} onFailure={feedback.capture} name="Bookings" empty="No bookings match these filters.">{booking => <li key={`${booking.kind}-${booking.id}`}><h3>{booking.reference ?? 'Unconfirmed booking'}</h3>
-      <p>{booking.owner.name} · {booking.providerName} · {booking.kind}</p><p>{booking.travelStartDate} – {booking.travelEndDate}</p><p>{usd(booking.totalUsdMinor)} · {readable(booking.status)}</p>
-      {booking.holdExpiresAt && <p>Hold expires {booking.holdExpiresAt}</p>}{booking.invalidationReason && <p>{booking.invalidationReason}</p>}{booking.refund && <p>Refund {usd(booking.refund.amountUsdMinor)} · {booking.refund.status}</p>}
+      <p>{booking.owner.name} · {booking.providerName} · {booking.kind}</p><p>{booking.travelStartDate} – {booking.travelEndDate}</p><p>{formatPlatformMoney(booking.totalMinor)} · {readable(booking.status)}</p>
+      {booking.holdExpiresAt && <p>Hold expires {booking.holdExpiresAt}</p>}{booking.invalidationReason && <p>{booking.invalidationReason}</p>}{booking.refund && <p>Refund {formatPlatformMoney(booking.refund.amountMinor)} · {booking.refund.status}</p>}
     </li>}</Paged></section>;
 }
 function Analytics(): ReactElement {
@@ -108,7 +108,7 @@ function Analytics(): ReactElement {
   return <section className="panel"><h2>Provider revenue</h2><p>Payments and completed refunds within the selected UTC dates, up to 366 days.</p><Filters feedback={feedback} label="View revenue" submit={setQuery}>
     <label>From date<ValidatedInput appearance="product" type="date" name="fromDate" required /></label><label>Through date<ValidatedInput appearance="product" type="date" name="toDate" required /></label></Filters>
     {query && <Paged<Revenue> key={query} path={`/admin/analytics?${query}`} revision={0} onFailure={feedback.capture} name="Revenue" empty="No provider payments or refunds in this period.">{row => <li key={`${row.kind}-${row.providerId}`}><h3>{row.providerName}</h3><p>{row.kind} · {row.bookingCount} paid bookings</p>
-      <dl className="planner-ledger"><div><dt>Gross payments</dt><dd>{usd(row.grossRevenueUsdMinor)}</dd></div><div><dt>Refunds</dt><dd>{usd(row.refundedUsdMinor)}</dd></div><div><dt>Net revenue</dt><dd>{usd(row.revenueUsdMinor)}</dd></div></dl></li>}</Paged>}</section>;
+      <dl className="planner-ledger"><div><dt>Gross payments</dt><dd>{formatPlatformMoney(row.grossRevenueMinor)}</dd></div><div><dt>Refunds</dt><dd>{formatPlatformMoney(row.refundedMinor)}</dd></div><div><dt>Net revenue</dt><dd>{formatPlatformMoney(row.revenueMinor)}</dd></div></dl></li>}</Paged>}</section>;
 }
 function AuditLog(): ReactElement {
   const feedback = useQueryFeedback();
@@ -120,8 +120,8 @@ function AuditLog(): ReactElement {
 }
 export function Administration(): ReactElement {
   const [area, setArea] = useState<Area>('accounts');
-  return <main id="main" data-aero-product-journey="" tabIndex={-1} className={`community-main planner-workspace ${styles.page} ${styles.workspace}`}>
-    <AdminGate><header className={styles.header}><h1>Administration</h1><ButtonLink tone="secondary" href="/admin/moderation">Moderation queue</ButtonLink></header>
+  return <main id="main" data-aero-product-journey="" data-aero-operational="admin" data-aero-optics="actions" tabIndex={-1} className={`community-main planner-workspace ${styles.page} ${styles.workspace}`}>
+    <AdminGate><TransactionHeading ancestors={[]} current="Administration" title="Administration" description="Manage accounts, providers, bookings and operational records." action={<ButtonLink tone="secondary" href="/admin/moderation">Moderation queue</ButtonLink>} />
     <OpticalSegmentedControl<Area> label="Administration areas" value={area} onChange={setArea}
       options={(Object.keys(areas) as Area[]).map(value => ({ value, label: areas[value] }))} />
     {area === 'accounts' && <Accounts />}{area === 'providers' && <Providers />}{area === 'bookings' && <Bookings />}{area === 'analytics' && <Analytics />}{area === 'audit' && <AuditLog />}

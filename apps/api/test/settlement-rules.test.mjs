@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkRefundInstruction, compensationReason, isTimelySuccess, nextRecoveryAttemptAt, notConfirmableContractViolation, policyRefundUsdMinor, refundStatusFromProvider, stripeEventCategory } from '../dist/modules/payments/settlement-rules.js';
+import { checkRefundInstruction, compensationReason, isTimelySuccess, nextRecoveryAttemptAt, notConfirmableContractViolation, policyRefundMinor, refundStatusFromProvider, stripeEventCategory } from '../dist/modules/payments/settlement-rules.js';
 import { parseVerifiedStripeEvent } from '../dist/modules/payments/stripe-event.js';
 
 const deadline = 1_900_000_600;
 const instruction = {
   paymentId: '65f000000000000000000001', paymentIntentAttemptId: '65f000000000000000000002', bookingKind: 'Hotel', bookingId: '65f000000000000000000003',
-  recipientId: '65f0000000000000000000aa', amountUsdMinor: 10_000, currency: 'USD', reason: 'ProviderCancellation', invalidationCause: null,
+  recipientId: '65f0000000000000000000aa', amountMinor: 10_000, currency: 'EGP', reason: 'ProviderCancellation', invalidationCause: null,
   policyBasis: { policyVersion: 4, remainingDays: null, refundPercentage: 100, quotedAt: new Date('2030-01-01T00:00:00Z') },
 };
 
@@ -17,15 +17,17 @@ test('PAY-01/GEN-11 only a provider success strictly before the original deadlin
   assert.equal(isTimelySuccess(new Date((deadline + 1) * 1000), deadline), false);
 });
 
-test('PAY-03/PAY-04 tier refunds round half-up to USD cents and full refunds stay exact', () => {
-  assert.equal(policyRefundUsdMinor(48_251, 100), 48_251);
-  assert.equal(policyRefundUsdMinor(48_251, 50), 24_126);
-  assert.equal(policyRefundUsdMinor(48_250, 50), 24_125);
-  assert.equal(policyRefundUsdMinor(999, 33.33), 333);
-  assert.equal(policyRefundUsdMinor(1, 50), 1);
-  assert.equal(policyRefundUsdMinor(Number.MAX_SAFE_INTEGER, 100), Number.MAX_SAFE_INTEGER);
-  for (const bad of [-1, 100.5, 12.345, Number.NaN]) assert.throws(() => policyRefundUsdMinor(1_000, bad), RangeError);
-  assert.throws(() => policyRefundUsdMinor(0, 50), RangeError);
+test('PAY-03/PAY-04 tier refunds round half-up to EGP cents and full refunds stay exact', () => {
+  assert.equal(policyRefundMinor(100_000, 50), 50_000);
+  assert.equal(policyRefundMinor(90_000, 50), 45_000);
+  assert.equal(policyRefundMinor(48_251, 100), 48_251);
+  assert.equal(policyRefundMinor(48_251, 50), 24_126);
+  assert.equal(policyRefundMinor(48_250, 50), 24_125);
+  assert.equal(policyRefundMinor(999, 33.33), 333);
+  assert.equal(policyRefundMinor(1, 50), 1);
+  assert.equal(policyRefundMinor(Number.MAX_SAFE_INTEGER, 100), Number.MAX_SAFE_INTEGER);
+  for (const bad of [-1, 100.5, 12.345, Number.NaN]) assert.throws(() => policyRefundMinor(1_000, bad), RangeError);
+  assert.throws(() => policyRefundMinor(0, 50), RangeError);
 });
 
 test('PAY-03 refund status and compensation reasons follow verified provider state only', () => {
@@ -40,12 +42,12 @@ test('PAY-03 refund status and compensation reasons follow verified provider sta
   assert.deepEqual([1, 2, 3, 10].map(count => nextRecoveryAttemptAt(new Date(0), count).getTime() / 1000), [30, 60, 120, 900]);
 });
 
-test('PAY-03 refund instructions must be positive, USD, within the paid amount and match the accepted policy', () => {
+test('PAY-03 refund instructions must be positive, EGP, within the paid amount and match the accepted policy', () => {
   assert.deepEqual(checkRefundInstruction(instruction, 10_000), { valid: true });
-  assert.deepEqual(checkRefundInstruction({ ...instruction, reason: 'UserCancellation', amountUsdMinor: 5_000, policyBasis: { ...instruction.policyBasis, refundPercentage: 50, remainingDays: 10 } }, 10_000), { valid: true });
+  assert.deepEqual(checkRefundInstruction({ ...instruction, reason: 'UserCancellation', amountMinor: 5_000, policyBasis: { ...instruction.policyBasis, refundPercentage: 50, remainingDays: 10 } }, 10_000), { valid: true });
   for (const [change, message] of [
-    [{ amountUsdMinor: 0 }, /positive/], [{ amountUsdMinor: 10_001 }, /exceed/], [{ currency: 'EUR' }, /USD/], [{ amountUsdMinor: 9_999 }, /full paid amount/],
-    [{ reason: 'UserCancellation', amountUsdMinor: 4_000, policyBasis: { ...instruction.policyBasis, refundPercentage: 50 } }, /tier/],
+    [{ amountMinor: 0 }, /positive/], [{ amountMinor: 10_001 }, /exceed/], [{ currency: 'EUR' }, /EGP/], [{ amountMinor: 9_999 }, /full paid amount/],
+    [{ reason: 'UserCancellation', amountMinor: 4_000, policyBasis: { ...instruction.policyBasis, refundPercentage: 50 } }, /tier/],
     [{ reason: 'InvalidatedBookingPayment' }, /invalidation cause/], [{ invalidationCause: 'FlightCancelled' }, /invalidation cause/],
   ]) {
     const result = checkRefundInstruction({ ...instruction, ...change }, 10_000);

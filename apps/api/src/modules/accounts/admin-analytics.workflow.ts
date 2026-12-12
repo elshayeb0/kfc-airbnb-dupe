@@ -46,7 +46,7 @@ async function attribute(facts: readonly BookingCashFact[], bookingKind: 'Flight
   return own.map((fact: BookingCashFact): AttributedCashFact => {
     const provider: BookingProvider | undefined = byBooking.get(fact.bookingId);
     if (provider === undefined) throw new Error(`No provider attribution for ${bookingKind} booking ${fact.bookingId}`);
-    return { kind: bookingKind === 'Flight' ? 'Airline' : 'Hotel', provider, succeededUsdMinor: fact.succeededUsdMinor, refundedUsdMinor: fact.refundedUsdMinor, paymentSucceededInPeriod: fact.paymentSucceededInPeriod };
+    return { kind: bookingKind === 'Flight' ? 'Airline' : 'Hotel', provider, succeededMinor: fact.succeededMinor, refundedMinor: fact.refundedMinor, paymentSucceededInPeriod: fact.paymentSucceededInPeriod };
   });
 }
 
@@ -58,6 +58,6 @@ async function attributeFlights(facts: readonly BookingCashFact[], owner: Flight
   return [...original, ...adjustments.map((fact): AttributedCashFact => {
     const provider = providers.get(fact.modificationId);
     if (!provider) throw new Error('Missing modification cash attribution');
-    return { kind: 'Airline', provider, succeededUsdMinor: fact.succeededUsdMinor, refundedUsdMinor: fact.refundedUsdMinor, paymentSucceededInPeriod: fact.paymentSucceededInPeriod };
+    return { kind: 'Airline', provider, succeededMinor: fact.succeededMinor, refundedMinor: fact.refundedMinor, paymentSucceededInPeriod: fact.paymentSucceededInPeriod };
   })];
 }

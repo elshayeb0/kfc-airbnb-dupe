@@ -142,7 +142,7 @@ test('ITN-21: guests read a public itinerary, its activities and budget; a signe
   const activities = await json(await call('GET', `/itineraries/public/${trip.id}/days/${cairo.id}/activities`), 200);
   assert.deepEqual([activities.total, activities.items[0].name, activities.items[0].cost], [1, 'Museum', { amount: '100', currency: 'EGP' }]);
   const guest = await json(await call('GET', `/itineraries/public/${trip.id}/budget-summary`), 200);
-  assert.deepEqual([guest.currency, guest.total], ['USD', '22.00']);
+  assert.deepEqual([guest.currency, guest.total], ['EGP', '1100.00']);
   await users().updateOne({ _id: objectId(reader.id) }, { $set: { preferredCurrency: 'EUR' } });
   const signedIn = await json(await call('GET', `/itineraries/public/${trip.id}/budget-summary`, undefined, reader), 200);
   assert.deepEqual([signedIn.currency, signedIn.total], ['EUR', '11.00']);
@@ -355,7 +355,7 @@ test('ITN-21/ACC-10: on public routes only an absent access cookie is a guest; a
     }
   };
   await expectStatus(null, 200, null, 'absent cookie is a guest');
-  assert.equal((await (await withCookie(`/itineraries/public/${trip.id}/budget-summary`, null)).json()).currency, 'USD', 'a guest sees USD');
+  assert.equal((await (await withCookie(`/itineraries/public/${trip.id}/budget-summary`, null)).json()).currency, 'EGP', 'a guest sees EGP');
   await expectStatus('__Host-travel_access=', 401, 'AUTH_REQUIRED', 'a present empty cookie is rejected');
   await expectStatus('__Host-travel_access=not-a-session', 401, 'INVALID_SESSION', 'a malformed cookie is rejected');
   const leaving = await signIn('Lee Leaving', 'leaving@example.com');

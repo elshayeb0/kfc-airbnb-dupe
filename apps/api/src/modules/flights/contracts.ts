@@ -14,7 +14,7 @@ export interface FlightBookingFacts {
   readonly ownerId: string;
   readonly reference: string | null;
   readonly status: FlightBookingStatus;
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly holdExpiresAtEpochSeconds: number;
   readonly invalidated: boolean;
   readonly finalCompletionAt: string;
@@ -53,17 +53,17 @@ export interface AdultSeatPriceCandidate {
   readonly policiesReady: boolean;
   readonly departureEpochSeconds: number;
   readonly availableSeatCount: number;
-  readonly adultFareUsdMinor: number;
+  readonly adultFareMinor: number;
 }
 /** FLT-15: search qualifies adult-seat fare per leg; exact passenger and baggage charges belong to preview/hold. */
-export function qualifiesAdultSeatPrice(candidate: AdultSeatPriceCandidate, nowEpochSeconds: number, minimumUsdMinor: number | null, maximumUsdMinor: number | null): boolean {
+export function qualifiesAdultSeatPrice(candidate: AdultSeatPriceCandidate, nowEpochSeconds: number, minimumMinor: number | null, maximumMinor: number | null): boolean {
   return candidate.scheduled && candidate.providerActive && candidate.policiesReady && candidate.departureEpochSeconds > nowEpochSeconds
-    && candidate.availableSeatCount > 0 && Number.isSafeInteger(candidate.adultFareUsdMinor) && candidate.adultFareUsdMinor > 0
-    && (minimumUsdMinor === null || candidate.adultFareUsdMinor >= minimumUsdMinor)
-    && (maximumUsdMinor === null || candidate.adultFareUsdMinor <= maximumUsdMinor);
+    && candidate.availableSeatCount > 0 && Number.isSafeInteger(candidate.adultFareMinor) && candidate.adultFareMinor > 0
+    && (minimumMinor === null || candidate.adultFareMinor >= minimumMinor)
+    && (maximumMinor === null || candidate.adultFareMinor <= maximumMinor);
 }
 /** FLT-06: provider cancellation refunds the whole paid booking even if the outbound segment was consumed. */
-export function providerCancelledFlightRefundUsdMinor(originalPaidUsdMinor: number): number {
-  if (!Number.isSafeInteger(originalPaidUsdMinor) || originalPaidUsdMinor <= 0) throw new RangeError('Original paid flight amount must be a positive safe integer in USD minor units.');
-  return originalPaidUsdMinor;
+export function providerCancelledFlightRefundMinor(originalPaidMinor: number): number {
+  if (!Number.isSafeInteger(originalPaidMinor) || originalPaidMinor <= 0) throw new RangeError('Original paid flight amount must be a positive safe integer in EGP minor units.');
+  return originalPaidMinor;
 }

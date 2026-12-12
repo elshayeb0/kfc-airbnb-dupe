@@ -124,7 +124,7 @@ export class HotelView {
   @ApiProperty({ type: HotelPoliciesView, nullable: true }) policies!: HotelPoliciesView | null;
   @ApiProperty({ type: Number, nullable: true }) averageRating!: number | null;
   @ApiProperty() ratingCount!: number;
-  @ApiProperty({ type: Number, nullable: true, description: 'Only computed when a stay is searched' }) cheapestQualifyingNightlyPriceUsdMinor!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'Only computed when a stay is searched' }) cheapestQualifyingNightlyPriceMinor!: number | null;
   @ApiProperty() bookable!: boolean;
 }
 
@@ -134,7 +134,7 @@ export class RoomInputDto {
   @ApiProperty() @NonBlankText() type!: string;
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(MAX_INTEGER) bedCount!: number;
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(MAX_INTEGER) maxOccupancy!: number;
-  @ApiProperty({ minimum: 1, description: 'Nightly price in USD cents' }) @IsInt() @Min(1) @Max(MAX_INTEGER) nightlyPriceUsdMinor!: number;
+  @ApiProperty({ minimum: 1, description: 'Nightly price in EGP cents' }) @IsInt() @Min(1) @Max(MAX_INTEGER) nightlyPriceMinor!: number;
 }
 
 /** HTL-05/06: edit a room or (de)activate it; every field is optional but the service requires at least one. */
@@ -143,7 +143,7 @@ export class RoomPatchDto {
   @ApiPropertyOptional() @OmittableNotNull() @NonBlankText() type?: string;
   @ApiPropertyOptional({ minimum: 1 }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) bedCount?: number;
   @ApiPropertyOptional({ minimum: 1 }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) maxOccupancy?: number;
-  @ApiPropertyOptional({ minimum: 1, description: 'Nightly price in USD cents' }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) nightlyPriceUsdMinor?: number;
+  @ApiPropertyOptional({ minimum: 1, description: 'Nightly price in EGP cents' }) @OmittableNotNull() @IsInt() @Min(1) @Max(MAX_INTEGER) nightlyPriceMinor?: number;
   @ApiPropertyOptional({ enum: roomStatuses }) @OmittableNotNull() @IsIn(roomStatuses) status?: RoomStatus;
 }
 
@@ -201,8 +201,8 @@ export class HotelSearchQueryDto {
   @ApiProperty({ description: 'Checkout date, excluded from the stay' }) @IsLocalDate() checkOutDate!: string;
   @ApiProperty({ minimum: 1 }) @QueryInteger(1) guests!: number;
   @ApiPropertyOptional({ minimum: 1, default: 1 }) @IsOptional() @QueryInteger(1) rooms?: number;
-  @ApiPropertyOptional({ minimum: 0, description: 'Inclusive, USD cents' }) @IsOptional() @QueryInteger(0) minNightlyPriceUsdMinor?: number;
-  @ApiPropertyOptional({ minimum: 0, description: 'Inclusive, USD cents' }) @IsOptional() @QueryInteger(0) maxNightlyPriceUsdMinor?: number;
+  @ApiPropertyOptional({ minimum: 0, description: 'Inclusive, EGP cents' }) @IsOptional() @QueryInteger(0) minNightlyPriceMinor?: number;
+  @ApiPropertyOptional({ minimum: 0, description: 'Inclusive, EGP cents' }) @IsOptional() @QueryInteger(0) maxNightlyPriceMinor?: number;
   @ApiPropertyOptional({ minimum: 1, maximum: 5, description: 'Unrated hotels are excluded when set' }) @IsOptional() @Type(() => Number) @IsNumber() @Min(1) @Max(5) minRating?: number;
   @ApiPropertyOptional({ enum: hotelSorts, description: 'Without a sort, results are in stable hotel id order' }) @IsOptional() @IsIn(hotelSorts) sort?: HotelSort;
   @ApiPropertyOptional({ minimum: 1, default: 1 }) @IsOptional() @QueryInteger(1) page?: number;
@@ -216,9 +216,9 @@ export class RoomView {
   @ApiProperty() type!: string;
   @ApiProperty({ minimum: 1 }) bedCount!: number;
   @ApiProperty({ minimum: 1 }) maxOccupancy!: number;
-  @ApiProperty({ minimum: 1, description: 'USD cents' }) nightlyPriceUsdMinor!: number;
+  @ApiProperty({ minimum: 1, description: 'EGP cents' }) nightlyPriceMinor!: number;
   @ApiProperty({ enum: roomStatuses }) status!: RoomStatus;
-  @ApiPropertyOptional({ minimum: 1, description: 'USD cents for the searched stay' }) stayTotalUsdMinor?: number;
+  @ApiPropertyOptional({ minimum: 1, description: 'EGP cents for the searched stay' }) stayTotalMinor?: number;
 }
 
 /** HTL-15: one page (ten rooms) of free rooms. */
@@ -245,6 +245,7 @@ export class AvailabilityResultView {
 /** HTL-08: the status of one room on one date. */
 export class CalendarCellView {
   @ApiProperty() roomId!: string;
+  @ApiProperty() roomNumber!: string;
   @ApiProperty() date!: string;
   @ApiProperty({ enum: ['Available', 'Booked', 'Blocked', 'Held', 'Unavailable'] }) status!: 'Available' | 'Booked' | 'Blocked' | 'Held' | 'Unavailable';
   @ApiProperty({ type: String, nullable: true, description: 'Only Booked cells have a reservation reference' }) reservationReference!: string | null;

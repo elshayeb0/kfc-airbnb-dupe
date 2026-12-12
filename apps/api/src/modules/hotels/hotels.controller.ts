@@ -61,7 +61,7 @@ export class HotelsController {
     return this.hotels.searchHotels({
       cityId: query.cityId ?? null, countryCode: query.countryCode ?? null,
       stay: { startDate: query.checkInDate, endDate: query.checkOutDate }, guests: query.guests, rooms: query.rooms ?? 1,
-      minNightlyPriceUsdMinor: query.minNightlyPriceUsdMinor ?? null, maxNightlyPriceUsdMinor: query.maxNightlyPriceUsdMinor ?? null,
+      minNightlyPriceMinor: query.minNightlyPriceMinor ?? null, maxNightlyPriceMinor: query.maxNightlyPriceMinor ?? null,
       minRating: query.minRating ?? null, sort: query.sort ?? null, page: query.page ?? 1,
     }, new Date());
   }

@@ -5,8 +5,8 @@ export interface ModificationTarget { segmentIndex: number; replacementFlightId:
 export interface ModificationReservation extends ModificationTarget { quoteFingerprint: string }
 export interface ModificationQuote {
   bookingId: string; bookingRevision: number; segmentIndex: number; originalFlightId: string;
-  replacement: QuotedSegment; originalTotalUsdMinor: number; replacementTotalUsdMinor: number;
-  differenceUsdMinor: number; additionalPaymentUsdMinor: number; refundUsdMinor: number; currency: 'USD';
+  replacement: QuotedSegment; originalTotalMinor: number; replacementTotalMinor: number;
+  differenceMinor: number; additionalPaymentMinor: number; refundMinor: number; currency: 'EGP';
   replacementCancellationPolicy: CancellationPolicy; fingerprint: string; computedAt: string; reservesInventory: false;
 }
 export interface ModificationSegment {
@@ -16,7 +16,7 @@ export interface ModificationSegment {
 export interface ModificationJournal {
   id: string; bookingId: string; segmentIndex: number; originalFlightId: string; replacementFlightId: string;
   original: ModificationSegment; replacement: ModificationSegment;
-  originalTotalUsdMinor: number; replacementTotalUsdMinor: number; differenceUsdMinor: number; currency: 'USD';
+  originalTotalMinor: number; replacementTotalMinor: number; differenceMinor: number; currency: 'EGP';
   status: 'Held' | 'Applied' | 'Released'; deadline: string; releaseReason: string | null;
   quoteFingerprint: string; replacementCancellationPolicy: CancellationPolicy; paymentId: string | null; appliedAt: string | null;
 }

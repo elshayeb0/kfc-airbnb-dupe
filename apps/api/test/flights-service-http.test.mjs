@@ -34,7 +34,7 @@ async function scheduled(number, from, to, date, departure, arrival, capacity) {
   const created = await call('POST', '/flights', moderator, { flightNumber: number, departureAirportCode: from, arrivalAirportCode: to, departureLocal: { date, time: departure }, arrivalLocal: { date, time: arrival } });
   assert.equal(created.status, 201, JSON.stringify(await created.clone().json()));
   const { id } = await created.json();
-  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
   return id;
 }
 const adult = (overrides = {}) => ({ fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0, ...overrides });
@@ -57,7 +57,7 @@ async function confirmed(cookie, segments, passengers, key) {
   assert.equal((await accept(summary.id, summary.owner.id)).accepted, true);
   const result = await confirm(summary.id);
   assert.equal(result.outcome, 'Confirmed');
-  ports.recordPayment(summary.id, summary.owner.id, summary.totalUsdMinor);
+  ports.recordPayment(summary.id, summary.owner.id, summary.totalMinor);
   return summary.id;
 }
 const bookingDoc = id => connection.collection('flightBookings').findOne({ _id: new Types.ObjectId(id) });
@@ -87,7 +87,7 @@ before(async () => {
   const other = await (await call('POST', '/airlines', adminCookie, { name: 'Other Air', code: 'OT' })).json();
   moderator = await moderatorFor('mod@example.com', airline.id);
   otherModerator = await moderatorFor('mod-ot@example.com', other.id);
-  await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+  await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 });
   await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
   await call('POST', '/auth/register', '', { name: 'Traveler', email: 'traveler@example.com', password: 'travel12345', consent: true });
   traveler = await login('traveler@example.com', 'travel12345');
@@ -169,7 +169,7 @@ test('FLT-26 the owner sees the refund quote and cancels with it; seats return t
   const quoteResponse = await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler);
   assert.equal(quoteResponse.status, 200);
   const quote = await quoteResponse.json();
-  assert.equal(quote.refundUsdMinor, 0); assert.equal(quote.currency, 'USD'); assert.equal(quote.policyVersion, 1);
+  assert.equal(quote.refundMinor, 0); assert.equal(quote.currency, 'EGP'); assert.equal(quote.policyVersion, 1);
   assert.equal((await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, otherTraveler)).status, 404);
   const cancel = (body, key) => call('POST', `/flight-bookings/${bookingId}/cancel`, traveler, body, key === null ? {} : { 'Idempotency-Key': key });
   assert.equal(await errorCode(await cancel({ confirmed: true, quoteFingerprint: quote.fingerprint }, null)), 'IDEMPOTENCY_KEY_REQUIRED');
@@ -178,7 +178,7 @@ test('FLT-26 the owner sees the refund quote and cancels with it; seats return t
   const cancelled = await cancel({ confirmed: true, quoteFingerprint: quote.fingerprint }, 'c-1');
   assert.equal(cancelled.status, 200);
   const view = await cancelled.json();
-  assert.equal(view.summary.status, 'Cancelled'); assert.deepEqual([view.cancellation.cause, view.cancellation.refundUsdMinor], ['User', 0]);
+  assert.equal(view.summary.status, 'Cancelled'); assert.deepEqual([view.cancellation.cause, view.cancellation.refundMinor], ['User', 0]);
   assert.equal((await flightDoc(soon)).cabins[0].bookedSeats, 0);
   assert.equal((await cancel({ confirmed: true, quoteFingerprint: quote.fingerprint }, 'c-1')).status, 200);
   assert.equal((await flightDoc(soon)).cabins[0].bookedSeats, 0);
@@ -190,13 +190,13 @@ test('FLT-26/PAY-03 a refundable cancellation requests the tier refund in the sa
   const later = await scheduled('AT150', 'CAI', 'LHR', '2030-02-01', '10:00', '14:30', 10);
   const refundable = await confirmed(traveler, [later], [adult()], 'refund-1');
   const quote = await (await call('GET', `/flight-bookings/${refundable}/cancellation-quote`, traveler)).json();
-  assert.equal(quote.refundUsdMinor, 20000);
+  assert.equal(quote.refundMinor, 20000);
   const cancelled = await call('POST', `/flight-bookings/${refundable}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'r-1' });
   assert.equal(cancelled.status, 200);
   const view = await cancelled.json();
-  assert.deepEqual([view.summary.status, view.cancellation.refundUsdMinor, view.summary.refund.status], ['Cancelled', 20000, 'Pending']);
+  assert.deepEqual([view.summary.status, view.cancellation.refundMinor, view.summary.refund.status], ['Cancelled', 20000, 'Pending']);
   const [instruction] = ports.refundRequests.filter(request => request.bookingId === refundable);
-  assert.deepEqual([instruction.amountUsdMinor, instruction.reason, instruction.recipientId, instruction.invalidationCause, instruction.policyBasis.refundPercentage, instruction.policyBasis.policyVersion], [20000, 'UserCancellation', travelerId, null, 100, 1]);
+  assert.deepEqual([instruction.amountMinor, instruction.reason, instruction.recipientId, instruction.invalidationCause, instruction.policyBasis.refundPercentage, instruction.policyBasis.policyVersion], [20000, 'UserCancellation', travelerId, null, 100, 1]);
   assert.ok(instruction.policyBasis.remainingDays >= 7);
   assert.equal((await flightDoc(later)).cabins[0].bookedSeats, 0);
   assert.equal((await call('POST', `/flight-bookings/${refundable}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'r-1' })).status, 200);
@@ -216,7 +216,7 @@ test('FLT-25 unauthorized refunded booking reads return 404 without invoking Pay
   assert.equal(quoteResponse.status, 200);
 
   const quote = await quoteResponse.json();
-  assert.ok(quote.refundUsdMinor > 0);
+  assert.ok(quote.refundMinor > 0);
 
   const cancelled = await call(
     'POST',
@@ -262,7 +262,7 @@ test('FLT-25 unauthorized refunded booking reads return 404 without invoking Pay
     const staffView = await staffResponse.json();
     assert.equal(staffView.passengers[0].documentNumber, '****4567');
     assert.equal(staffView.summary.refund, null);
-    assert.equal(staffView.cancellation.refundUsdMinor, null);
+    assert.equal(staffView.cancellation.refundMinor, null);
     assert.equal(refundLookups, 1, 'Moderator detail must not read Payments');
 
     const providerResponse = await call('GET', `/flights/${flight}/bookings?status=Cancelled`, moderator);
@@ -271,14 +271,14 @@ test('FLT-25 unauthorized refunded booking reads return 404 without invoking Pay
     const providerBooking = providerPage.items.find(item => item.summary.id === bookingId);
     assert.ok(providerBooking);
     assert.equal(providerBooking.summary.refund, null);
-    assert.equal(providerBooking.cancellation.refundUsdMinor, null);
+    assert.equal(providerBooking.cancellation.refundMinor, null);
     assert.equal(refundLookups, 1, 'Moderator list must not read Payments');
 
     const adminResponse = await call('GET', `/flight-bookings/${bookingId}`, adminCookie);
     assert.equal(adminResponse.status, 200);
     const adminView = await adminResponse.json();
     assert.equal(adminView.summary.refund.status, 'Pending');
-    assert.equal(adminView.cancellation.refundUsdMinor, quote.refundUsdMinor);
+    assert.equal(adminView.cancellation.refundMinor, quote.refundMinor);
     assert.equal(adminView.passengers[0].documentNumber, '****4567');
     assert.equal(refundLookups, 2, 'Administrator retains financial access');
   } finally {
@@ -295,14 +295,14 @@ test('FLT-26/PAY-03 a fractional tier on an odd total requests exactly the Payme
     const created = await call('POST', '/flights', moderator, { flightNumber: 'AT152', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR', departureLocal: { date: '2030-02-03', time: '10:00' }, arrivalLocal: { date: '2030-02-03', time: '14:30' } });
     assert.equal(created.status, 201);
     const { id: flightId } = await created.json();
-    assert.equal((await call('POST', `/flights/${flightId}/cabins`, moderator, { cabinClass: 'Economy', capacity: 5, fareUsdMinor: 250, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+    assert.equal((await call('POST', `/flights/${flightId}/cabins`, moderator, { cabinClass: 'Economy', capacity: 5, fareMinor: 250, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
     const bookingId = await confirmed(traveler, [flightId], [adult()], 'fractional-1');
     const quote = await (await call('GET', `/flight-bookings/${bookingId}/cancellation-quote`, traveler)).json();
-    assert.equal(quote.refundUsdMinor, 162, '250 cents at 64.6% is 162 cents, as Payments computes it');
+    assert.equal(quote.refundMinor, 162, '250 cents at 64.6% is 162 cents, as Payments computes it');
     const cancelled = await call('POST', `/flight-bookings/${bookingId}/cancel`, traveler, { confirmed: true, quoteFingerprint: quote.fingerprint }, { 'Idempotency-Key': 'fractional-cancel' });
     assert.equal(cancelled.status, 200, JSON.stringify(await cancelled.clone().json()));
     const [instruction] = ports.refundRequests.filter(request => request.bookingId === bookingId);
-    assert.deepEqual([instruction.amountUsdMinor, instruction.policyBasis.refundPercentage], [162, 64.6]);
+    assert.deepEqual([instruction.amountMinor, instruction.policyBasis.refundPercentage], [162, 64.6]);
   } finally {
     assert.equal((await setTiers([{ daysBefore: 7, refundPercentage: 100 }])).status, 200);
   }
@@ -352,10 +352,10 @@ test('FLT-06/PAY-03 cancelling a flight cancels its Confirmed bookings whole wit
   const singleBooking = await confirmed(traveler, [single], [adult()], 'flight-cancel-2');
   assert.equal((await cancelFlight(single)).status, 200);
   const stored = await bookingDoc(singleBooking);
-  assert.deepEqual([stored.status, stored.cancellation.cause, stored.cancellation.refundUsdMinor], ['Cancelled', 'Provider', stored.totalUsdMinor]);
+  assert.deepEqual([stored.status, stored.cancellation.cause, stored.cancellation.refundMinor], ['Cancelled', 'Provider', stored.totalMinor]);
   assert.equal((await flightDoc(single)).cabins[0].bookedSeats, 0);
   const [refund] = ports.refundRequests.filter(request => request.bookingId === singleBooking);
-  assert.deepEqual([refund.amountUsdMinor, refund.reason, refund.policyBasis.refundPercentage, refund.invalidationCause], [stored.totalUsdMinor, 'ProviderCancellation', 100, null]);
+  assert.deepEqual([refund.amountMinor, refund.reason, refund.policyBasis.refundPercentage, refund.invalidationCause], [stored.totalMinor, 'ProviderCancellation', 100, null]);
   assert.deepEqual(ports.notices.filter(notice => notice.subjectId === singleBooking).map(notice => notice.message.kind), ['BookingConfirmation', 'BookingCancellation']);
   // A round trip whose outbound has already been flown: cancelling the return refunds the whole booking.
   const out = await scheduled('AT180', 'CAI', 'LHR', '2030-03-10', '10:00', '14:30', 10);
@@ -364,11 +364,11 @@ test('FLT-06/PAY-03 cancelling a flight cancels its Confirmed bookings whole wit
   await connection.collection('flights').updateOne({ _id: new Types.ObjectId(out) }, { $set: { departureAt: new Date(Date.now() - 7_200_000), arrivalAt: new Date(Date.now() - 3_600_000) } });
   assert.equal((await cancelFlight(back)).status, 200);
   const trip = await bookingDoc(roundTrip);
-  assert.deepEqual([trip.status, trip.cancellation.refundUsdMinor], ['Cancelled', trip.totalUsdMinor]);
+  assert.deepEqual([trip.status, trip.cancellation.refundMinor], ['Cancelled', trip.totalMinor]);
   assert.deepEqual(trip.inventoryClaims.map(claim => claim.disposition), ['Consumed', 'Released']);
   assert.equal((await flightDoc(out)).cabins[0].bookedSeats, 1);
   assert.equal((await flightDoc(back)).cabins[0].bookedSeats, 0);
-  assert.equal(ports.refundRequests.filter(request => request.bookingId === roundTrip)[0].amountUsdMinor, trip.totalUsdMinor);
+  assert.equal(ports.refundRequests.filter(request => request.bookingId === roundTrip)[0].amountMinor, trip.totalMinor);
 });
 
 test('FLT-27 non-reserving modification quote derives route, cabin, passengers and price difference from the confirmed booking', async () => {
@@ -377,8 +377,8 @@ test('FLT-27 non-reserving modification quote derives route, cabin, passengers a
   const lower = await scheduled('AT983', 'CAI', 'LHR', cairoDate(47), '10:00', '14:30', 6);
   const equal = await scheduled('AT984', 'CAI', 'LHR', cairoDate(48), '10:00', '14:30', 6);
   const reverse = await scheduled('AT985', 'LHR', 'CAI', cairoDate(49), '10:00', '17:30', 6);
-  assert.equal((await call('PATCH', `/flights/${higher}/cabins/Economy`, moderator, { fareUsdMinor: 25000 })).status, 200);
-  assert.equal((await call('PATCH', `/flights/${lower}/cabins/Economy`, moderator, { fareUsdMinor: 15000 })).status, 200);
+  assert.equal((await call('PATCH', `/flights/${higher}/cabins/Economy`, moderator, { fareMinor: 25000 })).status, 200);
+  assert.equal((await call('PATCH', `/flights/${lower}/cabins/Economy`, moderator, { fareMinor: 15000 })).status, 200);
   const id = await confirmed(traveler, [original], [adult({ extraBags: 1, bagWeightKg: 5 })], randomUUID());
   const path = `/flight-bookings/${id}/modification-quote`;
   const beforeBooking = await bookingDoc(id);
@@ -396,13 +396,13 @@ test('FLT-27 non-reserving modification quote derives route, cabin, passengers a
     assert.equal(result.replacement.flight.id, candidate);
     assert.equal(result.replacement.cabinClass, 'Economy');
     assert.equal(result.replacement.seatCount, 1);
-    assert.equal(result.replacement.charges[0].baggageUsdMinor, 3000);
-    assert.equal(result.originalTotalUsdMinor, 23000);
-    assert.equal(result.replacementTotalUsdMinor, amount);
-    assert.equal(result.differenceUsdMinor, delta);
-    assert.equal(result.additionalPaymentUsdMinor, Math.max(0, delta));
-    assert.equal(result.refundUsdMinor, Math.max(0, -delta));
-    assert.equal(result.currency, 'USD');
+    assert.equal(result.replacement.charges[0].baggageMinor, 3000);
+    assert.equal(result.originalTotalMinor, 23000);
+    assert.equal(result.replacementTotalMinor, amount);
+    assert.equal(result.differenceMinor, delta);
+    assert.equal(result.additionalPaymentMinor, Math.max(0, delta));
+    assert.equal(result.refundMinor, Math.max(0, -delta));
+    assert.equal(result.currency, 'EGP');
     assert.equal(result.reservesInventory, false);
     assert.equal((await quote(candidate)).fingerprint, result.fingerprint);
     assert.ok(!JSON.stringify(result).includes('P1234567'));
@@ -420,10 +420,10 @@ test('FLT-27 non-reserving modification quote derives route, cabin, passengers a
   assert.deepEqual(await bookingDoc(id), beforeBooking);
   assert.deepEqual(await Promise.all(flightIds.map(flightDoc)), beforeFlights);
   const first = await quote(higher);
-  assert.equal((await call('PATCH', `/flights/${higher}/cabins/Economy`, moderator, { fareUsdMinor: 26000 })).status, 200);
+  assert.equal((await call('PATCH', `/flights/${higher}/cabins/Economy`, moderator, { fareMinor: 26000 })).status, 200);
   const repriced = await quote(higher);
   assert.notEqual(repriced.fingerprint, first.fingerprint);
-  assert.equal(repriced.differenceUsdMinor, 6000);
+  assert.equal(repriced.differenceMinor, 6000);
   const pending = await held(otherTraveler, [equal], [adult()], randomUUID());
   const pendingRejected = await call('POST', `/flight-bookings/${pending.id}/modification-quote`, otherTraveler, { replacementFlightId: higher, segmentIndex: 0 });
   assert.equal(pendingRejected.status, 409);
@@ -437,7 +437,7 @@ test('FLT-27 quote rejects a full replacement cabin and preserves the original r
   const later = await scheduled('AT988', 'LHR', 'CAI', cairoDate(56), '10:00', '17:30', 6);
   const tooEarly = await scheduled('AT989', 'LHR', 'CAI', cairoDate(49), '10:00', '17:30', 6);
   const full = await scheduled('AT990', 'LHR', 'CAI', cairoDate(57), '10:00', '17:30', 1);
-  assert.equal((await call('PATCH', `/flights/${later}/cabins/Economy`, moderator, { fareUsdMinor: 24000 })).status, 200);
+  assert.equal((await call('PATCH', `/flights/${later}/cabins/Economy`, moderator, { fareMinor: 24000 })).status, 200);
   const id = await confirmed(traveler, [outbound, inbound], [adult()], randomUUID());
   await held(otherTraveler, [full], [adult()], randomUUID());
   const path = `/flight-bookings/${id}/modification-quote`;
@@ -446,9 +446,9 @@ test('FLT-27 quote rejects a full replacement cabin and preserves the original r
   const response = await call('POST', path, traveler, { replacementFlightId: later, segmentIndex: 1 });
   assert.equal(response.status, 200, await response.clone().text());
   const result = await response.json();
-  assert.equal(result.originalTotalUsdMinor, 40000);
-  assert.equal(result.replacementTotalUsdMinor, 44000);
-  assert.equal(result.differenceUsdMinor, 4000);
+  assert.equal(result.originalTotalMinor, 40000);
+  assert.equal(result.replacementTotalMinor, 44000);
+  assert.equal(result.differenceMinor, 4000);
   assert.equal(result.originalFlightId, inbound);
   assert.equal(result.replacement.flight.id, later);
   const tooEarlyResponse = await call('POST', path, traveler, { replacementFlightId: tooEarly, segmentIndex: 1 });
@@ -474,13 +474,13 @@ test('FLT-27 internal journal reserves replacement seats atomically, preserves o
   const replacement = await scheduled('AT992', 'CAI', 'LHR', cairoDate(61), '10:00', '14:30', 2);
   const otherTarget = await scheduled('AT993', 'CAI', 'LHR', cairoDate(62), '10:00', '14:30', 2);
   const id = await confirmed(traveler, [original], [adult()], randomUUID());
-  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'EGP', moderatorAssignment: null };
   const input = { segmentIndex: 0, replacementFlightId: replacement };
   let now = new Date();
   const clock = { now: () => now };
   const originalBooking = await bookingDoc(id);
   const quote = await service.previewModification(actor, id, input, now);
-  assert.equal((await call('PATCH', '/flights/' + replacement + '/cabins/Economy', moderator, { fareUsdMinor: 25000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + replacement + '/cabins/Economy', moderator, { fareMinor: 25000 })).status, 200);
   await assert.rejects(service.reserveModification(actor, id, input, quote.fingerprint, randomUUID(), clock), /updated replacement quote/);
   assert.equal(await journals.countDocuments({ bookingId: new Types.ObjectId(id) }), 0);
   assert.equal((await flightDoc(replacement)).cabins[0].heldSeats, 0);
@@ -491,15 +491,15 @@ test('FLT-27 internal journal reserves replacement seats atomically, preserves o
   const stored = await journals.findOne({ _id: record._id });
   assert.equal(stored.status, 'Held');
   assert.equal(stored.deadline.getTime() - stored.heldAt.getTime(), 600000);
-  assert.equal(stored.originalTotalUsdMinor, 20000);
-  assert.equal(stored.replacementTotalUsdMinor, 25000);
+  assert.equal(stored.originalTotalMinor, 20000);
+  assert.equal(stored.replacementTotalMinor, 25000);
   assert.deepEqual(stored.original, originalBooking.segments[0]);
   assert.deepEqual(stored.replacement.passengerCharges[0].passengerId, originalBooking.passengers[0].passengerId);
   assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 1);
   assert.equal((await flightDoc(replacement)).cabins[0].heldSeats, 1);
   const afterBooking = await bookingDoc(id);
   assert.equal(afterBooking.status, 'Confirmed');
-  for (const field of ['segments', 'passengers', 'policySnapshot', 'totalUsdMinor', 'inventoryClaims', 'flightMemberships', 'reference']) assert.deepEqual(afterBooking[field], originalBooking[field]);
+  for (const field of ['segments', 'passengers', 'policySnapshot', 'totalMinor', 'inventoryClaims', 'flightMemberships', 'reference']) assert.deepEqual(afterBooking[field], originalBooking[field]);
   assert.equal(afterBooking.revision, originalBooking.revision + 1);
   const replay = await service.reserveModification(actor, id, input, refreshed.fingerprint, key, clock);
   assert.deepEqual(replay._id, record._id);
@@ -509,7 +509,7 @@ test('FLT-27 internal journal reserves replacement seats atomically, preserves o
   const secondQuote = await service.previewModification(actor, id, secondInput, now);
   await assert.rejects(service.reserveModification(actor, id, secondInput, secondQuote.fingerprint, randomUUID(), clock), /active modification/);
   assert.equal((await flightDoc(otherTarget)).cabins[0].heldSeats, 0);
-  await assert.rejects(journals.updateOne({ _id: record._id }, { $set: { replacementTotalUsdMinor: 1 } }), error => error.code === 121);
+  await assert.rejects(journals.updateOne({ _id: record._id }, { $set: { replacementTotalMinor: 1 } }), error => error.code === 121);
   await assert.rejects(journals.updateOne({ _id: record._id }, { $set: { deadline: new Date(stored.heldAt.getTime() + 600001) } }), error => error.code === 121);
   await assert.rejects(journals.updateOne({ _id: record._id }, { $set: { status: 'Released' } }), error => error.code === 121);
   now = new Date(record.deadline.getTime() - 1);
@@ -538,7 +538,7 @@ test('FLT-27 unpaid replacement is released atomically when the replacement flig
   const replacement = await scheduled('AT995', 'CAI', 'LHR', cairoDate(65), '10:00', '14:30', 2);
   const other = await scheduled('AT996', 'CAI', 'LHR', cairoDate(66), '10:00', '14:30', 2);
   const id = await confirmed(traveler, [original], [adult()], randomUUID());
-  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'EGP', moderatorAssignment: null };
   const clock = { now: () => new Date() };
   async function reserve(target) {
     const input = { segmentIndex: 0, replacementFlightId: target };
@@ -572,12 +572,12 @@ test('FLT-27 internal equal-fare application swaps inventory and preserves booki
   const higher = await scheduled('AT999', 'CAI', 'LHR', cairoDate(72), '10:00', '14:30', 2);
   const layout = await call('PATCH', '/flights/' + original + '/cabins/Economy', moderator, { seatLayout: { firstRow: 1, lastRow: 3, letters: ['A', 'B'] } });
   assert.equal(layout.status, 200, await layout.clone().text());
-  const repriced = await call('PATCH', '/flights/' + higher + '/cabins/Economy', moderator, { fareUsdMinor: 25000 });
+  const repriced = await call('PATCH', '/flights/' + higher + '/cabins/Economy', moderator, { fareMinor: 25000 });
   assert.equal(repriced.status, 200);
   const id = await confirmed(traveler, [original], [adult()], randomUUID());
   const seat = await call('PATCH', '/flight-bookings/' + id + '/seat', traveler, { segmentIndex: 0, passengerIndex: 0, seatNumber: '1A' }, { 'Idempotency-Key': randomUUID() });
   assert.equal(seat.status, 200, await seat.clone().text());
-  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'EGP', moderatorAssignment: null };
   let now = new Date();
   const clock = { now: () => now };
   async function reserve(target) {
@@ -601,7 +601,7 @@ test('FLT-27 internal equal-fare application swaps inventory and preserves booki
   const result = await settlement.applyEqualFare(actor, journal._id.toHexString(), journal.quoteFingerprint, true, clock);
   assert.equal(result.status, 'Applied');
   const after = await bookingDoc(id);
-  for (const field of ['ownerId', 'reference', 'passengers', 'totalUsdMinor', 'policySnapshot', 'policyAcceptedAt', 'confirmedAt', 'status']) assert.deepEqual(after[field], before[field]);
+  for (const field of ['ownerId', 'reference', 'passengers', 'totalMinor', 'policySnapshot', 'policyAcceptedAt', 'confirmedAt', 'status']) assert.deepEqual(after[field], before[field]);
   assert.equal(after.revision, reserved.revision + 1);
   assert.deepEqual(after.segments, [result.replacement]);
   assert.equal(after.inventoryClaims[0].flightId.toHexString(), replacement);
@@ -653,10 +653,10 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   const lower = await scheduled('AT912', 'CAI', 'LHR', cairoDate(77), '10:00', '14:30', 2);
   const invalidatedTarget = await scheduled('AT913', 'CAI', 'LHR', cairoDate(78), '10:00', '14:30', 2);
   const equalTarget = await scheduled('AT914', 'CAI', 'LHR', cairoDate(79), '10:00', '14:30', 2);
-  assert.equal((await call('PATCH', '/flights/' + equalTarget + '/cabins/Economy', moderator, { fareUsdMinor: 19000 })).status, 200);
-  assert.equal((await call('PATCH', '/flights/' + higher + '/cabins/Economy', moderator, { fareUsdMinor: 25000 })).status, 200);
-  assert.equal((await call('PATCH', '/flights/' + lower + '/cabins/Economy', moderator, { fareUsdMinor: 19000 })).status, 200);
-  assert.equal((await call('PATCH', '/flights/' + invalidatedTarget + '/cabins/Economy', moderator, { fareUsdMinor: 22000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + equalTarget + '/cabins/Economy', moderator, { fareMinor: 19000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + higher + '/cabins/Economy', moderator, { fareMinor: 25000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + lower + '/cabins/Economy', moderator, { fareMinor: 19000 })).status, 200);
+  assert.equal((await call('PATCH', '/flights/' + invalidatedTarget + '/cabins/Economy', moderator, { fareMinor: 22000 })).status, 200);
   const id = await confirmed(traveler, [original], [adult()], randomUUID());
   const before = await bookingDoc(id);
   const bookingId = new Types.ObjectId(id);
@@ -665,19 +665,19 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   const originalAttemptId = new Types.ObjectId();
   // Synthetic original provider-success fixture; all persistence validators remain active.
   const capturedAt = new Date(Date.now() - 1000);
-  await model('Payment').create({ _id: originalPaymentId, bookingKind: 'Flight', bookingId, payerId, amountUsdMinor: 20000, currency: 'USD',
+  await model('Payment').create({ _id: originalPaymentId, bookingKind: 'Flight', bookingId, payerId, amountMinor: 20000, currency: 'EGP',
     state: 'Succeeded', activeAttemptId: originalAttemptId, successfulAttemptId: originalAttemptId, revision: 0 });
   await model('PaymentIntentAttempt').create({ _id: originalAttemptId, paymentId: originalPaymentId, sequence: 1, stripePaymentIntentId: 'pi_flt27_owner_original',
     stripeStatus: 'succeeded', providerCreateKey: 'flt27-owner-original', lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: capturedAt, cancelledAt: null, revision: 0 });
-  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'EGP', moderatorAssignment: null };
   const reserve = async target => {
     const input = { segmentIndex: 0, replacementFlightId: target };
     const quote = await holds.previewModification(actor, id, input, clock.now());
     return holds.reserveModification(actor, id, input, quote.fingerprint, randomUUID(), clock);
   };
   const identityFor = (journal, prepared) => ({
-    modificationId: journal._id.toHexString(), bookingId: id, ownerId: travelerId, paymentId: prepared.paymentId, amountUsdMinor: prepared.amountUsdMinor,
-    originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor,
+    modificationId: journal._id.toHexString(), bookingId: id, ownerId: travelerId, paymentId: prepared.paymentId, amountMinor: prepared.amountMinor,
+    originalTotalMinor: journal.originalTotalMinor, replacementTotalMinor: journal.replacementTotalMinor,
     quoteFingerprint: journal.quoteFingerprint, deadline: journal.deadline,
   });
   const journal = await reserve(higher);
@@ -686,15 +686,15 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.equal(await model('Payment').countDocuments({ bookingId }), 1);
   const prepared = await settlement.prepareHigherFare(actor, modificationId, journal.quoteFingerprint, true, clock);
   assert.deepEqual(await settlement.prepareHigherFare(actor, modificationId, journal.quoteFingerprint, true, clock), prepared);
-  assert.equal(prepared.amountUsdMinor, 5000);
+  assert.equal(prepared.amountMinor, 5000);
   const storedJournal = await connection.collection('flightModifications').findOne({ _id: journal._id });
   assert.equal(storedJournal.paymentAcceptance.paymentId.toHexString(), prepared.paymentId);
-  assert.equal((await bookingDoc(id)).totalUsdMinor, 20000);
+  assert.equal((await bookingDoc(id)).totalMinor, 20000);
   assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 1);
   assert.equal((await flightDoc(higher)).cabins[0].heldSeats, 1);
   const identity = identityFor(journal, prepared);
   assert.equal(await runDatabaseTransaction(connection, scope => settlement.authorizeSubmission(identity, scope)), true);
-  await assert.rejects(runDatabaseTransaction(connection, scope => settlement.authorizeSubmission({ ...identity, amountUsdMinor: 4999 }, scope)), /does not match accepted/);
+  await assert.rejects(runDatabaseTransaction(connection, scope => settlement.authorizeSubmission({ ...identity, amountMinor: 4999 }, scope)), /does not match accepted/);
   assert.equal(await runDatabaseTransaction(connection, scope => settlement.shouldCancel(identity, scope)), false);
   const providerSucceededAt = new Date(Math.floor(Date.now() / 1000) * 1000);
   // Simulate the verified provider result in the SAME transaction as the actual
@@ -714,29 +714,29 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
     assert.deepEqual(await settlement.settleVerifiedCapture({ ...identity, providerSucceededAt }, scope), { outcome: 'Applied' });
   });
   const afterHigher = await bookingDoc(id);
-  assert.equal(afterHigher.totalUsdMinor, 25000);
+  assert.equal(afterHigher.totalMinor, 25000);
   assert.equal(afterHigher.segments[0].flightId.toHexString(), higher);
   assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 0);
   assert.deepEqual([(await flightDoc(higher)).cabins[0].heldSeats, (await flightDoc(higher)).cabins[0].bookedSeats], [0, 1]);
   const appliedHigher = await connection.collection('flightModifications').findOne({ _id: journal._id });
   assert.equal(appliedHigher.application.financialKind, 'AdditionalPayment');
-  assert.equal(appliedHigher.application.financialAmountUsdMinor, 5000);
+  assert.equal(appliedHigher.application.financialAmountMinor, 5000);
   assert.equal(appliedHigher.application.paymentId.toHexString(), prepared.paymentId);
   assert.deepEqual(await runDatabaseTransaction(connection, scope => settlement.settleVerifiedCapture({ ...identity, providerSucceededAt }, scope)), { outcome: 'Applied' });
   assert.deepEqual(await bookingDoc(id), afterHigher);
   const cheaper = await reserve(lower);
   const lowerResult = await settlement.applyLowerFare(actor, cheaper._id.toHexString(), cheaper.quoteFingerprint, true, clock);
   const afterLower = await bookingDoc(id);
-  assert.equal(afterLower.totalUsdMinor, 19000);
+  assert.equal(afterLower.totalMinor, 19000);
   assert.equal(afterLower.segments[0].flightId.toHexString(), lower);
   for (const field of ['ownerId', 'reference', 'passengers', 'policySnapshot', 'policyAcceptedAt', 'confirmedAt', 'status']) assert.deepEqual(afterLower[field], before[field]);
   assert.equal(lowerResult.application.financialKind, 'FareRefund');
-  assert.equal(lowerResult.application.financialAmountUsdMinor, 6000);
+  assert.equal(lowerResult.application.financialAmountMinor, 6000);
   assert.equal(lowerResult.application.refundIds.length, 2);
   const refunds = await model('Refund').find({ modificationId: cheaper._id }).lean();
   assert.equal(refunds.length, 2);
-  assert.equal(refunds.find(row => row.paymentId.toHexString() === prepared.paymentId).amountUsdMinor, 5000);
-  assert.equal(refunds.find(row => row.paymentId.equals(originalPaymentId)).amountUsdMinor, 1000);
+  assert.equal(refunds.find(row => row.paymentId.toHexString() === prepared.paymentId).amountMinor, 5000);
+  assert.equal(refunds.find(row => row.paymentId.equals(originalPaymentId)).amountMinor, 1000);
   assert.ok(refunds.every(row => row.status === 'Pending' && row.stripeRefundId === null));
   assert.equal(await model('PendingPaymentAction').countDocuments({ refundId: { $in: lowerResult.application.refundIds }, kind: 'IssueRefund', state: 'Pending' }), 2);
   assert.equal((await flightDoc(higher)).cabins[0].bookedSeats, 0);
@@ -744,14 +744,14 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.deepEqual(await settlement.applyLowerFare(actor, cheaper._id.toHexString(), cheaper.quoteFingerprint, true, clock), lowerResult);
   assert.equal(await model('Refund').countDocuments({ bookingId }), 2);
   assert.deepEqual(await bookingDoc(id), afterLower);
-  await assert.rejects(connection.collection('flightModifications').updateOne({ _id: cheaper._id }, { $set: { 'application.financialAmountUsdMinor': 1 } }), error => error.code === 121);
+  await assert.rejects(connection.collection('flightModifications').updateOne({ _id: cheaper._id }, { $set: { 'application.financialAmountMinor': 1 } }), error => error.code === 121);
 
   const equal = await reserve(equalTarget);
   const equalResult = await settlement.applyEqualFare(actor, equal._id.toHexString(), equal.quoteFingerprint, true, clock);
   assert.equal(equalResult.application.financialKind, 'EqualFare');
-  assert.equal(equalResult.application.financialAmountUsdMinor, 0);
+  assert.equal(equalResult.application.financialAmountMinor, 0);
   assert.equal((await bookingDoc(id)).segments[0].flightId.toHexString(), equalTarget);
-  assert.equal((await bookingDoc(id)).totalUsdMinor, 19000);
+  assert.equal((await bookingDoc(id)).totalMinor, 19000);
   assert.equal((await flightDoc(lower)).cabins[0].bookedSeats, 0);
   assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 1);
   assert.equal(await model('Payment').countDocuments({ bookingId }), 2);
@@ -759,7 +759,7 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   assert.deepEqual(await settlement.applyEqualFare(actor, equal._id.toHexString(), equal.quoteFingerprint, true, clock), equalResult);
   const modificationNotices = ports.notices.filter(notice => notice.subjectId === id && notice.message.kind === 'FlightModification');
   assert.equal(modificationNotices.length, 3);
-  assert.deepEqual(modificationNotices.map(notice => notice.message.replacementTotalUsdMinor), [25000, 19000, 19000]);
+  assert.deepEqual(modificationNotices.map(notice => notice.message.replacementTotalMinor), [25000, 19000, 19000]);
   assert.equal(new Set(modificationNotices.map(notice => notice.sourceEventId)).size, 3);
   const invalidated = await reserve(invalidatedTarget);
   const lastPayment = await settlement.prepareHigherFare(actor, invalidated._id.toHexString(), invalidated.quoteFingerprint, true, clock);
@@ -781,19 +781,19 @@ test('FLT-27 composed Flights and Payments funding apply positive and negative f
   const cancelQuote = await call('GET', '/flight-bookings/' + id + '/cancellation-quote', traveler);
   assert.equal(cancelQuote.status, 200, await cancelQuote.clone().text());
   const cancellation = await cancelQuote.json();
-  assert.equal(cancellation.refundUsdMinor, 19000);
+  assert.equal(cancellation.refundMinor, 19000);
   const cancel = () => call('POST', '/flight-bookings/' + id + '/cancel', traveler,
     { confirmed: true, quoteFingerprint: cancellation.fingerprint }, { 'Idempotency-Key': randomUUID() });
   const cancelled = await cancel();
   assert.equal(cancelled.status, 200, await cancelled.clone().text());
   const final = await bookingDoc(id);
   assert.equal(final.status, 'Cancelled');
-  assert.equal(final.cancellation.refundUsdMinor, 19000);
+  assert.equal(final.cancellation.refundMinor, 19000);
   assert.equal(final.reference, before.reference);
   assert.equal((await flightDoc(equalTarget)).cabins[0].bookedSeats, 0);
   const cancellationRows = await model('Refund').find({ bookingId, modificationId: null }).lean();
   assert.equal(cancellationRows.length, 1);
-  assert.equal(cancellationRows[0].amountUsdMinor, 19000);
+  assert.equal(cancellationRows[0].amountMinor, 19000);
   assert.equal(cancellationRows[0].paymentId.toHexString(), originalPaymentId.toHexString());
   assert.equal(cancellationRows[0].reason, 'UserCancellation');
   assert.equal(await model('Refund').countDocuments({ bookingId }), 3);
@@ -813,21 +813,21 @@ test('FLT-27 same-route cabin cross-airline outbound replacement adopts accepted
   const accountLifecycle = app.get(FlightAccountLifecycleService, { strict: false });
   const otherAirline = await connection.collection('airlines').findOne({ code: 'OT' });
   const oldAirline = await connection.collection('airlines').findOne({ code: 'AT' });
-  assert.equal((await call('PUT', '/airlines/' + otherAirline._id + '/baggage-policy', otherModerator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', '/airlines/' + otherAirline._id + '/baggage-policy', otherModerator, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', '/airlines/' + otherAirline._id + '/cancellation-policy', otherModerator, { tiers: [{ daysBefore: 7, refundPercentage: 50 }] })).status, 200);
   const original = await scheduled('AT915', 'CAI', 'LHR', cairoDate(85), '10:00', '14:30', 6);
   const created = await call('POST', '/flights', otherModerator, { flightNumber: 'OT915', departureAirportCode: 'CAI', arrivalAirportCode: 'LHR',
     departureLocal: { date: cairoDate(86), time: '10:00' }, arrivalLocal: { date: cairoDate(86), time: '14:30' } });
   assert.equal(created.status, 201, await created.clone().text());
   const target = (await created.json()).id;
-  assert.equal((await call('POST', '/flights/' + target + '/cabins', otherModerator, { cabinClass: 'Economy', capacity: 2, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+  assert.equal((await call('POST', '/flights/' + target + '/cabins', otherModerator, { cabinClass: 'Economy', capacity: 2, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
   const id = await confirmed(traveler, [original], [adult()], randomUUID());
   const originalBooking = await bookingDoc(id);
-  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'USD', moderatorAssignment: null };
+  const actor = { id: travelerId, role: 'RegisteredUser', status: 'Active', mustChangePassword: false, name: 'Traveler', preferredCurrency: 'EGP', moderatorAssignment: null };
   const clock = { now: () => new Date() };
   const input = { segmentIndex: 0, replacementFlightId: target };
   const quote = await holds.previewModification(actor, id, input, clock.now());
-  assert.equal(quote.differenceUsdMinor, 0);
+  assert.equal(quote.differenceMinor, 0);
   assert.equal(quote.replacementCancellationPolicy.tiers[0].refundPercentage, 50);
   const journal = await holds.reserveModification(actor, id, input, quote.fingerprint, randomUUID(), clock);
   assert.equal(journal.revenueAirlineId.toHexString(), otherAirline._id.toHexString());
@@ -839,7 +839,7 @@ test('FLT-27 same-route cabin cross-airline outbound replacement adopts accepted
   assert.equal(after.policyAcceptedAt.getTime(), originalBooking.policyAcceptedAt.getTime());
   assert.equal(after.segments[0].airlineId.toHexString(), otherAirline._id.toHexString());
   assert.equal(after.reference, originalBooking.reference);
-  assert.equal(after.totalUsdMinor, 20000);
+  assert.equal(after.totalMinor, 20000);
   assert.equal((await flightDoc(original)).cabins[0].bookedSeats, 0);
   assert.equal((await flightDoc(target)).cabins[0].bookedSeats, 1);
   const revenue = await runDatabaseTransaction(connection, scope => accountLifecycle.readBookingProviders([id], scope));
@@ -848,7 +848,7 @@ test('FLT-27 same-route cabin cross-airline outbound replacement adopts accepted
   assert.equal((await call('GET', '/flight-bookings/' + id, otherModerator)).status, 200);
   const cancellation = await call('GET', '/flight-bookings/' + id + '/cancellation-quote', traveler);
   assert.equal(cancellation.status, 200);
-  assert.equal((await cancellation.json()).refundUsdMinor, 10000);
+  assert.equal((await cancellation.json()).refundMinor, 10000);
   // An old flight cancellation must never cancel the newly transferred booking.
   const cancelledOld = await call('POST', '/flights/' + original + '/cancel', moderator, { confirmed: true }, { 'Idempotency-Key': randomUUID() });
   assert.equal(cancelledOld.status, 200, await cancelledOld.clone().text());

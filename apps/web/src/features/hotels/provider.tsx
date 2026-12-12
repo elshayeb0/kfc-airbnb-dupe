@@ -1,5 +1,8 @@
 'use client';
 
+import { Button, ButtonLink } from '../../components/ui/button';
+import { TransactionHeading } from '../../components/ui/product-workflow';
+
 import { ValidatedInput, ValidationNotice, validationFailure, associateMediaFailure, IndexedFields } from '../foundation/validation-scope';
 
 import Link from 'next/link';
@@ -51,7 +54,7 @@ function PropertyFields({hotel, errors = []}: {
       {...validation.control('description')} />
       {validation.notice('description')}</label>
     <label>Amenities, one per line<Textarea appearance="product"
-      name="amenities" defaultValue={hotel?.amenities.join('\\n')}
+      name="amenities" defaultValue={hotel?.amenities.join('\n')}
       {...validation.control('amenities')} />
       {validation.notice('amenities')}</label>
   </>;
@@ -61,7 +64,9 @@ function profile(data: FormData): HotelProfile {
 }
 function NewHotel(): ReactElement {
   const [hotel,setHotel] = useState<Hotel | null>(null);
-  return <section className="panel"><Link className="back-link" href="/admin">Administration</Link><h1>Create hotel</h1>
+  return <section className="panel"><TransactionHeading ancestors={[{label:"Administration",href:"/admin"}]}
+      current="Create hotel" title="Create hotel"
+      description="Register a property before assigning its management team." />
     {hotel ? <><p role="status">{hotel.name} has been created. Assign a hotel moderator to configure rooms and stay policies.</p><p>Provider ID <code>{hotel.id}</code></p><Link href="/admin">Manage accounts</Link></>
     : <ActionForm label="Create hotel" submit={async (data,key) => { setHotel(await hotelAction<Hotel>('POST','/hotels',profile(data),key)); }} fieldFeedback={{
       names: propertyFields,
@@ -80,8 +85,8 @@ function PolicyForm({id,policies}: {id:string;policies: HotelPolicies | null}): 
   }}><div className="domain-grid"><label>Check-in time<ValidatedInput appearance="product" name="checkInTime" type="time" defaultValue={policies?.checkInTime} required /></label><label>Check-out time<ValidatedInput appearance="product" name="checkOutTime" type="time" defaultValue={policies?.checkOutTime} required /></label></div>
     <h3>Cancellation tiers</h3><ValidationNotice field="tiers" exact /><IndexedFields items={tiers} label="Editable hotel cancellation tiers" prefix="tiers" rowKey={(_,i) => i}>{(tier,i) => <div key={i} className="domain-grid"><label>Days before check-in<ValidatedInput validationField={`tiers.${i}.daysBefore`} appearance="product" type="number" min={0} step={1} value={tier.days} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,days:e.target.value} : t))} required /></label>
       <label>Refund percentage<ValidatedInput validationField={`tiers.${i}.refundPercentage`} appearance="product" type="number" step=".01" min={0} max={100} value={tier.percentage} onChange={e => setTiers(tiers.map((t,j) => i === j ? {...t,percentage:e.target.value} : t))} required /></label>
-      <button className="secondary" type="button" data-validation-edit onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</button></div>}</IndexedFields>
-    <button type="button" className="secondary" data-validation-edit onClick={() => setTiers([...tiers,{days:'',percentage:''}])}>Add tier</button>
+      <Button appearance="product" tone="secondary" type="button" data-validation-edit onClick={() => setTiers(tiers.filter((_,j) => j !== i))}>Remove tier</Button></div>}</IndexedFields>
+    <Button appearance="product" tone="secondary" type="button" data-validation-edit onClick={() => setTiers([...tiers,{days:'',percentage:''}])}>Add tier</Button>
   </ActionForm>;
 }
 function ManageHotel({id}: {id:string}): ReactElement {
@@ -89,7 +94,10 @@ function ManageHotel({id}: {id:string}): ReactElement {
   const state = useProductRead<Hotel>(propertyPath(id),revision);
   if (state.phase !== 'ready') return <Loading state={state} />;
   const hotel = state.data;
-  return <div className="domain-stack"><header><p className="eyebrow">Hotel workspace · {hotel.status}</p><h1>{hotel.name}</h1><Link href={'/hotels/' + id}>View property &amp; guest reviews</Link></header>
+  return <div className="domain-stack"><TransactionHeading ancestors={[{label:"Account",href:"/account"}]}
+      current="Hotel management" title={hotel.name}
+      description={<>Hotel workspace · {hotel.status}</>}
+      action={<ButtonLink tone="secondary" href={'/hotels/' + id}>View property &amp; guest reviews</ButtonLink>} />
     <nav className="action-row" aria-label="Hotel workspace sections">
       <a href="#property-profile">Property profile</a>
       <a href="#room-inventory">Rooms &amp; availability</a>
@@ -102,7 +110,7 @@ function ManageHotel({id}: {id:string}): ReactElement {
       render: errors => <PropertyFields hotel={hotel} errors={errors} />
     }} /></details>
     <details><summary>Property photography ({hotel.photos.length}/5)</summary>
-      {hotel.photos.map((photo,i) => <div key={photo.id}><ImageGallery images={[photo]} label={hotel.name} /><ActionForm label={'Remove photo ' + (i + 1)} submit={async () => {
+      {hotel.photos.map((photo,i) => <div key={photo.id}><ImageGallery images={[photo]} label={hotel.name} /><ActionForm tone="danger" label={'Remove photo ' + (i + 1)} submit={async () => {
         await hotelAction('DELETE',propertyPath(id) + '/images/' + encodeURIComponent(photo.id),{confirmed:true},null); refresh(x => x + 1);
       }}><label className="consent"><Checkbox appearance="product" required />Confirm photo removal</label></ActionForm></div>)}
       {hotel.photos.length < 5 && <ActionForm label="Upload photo" submit={async data => {

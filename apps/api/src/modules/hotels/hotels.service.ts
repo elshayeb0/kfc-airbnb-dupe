@@ -24,8 +24,8 @@ export interface StayRequest {
 export interface HotelSearchCriteria extends StayRequest {
   readonly cityId: string | null;
   readonly countryCode: string | null;
-  readonly minNightlyPriceUsdMinor: number | null;
-  readonly maxNightlyPriceUsdMinor: number | null;
+  readonly minNightlyPriceMinor: number | null;
+  readonly maxNightlyPriceMinor: number | null;
   readonly minRating: number | null;
   readonly sort: HotelSort | null;
   readonly page: number;
@@ -83,7 +83,7 @@ function assertSearchCriteria(criteria: HotelSearchCriteria, now: Date): void {
     throw new ApiException(400, 'HOTEL_SEARCH_LOCATION_REQUIRED', 'Search by city or by country');
   }
   assertStayDates(criteria.stay, localToday(EARLIEST_TIME_ZONE, now));
-  if (criteria.minNightlyPriceUsdMinor !== null && criteria.maxNightlyPriceUsdMinor !== null && criteria.minNightlyPriceUsdMinor > criteria.maxNightlyPriceUsdMinor) {
+  if (criteria.minNightlyPriceMinor !== null && criteria.maxNightlyPriceMinor !== null && criteria.minNightlyPriceMinor > criteria.maxNightlyPriceMinor) {
     throw new ApiException(400, 'HOTEL_SEARCH_PRICE_RANGE_INVALID', 'The minimum nightly price cannot exceed the maximum');
   }
 }
@@ -96,12 +96,12 @@ function assertSearchCriteria(criteria: HotelSearchCriteria, now: Date): void {
  */
 function assertSearchNumbers(criteria: HotelSearchCriteria): void {
   const positive: readonly [string, number][] = [['guests', criteria.guests], ['rooms', criteria.rooms], ['page', criteria.page]];
-  const bounds: readonly [string, number | null][] = [['minNightlyPriceUsdMinor', criteria.minNightlyPriceUsdMinor], ['maxNightlyPriceUsdMinor', criteria.maxNightlyPriceUsdMinor]];
+  const bounds: readonly [string, number | null][] = [['minNightlyPriceMinor', criteria.minNightlyPriceMinor], ['maxNightlyPriceMinor', criteria.maxNightlyPriceMinor]];
   const fieldErrors: { field: string; code: string; message: string }[] = [
     ...positive.filter(([, value]: [string, number]): boolean => !Number.isSafeInteger(value) || value < 1)
       .map(([field]: [string, number]) => ({ field, code: 'min', message: `${field} must be a positive whole number` })),
     ...bounds.filter(([, value]: [string, number | null]): boolean => value !== null && (!Number.isSafeInteger(value) || value < 0))
-      .map(([field]: [string, number | null]) => ({ field, code: 'min', message: `${field} must be a non-negative whole number of USD cents` })),
+      .map(([field]: [string, number | null]) => ({ field, code: 'min', message: `${field} must be a non-negative whole number of EGP cents` })),
     ...(criteria.minRating !== null && !(Number.isFinite(criteria.minRating) && criteria.minRating >= 1 && criteria.minRating <= 5)
       ? [{ field: 'minRating', code: 'max', message: 'minRating must be between 1 and 5' }] : []),
   ];
@@ -110,8 +110,8 @@ function assertSearchNumbers(criteria: HotelSearchCriteria): void {
 
 /** HTL-12: inclusive price bounds and a minimum rating that excludes unrated hotels. */
 function passesFilters(result: SearchResult, criteria: HotelSearchCriteria): boolean {
-  if (criteria.minNightlyPriceUsdMinor !== null && result.price < criteria.minNightlyPriceUsdMinor) return false;
-  if (criteria.maxNightlyPriceUsdMinor !== null && result.price > criteria.maxNightlyPriceUsdMinor) return false;
+  if (criteria.minNightlyPriceMinor !== null && result.price < criteria.minNightlyPriceMinor) return false;
+  if (criteria.maxNightlyPriceMinor !== null && result.price > criteria.maxNightlyPriceMinor) return false;
   if (criteria.minRating === null) return true;
   return result.rating.averageRating !== null && result.rating.averageRating >= criteria.minRating;
 }
@@ -230,7 +230,7 @@ export class HotelsService implements HotelSearchOperations {
   async searchStays(request: HotelStaySearch, now: Date): Promise<HotelPage> {
     return this.searchHotels({
       cityId: request.cityId, countryCode: null, stay: { startDate: request.checkInDate, endDate: request.checkOutDate },
-      guests: request.guests, rooms: request.rooms, minNightlyPriceUsdMinor: null, maxNightlyPriceUsdMinor: null,
+      guests: request.guests, rooms: request.rooms, minNightlyPriceMinor: null, maxNightlyPriceMinor: null,
       minRating: null, sort: null, page: request.page,
     }, now);
   }

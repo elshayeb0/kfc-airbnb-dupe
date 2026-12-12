@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -15,12 +16,12 @@ import { FLIGHT_REFUND_OPERATIONS, FlightRefundOperations } from './settlement-c
 
 export interface PassengerChargeView {
   readonly passengerIndex: number; readonly category: PassengerCategory; readonly seatCount: number;
-  readonly fareUsdMinor: number; readonly baggageUsdMinor: number; readonly totalUsdMinor: number;
+  readonly fareMinor: number; readonly baggageMinor: number; readonly totalMinor: number;
 }
-export interface SegmentBaggagePolicyView { readonly version: number; readonly extraBagUnitPriceUsdMinor: number; readonly maxExtraBagCount: number }
+export interface SegmentBaggagePolicyView { readonly version: number; readonly extraBagUnitPriceMinor: number; readonly maxExtraBagCount: number }
 export interface SegmentQuoteView {
   readonly flight: FlightView; readonly cabinClass: FlightCabinClass; readonly charges: readonly PassengerChargeView[];
-  readonly seatCount: number; readonly totalUsdMinor: number; readonly baggagePolicy: SegmentBaggagePolicyView;
+  readonly seatCount: number; readonly totalMinor: number; readonly baggagePolicy: SegmentBaggagePolicyView;
 }
 /** FLT-28: a traveler's chosen seat on one segment of the booking. */
 export interface PassengerSeatView { readonly segmentIndex: number; readonly seatNumber: string }
@@ -32,27 +33,27 @@ interface StoredSeat { readonly flightId: Types.ObjectId; readonly passengerId: 
 export interface BookingSummaryView {
   readonly id: string; readonly kind: 'Flight'; readonly reference: string | null; readonly owner: { readonly id: string | null; readonly name: string };
   readonly providerName: string; readonly travelStartDate: string; readonly travelEndDate: string;
-  readonly totalUsdMinor: number; readonly currency: 'USD'; readonly status: FlightBookingStatus;
+  readonly totalMinor: number; readonly currency: 'EGP'; readonly status: FlightBookingStatus;
   readonly holdExpiresAt: string | null; readonly invalidationReason: string | null; readonly refund: RefundView | null;
   readonly refundSummary?: Omit<BookingRefundSummary, 'updatedAt'> & { readonly updatedAt: string };
 }
 /** PAY-03: the catalog `Refund` shape on a booking; status comes from Payments' verified provider state. */
 export interface RefundView {
-  readonly id: string; readonly bookingKind: 'Flight'; readonly bookingId: string; readonly amountUsdMinor: number; readonly currency: 'USD';
+  readonly id: string; readonly bookingKind: 'Flight'; readonly bookingId: string; readonly amountMinor: number; readonly currency: 'EGP';
   readonly status: 'Pending' | 'Refunded' | 'Failed'; readonly updatedAt: string;
 }
 export type FlightBookingSummaryRecord = Pick<FlightBookingRecord,
-  '_id' | 'ownerId' | 'reference' | 'status' | 'totalUsdMinor' | 'holdExpiresAt' | 'invalidation' | 'cancellation'>;
+  '_id' | 'ownerId' | 'reference' | 'status' | 'totalMinor' | 'holdExpiresAt' | 'invalidation' | 'cancellation'>;
 export interface FlightBookingView {
   readonly summary: BookingSummaryView; readonly segments: readonly SegmentQuoteView[]; readonly passengers: readonly PassengerView[];
-  readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number | null; readonly occurredAt: string } | null;
+  readonly policyAcceptedAt: string | null; readonly cancellation: { readonly cause: 'User' | 'Provider'; readonly refundMinor: number | null; readonly occurredAt: string } | null;
 }
 export interface BookingPageView { readonly items: readonly FlightBookingView[]; readonly page: number; readonly pageSize: number; readonly total: number }
 
 function chargeView(charge: StoredPassengerCharge, passengerIndex: number): PassengerChargeView {
   return {
-    passengerIndex, category: charge.category, seatCount: charge.occupiesSeat ? 1 : 0, fareUsdMinor: charge.fareUsdMinor,
-    baggageUsdMinor: charge.extraBaggageUsdMinor, totalUsdMinor: charge.fareUsdMinor + charge.extraBaggageUsdMinor,
+    passengerIndex, category: charge.category, seatCount: charge.occupiesSeat ? 1 : 0, fareMinor: charge.fareMinor,
+    baggageMinor: charge.extraBaggageMinor, totalMinor: charge.fareMinor + charge.extraBaggageMinor,
   };
 }
 
@@ -104,7 +105,7 @@ export class FlightBookingPresenter {
       segments,
       passengers: await this.passengersWithSeats(booking, first),
       policyAcceptedAt: booking.policyAcceptedAt?.toISOString() ?? null,
-      cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundUsdMinor: refundVisibility === 'Visible' ? booking.cancellation.refundUsdMinor : null, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
+      cancellation: booking.cancellation ? { cause: booking.cancellation.cause, refundMinor: refundVisibility === 'Visible' ? booking.cancellation.refundMinor : null, occurredAt: booking.cancellation.occurredAt.toISOString() } : null,
     };
   }
 
@@ -130,7 +131,7 @@ export class FlightBookingPresenter {
       id: booking._id.toHexString(), kind: 'Flight', reference: booking.reference ?? null,
       owner: { id: owner.publicProfileVisible ? owner.accountId : null, name: owner.displayName },
       providerName, travelStartDate, travelEndDate,
-      totalUsdMinor: booking.totalUsdMinor, currency: 'USD', status: booking.status,
+      totalMinor: booking.totalMinor, currency: PLATFORM_CURRENCY, status: booking.status,
       holdExpiresAt: booking.status === 'PendingPayment' ? booking.holdExpiresAt.toISOString() : null,
       invalidationReason: booking.invalidation?.reason ?? null, refund: refundVisibility === 'Visible' ? await this.refundOf(booking) : null,
       ...(refundSummary ? { refundSummary: { ...refundSummary, updatedAt: refundSummary.updatedAt.toISOString() } } : {}),
@@ -141,7 +142,7 @@ export class FlightBookingPresenter {
    * PAY-03/FLT-25: show cancellation and compensation refunds only after Flights authorizes the viewer.
    */
   private async refundOf(booking: FlightBookingSummaryRecord): Promise<RefundView | null> {
-    if (!(booking.cancellation?.refundUsdMinor || booking.invalidation || booking.status === 'Expired')) return null;
+    if (!(booking.cancellation?.refundMinor || booking.invalidation || booking.status === 'Expired')) return null;
     const refund: RefundStatusRead | null = await this.refunds.readRefund({ actorId: booking.ownerId.toHexString(), bookingKind: 'Flight', bookingId: booking._id.toHexString() });
     return refund === null ? null : { ...refund, bookingKind: 'Flight', updatedAt: refund.updatedAt.toISOString() };
   }
@@ -157,8 +158,8 @@ export class FlightBookingPresenter {
     const cabins: CabinRecord[] = flight.cabins.filter((cabin: CabinRecord): boolean => cabin.cabinClass === segment.cabinClass);
     return {
       flight: toFlightView(flight, cabins, airlineView, departure, arrival, new Map<string, number>(), now), cabinClass: segment.cabinClass,
-      charges: segment.passengerCharges.map(chargeView), seatCount: segment.seatCount, totalUsdMinor: segment.totalUsdMinor,
-      baggagePolicy: { version: segment.baggagePolicy.version, extraBagUnitPriceUsdMinor: segment.baggagePolicy.extraBagUnitPriceUsdMinor, maxExtraBagCount: segment.baggagePolicy.maxExtraBagCount },
+      charges: segment.passengerCharges.map(chargeView), seatCount: segment.seatCount, totalMinor: segment.totalMinor,
+      baggagePolicy: { version: segment.baggagePolicy.version, extraBagUnitPriceMinor: segment.baggagePolicy.extraBagUnitPriceMinor, maxExtraBagCount: segment.baggagePolicy.maxExtraBagCount },
     };
   }
 }

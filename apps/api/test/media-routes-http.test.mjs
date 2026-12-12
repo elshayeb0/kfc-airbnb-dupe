@@ -34,7 +34,7 @@ async function moderator(role, kind, providerId) {
   const email = `${kind.toLowerCase()}-moderator-${new Types.ObjectId()}@example.com`;
   const now = new Date();
   await connection.collection('users').insertOne({
-    name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role, status: 'Active',
+    name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'EGP', role, status: 'Active',
     moderatorAssignment: { kind, providerId }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0,
     eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now,
   });

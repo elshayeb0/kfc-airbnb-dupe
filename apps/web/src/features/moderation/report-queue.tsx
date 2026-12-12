@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, type ReactElement } from 'react';
-import Link from 'next/link';
+import { Button, ButtonLink } from '../../components/ui/button';
+import { TransactionHeading } from '../../components/ui/product-workflow';
 import { listReports, type ModerationReport, type ReportPage, type ReportStatus } from '../../lib/moderation-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { formatDate } from '../community/post-parts';
@@ -16,7 +17,7 @@ function ReportRow({ report }: { report: ModerationReport }): ReactElement {
       <span className="muted">Reported {formatDate(report.createdAt)}{report.resolution !== null ? ` · ${report.resolution}` : ''}</span>
     </div>
     <p className="report-reason">{report.reason}</p>
-    <Link className="button-link" href={`/admin/moderation/${report.targetKind}/${report.targetId}`}>Review</Link>
+    <ButtonLink tone="secondary" href={`/admin/moderation/${report.targetKind}/${report.targetId}`}>Review</ButtonLink>
   </li>;
 }
 
@@ -55,29 +56,30 @@ export function ReportQueue(): ReactElement {
 
   const pages: number = data === null ? 1 : Math.max(1, Math.ceil(data.total / data.pageSize));
   return <section className={`panel ${styles.reportQueue}`} aria-labelledby="moderation-title">
-    <header className={styles.header}>
-      <h1 id="moderation-title" className="page-title">Moderation</h1>
-      <Link className="button-link" href="/admin">Administration</Link>
-    </header>
+    <TransactionHeading ancestors={[{label:"Administration",href:"/admin"}]}
+      current="Moderation" title="Moderation"
+      headingProps={{id:"moderation-title"}}
+      description="Review reported content and resolve moderation cases."
+      action={<ButtonLink tone="secondary" href="/admin">Administration</ButtonLink>} />
     <DirectModerationLookup />
     {notice && <p className="notice success" role="status">{notice}</p>}
     <div className="action-row" role="group" aria-label="Report status">
       {(['Open', 'Resolved'] as const).map((tab: ReportStatus): ReactElement =>
-        <button key={tab} type="button" className={tab === status ? '' : 'secondary'} aria-pressed={tab === status} onClick={(): void => { setStatus(tab); setPage(1); setData(null); }}>{tab}</button>)}
+        <Button appearance="product" tone={tab === status ? "primary" : "secondary"} key={tab} type="button" aria-pressed={tab === status} onClick={(): void => { if (tab === status) return; setStatus(tab); setPage(1); setData(null); }}>{tab}</Button>)}
     </div>
     <div className="post-results" aria-busy={data === null && error === ''}>
       {data === null && error === '' && <p role="status" className="muted">Loading reports…</p>}
       <ErrorMessage message={error} />
-      {error && <button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button>}
+      {error && <Button appearance="product" tone="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</Button>}
       {data && <>
         <p className="result-count" role="status">{data.total} {status.toLowerCase()} {data.total === 1 ? 'report' : 'reports'} · Page {data.page} of {pages}</p>
         {data.items.length === 0
           ? <p className="empty-state">{status === 'Open' ? 'No open reports. Nothing needs moderation right now.' : 'No resolved reports yet.'}</p>
           : <ul className="report-queue">{data.items.map((report: ModerationReport): ReactElement => <ReportRow key={report.id} report={report} />)}</ul>}
         {data.total > data.pageSize && <nav className="pagination" aria-label="Report pages">
-          <button className="secondary" disabled={page <= 1} onClick={(): void => setPage(page - 1)}>Previous</button>
+          <Button appearance="product" tone="secondary" disabled={page <= 1} onClick={(): void => setPage(page - 1)}>Previous</Button>
           <span>Page {data.page} of {pages}</span>
-          <button className="secondary" disabled={page >= pages} onClick={(): void => setPage(page + 1)}>Next</button>
+          <Button appearance="product" tone="secondary" disabled={page >= pages} onClick={(): void => setPage(page + 1)}>Next</Button>
         </nav>}
       </>}
     </div>

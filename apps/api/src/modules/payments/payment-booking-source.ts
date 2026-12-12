@@ -9,11 +9,12 @@ import type { BookingKind, HoldInvalidationCause } from './payment.types';
  * approved implementation, this payments-local interface is satisfied only by test stand-ins.
  */
 export interface PaymentBookingFacts {
+  readonly currency: 'EGP';
   readonly bookingKind: BookingKind;
   readonly bookingId: string;
   readonly ownerId: string;
   readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly holdExpiresAtEpochSeconds: number;
   readonly invalidated: boolean;
   readonly policyFingerprint: string;
@@ -69,7 +70,7 @@ export interface CancellationPolicySnapshot {
 }
 export interface BaggagePolicySnapshot {
   readonly version: number;
-  readonly extraBagUnitPriceUsdMinor: number;
+  readonly extraBagUnitPriceMinor: number;
   readonly maxExtraBagCount: number;
 }
 export interface HotelPolicySnapshot {
@@ -124,9 +125,9 @@ export interface ModificationPaymentIdentity {
   readonly bookingId: string;
   readonly ownerId: string;
   readonly paymentId: string;
-  readonly amountUsdMinor: number;
-  readonly originalTotalUsdMinor: number;
-  readonly replacementTotalUsdMinor: number;
+  readonly amountMinor: number;
+  readonly originalTotalMinor: number;
+  readonly replacementTotalMinor: number;
   readonly quoteFingerprint: string;
   readonly deadline: Date;
 }
@@ -139,8 +140,8 @@ export interface ModificationFareRefundIdentity {
   readonly bookingId: string;
   readonly ownerId: string;
   readonly refundId: string;
-  readonly originalTotalUsdMinor: number;
-  readonly replacementTotalUsdMinor: number;
+  readonly originalTotalMinor: number;
+  readonly replacementTotalMinor: number;
   readonly quoteFingerprint: string;
   readonly deadline: Date;
 }

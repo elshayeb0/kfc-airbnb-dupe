@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import Link from 'next/link';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
 import { useRouter } from 'next/navigation';
 import { ApiError } from '../../lib/api';
 import { getPost, type LikeResult, type PostDetail } from '../../lib/community-api';
@@ -73,7 +74,7 @@ export function PostView({ id }: { id: string }): ReactElement {
     : { kind: 'ready', post: { ...previous.post, likedByMe: likedByMe ?? previous.post.likedByMe, summary: { ...previous.post.summary, ...summary } } });
   const body: string[] = paragraphs(post.body);
   return <article className="post-detail community-story" aria-labelledby="post-title">
-    <Link className="back-link" href="/posts">← All stories</Link>
+    <Breadcrumb ancestors={[{label: "Community", href: "/posts"}]} current="Story"/>
     {isAuthor && <div className="action-row author-actions">
       <Link className="button-link" href={`/posts/${post.summary.id}/edit`}>Edit</Link>
       <DeletePostButton id={post.summary.id} title={post.summary.title} onDeleted={(): void => router.push('/posts/mine')} />

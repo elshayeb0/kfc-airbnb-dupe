@@ -44,7 +44,9 @@ export function ReportForm({ targetKind, targetId }: { targetKind: ReportTargetK
 
   if (outcome === 'reported') return <p ref={outcomeRef} tabIndex={-1} className="notice success" role="status">Reported. Thank you.</p>;
   if (outcome === 'already') return <p ref={outcomeRef} tabIndex={-1} className="notice" role="status">You already reported this.</p>;
-  if (!open) return <button ref={triggerRef} type="button" className="link-button report-link" onClick={(): void => setOpen(true)}>{label}</button>;
+  if (!open) return targetKind === 'Review'
+    ? <Button ref={triggerRef} type="button" appearance="product" tone="secondary" density="compact" onClick={(): void => setOpen(true)}>{label}</Button>
+    : <button ref={triggerRef} type="button" className="link-button report-link" onClick={(): void => setOpen(true)}>{label}</button>;
   return <form className="inline-form" noValidate onSubmit={(event): void => { void submit(event); }} aria-label={label}>
     <fieldset disabled={pending}>
       <legend className="sr-only">{label}</legend>

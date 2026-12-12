@@ -5,7 +5,7 @@ import { loadStripe } from '@stripe/stripe-js/pure';
 import type { Appearance } from '@stripe/stripe-js';
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { Button } from '../../components/ui/button';
-import { usd } from '../../lib/flight-api';
+import { formatPlatformMoney } from '../../lib/flight-api';
 import type { PaymentSession } from '../../lib/payment-api';
 
 export type CardOutcome = 'submitted' | 'declined' | 'uncertain';
@@ -34,7 +34,7 @@ function PaymentForm({ session, onOutcome, returnPath }: {session: PaymentSessio
     finally {lock.current=false;setWorking(false);}
   }
   return <form onSubmit={e=>void submit(e)}><PaymentElement onReady={()=>setReady(true)} onLoadError={()=>{setReady(false);setError('Stripe payment fields could not load. Check your connection and reload checkout.');}}/>
-    {error && <p className="notice error" role="alert">{error}</p>}<Button appearance="product" tone="primary" type="submit" disabled={!ready || !stripe || !elements} loading={working}>{working?'Submitting payment…':'Pay '+usd(session.payment.amountUsdMinor)}</Button></form>;
+    {error && <p className="notice error" role="alert">{error}</p>}<Button appearance="product" tone="primary" type="submit" disabled={!ready || !stripe || !elements} loading={working}>{working?'Submitting payment…':'Pay '+formatPlatformMoney(session.payment.amountMinor)}</Button></form>;
 }
 function paymentAppearance(): Appearance {
   const colors: CSSStyleDeclaration = getComputedStyle(document.body);

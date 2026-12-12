@@ -32,7 +32,7 @@ export class SeatLayoutDto {
 export class CabinInputDto {
   @ApiProperty({ enum: cabinClasses }) @IsIn(cabinClasses) cabinClass!: FlightCabinClass;
   @ApiProperty({ minimum: 1 }) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) capacity!: number;
-  @ApiProperty({ minimum: 1, description: 'Fare in USD cents' }) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareUsdMinor!: number;
+  @ApiProperty({ minimum: 1, description: 'Fare in EGP cents' }) @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareMinor!: number;
   @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) freeBagCount!: number;
   @ApiProperty({ description: 'Maximum weight per bag in kg' }) @IsNumber() @IsPositive() maxBagWeightKg!: number;
   @ApiPropertyOptional({ type: () => SeatLayoutDto, description: 'FLT-28: optional seat grid; without it the cabin offers no seat choice' }) @IsOptional() @ValidateNested() @Type(() => SeatLayoutDto) seatLayout?: SeatLayoutDto;
@@ -41,7 +41,7 @@ export class CabinInputDto {
 /** FLT-04/05: partial cabin edit; at least one field is required (checked by the owning operation). */
 export class CabinPatchDto {
   @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) capacity?: number;
-  @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareUsdMinor?: number;
+  @ApiPropertyOptional({ minimum: 1 }) @IsOptional() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) fareMinor?: number;
   @ApiPropertyOptional({ minimum: 0 }) @IsOptional() @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) freeBagCount?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @IsPositive() maxBagWeightKg?: number;
   @ApiPropertyOptional({ type: () => SeatLayoutDto, description: 'FLT-28: sets or replaces the seat grid; it must keep every assigned seat' }) @IsOptional() @ValidateNested() @Type(() => SeatLayoutDto) seatLayout?: SeatLayoutDto;
@@ -68,7 +68,7 @@ export class CabinViewDto {
   @ApiProperty({ enum: cabinClasses }) cabinClass!: FlightCabinClass;
   @ApiProperty() capacity!: number;
   @ApiProperty() availableSeats!: number;
-  @ApiProperty() fareUsdMinor!: number;
+  @ApiProperty() fareMinor!: number;
   @ApiProperty() freeBagCount!: number;
   @ApiProperty() maxBagWeightKg!: number;
   @ApiProperty({ type: () => SeatLayoutDto, nullable: true, description: 'FLT-28: null when the cabin offers no seat choice' }) seatLayout!: SeatLayoutDto | null;

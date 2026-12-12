@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BookingRefundSummaryDto } from '../payments/payments.dto';
 import type { FlightBookingStatus, FlightCabinClass } from './contracts';
@@ -13,15 +14,15 @@ export class FlightPassengerChargeDto {
   @ApiProperty({ minimum: 0 }) passengerIndex!: number;
   @ApiProperty({ enum: ['Adult', 'Child', 'Infant'] }) category!: 'Adult' | 'Child' | 'Infant';
   @ApiProperty({ minimum: 0, maximum: 1, description: 'Infants take no seat' }) seatCount!: number;
-  @ApiProperty({ description: 'USD cents' }) fareUsdMinor!: number;
-  @ApiProperty({ description: 'USD cents' }) baggageUsdMinor!: number;
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) fareMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) baggageMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
 }
 
 /** Swagger documentation of a segment's extra-baggage terms (catalog `BaggagePolicy`). */
 export class FlightSegmentBaggagePolicyDto {
   @ApiProperty() version!: number;
-  @ApiProperty({ description: 'USD cents per extra bag' }) extraBagUnitPriceUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents per extra bag' }) extraBagUnitPriceMinor!: number;
   @ApiProperty() maxExtraBagCount!: number;
 }
 
@@ -31,7 +32,7 @@ export class FlightSegmentQuoteDto {
   @ApiProperty({ enum: cabinClasses }) cabinClass!: FlightCabinClass;
   @ApiProperty({ type: FlightPassengerChargeDto, isArray: true }) charges!: FlightPassengerChargeDto[];
   @ApiProperty({ minimum: 1 }) seatCount!: number;
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
   @ApiProperty({ type: FlightSegmentBaggagePolicyDto }) baggagePolicy!: FlightSegmentBaggagePolicyDto;
 }
 
@@ -39,8 +40,8 @@ export class FlightSegmentQuoteDto {
 export class FlightPreviewDto {
   @ApiProperty({ type: FlightSelectionDto }) selection!: FlightSelectionDto;
   @ApiProperty({ type: FlightSegmentQuoteDto, isArray: true }) segments!: FlightSegmentQuoteDto[];
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ type: CancellationPolicyViewDto }) cancellationPolicy!: CancellationPolicyViewDto;
   @ApiProperty({ description: 'Pass to POST /flight-bookings/hold as expectedPreviewFingerprint' }) fingerprint!: string;
   @ApiProperty({ description: 'UTC instant' }) computedAt!: string;
@@ -58,8 +59,8 @@ export class FlightRefundViewDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ['Flight', 'Hotel'] }) bookingKind!: 'Flight' | 'Hotel';
   @ApiProperty() bookingId!: string;
-  @ApiProperty({ description: 'USD cents' }) amountUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) amountMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: ['Pending', 'Refunded', 'Failed'] }) status!: 'Pending' | 'Refunded' | 'Failed';
   @ApiProperty({ description: 'UTC instant' }) updatedAt!: string;
 }
@@ -73,8 +74,8 @@ export class FlightBookingSummaryDto {
   @ApiProperty() providerName!: string;
   @ApiProperty({ description: 'Departure-local date of the first leg' }) travelStartDate!: string;
   @ApiProperty({ description: 'Arrival-local date of the last leg' }) travelEndDate!: string;
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: bookingStatuses }) status!: FlightBookingStatus;
   @ApiProperty({ type: String, nullable: true, description: 'Fixed hold deadline while PendingPayment' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
@@ -85,7 +86,7 @@ export class FlightBookingSummaryDto {
 /** Swagger documentation of a booking cancellation (catalog `BookingCancellation`). */
 export class FlightBookingCancellationDto {
   @ApiProperty({ enum: ['User', 'Provider'] }) cause!: 'User' | 'Provider';
-  @ApiProperty({ type: Number, nullable: true, description: 'USD cents; null for airline moderators' }) refundUsdMinor!: number | null;
+  @ApiProperty({ type: Number, nullable: true, description: 'EGP cents; null for airline moderators' }) refundMinor!: number | null;
   @ApiProperty({ description: 'UTC instant' }) occurredAt!: string;
 }
 
@@ -126,8 +127,8 @@ export class FlightBookingPageDto {
 export class FlightCancellationQuoteDto {
   @ApiProperty() bookingId!: string;
   @ApiProperty({ enum: bookingStatuses }) status!: FlightBookingStatus;
-  @ApiProperty({ description: 'USD cents' }) refundUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) refundMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty() policyVersion!: number;
   @ApiProperty({ description: 'The quoted refund applies until this instant' }) eligibleUntil!: string;
   @ApiProperty({ description: 'Pass to POST /flight-bookings/:id/cancel as quoteFingerprint' }) fingerprint!: string;

@@ -1,0 +1,738 @@
+{
+  "workbook": "M2_SEED_DATA.xlsx",
+  "sha256": "0c7e61caff3c33790f40cf990d29f619cccb30f223666a9f7cb438be1d3842d1",
+  "evaluation_date": "2026-12-14",
+  "time_zone": "Africa/Cairo",
+  "currency": "EGP",
+  "rows": [
+    {
+      "row": 5,
+      "seed_id": "REF",
+      "group": "Reference",
+      "entity": "Official datasets",
+      "required": "Countries, cities, airports (IATA + IANA time zone), attractions and currencies imported from the provided datasets with their original IDs. No invented cities/airports.",
+      "scenarios": "All modules",
+      "reset": "No"
+    },
+    {
+      "row": 6,
+      "seed_id": "CFG",
+      "group": "Reference",
+      "entity": "Platform config",
+      "required": "Single platform currency = EGP. Stripe test keys and FX API key in backend .env only. Stripe CLI forwarding webhooks (`stripe listen`) running during the evaluation.",
+      "scenarios": "PAY, ITN-S05, GIT-S02",
+      "reset": "No"
+    },
+    {
+      "row": 7,
+      "seed_id": "A1",
+      "group": "Accounts",
+      "entity": "Admin",
+      "required": "Seeded admin account (no admin registration path exists).",
+      "scenarios": "ACC-S01, ADM-*",
+      "reset": "No"
+    },
+    {
+      "row": 8,
+      "seed_id": "U1",
+      "group": "Accounts",
+      "entity": "Traveler - main",
+      "required": "Active; preferred currency EGP. Owns I1-I5, P1, P2, FB1, FB2, FB6, HB1, HB2, HB6. Must keep at least one upcoming Confirmed booking all session (FB1, HB2 - never cancel).",
+      "scenarios": "Most modules",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 9,
+      "seed_id": "U2",
+      "group": "Accounts",
+      "entity": "Traveler - second",
+      "required": "Active; owns none of U1's items. Owns P3, I3c, I7, FB3, FB5, FB7, HB4, HB5.",
+      "scenarios": "ACC, FLT, HTL, ITN, BLG",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 10,
+      "seed_id": "U3",
+      "group": "Accounts",
+      "entity": "Suspended traveler",
+      "required": "Status Suspended.",
+      "scenarios": "ACC-S03",
+      "reset": "No"
+    },
+    {
+      "row": 11,
+      "seed_id": "U4",
+      "group": "Accounts",
+      "entity": "Locked traveler",
+      "required": "5 consecutive failed logins; lock expiry in the future. The lock lasts only 15 minutes - re-apply with a script right before the slot.",
+      "scenarios": "ACC-S03",
+      "reset": "Re-apply"
+    },
+    {
+      "row": 12,
+      "seed_id": "U5",
+      "group": "Accounts",
+      "entity": "Disposable traveler",
+      "required": "No upcoming bookings. Owns published post P15, public itinerary I6, a comment on P2 and a review in RV1.",
+      "scenarios": "ACC-S07",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 13,
+      "seed_id": "U6",
+      "group": "Accounts",
+      "entity": "Traveler for suspension",
+      "required": "Active; Confirmed booking FB4 and a published post.",
+      "scenarios": "ADM-S03, GEN-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 14,
+      "seed_id": "U7",
+      "group": "Accounts",
+      "entity": "Traveler for admin reset",
+      "required": "Active; known password.",
+      "scenarios": "ADM-S02",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 15,
+      "seed_id": "M1",
+      "group": "Accounts",
+      "entity": "Airline moderator",
+      "required": "Assigned to AL1 only.",
+      "scenarios": "FLT, ACC-S01",
+      "reset": "No"
+    },
+    {
+      "row": 16,
+      "seed_id": "M2",
+      "group": "Accounts",
+      "entity": "Airline moderator",
+      "required": "Assigned to AL2 only.",
+      "scenarios": "FLT-S01",
+      "reset": "No"
+    },
+    {
+      "row": 17,
+      "seed_id": "M3",
+      "group": "Accounts",
+      "entity": "Hotel moderator",
+      "required": "Assigned to H1 only.",
+      "scenarios": "HTL, ACC-S01",
+      "reset": "No"
+    },
+    {
+      "row": 18,
+      "seed_id": "M4",
+      "group": "Accounts",
+      "entity": "Hotel moderator",
+      "required": "Assigned to H2 only.",
+      "scenarios": "HTL-S01",
+      "reset": "No"
+    },
+    {
+      "row": 19,
+      "seed_id": "M5",
+      "group": "Accounts",
+      "entity": "Airline moderator for suspension",
+      "required": "Assigned to AL4 only.",
+      "scenarios": "ADM-S03, GEN-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 20,
+      "seed_id": "NEW-MOD",
+      "group": "Accounts",
+      "entity": "Moderator created live",
+      "required": "NOT seeded - prepare an unused email and temporary password. Also prepare an unused email for live registration (ACC-S01).",
+      "scenarios": "ADM-S01, ACC-S01",
+      "reset": "Yes - remove"
+    },
+    {
+      "row": 21,
+      "seed_id": "ACC-LIST",
+      "group": "Accounts",
+      "entity": "Account volume",
+      "required": "At least 11 accounts across roles and statuses (satisfied by A1, U1-U7, M1-M5).",
+      "scenarios": "ADM-S02, GEN-S03",
+      "reset": "No"
+    },
+    {
+      "row": 22,
+      "seed_id": "S1",
+      "group": "Accounts",
+      "entity": "Inactive session",
+      "required": "A U2 session whose last authenticated request was > 30 minutes ago (prepared cookie / backdated activity).",
+      "scenarios": "ACC-S06",
+      "reset": "Re-apply"
+    },
+    {
+      "row": 23,
+      "seed_id": "AL1",
+      "group": "Flights",
+      "entity": "Airline",
+      "required": "Active; moderator M1; logo (1 image); cancellation tiers 7 days = 100%, 3 days = 50%, 1 day = 20%; extra bag price 200, max 2 extra bags per passenger.",
+      "scenarios": "FLT",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 24,
+      "seed_id": "AL2",
+      "group": "Flights",
+      "entity": "Airline",
+      "required": "Active; moderator M2; owns F8, F10, F11.",
+      "scenarios": "FLT-S01, ITN-S02",
+      "reset": "No"
+    },
+    {
+      "row": 25,
+      "seed_id": "AL3 / H3",
+      "group": "Admin",
+      "entity": "Provider created live",
+      "required": "NOT seeded - prepare name, code/address and a logo/photo file.",
+      "scenarios": "ADM-S01",
+      "reset": "Yes - remove"
+    },
+    {
+      "row": 26,
+      "seed_id": "AL4",
+      "group": "Flights",
+      "entity": "Airline for deactivation",
+      "required": "Active; moderator M5; Scheduled searchable flight F9.",
+      "scenarios": "ADM-S03",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 27,
+      "seed_id": "F1",
+      "group": "Flights",
+      "entity": "Outbound flight",
+      "required": "AL1, CAI -> LXR, departs D+5 (local). Economy fare 1,000 (1 free bag, 23 kg), Business 2,000. At least 10 free Economy seats.",
+      "scenarios": "FLT-S03/S04/S05, ACC-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 28,
+      "seed_id": "F2",
+      "group": "Flights",
+      "entity": "Return flight",
+      "required": "AL1, LXR -> CAI, departs D+9; same cabins and prices as F1; enough free seats.",
+      "scenarios": "FLT-S03/S04",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 29,
+      "seed_id": "F3",
+      "group": "Flights",
+      "entity": "Last-seat flight",
+      "required": "AL1, Scheduled, future, not on the CAI-LXR route; exactly 1 Economy seat available.",
+      "scenarios": "FLT-S06",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 30,
+      "seed_id": "F4",
+      "group": "Flights",
+      "entity": "Flight with bookings",
+      "required": "AL1, departs D+5, not on the CAI-LXR route; Confirmed bookings FB1 (U1) and FB3 (U2) paid with real Stripe test payments.",
+      "scenarios": "FLT-S07/S08/S09, ACC-S05",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 31,
+      "seed_id": "F5",
+      "group": "Flights",
+      "entity": "Flight to cancel",
+      "required": "AL1, Scheduled, future, not on the CAI-LXR route; Confirmed booking FB5 (U2, real Stripe payment).",
+      "scenarios": "FLT-S08",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 32,
+      "seed_id": "HOLD-F5",
+      "group": "Flights",
+      "entity": "Pending hold on F5",
+      "required": "Pending Payment hold on F5 - holds expire after 10 minutes, so create it by script right before FLT-S08.",
+      "scenarios": "FLT-S08",
+      "reset": "Re-apply"
+    },
+    {
+      "row": 33,
+      "seed_id": "F6",
+      "group": "Flights",
+      "entity": "Departed flight",
+      "required": "AL1, departure in the past (status Departed); U1 past booking FB6.",
+      "scenarios": "FLT-S03/S07/S08",
+      "reset": "No"
+    },
+    {
+      "row": 34,
+      "seed_id": "F7",
+      "group": "Flights",
+      "entity": "Time-zone flight",
+      "required": "Future flight between two official airports in different IANA zones; record local and UTC values for the TA.",
+      "scenarios": "FLT-S02, GEN-S04",
+      "reset": "No"
+    },
+    {
+      "row": 35,
+      "seed_id": "F8",
+      "group": "Flights",
+      "entity": "Other airline's flight",
+      "required": "AL2 flight (used for cross-ownership attempt).",
+      "scenarios": "FLT-S01",
+      "reset": "No"
+    },
+    {
+      "row": 36,
+      "seed_id": "F9",
+      "group": "Flights",
+      "entity": "Deactivation flight",
+      "required": "AL4, Scheduled, searchable; Confirmed booking FB4 (U6).",
+      "scenarios": "ADM-S03",
+      "reset": "No"
+    },
+    {
+      "row": 37,
+      "seed_id": "F10 / F11",
+      "group": "Flights",
+      "entity": "Itinerary flight search",
+      "required": "AL2: F10 from an official airport outside Cairo -> CAI on D+5; F11 CAI -> same origin on D+8.",
+      "scenarios": "ITN-S02",
+      "reset": "No"
+    },
+    {
+      "row": 38,
+      "seed_id": "FB1",
+      "group": "Flights",
+      "entity": "U1 protected booking",
+      "required": "U1, F4, Confirmed. Never cancel - it blocks U1 deactivation.",
+      "scenarios": "ACC-S05/S07, FLT-S08",
+      "reset": "No"
+    },
+    {
+      "row": 39,
+      "seed_id": "FB2",
+      "group": "Flights",
+      "entity": "U1 cancelled booking",
+      "required": "U1, Cancelled (history).",
+      "scenarios": "FLT-S07",
+      "reset": "No"
+    },
+    {
+      "row": 40,
+      "seed_id": "FB3",
+      "group": "Flights",
+      "entity": "Fallback booking",
+      "required": "U2, F4, 1 adult Economy one-way, total 1,000, Confirmed (Stripe). Fallback cancellation -> refund 500.",
+      "scenarios": "FLT-S07",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 41,
+      "seed_id": "FB4",
+      "group": "Flights",
+      "entity": "Booking on AL4",
+      "required": "U6, F9, Confirmed (Stripe).",
+      "scenarios": "ADM-S03",
+      "reset": "No"
+    },
+    {
+      "row": 42,
+      "seed_id": "FB5",
+      "group": "Flights",
+      "entity": "Booking on F5",
+      "required": "U2, F5, Confirmed (Stripe).",
+      "scenarios": "FLT-S08",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 43,
+      "seed_id": "FB6",
+      "group": "Flights",
+      "entity": "Past booking",
+      "required": "U1, F6 (history: Past).",
+      "scenarios": "FLT-S07",
+      "reset": "No"
+    },
+    {
+      "row": 44,
+      "seed_id": "FB7",
+      "group": "Flights",
+      "entity": "Expired booking",
+      "required": "U2, hold older than 10 minutes, status Expired, seats released; its PaymentIntent cancelled.",
+      "scenarios": "FLT-S06, PAY-S02, GEN-S05",
+      "reset": "No"
+    },
+    {
+      "row": 45,
+      "seed_id": "EMPTY",
+      "group": "Flights",
+      "entity": "Empty search",
+      "required": "A route/date with no flights (tell the TA which one).",
+      "scenarios": "FLT-S05, GEN-S02",
+      "reset": "No"
+    },
+    {
+      "row": 46,
+      "seed_id": "H1",
+      "group": "Hotels",
+      "entity": "Hotel - main",
+      "required": "Cairo (official city ID); moderator M3; 3 photos, amenities, star class; check-in 14:00 / check-out 12:00; tiers 7 days = 100%, 3 days = 50%, 1 day = 20%. Rooms R1-R8 available D+1 to D+30.",
+      "scenarios": "HTL, ITN-S02",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 47,
+      "seed_id": "H2",
+      "group": "Hotels",
+      "entity": "Hotel - unrated",
+      "required": "Cairo; moderator M4; no reviews; 2 free rooms (occupancy 2, 800/night) for D+5 to D+8.",
+      "scenarios": "HTL-S01/S03/S05",
+      "reset": "No"
+    },
+    {
+      "row": 48,
+      "seed_id": "H4",
+      "group": "Hotels",
+      "entity": "Luxor hotel",
+      "required": "Luxor; rooms free D+7 to D+9 (moderator optional).",
+      "scenarios": "ITN-S02",
+      "reset": "No"
+    },
+    {
+      "row": 49,
+      "seed_id": "R1",
+      "group": "Hotels",
+      "entity": "Room 101",
+      "required": "H1, occupancy 2, 1,000/night, free D+5 to D+8.",
+      "scenarios": "HTL-S03/S04",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 50,
+      "seed_id": "R2",
+      "group": "Hotels",
+      "entity": "Room 102",
+      "required": "H1, occupancy 2, 1,500/night, free D+5 to D+8.",
+      "scenarios": "HTL-S03/S04",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 51,
+      "seed_id": "R3",
+      "group": "Hotels",
+      "entity": "Room 103",
+      "required": "H1, occupancy 2, 1,200/night, free D+5 to D+8.",
+      "scenarios": "HTL-S06",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 52,
+      "seed_id": "R4",
+      "group": "Hotels",
+      "entity": "Room 104",
+      "required": "H1, occupancy 2; Confirmed reservation HB5 for D+6 to D+7.",
+      "scenarios": "HTL-S02/S06",
+      "reset": "No"
+    },
+    {
+      "row": 53,
+      "seed_id": "R5",
+      "group": "Hotels",
+      "entity": "Room 105",
+      "required": "H1; blocked date range covering D+5 to D+8.",
+      "scenarios": "HTL-S01/S03",
+      "reset": "No"
+    },
+    {
+      "row": 54,
+      "seed_id": "R6",
+      "group": "Hotels",
+      "entity": "Room 106",
+      "required": "H1, occupancy 2, 2,000/night; never reserved (deletable).",
+      "scenarios": "HTL-S02",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 55,
+      "seed_id": "R7",
+      "group": "Hotels",
+      "entity": "Room 107",
+      "required": "H1, occupancy 2, 2,000/night; has a past reservation (HB1) - deletion must be rejected.",
+      "scenarios": "HTL-S02",
+      "reset": "No"
+    },
+    {
+      "row": 56,
+      "seed_id": "R8",
+      "group": "Hotels",
+      "entity": "Room 108",
+      "required": "H1, occupancy 2, 900/night; reserved by HB4 for D+5 to D+6.",
+      "scenarios": "HTL-S03/S07",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 57,
+      "seed_id": "HB1",
+      "group": "Hotels",
+      "entity": "Completed stay",
+      "required": "U1, H1 room R7, check-out before D, Completed, no review yet.",
+      "scenarios": "HTL-S07/S08",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 58,
+      "seed_id": "HB2",
+      "group": "Hotels",
+      "entity": "U1 protected stay",
+      "required": "U1, H1 room R1, D+20 to D+22, Confirmed (Stripe). Never cancel.",
+      "scenarios": "HTL-S02/S08, ACC-S07",
+      "reset": "No"
+    },
+    {
+      "row": 59,
+      "seed_id": "HB3",
+      "group": "Hotels",
+      "entity": "Expired reservation",
+      "required": "Hold older than 10 minutes, status Expired, rooms released.",
+      "scenarios": "HTL-S06, PAY-S02",
+      "reset": "No"
+    },
+    {
+      "row": 60,
+      "seed_id": "HB4",
+      "group": "Hotels",
+      "entity": "Fallback reservation",
+      "required": "U2, H1 room R8, D+5 to D+6 (900), Confirmed (Stripe). Fallback cancellation -> refund 450.",
+      "scenarios": "HTL-S07",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 61,
+      "seed_id": "HB5",
+      "group": "Hotels",
+      "entity": "Conflict reservation",
+      "required": "U2, H1 room R4, D+6 to D+7, Confirmed (Stripe).",
+      "scenarios": "HTL-S02/S06",
+      "reset": "No"
+    },
+    {
+      "row": 62,
+      "seed_id": "HB6",
+      "group": "Hotels",
+      "entity": "Cancelled reservation",
+      "required": "U1, Cancelled (history).",
+      "scenarios": "HTL-S07",
+      "reset": "No"
+    },
+    {
+      "row": 63,
+      "seed_id": "RV1",
+      "group": "Hotels",
+      "entity": "Reviews",
+      "required": "At least 11 reviews on H1 from Completed stays (different users/dates), including one by U5.",
+      "scenarios": "HTL-S03/S08, GEN-S03",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 64,
+      "seed_id": "STR",
+      "group": "Payments",
+      "entity": "Stripe evidence",
+      "required": "All Confirmed bookings created through real Stripe test PaymentIntents (no fake IDs); at least one earlier refund visible in the dashboard. Stripe dashboard open during the evaluation.",
+      "scenarios": "PAY",
+      "reset": "No"
+    },
+    {
+      "row": 65,
+      "seed_id": "I1",
+      "group": "Itineraries",
+      "entity": "Private itinerary",
+      "required": "U1, Egypt, start D+5, 4 days: Cairo, Cairo, Luxor, Luxor (official city IDs); notes and at least one activity per day.",
+      "scenarios": "ITN-S02/S03, ACC-S05",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 66,
+      "seed_id": "I2",
+      "group": "Itineraries",
+      "entity": "Public itinerary",
+      "required": "U1, public, title contains \"Nile\", Egypt, 5 days; activities with images, budget and transport entries.",
+      "scenarios": "ITN-S06, BLG-S02, REN-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 67,
+      "seed_id": "I3 / I3c",
+      "group": "Itineraries",
+      "entity": "60-day itinerary + clone",
+      "required": "U1 public itinerary with exactly 60 days (disposable); U2 has already cloned it (I3c).",
+      "scenarios": "ITN-S07",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 68,
+      "seed_id": "I4",
+      "group": "Itineraries",
+      "entity": "Budget itinerary",
+      "required": "U1, private, all entries in EGP: food 500, accommodation 2,000, local transport 300, one activity costing 700, intercity transport 1,000 -> total 4,500 EGP. Nothing else.",
+      "scenarios": "ITN-S04/S05/S07",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 69,
+      "seed_id": "I5",
+      "group": "Itineraries",
+      "entity": "Mixed-currency itinerary",
+      "required": "U1, private: food 1,000 EGP + one activity costing 50 USD.",
+      "scenarios": "ITN-S05",
+      "reset": "No"
+    },
+    {
+      "row": 70,
+      "seed_id": "I6 / I7",
+      "group": "Itineraries",
+      "entity": "Other public itineraries",
+      "required": "I6: U5 public (hidden after deactivation). I7: U2 public (reported in REP4).",
+      "scenarios": "ACC-S07, ADM-S04",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 71,
+      "seed_id": "FX1",
+      "group": "Itineraries",
+      "entity": "Cached FX rates",
+      "required": "Rates cached in the DB for today, incl. EGP and USD, with rate date.",
+      "scenarios": "ITN-S05",
+      "reset": "No"
+    },
+    {
+      "row": 72,
+      "seed_id": "FXF",
+      "group": "Itineraries",
+      "entity": "FX failure test",
+      "required": "A prepared way to make the FX API call fail (e.g. env toggle / bad URL) without exposing the key.",
+      "scenarios": "ITN-S05",
+      "reset": "No"
+    },
+    {
+      "row": 73,
+      "seed_id": "P1",
+      "group": "Blog",
+      "entity": "Draft post",
+      "required": "U1 draft with 2 tags and 1 image.",
+      "scenarios": "BLG-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 74,
+      "seed_id": "P2",
+      "group": "Blog",
+      "entity": "Published post",
+      "required": "U1, published, tags egypt + nile, 2 JPG/PNG images; comment C1 and like L1 by U2.",
+      "scenarios": "BLG-S02/S03, REN-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 75,
+      "seed_id": "P3",
+      "group": "Blog",
+      "entity": "Published post",
+      "required": "U2, published.",
+      "scenarios": "BLG",
+      "reset": "No"
+    },
+    {
+      "row": 76,
+      "seed_id": "P4-P14",
+      "group": "Blog",
+      "entity": "Search set",
+      "required": "11 published posts by different users containing \"Luxor\" and tag luxor; distinct likes + comments scores; P13 and P14 have the same score but different dates.",
+      "scenarios": "BLG-S02/S05, GEN-S03",
+      "reset": "No"
+    },
+    {
+      "row": 77,
+      "seed_id": "C1 / L1",
+      "group": "Blog",
+      "entity": "Interactions",
+      "required": "U2 comment and like on P2.",
+      "scenarios": "BLG-S03/S05",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 78,
+      "seed_id": "IMG",
+      "group": "Media",
+      "entity": "Test files",
+      "required": "valid.jpg, valid.png, doc.pdf, big.jpg (> 5 MB), 6 valid images, an airline logo.",
+      "scenarios": "FLT-S01, HTL-S01, ITN-S04, BLG, GEN-S04",
+      "reset": "No"
+    },
+    {
+      "row": 79,
+      "seed_id": "REP1-REP4",
+      "group": "Admin",
+      "entity": "Open reports",
+      "required": "Reports on a post (P5), a comment (C2 on P2), a review (in RV1) and an itinerary (I7), by different users.",
+      "scenarios": "ADM-S04",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 80,
+      "seed_id": "MOD1",
+      "group": "Admin",
+      "entity": "Content for direct moderation",
+      "required": "Post P6 and comment C3 not yet reported.",
+      "scenarios": "ADM-S04",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 81,
+      "seed_id": "LOG1",
+      "group": "Admin",
+      "entity": "Audit history",
+      "required": "At least 3 earlier admin actions in the audit log.",
+      "scenarios": "ADM-S04, GEN-S04",
+      "reset": "No"
+    },
+    {
+      "row": 82,
+      "seed_id": "NOT1",
+      "group": "General",
+      "entity": "Notifications",
+      "required": "U1 unread notifications: booking confirmation, cancellation/refund, schedule change.",
+      "scenarios": "GEN-S01",
+      "reset": "Yes - restore"
+    },
+    {
+      "row": 83,
+      "seed_id": "REN1-REN3",
+      "group": "Rendering",
+      "entity": "Pages",
+      "required": "Published post, author page, public itinerary (static/ISR); search, private itinerary, bookings, dashboards (dynamic); blog + itinerary editors (client components).",
+      "scenarios": "REN",
+      "reset": "No"
+    },
+    {
+      "row": 84,
+      "seed_id": "BUILD",
+      "group": "Rendering",
+      "entity": "Build output",
+      "required": "Saved `next build` output from the evaluated version.",
+      "scenarios": "REN-S05",
+      "reset": "No"
+    },
+    {
+      "row": 85,
+      "seed_id": "BON-*",
+      "group": "Bonus",
+      "entity": "Only if claimed",
+      "required": "BON-MAIL test inbox (Mailtrap/Ethereal); BON-CHG alternative flight on the same route/cabin; BON-AN analytics data for a provider and period.",
+      "scenarios": "Bonuses",
+      "reset": "As needed"
+    }
+  ]
+}

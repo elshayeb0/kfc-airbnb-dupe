@@ -50,7 +50,7 @@ export interface HotelBookingFacts {
   readonly hotelId: string;
   readonly reference: string | null;
   readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly holdExpiresAtEpochSeconds: number;
   readonly invalidated: boolean;
   readonly finalCompletionAt: string;

@@ -12,10 +12,10 @@ class ProviderRevenueDto implements ProviderRevenueView {
   @ApiProperty({ pattern: '^[a-fA-F0-9]{24}$' }) providerId!: string;
   @ApiProperty({ description: 'Current provider name (proposed additive field)' }) providerName!: string;
   @ApiProperty({ minimum: 0, description: 'Bookings whose payment succeeded in the period' }) bookingCount!: number;
-  @ApiProperty({ minimum: 0, description: 'USD cents of payments that succeeded in the period (proposed additive field)' }) grossRevenueUsdMinor!: number;
-  @ApiProperty({ minimum: 0, description: 'USD cents of refunds completed as Refunded in the period (proposed additive field)' }) refundedUsdMinor!: number;
-  @ApiProperty({ description: 'Net USD cents = gross - refunded; negative when the period only holds refunds of earlier payments (proposed contract change)' }) revenueUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ minimum: 0, description: 'EGP cents of payments that succeeded in the period (proposed additive field)' }) grossRevenueMinor!: number;
+  @ApiProperty({ minimum: 0, description: 'EGP cents of refunds completed as Refunded in the period (proposed additive field)' }) refundedMinor!: number;
+  @ApiProperty({ description: 'Net EGP cents = gross - refunded; negative when the period only holds refunds of earlier payments (proposed contract change)' }) revenueMinor!: number;
+  @ApiProperty({ enum: ['EGP'] }) currency!: 'EGP';
 }
 
 /** Swagger documentation of catalog `AnalyticsPage`. */

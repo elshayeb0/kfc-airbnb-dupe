@@ -1,5 +1,8 @@
 'use client';
 
+import { TransactionHeading } from '../../components/ui/product-workflow';
+import styles from '../booking-browse.module.css';
+
 import { ValidationScope, ValidatedInput, ValidatedSelect } from '../foundation/validation-scope';
 
 import { useState, type FormEvent, type ReactElement } from 'react';
@@ -8,7 +11,7 @@ import { cabinClasses, changeTravel, downloadTravel, readable, type Airline, typ
 import { AirlineEditor, CreateAirline } from './airline';
 import { BookingRows } from './bookings';
 import { AirportFields } from './search';
-import { CabinFacts, FlightTimes, Pager, ReadNotice, TravelFrame, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
+import { CabinFacts, FlightTimes, Pager, ReadNotice, TravelGate, useTravelAction, useTravelRead } from './travel-ui';
 import { Input, Select, Checkbox } from '../../components/ui/form-controls';
 import { Button } from '../../components/ui/button';
 
@@ -41,13 +44,13 @@ function CabinForm({flight,cabin,saved}:{flight:Flight;cabin:Cabin|null;saved:(f
   function submit(e:FormEvent<HTMLFormElement>):void {
     e.preventDefault();const d=new FormData(e.currentTarget);
     const cabinClass=String(d.get('class')) as CabinClass;
-    const body={capacity:Number(d.get('capacity')),fareUsdMinor:Math.round(Number(d.get('fare'))*100),freeBagCount:Number(d.get('free')),maxBagWeightKg:Number(d.get('weight')),
+    const body={capacity:Number(d.get('capacity')),fareMinor:Math.round(Number(d.get('fare'))*100),freeBagCount:Number(d.get('free')),maxBagWeightKg:Number(d.get('weight')),
       ...(layout?{seatLayout:{firstRow:Number(d.get('first')),lastRow:Number(d.get('last')),letters:String(d.get('letters')).toUpperCase().split('')}}:{}),...(!cabin?{cabinClass}:{})};
-    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(cabin?'PATCH':'POST','/flights/'+flight.id+'/cabins'+(cabin?'/'+cabin.cabinClass:''),body,cabin?null:key)), { fieldsByCode: { DUPLICATE_CABIN: 'cabinClass', INVALID_CABIN_CAPACITY: 'capacity', CAPACITY_BELOW_COMMITTED_SEATS: 'capacity', SEAT_LAYOUT_TOO_SMALL: 'capacity', INVALID_CABIN_FARE: 'fareUsdMinor', INVALID_FREE_BAGS: 'freeBagCount', INVALID_BAG_WEIGHT: 'maxBagWeightKg' } });
+    void action.run(JSON.stringify(body),async key=>saved(await changeTravel<Flight>(cabin?'PATCH':'POST','/flights/'+flight.id+'/cabins'+(cabin?'/'+cabin.cabinClass:''),body,cabin?null:key)), { fieldsByCode: { DUPLICATE_CABIN: 'cabinClass', INVALID_CABIN_CAPACITY: 'capacity', CAPACITY_BELOW_COMMITTED_SEATS: 'capacity', SEAT_LAYOUT_TOO_SMALL: 'capacity', INVALID_CABIN_FARE: 'fareMinor', INVALID_FREE_BAGS: 'freeBagCount', INVALID_BAG_WEIGHT: 'maxBagWeightKg' } });
   }
   return <form onSubmit={submit} onChange={action.clear}><ValidationScope errors={action.fields}><div className="domain-grid"><label>Cabin class<ValidatedSelect validationField="cabinClass" appearance="product" name="class" defaultValue={cabin?.cabinClass}>{choices.map(c=><option key={c} value={c}>{readable(c)}</option>)}</ValidatedSelect></label>
     <label>Seat capacity<ValidatedInput validationField="capacity" appearance="product" name="capacity" required min="1" step="1" type="number" defaultValue={cabin?.capacity}/></label>
-    <label>Fare (USD)<ValidatedInput validationField="fareUsdMinor" appearance="product" name="fare" required min=".01" step=".01" type="number" defaultValue={cabin?cabin.fareUsdMinor/100:undefined}/></label>
+    <label>Fare (EGP)<ValidatedInput validationField="fareMinor" appearance="product" name="fare" required min=".01" step=".01" type="number" defaultValue={cabin?cabin.fareMinor/100:undefined}/></label>
     <label>Included bags<ValidatedInput validationField="freeBagCount" appearance="product" name="free" required min="0" step="1" type="number" defaultValue={cabin?.freeBagCount}/></label>
     <label>Maximum weight per bag (kg)<ValidatedInput validationField="maxBagWeightKg" appearance="product" name="weight" required min=".01" step="any" type="number" defaultValue={cabin?.maxBagWeightKg}/></label></div>
     <label className="consent"><Checkbox appearance="product" checked={layout} disabled={Boolean(cabin?.seatLayout)} onChange={e=>setLayout(e.target.checked)}/>Configure assigned seat layout</label>
@@ -62,7 +65,7 @@ function Manifest({flightId}:{flightId:string}):ReactElement{
   const result=useTravelRead<Page<Booking>>('/flights/'+flightId+'/bookings?page='+page+(status?'&status='+status:''),0);
   return <section className="panel"><h2>Passenger manifest</h2><label>Booking status<Select appearance="product" value={status} onChange={e=>{setPage(1);setStatus(e.target.value);}}><option value="">Confirmed and cancelled</option><option>Confirmed</option><option>Cancelled</option></Select></label>
     <ReadNotice {...result}/>{result.data && <><BookingRows items={result.data.items}/><Pager result={result.data} change={setPage}/></>}
-    <button type="button" disabled={action.busy} className="secondary" onClick={()=>void action.run('csv',()=>downloadTravel('/flights/'+flightId+'/passengers/export','passengers-'+flightId+'.csv'))}>Export passenger CSV</button><ReadNotice pending={false} error={action.error}/></section>;
+    <Button appearance="product" tone="secondary" type="button" disabled={action.busy} onClick={()=>void action.run('csv',()=>downloadTravel('/flights/'+flightId+'/passengers/export','passengers-'+flightId+'.csv'))}>Export passenger CSV</Button><ReadNotice pending={false} error={action.error}/></section>;
 }
 function FlightEditor({flight,saved}:{flight:Flight;saved:(f:Flight)=>void}):ReactElement{
   const action=useTravelAction();
@@ -72,9 +75,9 @@ function FlightEditor({flight,saved}:{flight:Flight;saved:(f:Flight)=>void}):Rea
       {flight.cabins.map(c=><details key={c.cabinClass}><summary>Edit {readable(c.cabinClass)}</summary><CabinForm flight={flight} cabin={c} saved={saved}/></details>)}
       {flight.cabins.length<cabinClasses.length && <details><summary>Add cabin category</summary><CabinForm flight={flight} cabin={null} saved={saved}/></details>}
       {confirm?<section className="notice"><p>Cancel this flight and release its seats? Confirmed bookings will be cancelled with a full refund.</p><div className="action-row">
-        <button className="danger" disabled={action.busy} onClick={()=>void action.run('cancel:'+flight.id,async key=>{saved(await changeTravel<Flight>('POST','/flights/'+flight.id+'/cancel',{confirmed:true},key));setConfirm(false);})}>Confirm flight cancellation</button>
-        <button disabled={action.busy} className="secondary" onClick={()=>setConfirm(false)}>Keep flight</button></div></section>:
-      <button className="secondary danger" onClick={()=>setConfirm(true)}>Cancel flight</button>}<ReadNotice pending={false} error={action.error}/></>}</section><Manifest flightId={flight.id}/></>;
+        <Button appearance="product" tone="danger" disabled={action.busy} onClick={()=>void action.run('cancel:'+flight.id,async key=>{saved(await changeTravel<Flight>('POST','/flights/'+flight.id+'/cancel',{confirmed:true},key));setConfirm(false);})}>Confirm flight cancellation</Button>
+        <Button appearance="product" tone="secondary" disabled={action.busy} onClick={()=>setConfirm(false)}>Keep flight</Button></div></section>:
+      <Button appearance="product" tone="danger" onClick={()=>setConfirm(true)}>Cancel flight</Button>}<ReadNotice pending={false} error={action.error}/></>}</section><Manifest flightId={flight.id}/></>;
 }
 function AssignedAirline({id}:{id:string}):ReactElement{
   const [version,refresh]=useState(0);
@@ -95,5 +98,15 @@ function Workspace({actor}:{actor:Actor}):ReactElement {
   return actor.moderatorAssignment?.kind==='Airline'?<AssignedAirline id={actor.moderatorAssignment.providerId}/>:<p className="panel">Your account has no assigned airline.</p>;
 }
 export function FlightWorkspace():ReactElement{
-  return <TravelFrame title="Airline management"><TravelGate roles={['Administrator','AirlineModerator']}>{actor=><Workspace actor={actor}/>}</TravelGate></TravelFrame>;
+  return <main id="main" tabIndex={-1}
+      data-aero-flight-journey="" data-aero-product-journey=""
+      data-aero-operational="provider" data-aero-optics="actions"
+      className={`community-main ${styles.page} ${styles.workspace}`}>
+      <TransactionHeading ancestors={[{label:"Account",href:"/account"}]}
+        current="Airline management" title="Airline management"
+        description="Manage airline profiles, schedules, cabins and passenger records." />
+      <TravelGate roles={['Administrator','AirlineModerator']}>
+        {actor=><Workspace actor={actor}/>}
+      </TravelGate>
+    </main>;
 }

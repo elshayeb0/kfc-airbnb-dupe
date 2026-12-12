@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/button';
 import { ProductDisclosure, ProductSurface } from '../../components/ui/product-workflow';
 import product from '../../components/ui/product-workflow.module.css';
 import { useState, type FormEvent, type ReactElement } from 'react';
-import { cabinClasses, readable, usd, type Flight, type SearchResults } from '../../lib/flight-api';
+import { cabinClasses, readable, formatPlatformMoney, type Flight, type SearchResults } from '../../lib/flight-api';
 import type { Hotel, Stay } from '../../lib/hotels-api';
 import { field, filterQuery, save, type BookingLink, type Day, type Itinerary, type Page } from '../../lib/planner-api';
 import { DaySelect } from './budget';
@@ -18,7 +18,7 @@ import { ActionForm, Paged, Remove, Resource } from './workflow';
 function FlightsList({ title, flights }: { title: string; flights: Page<Flight> }): ReactElement {
   return <><h3>{title}</h3>{!flights.items.length && <p>No matching flights on this page.</p>}<ul className="planner-rows">{flights.items.map(flight => <li key={flight.id}>
     <Link href={`/flights/${flight.id}`}>{flight.airline.name} · {flight.flightNumber}</Link><p>{flight.departureAirport.id} → {flight.arrivalAirport.id} · {flight.departureLocal.date} at {flight.departureLocal.time}</p>
-    {flight.cabins.map(cabin => <span key={cabin.cabinClass}>{readable(cabin.cabinClass)} {usd(cabin.fareUsdMinor)} · {cabin.availableSeats} seats<br /></span>)}
+    {flight.cabins.map(cabin => <span key={cabin.cabinClass}>{readable(cabin.cabinClass)} {formatPlatformMoney(cabin.fareMinor)} · {cabin.availableSeats} seats<br /></span>)}
   </li>)}</ul></>;
 }
 function FlightSearch({ trip }: { trip: Itinerary }): ReactElement {
@@ -95,7 +95,7 @@ function HotelSearch({ trip }: { trip: Itinerary }): ReactElement {
       <p>Check-in {search.stay.checkInDate} · Check-out {search.stay.checkOutDate}</p>
       <Paged<Hotel> key={search.query} path={`/itineraries/${trip.id}/hotels?${search.query}`} revision={0} onFailure={feedback.capture} name="Hotel results" empty="No stays match these dates and guests.">{hotel => <li key={hotel.id}>
         <Link href={{ pathname: `/hotels/${hotel.id}`, query: { ...search.stay } }}>{hotel.name}</Link>
-        <p>{hotel.address}</p>{hotel.cheapestQualifyingNightlyPriceUsdMinor !== null && <p>From {usd(hotel.cheapestQualifyingNightlyPriceUsdMinor)} per night</p>}
+        <p>{hotel.address}</p>{hotel.cheapestQualifyingNightlyPriceMinor !== null && <p>From {formatPlatformMoney(hotel.cheapestQualifyingNightlyPriceMinor)} per night</p>}
       </li>}</Paged>
     </>}</ProductDisclosure>;
 }

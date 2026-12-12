@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -53,7 +54,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
   async authorizeFareRefund(identity: ModificationFareRefundIdentity, scope: TransactionScope): Promise<boolean> {
     const journal: FlightModificationRecord = await this.ownedJournal(identity.ownerId, identity.modificationId, identity.quoteFingerprint, transactionSession(this.connection, scope));
     return journal.bookingId.toHexString() === identity.bookingId && journal.status === 'Applied' &&
-      journal.originalTotalUsdMinor === identity.originalTotalUsdMinor && journal.replacementTotalUsdMinor === identity.replacementTotalUsdMinor &&
+      journal.originalTotalMinor === identity.originalTotalMinor && journal.replacementTotalMinor === identity.replacementTotalMinor &&
       journal.deadline.getTime() === identity.deadline.getTime() && journal.application?.financialKind === 'FareRefund' &&
       journal.application.refundIds.some((id: Types.ObjectId): boolean => id.toHexString() === identity.refundId);
   }
@@ -91,7 +92,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       if (journal.status === 'Applied') return journal;
       const now: Date = clock.now();
       if (journal.status !== 'Held' || now < journal.heldAt || now >= journal.deadline) conflict('Replacement reservation is no longer active');
-      if (journal.originalTotalUsdMinor !== journal.replacementTotalUsdMinor) conflict('This replacement requires the full financial settlement integration');
+      if (journal.originalTotalMinor !== journal.replacementTotalMinor) conflict('This replacement requires the full financial settlement integration');
       const facts = await this.validateReplacement(journal, now, scope);
       const adjusted = await this.modifications.exists({ bookingId: facts.booking._id, $or: [
         { paymentAcceptance: { $ne: null } }, { 'application.financialKind': 'FareRefund' },
@@ -100,9 +101,9 @@ export class FlightModificationSettlementService implements ModificationPaymentO
         await this.funding.guardEqualFare(this.fundingRequest(journal), scope);
       } else {
         const paid: SucceededBookingPayment | null = await this.payments.findSucceededBookingPayment({ bookingKind: 'Flight', bookingId: facts.booking._id.toHexString() }, scope);
-        if (!paid || paid.payerId !== actor.id || paid.currency !== 'USD' || paid.amountUsdMinor !== facts.booking.totalUsdMinor) conflict('Original verified payment could not be reconciled');
+        if (!paid || paid.payerId !== actor.id || paid.currency !== PLATFORM_CURRENCY || paid.amountMinor !== facts.booking.totalMinor) conflict('Original verified payment could not be reconciled');
       }
-      return this.applyReplacement(journal, facts, now, { financialKind: 'EqualFare', financialAmountUsdMinor: 0, paymentId: null, refundIds: [] }, scope);
+      return this.applyReplacement(journal, facts, now, { financialKind: 'EqualFare', financialAmountMinor: 0, paymentId: null, refundIds: [] }, scope);
     });
   }
 
@@ -114,10 +115,10 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       const session: ClientSession = transactionSession(this.connection, scope);
       const journal: FlightModificationRecord = await this.ownedJournal(actor.id, modificationId, acceptedFingerprint, session);
       const now: Date = clock.now();
-      if (journal.replacementTotalUsdMinor <= journal.originalTotalUsdMinor) conflict('Only a higher fare requires additional payment');
+      if (journal.replacementTotalMinor <= journal.originalTotalMinor) conflict('Only a higher fare requires additional payment');
       await this.validateReplacement(journal, now, scope);
       const prepared: PreparedModificationPayment = await this.funding.prepareAdditionalPayment(this.fundingRequest(journal), scope);
-      if (!Types.ObjectId.isValid(prepared.paymentId) || prepared.amountUsdMinor !== journal.replacementTotalUsdMinor - journal.originalTotalUsdMinor ||
+      if (!Types.ObjectId.isValid(prepared.paymentId) || prepared.amountMinor !== journal.replacementTotalMinor - journal.originalTotalMinor ||
           prepared.deadline.getTime() !== journal.deadline.getTime()) throw new Error('Payment preparation does not match the reserved modification');
       const paymentId: Types.ObjectId = new Types.ObjectId(prepared.paymentId);
       if (journal.paymentAcceptance) {
@@ -138,17 +139,17 @@ export class FlightModificationSettlementService implements ModificationPaymentO
     return runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<FlightModificationRecord> => {
       const session: ClientSession = transactionSession(this.connection, scope);
       const journal: FlightModificationRecord = await this.ownedJournal(actor.id, modificationId, acceptedFingerprint, session);
-      if (journal.replacementTotalUsdMinor >= journal.originalTotalUsdMinor) conflict('Only a lower fare creates a fare refund');
+      if (journal.replacementTotalMinor >= journal.originalTotalMinor) conflict('Only a lower fare creates a fare refund');
       await this.accounts.guardNewBookingEligibility(actor.id, journal.ownerEligibilityEpoch, scope);
       if (journal.status === 'Applied') return journal;
       const now: Date = clock.now();
       const facts = await this.validateReplacement(journal, now, scope);
       const refunds: readonly ReservedFareRefund[] = await this.funding.reserveFareDifference(this.fundingRequest(journal), scope);
-      const expected: number = journal.originalTotalUsdMinor - journal.replacementTotalUsdMinor;
-      if (!refunds.length || refunds.some(row => !Types.ObjectId.isValid(row.refundId) || !Number.isSafeInteger(row.amountUsdMinor) || row.amountUsdMinor <= 0) ||
+      const expected: number = journal.originalTotalMinor - journal.replacementTotalMinor;
+      if (!refunds.length || refunds.some(row => !Types.ObjectId.isValid(row.refundId) || !Number.isSafeInteger(row.amountMinor) || row.amountMinor <= 0) ||
           new Set(refunds.map(row => row.refundId)).size !== refunds.length ||
-          refunds.reduce((sum: bigint, row: ReservedFareRefund): bigint => sum + BigInt(row.amountUsdMinor), 0n) !== BigInt(expected)) throw new Error('Refund obligations do not reconcile to the reserved fare difference');
-      return this.applyReplacement(journal, facts, now, { financialKind: 'FareRefund', financialAmountUsdMinor: expected,
+          refunds.reduce((sum: bigint, row: ReservedFareRefund): bigint => sum + BigInt(row.amountMinor), 0n) !== BigInt(expected)) throw new Error('Refund obligations do not reconcile to the reserved fare difference');
+      return this.applyReplacement(journal, facts, now, { financialKind: 'FareRefund', financialAmountMinor: expected,
         paymentId: null, refundIds: refunds.map(row => new Types.ObjectId(row.refundId)) }, scope);
     });
   }
@@ -195,7 +196,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       await this.releaseClaim(journal, now, 'SettlementRejected', session);
       return { outcome: 'Compensate' };
     }
-    await this.applyReplacement(journal, facts, now, { financialKind: 'AdditionalPayment', financialAmountUsdMinor: command.amountUsdMinor,
+    await this.applyReplacement(journal, facts, now, { financialKind: 'AdditionalPayment', financialAmountMinor: command.amountMinor,
       paymentId: new Types.ObjectId(command.paymentId), refundIds: [] }, scope);
     return { outcome: 'Applied' };
   }
@@ -242,16 +243,16 @@ export class FlightModificationSettlementService implements ModificationPaymentO
 
   private fundingRequest(journal: FlightModificationRecord): ModificationFundingRequest {
     return { modificationId: journal._id.toHexString(), bookingId: journal.bookingId.toHexString(), ownerId: journal.ownerId.toHexString(),
-      originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor,
+      originalTotalMinor: journal.originalTotalMinor, replacementTotalMinor: journal.replacementTotalMinor,
       quoteFingerprint: journal.quoteFingerprint, deadline: journal.deadline };
   }
 
   private async paymentJournal(identity: ModificationPaymentIdentity, session: ClientSession): Promise<FlightModificationRecord> {
     const journal: FlightModificationRecord = await this.ownedJournal(identity.ownerId, identity.modificationId, identity.quoteFingerprint, session);
     if (journal.bookingId.toHexString() !== identity.bookingId || journal.paymentAcceptance?.paymentId.toHexString() !== identity.paymentId ||
-        journal.originalTotalUsdMinor !== identity.originalTotalUsdMinor || journal.replacementTotalUsdMinor !== identity.replacementTotalUsdMinor ||
+        journal.originalTotalMinor !== identity.originalTotalMinor || journal.replacementTotalMinor !== identity.replacementTotalMinor ||
         journal.deadline.getTime() !== identity.deadline.getTime() ||
-        identity.amountUsdMinor <= 0 || identity.amountUsdMinor !== journal.replacementTotalUsdMinor - journal.originalTotalUsdMinor) throw new Error('Payment identity does not match accepted modification evidence');
+        identity.amountMinor <= 0 || identity.amountMinor !== journal.replacementTotalMinor - journal.originalTotalMinor) throw new Error('Payment identity does not match accepted modification evidence');
     return journal;
   }
 
@@ -275,13 +276,13 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       await this.accounts.guardNewBookingEligibility(journal.ownerId.toHexString(), journal.ownerEligibilityEpoch, scope);
       const booking: FlightBookingRecord | null = await this.bookings.findById(journal.bookingId).session(session).lean<FlightBookingRecord>().exec();
       if (!booking || !booking.ownerId.equals(journal.ownerId) || booking.status !== 'Confirmed' || booking.revision !== journal.sourceBookingRevision + 1 ||
-          booking.invalidation !== null || booking.inventoryReleasedAt !== null || booking.totalUsdMinor !== journal.originalTotalUsdMinor ||
+          booking.invalidation !== null || booking.inventoryReleasedAt !== null || booking.totalMinor !== journal.originalTotalMinor ||
           fingerprintOf(booking.policySnapshot) !== fingerprintOf(journal.originalPolicy) || !booking.reference || !booking.policyAcceptedAt) conflict('Original booking changed');
       const expectedRevenueAirline = journal.segmentIndex === 0 ? journal.replacement.airlineId : booking.segments[0]?.airlineId;
       if (!expectedRevenueAirline || !journal.revenueAirlineId.equals(expectedRevenueAirline)) throw new Error('Modification revenue attribution does not match the accepted outbound');
       const original: StoredSegment | undefined = booking.segments[journal.segmentIndex];
       if (!original || !original.flightId.equals(journal.original.flightId) || original.cabinClass !== journal.original.cabinClass ||
-          original.seatCount !== journal.original.seatCount || original.totalUsdMinor !== journal.original.totalUsdMinor ||
+          original.seatCount !== journal.original.seatCount || original.totalMinor !== journal.original.totalMinor ||
           booking.segments.some((segment: StoredSegment): boolean => segment.flightId.equals(journal.replacement.flightId))) conflict('Original segment changed');
       const claim: StoredClaim | undefined = booking.inventoryClaims.find((item: StoredClaim): boolean => item.flightId.equals(original.flightId));
       const membership: StoredMembership | undefined = booking.flightMemberships.find((item: StoredMembership): boolean => item.flightId.equals(original.flightId));
@@ -295,13 +296,13 @@ export class FlightModificationSettlementService implements ModificationPaymentO
           replacement.departureAirportCode !== journal.replacement.departureAirportCode || replacement.arrivalAirportCode !== journal.replacement.arrivalAirportCode ||
           replacement.departureAt.getTime() !== journal.replacement.selectedDepartureAt.getTime() ||
           replacement.arrivalAt.getTime() !== journal.replacement.selectedArrivalAt.getTime() ||
-          cabin.priceVersion !== journal.replacement.priceVersion || cabin.fareUsdMinor !== journal.replacement.cabinFareUsdMinor ||
+          cabin.priceVersion !== journal.replacement.priceVersion || cabin.fareMinor !== journal.replacement.cabinFareMinor ||
           cabin.freeBagCount !== journal.replacement.baggagePolicy.freeBagCount || cabin.maxBagWeightKg !== journal.replacement.baggagePolicy.maxBagWeightKg ||
           cabin.heldSeats < journal.replacement.seatCount) conflict('Replacement flight or cabin changed');
       const airline: AirlineRecord | null = await this.airlines.findById(replacement.airlineId).session(session).lean<AirlineRecord>().exec();
       if (!airline || airline.status !== 'Active' || airline.eligibilityEpoch !== journal.replacement.airlineEligibilityEpoch ||
           !airline.extraBaggagePolicy || airline.extraBaggagePolicy.version !== journal.replacement.baggagePolicy.version ||
-          airline.extraBaggagePolicy.extraBagUnitPriceUsdMinor !== journal.replacement.baggagePolicy.extraBagUnitPriceUsdMinor ||
+          airline.extraBaggagePolicy.extraBagUnitPriceMinor !== journal.replacement.baggagePolicy.extraBagUnitPriceMinor ||
           airline.extraBaggagePolicy.maxExtraBagCount !== journal.replacement.baggagePolicy.maxExtraBagCount ||
           !airline.cancellationPolicy || fingerprintOf(airline.cancellationPolicy) !== fingerprintOf(journal.replacementPolicy)) conflict('Replacement provider terms changed');
       const guardAirline = await this.airlines.updateOne({ _id: airline._id, revision: airline.revision }, { $inc: { revision: 1 } }, { session }).exec();
@@ -325,7 +326,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
   }
 
   private async applyReplacement(journal: FlightModificationRecord, facts: ReplacementFacts, now: Date,
-    financial: Pick<ModificationApplicationEvidence, 'financialKind' | 'financialAmountUsdMinor' | 'paymentId' | 'refundIds'>,
+    financial: Pick<ModificationApplicationEvidence, 'financialKind' | 'financialAmountMinor' | 'paymentId' | 'refundIds'>,
     scope: TransactionScope): Promise<FlightModificationRecord> {
       const session: ClientSession = transactionSession(this.connection, scope);
       const { booking, original, membership } = facts;
@@ -341,7 +342,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
       } : item);
       const application: ModificationApplicationEvidence = { appliedAt: now, priorBookingRevision: booking.revision, originalMembership: { ...membership, confirmedUntilRevision: oldRevision }, replacementConfirmedRevision: newRevision, ...financial };
       const changed = await this.bookings.updateOne({ _id: booking._id, revision: booking.revision, status: 'Confirmed' }, {
-        $set: { segments, inventoryClaims: claims, flightMemberships: memberships, totalUsdMinor: journal.replacementTotalUsdMinor,
+        $set: { segments, inventoryClaims: claims, flightMemberships: memberships, totalMinor: journal.replacementTotalMinor,
           policySnapshot: journal.segmentIndex === 0 ? journal.replacementPolicy : journal.originalPolicy }, $inc: { revision: 1 },
       }, { session, runValidators: true }).exec();
       if (changed.matchedCount !== 1) conflict('Original booking changed');
@@ -356,7 +357,7 @@ export class FlightModificationSettlementService implements ModificationPaymentO
         message: { kind: 'FlightModification', bookingReference: booking.reference,
           originalFlightNumber: original.flightNumber, replacementFlightNumber: journal.replacement.flightNumber,
           departureAt: journal.replacement.selectedDepartureAt, arrivalAt: journal.replacement.selectedArrivalAt,
-          originalTotalUsdMinor: journal.originalTotalUsdMinor, replacementTotalUsdMinor: journal.replacementTotalUsdMinor },
+          originalTotalMinor: journal.originalTotalMinor, replacementTotalMinor: journal.replacementTotalMinor },
       }, scope);
       return applied;
   }

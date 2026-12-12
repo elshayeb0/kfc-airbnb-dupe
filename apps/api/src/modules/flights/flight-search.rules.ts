@@ -13,13 +13,13 @@ export interface FlightSearchCriteria {
   readonly departureAirportCodes: readonly string[]; readonly arrivalAirportCodes: readonly string[];
   readonly departureDate: string; readonly returnDate: string | null; readonly passengerCount: number;
   readonly cabinClass: FlightCabinClass | null;
-  readonly minPriceUsdMinor: number | null; readonly maxPriceUsdMinor: number | null;
+  readonly minPriceMinor: number | null; readonly maxPriceMinor: number | null;
   readonly sort: FlightSort; readonly page: number;
 }
 
 /** One flight that matched, with the values the sort needs. */
 export interface RankedFlight {
-  readonly flightId: string; readonly priceUsdMinor: number; readonly durationMinutes: number; readonly departureEpochMs: number;
+  readonly flightId: string; readonly priceMinor: number; readonly durationMinutes: number; readonly departureEpochMs: number;
 }
 export interface PageSlice<T> { readonly items: readonly T[]; readonly page: number; readonly pageSize: number; readonly total: number }
 
@@ -44,7 +44,7 @@ export function assertSearchCriteria(criteria: FlightSearchCriteria): void {
   if (criteria.departureAirportCodes.some((code: string): boolean => criteria.arrivalAirportCodes.includes(code))) throw new ApiException(400, 'SAME_AIRPORTS', 'Departure and arrival airports must differ');
   if (!Number.isSafeInteger(criteria.passengerCount) || criteria.passengerCount < 1) throw new ApiException(400, 'INVALID_PASSENGER_COUNT', 'Passenger count must be a whole number of at least 1');
   if (!Number.isSafeInteger(criteria.page) || criteria.page < 1) throw new ApiException(400, 'INVALID_PAGE', 'Page must be a whole number of at least 1');
-  if (criteria.minPriceUsdMinor !== null && criteria.maxPriceUsdMinor !== null && criteria.minPriceUsdMinor > criteria.maxPriceUsdMinor) {
+  if (criteria.minPriceMinor !== null && criteria.maxPriceMinor !== null && criteria.minPriceMinor > criteria.maxPriceMinor) {
     throw new ApiException(400, 'INVALID_PRICE_RANGE', 'Minimum price cannot be greater than maximum price');
   }
 }
@@ -56,8 +56,8 @@ export function returnLegCriteria(criteria: FlightSearchCriteria, returnDate: st
 
 function compareRanked(sort: FlightSort): (left: RankedFlight, right: RankedFlight) => number {
   const primary = (left: RankedFlight, right: RankedFlight): number => {
-    if (sort === 'PriceAsc') return left.priceUsdMinor - right.priceUsdMinor;
-    if (sort === 'PriceDesc') return right.priceUsdMinor - left.priceUsdMinor;
+    if (sort === 'PriceAsc') return left.priceMinor - right.priceMinor;
+    if (sort === 'PriceDesc') return right.priceMinor - left.priceMinor;
     if (sort === 'DurationAsc') return left.durationMinutes - right.durationMinutes;
     return 0;
   };

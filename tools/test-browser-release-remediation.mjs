@@ -112,7 +112,7 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
       const airline = await request(admin, 'POST', '/airlines', { name: 'Release fixture airline', code }, 201);
       await moderator(airlineModerator, 'Airline', airline.id, 'airline');
       await request(airlineModerator, 'PUT', '/airlines/' + airline.id + '/baggage-policy',
-        { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 }, 200);
+        { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 }, 200);
       await request(airlineModerator, 'PUT', '/airlines/' + airline.id + '/cancellation-policy',
         { tiers: [{ daysBefore: 7, refundPercentage: 100 }] }, 200);
       const flightNumber = code + '801';
@@ -122,7 +122,7 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
         arrivalLocal: { date: day(30), time: '14:30' }
       }, 201);
       await request(airlineModerator, 'POST', '/flights/' + flight.id + '/cabins', {
-        cabinClass: 'Economy', capacity: 30, fareUsdMinor: 20000, freeBagCount: 1,
+        cabinClass: 'Economy', capacity: 30, fareMinor: 20000, freeBagCount: 1,
         maxBagWeightKg: 23, seatLayout: { firstRow: 1, lastRow: 15, letters: ['A', 'B'] }
       }, 201);
       const passengers = Array.from({ length: 11 }, (_, i) => ({
@@ -132,7 +132,7 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
       }));
       const selection = { segments: [{ flightId: flight.id, cabinClass: 'Economy' }], passengers };
       const preview = await request(traveller, 'POST', '/flight-bookings', selection, 200);
-      assert.equal(preview.totalUsdMinor, 220000);
+      assert.equal(preview.totalMinor, 220000);
       const hold = await request(traveller, 'POST', '/flight-bookings/hold',
         { selection, expectedPreviewFingerprint: preview.fingerprint }, 201);
       const id = hold.summary.id;
@@ -171,7 +171,7 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
       assert.ok(stored.every(s => s.ownerId.toHexString() === user.id));
       const read = await request(traveller, 'GET', '/flight-bookings/' + id, undefined, 200);
       assert.equal(read.summary.status, 'Confirmed');
-      assert.equal(read.summary.totalUsdMinor, 220000);
+      assert.equal(read.summary.totalMinor, 220000);
       assert.deepEqual(read.passengers.map(p => p.seats), passengers.map((_, i) => [{ segmentIndex: 0, seatNumber: String(i + 1) + 'A' }]));
       await pageFor(traveller, '/flights/bookings/' + id, async page => {
         const nav = page.getByRole('navigation', { name: 'Assigned passenger seats pages', exact: true });
@@ -267,7 +267,7 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
       for (let i = 0; i < 11; i++) {
         const room = await request(hotelModerator, 'POST', base + '/rooms', {
           roomNumber: String(101 + i), type: 'Double', bedCount: 2,
-          maxOccupancy: 3, nightlyPriceUsdMinor: 9000
+          maxOccupancy: 3, nightlyPriceMinor: 9000
         }, 201);
         rooms.push(room);
         await request(hotelModerator, 'POST', base + '/rooms/' + room.id + '/availability',
@@ -277,7 +277,7 @@ export async function verifyReleaseRemediation({ browser, connection, database, 
       const selection = { hotelId: hotel.id, checkInDate: heldStay.checkInDate, checkOutDate: heldStay.checkOutDate,
         rooms: rooms.map(room => ({ roomId: room.id, adultCount: 1, childrenAges: [] })) };
       const quote = await request(traveller, 'POST', '/hotel-bookings/preview', selection, 200);
-      assert.equal(quote.totalUsdMinor, 198000);
+      assert.equal(quote.totalMinor, 198000);
       const held = await request(traveller, 'POST', '/hotel-bookings',
         { selection, expectedPreviewFingerprint: quote.fingerprint }, 201);
       assert.equal(held.summary.status, 'PendingPayment');

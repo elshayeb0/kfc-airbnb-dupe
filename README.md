@@ -26,7 +26,7 @@ German International University · Software Project I · Winter 2026
 
 ## Current status
 
-The integrated Aero release is on `develop` at `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`. CI for that exact revision passed; final populated Milestone 2 acceptance and deployment remain open. Read the [canonical current status](docs/CURRENT_STATUS.md) before taking an acceptance issue. It distinguishes integrated implementation, feature configuration, scoped verification and outstanding owner decisions.
+AERO is live at [aero-giu.onrender.com](https://aero-giu.onrender.com) on Render Free. The deployed checkpoint is `b0491c6e4f55a5389aaefe14f292cafec305fa62`. The local Milestone 2 consolidation adds the remaining teammate QA reports and scoped fixes. Final functional acceptance on the exact deployed revision is pending. See [current status](docs/CURRENT_STATUS.md) and the [Milestone 2 acceptance ledger](docs/requirements/MILESTONE_2_ACCEPTANCE.md).
 
 ## Overview
 
@@ -145,7 +145,7 @@ The committed package manifests and `package-lock.json` are authoritative for ex
 | Node.js | `24.22.2` |
 | npm | `11.21.2` |
 | Git | Repository access |
-| MongoDB | Prepared development database and personal credentials |
+| MongoDB | Owner-prepared EGP evaluation database and scoped credentials |
 | Stripe / FXRatesAPI | Test integration credentials when demonstrating the respective workflows |
 
 ### 2. Clone and install
@@ -158,22 +158,26 @@ npm ci
 npm run setup:env
 ```
 
-Use the branch containing the reviewed Milestone 2 implementation. During integration, the Aero feature branch and the default branch may represent different milestones.
+Check out the reviewed Milestone 2 revision before installing. The current public service runs the checkpoint listed above.
 
 The environment setup command creates ignored local configuration files without overwriting existing settings. The default database-disabled configuration is suitable for liveness and API discovery, not database-backed product workflows.
 
 ### 3. Configure local services
 
-Edit the ignored `apps/api/.env` file using credentials provided privately for the prepared development environment:
+Edit the ignored `apps/api/.env` file using credentials provided privately for an owner-approved EGP environment:
 
 ```dotenv
 DATABASE_ENABLED=true
-DATABASE_NAME=giu_airbnb_dev
-MONGODB_URI=<your-personal-Atlas-connection-URI>
+DATABASE_NAME=aero_eval_egp_<name>
+AERO_EVALUATION_DATE=<YYYY-MM-DD>
+AERO_EVALUATION_GENERATION=<positive-integer>
+MONGODB_URI=<your-scoped-Atlas-connection-URI>
 AUTH_SECRET=<privately-provided-authentication-secret>
 ```
 
-Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `FX_RATES_API_KEY` in the same ignored file when exercising these integrations. Use Stripe **test-mode** credentials only. Optional identity and email features require their own approved configuration.
+The date and generation must match the database’s prepared evaluation identity. Transactions use EGP and integer minor units with neutral field names such as `amountMinor`. Itineraries retain their selected currency and use USD-based FX snapshots. Legacy USD databases require their original compatible source.
+
+Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `FX_RATES_API_KEY` in the same ignored file when exercising these integrations. Use Stripe **test-mode** credentials only. The web workspace uses `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` from the same Stripe sandbox. Optional identity and email features require their own approved configuration. Keep both FLT-27 flags disabled for deployment.
 
 For the web workspace, follow the generated environment example and the [developer guide](docs/DEVELOPER_GUIDE.md#first-clone-and-daily-development). Keep the internal API destination and provider credentials server-side.
 
@@ -232,7 +236,7 @@ These results describe the recorded Milestone 1 baseline, not a new test run aga
 
 ### Current integrated release — 11 December 2026
 
-`develop` is at [`bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2), with Aero, Google authentication, the PR #78 remediation included through #80, and FLT-27 implementation from #79. [CI run 48720995056](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48720995056) passed all executed repository checks and 796/796 backend tests; its pull-request-convention step was skipped on the push event. FLT-27 is production-disabled; populated acceptance remains open across issues #81–#86. Render billing blocks public hosting, and the MongoDB driver advisory remains under review. See [CURRENT_STATUS.md](docs/CURRENT_STATUS.md) for evidence scope, configuration gates, owner follow-ups and unresolved decisions.
+The deployed EGP/frontend checkpoint passed governance, boundaries, lint, typecheck and production builds. The deployment checkpoint recorded seven HTTP 200 route checks and backend readiness. Earlier isolated checkpoints recorded 805/805 backend tests on `7699573` and 296/296 targeted browser checks on the frontend refinement. See the [Milestone 2 acceptance ledger](docs/requirements/MILESTONE_2_ACCEPTANCE.md) for the six original reports, exact evidence scope and remaining work.
 
 ### Historical Aero integration checkpoint — 9 December 2026
 

@@ -6992,7 +6992,7 @@
             "docs/FLT-27_IMPLEMENTATION.md",
             "docs/requirements/MILESTONE_2_ACCEPTANCE.md"
           ],
-          "scope": "Implementation is integrated through PR #79 at bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2; CI run 48720995056 passed its synthetic browser contract. Production activation, controlled migration gates and genuine Stripe higher/lower/equal-fare qualification remain outstanding. Source implementation is complete and integrated, but the API catalog still marks the six operations deferred and full requirement acceptance remains open and unverified. Preserve the conservative deferred coverage status; do not reimplement the integrated source."
+          "scope": "Implementation is integrated through PR #79 at bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2; CI run 48720995056 passed its synthetic browser contract. Production activation, controlled migration gates and genuine Stripe higher/lower/equal-fare qualification remain outstanding. Source implementation is complete and integrated, but the API catalog still marks the six operations deferred and full requirement acceptance remains open and unverified. Preserve the conservative deferred coverage status; do not reimplement the integrated source. The completion candidate adds default-disabled deployment activation; shared-development additive schema and owner-approved financial index cutover preserve 3,289 records. Focused checks use simulated Stripe; genuine provider qualification awaits the independent EGP monetary cutover. See docs/FLT-27_IMPLEMENTATION.md for the current checkpoint scope."
         }
       ],
       "requiredVerification": {

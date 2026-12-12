@@ -12,6 +12,7 @@ import { useRef, useState, type ReactElement } from 'react';
 import styles from './studio-workspace.module.css';
 import product from '../../components/ui/product-workflow.module.css';
 import { ProductSurface } from '../../components/ui/product-workflow';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
 import { useAppearance } from '../../components/appearance-control';
 import { useWorkspaceBackdrop } from '../../components/ui/use-workspace-backdrop';
 import { OpticalSegmentedControl } from '../../components/ui/optical-segmented-control';
@@ -53,9 +54,9 @@ function PublicActions({ trip }: { trip: Itinerary }): ReactElement {
   const actor = useActor(); const router = useRouter();
   if (actor.kind === 'failed') return <p role="alert">{actor.message}</p>;
   if (actor.kind !== 'signedIn' || !canWriteStories(actor.actor)) return actor.kind === 'signedOut' ? <Link href={'/account?' + new URLSearchParams({ returnTo: `/itineraries/public/${encodeURIComponent(trip.id)}` })}>Sign in to save a copy</Link> : <></>;
-  return <div className="action-row"><ActionForm label="Clone to my studio" action={async (_, key) => {
+  return <div className="action-row"><ActionForm appearance="product" label="Clone to my studio" action={async (_, key) => {
     const copy = await save('POST', `/itineraries/${trip.id}/clone`, {}, key) as Itinerary; router.push(`/itineraries/${copy.id}`);
-  }} /><ActionForm label="Save to favourites" action={(_, key) => saveFavourite('Itinerary', trip.id, key)} />
+  }} /><ActionForm appearance="product" tone="secondary" label="Save to favourites" action={(_, key) => saveFavourite('Itinerary', trip.id, key)} />
     {actor.actor.id !== trip.owner.id && <ReportForm targetKind="Itinerary" targetId={trip.id} />}</div>;
 }
 /** The selected day is keyed by identity, not its reorderable position. */
@@ -299,8 +300,8 @@ function TripView({ id, owner }: { id: string; owner: boolean }): ReactElement {
   const city = usePlaceName('cities'); const country = usePlaceName('countries');
   const base = `${owner ? '/itineraries' : '/itineraries/public'}/${encodeURIComponent(id)}`;
   return <Resource<Itinerary> path={base} revision={revision}>{trip => owner ? <StudioWorkspace key={trip.id} trip={trip} base={base} revision={revision} done={done} /> : <>
-    <header className="planner-title aero-itinerary-masthead aero-itinerary-heading aero-itinerary-public-detail">
-      <Link className="aero-itinerary-header-link" href="/itineraries"><span aria-hidden="true">←</span> Public itineraries</Link>
+    <header className="planner-title aero-itinerary-masthead aero-itinerary-heading aero-itinerary-public-detail" data-aero-optics="actions">
+      <Breadcrumb ancestors={[{label: "Itineraries", href: "/itineraries"}]} current="Trip details"/>
       <h1>{trip.title}</h1>
       <p className="aero-itinerary-location">{trip.countryCodes.map(country).join(' · ')}</p>
       <p><time dateTime={trip.startDate}>{trip.startDate}</time> · {trip.days.length} {trip.days.length === 1 ? 'day' : 'days'} · By {trip.owner.id ? <Link href={`/authors/${trip.owner.id}`}>{trip.owner.name}</Link> : trip.owner.name}{trip.moderationState === 'Hidden' && ' · Hidden by moderation'}</p>

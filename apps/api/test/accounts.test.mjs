@@ -21,7 +21,7 @@ test('ACC-01/04/19 rejects privileged inputs, registers uniquely and creates saf
   assert.equal((await post('register', { ...user, role: 'Administrator' }, '')).status, 400);
   assert.equal((await post('register', { ...user, consent: false }, '')).status, 400);
   const registered = await post('register', user, ''); assert.equal(registered.status, 201);
-  const actor = await registered.json(); assert.equal(actor.role, 'RegisteredUser'); assert.equal(actor.passwordHash, undefined);
+  const actor = await registered.json(); assert.equal(actor.preferredCurrency, 'EGP'); assert.equal(actor.role, 'RegisteredUser'); assert.equal(actor.passwordHash, undefined);
   assert.equal((await post('register', { ...user, email: 'TRAVELLER@example.com' }, '')).status, 409);
   const login = await post('login', { email: user.email, password: user.password }, ''); assert.equal(login.status, 200);
   assert.ok(login.headers.getSetCookie().every(value => value.includes('HttpOnly') && value.includes('Secure') && value.includes('SameSite=Strict')));

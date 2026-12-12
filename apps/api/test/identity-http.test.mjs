@@ -74,7 +74,7 @@ async function bookableRoom() {
   await users().insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(created.body.id) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
   const moderator = await login(email);
   assert.equal((await call('PUT', `/hotels/${created.body.id}/policies`, { cookie: moderator, body: policies })).status, 200);
-  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: moderator, key: randomUUID(), body: { roomNumber: 'V1', type: 'Standard', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor: 10000 } });
+  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: moderator, key: randomUUID(), body: { roomNumber: 'V1', type: 'Standard', bedCount: 1, maxOccupancy: 2, nightlyPriceMinor: 10000 } });
   assert.equal(room.status, 201, room.text);
   assert.equal((await call('POST', `/hotels/${created.body.id}/rooms/${room.body.id}/availability`, { cookie: moderator, key: randomUUID(), body: { ranges: [{ startDate: '2030-03-01', endDate: '2030-04-01' }] } })).status, 201);
   return { hotelId: created.body.id, roomId: room.body.id };

@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/form-controls';
 import { ApiError } from '../../lib/api';
-import { flightError, readable, usd, type Booking, type SearchResults } from '../../lib/flight-api';
+import { flightError, readable, formatPlatformMoney, type Booking, type SearchResults } from '../../lib/flight-api';
 import { confirmModification, openModificationPayment, quoteModification, readModification, reserveModification, type ModificationAvailability, type ModificationJournal, type ModificationQuote, type ModificationReservation, type ModificationSegment } from '../../lib/flight-modification-api';
 import { readMatchedPayment, type Payment, type PaymentSession } from '../../lib/payment-api';
 import { ValidatedDateField, ValidatedSelect, ValidationScope } from '../foundation/validation-scope';
@@ -40,10 +40,10 @@ function SnapshotFlight({ label, segment }: {label:string; segment:ModificationS
     <dl><div><dt>Departure · {segment.departureAirportCode}</dt><dd><time dateTime={segment.departureAt}>{utc(segment.departureAt)}</time></dd></div>
     <div><dt>Arrival · {segment.arrivalAirportCode}</dt><dd><time dateTime={segment.arrivalAt}>{utc(segment.arrivalAt)}</time></dd></div></dl></section>;
 }
-function FareReview({ data }: {data: Pick<ModificationJournal, 'originalTotalUsdMinor' | 'replacementTotalUsdMinor' | 'differenceUsdMinor' | 'replacementCancellationPolicy'>}): ReactElement {
-  return <><dl><div><dt>Current booking total</dt><dd>{usd(data.originalTotalUsdMinor)}</dd></div>
-    <div><dt>Replacement booking total</dt><dd>{usd(data.replacementTotalUsdMinor)}</dd></div>
-    <div><dt>{data.differenceUsdMinor > 0 ? 'Additional payment' : data.differenceUsdMinor < 0 ? 'Proposed fare refund' : 'Fare difference'}</dt><dd>{usd(Math.abs(data.differenceUsdMinor))}</dd></div></dl>
+function FareReview({ data }: {data: Pick<ModificationJournal, 'originalTotalMinor' | 'replacementTotalMinor' | 'differenceMinor' | 'replacementCancellationPolicy'>}): ReactElement {
+  return <><dl><div><dt>Current booking total</dt><dd>{formatPlatformMoney(data.originalTotalMinor)}</dd></div>
+    <div><dt>Replacement booking total</dt><dd>{formatPlatformMoney(data.replacementTotalMinor)}</dd></div>
+    <div><dt>{data.differenceMinor > 0 ? 'Additional payment' : data.differenceMinor < 0 ? 'Proposed fare refund' : 'Fare difference'}</dt><dd>{formatPlatformMoney(Math.abs(data.differenceMinor))}</dd></div></dl>
     <h3>Effective cancellation policy</h3><Tiers tiers={data.replacementCancellationPolicy.tiers}/></>;
 }
 function ReplacementSearch({ booking, onReserve, pending, busy }: {booking: Booking; onReserve: (quote: ModificationQuote) => void; pending: boolean; busy: boolean}): ReactElement {
@@ -186,7 +186,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
     if (!journal?.paymentId || journal.status !== 'Held' || deadlinePassed || readError || !payment || !['Pending','Failed'].includes(payment.status)) return;
     await action.run('pay:' + journal.id, async () => {
       const next = await openModificationPayment(id,journal.id);
-      if (next.payment.id !== journal.paymentId || next.payment.bookingKind !== 'Flight' || next.payment.bookingId !== id || next.payment.amountUsdMinor !== journal.differenceUsdMinor || next.payment.currency !== 'USD') throw new Error('Payment session does not match the reserved fare difference.');
+      if (next.payment.id !== journal.paymentId || next.payment.bookingKind !== 'Flight' || next.payment.bookingId !== id || next.payment.amountMinor !== journal.differenceMinor || next.payment.currency !== 'EGP') throw new Error('Payment session does not match the reserved fare difference.');
       if (next.payment.status === 'Processing' || next.payment.status === 'Succeeded' || next.payment.status === 'Cancelled') {
         setSession(null);setOutcome('uncertain');setMessage('Checking the verified payment and modification status.');
       } else {setSession(next);setOutcome(null);setMessage('');}
@@ -204,7 +204,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
   const confirmed = booking.summary.status === 'Confirmed';
   return <>
     <p><Link href={bookingHref}>Back to booking</Link></p>
-    <section className="panel"><h2>Change booking {booking.summary.reference || ''}</h2><p>Current booking: {readable(booking.summary.status)} · {usd(booking.summary.totalUsdMinor)}</p>
+    <section className="panel"><h2>Change booking {booking.summary.reference || ''}</h2><p>Current booking: {readable(booking.summary.status)} · {formatPlatformMoney(booking.summary.totalMinor)}</p>
       <p>Your existing booking remains unchanged until the server applies the replacement.</p></section>
     {!journalId && recovered && confirmed && <>
       {pending && <section className="panel" aria-label="Recover replacement reservation"><h2>Unresolved reservation request</h2><p>Retry the same request to recover its result. Do not create a second reservation.</p><Button appearance="product" loading={action.busy} onClick={() => void reserve(pending)}>Recover reservation</Button></section>}
@@ -232,7 +232,7 @@ function Workflow({ id, booking, initialJournal }: {id:string; booking:Booking; 
         {session && publishableKey && !expired && !readError && <CardForm key={session.payment.id} session={session} publishableKey={publishableKey} returnPath={route+'?modification='+journal.id} onOutcome={(result,detail) => {setSession(null);setOutcome(result);setMessage(detail);refresh(value => value + 1);}}/>}
       </>}
       {journal.status === 'Applied' && <><p role="status">The flight change has been applied by the server.</p>
-        {journal.differenceUsdMinor < 0 && <p>A fare-difference refund of {usd(-journal.differenceUsdMinor)} is owed. Check the booking refund summary for the verified provider outcome.</p>}
+        {journal.differenceMinor < 0 && <p>A fare-difference refund of {formatPlatformMoney(-journal.differenceMinor)} is owed. Check the booking refund summary for the verified provider outcome.</p>}
         <ButtonLink href={bookingHref} tone="primary">View updated booking</ButtonLink></>}
       {journal.status === 'Released' && <><p>Replacement reservation released{journal.releaseReason ? ': '+readable(journal.releaseReason) : '.'} Check your booking and any outstanding refund before starting another change.</p><ButtonLink href={bookingHref} tone="secondary">View booking status</ButtonLink><Button appearance="product" tone="quiet" onClick={startAgain}>Find another flight</Button></>}
     </section>}

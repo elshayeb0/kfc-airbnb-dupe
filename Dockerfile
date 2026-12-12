@@ -29,6 +29,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/apps/api/dist apps/api/dist
+COPY --from=build /app/docs/requirements/evaluation-seed.json docs/requirements/evaluation-seed.json
 COPY --from=build /app/apps/api/assets apps/api/assets
 COPY --from=build /app/apps/web/.next apps/web/.next
 COPY --from=build /app/apps/web/public apps/web/public

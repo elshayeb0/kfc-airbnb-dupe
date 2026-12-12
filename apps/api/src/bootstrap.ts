@@ -6,8 +6,17 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AppConfig } from './platform/config';
+import { createConnection } from 'mongoose';
+import { assertEvaluationIdentityReady, readEvaluationIdentity } from './setup/evaluation/identity';
 import { correlate, createRequestValidationPipe, HttpErrorFilter, verifyOrigin } from './platform/http';
-export async function createApplication(config: AppConfig): Promise<INestApplication> {
+export async function createApplication(config: AppConfig, evaluationEnv: NodeJS.ProcessEnv = process.env): Promise<INestApplication> {
+  // Before module construction or workers, validate the non-test target using a read-only connection.
+  if (config.database && config.environment !== 'test') {
+    const expected = readEvaluationIdentity(config.database.name, evaluationEnv);
+    const connection = createConnection(config.database.uri, { dbName: config.database.name, autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 5000 });
+    try { await connection.asPromise(); await assertEvaluationIdentityReady(connection, expected); }
+    finally { await connection.close(); }
+  }
   const app: NestExpressApplication = await NestFactory.create<NestExpressApplication>(AppModule.register(config), { logger: ['error', 'warn'], abortOnError: false, rawBody: true, bodyParser: false });
   configureApplication(app, config);
   return app;

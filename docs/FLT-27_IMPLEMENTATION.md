@@ -2,6 +2,17 @@
 
 Status at `develop` `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2`: **implemented and integrated through PR #79; production activation disabled; genuine provider qualification outstanding**. Current runtime configuration accepts `FLT27_ISOLATED_ACCEPTANCE_ENABLED=true` only for `NODE_ENV=test` with an enabled isolated database; the default is false. The integrated code includes reservation, settlement journal, payment/refund obligations, recovery and browser flows, but CI uses synthetic provider state and is not genuine Stripe qualification. Production migration/activation and genuine higher-, lower- and equal-fare provider workflows remain under owner issue [#25](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/25). Do not recreate the integrated feature. The design and implementation history below records earlier checkpoints; read its named scope and date as historical evidence.
 
+## Completion candidate and deployment configuration
+
+The completion candidate adds `FLT27_ENABLED=false` by default for non-test deployments. Opt-in requires an enabled application database, the existing Stripe test-mode key and webhook secret. It enables the same owner HTTP workflow and payment owner adapter, and startup runs both `assertSetupReady` and `assertFlightModificationIndexesReady` before listening. Missing schema, replacement uniqueness or a remaining superseded financial unique index blocks startup. No production configuration is changed by this source work.
+
+`FLT27_ISOLATED_ACCEPTANCE_ENABLED` remains limited to its explicitly named disposable test database. It cannot be combined with `FLT27_ENABLED`; `NODE_ENV=test` cannot activate the deployment mode. Both entry points use one fail-closed configuration predicate, including direct application compositions. After adjustment history exists, disabling the gate or restoring legacy index restrictions is not a recovery plan: drain active obligations and qualify a compatible forward repair before changing settlement availability.
+
+Shared development `giu_airbnb_dev` now has the additive FLT-27 schema and the separately owner-authorized financial index transition. A development-only backup restored all 3,289 original records and original validators/indexes into local MongoDB 8.0.38. The restored-data additive setup, exact two-index cutover and pre-adjustment restriction rollback passed. Shared additive setup and removal of `payments.bookingKind_1_bookingId_1` and `refunds.paymentId_1` preserved all original document-value fingerprints and financial totals. No record adoption, seeding, activation or production access occurred. This database checkpoint is specific to the pre-EGP integrated source and does not establish compatibility with a later monetary cutover.
+
+The focused configuration, real MongoDB index rehearsal and composed HTTP checks passed 7/7, exercising both isolated and deployment gates with simulated Stripe responses. Genuine-provider qualification is pending reconciliation of the independent owner-approved EGP cutover. This candidate changes no monetary contracts. Requirement coverage and issue #25 remain unaccepted; neither simulated provider behavior nor database readiness closes them.
+
+
 For current release evidence and owner gates, see [CURRENT_STATUS.md](CURRENT_STATUS.md) and [Milestone 2 acceptance](requirements/MILESTONE_2_ACCEPTANCE.md).
 
 ## Existing constraints

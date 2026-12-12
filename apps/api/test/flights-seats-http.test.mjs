@@ -35,7 +35,7 @@ async function scheduled(date, capacity, seatLayout) {
   const created = await call('POST', '/flights', moderator, { flightNumber: `AT${flightNumber}`, departureAirportCode: 'CAI', arrivalAirportCode: 'LHR', departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: '14:30' } });
   assert.equal(created.status, 201);
   const { id } = await created.json();
-  const cabin = { cabinClass: 'Economy', capacity, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23, ...(seatLayout ? { seatLayout } : {}) };
+  const cabin = { cabinClass: 'Economy', capacity, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23, ...(seatLayout ? { seatLayout } : {}) };
   const added = await call('POST', `/flights/${id}/cabins`, moderator, cabin);
   assert.equal(added.status, 201, JSON.stringify(await added.clone().json()));
   return id;
@@ -57,7 +57,7 @@ async function confirmed(person, flightId, passengers = [adult]) {
   const result = await inScope(scope => source.confirmPaidBooking({ bookingKind: 'Flight', bookingId, paymentId: 'payment-1', providerSucceededAt: new Date() }, scope));
   assert.equal(result.outcome, 'Confirmed');
   const booking = await connection.collection('flightBookings').findOne({ _id: new Types.ObjectId(bookingId) });
-  ports.recordPayment(bookingId, person.id, booking.totalUsdMinor);
+  ports.recordPayment(bookingId, person.id, booking.totalMinor);
   return bookingId;
 }
 function choose(person, bookingId, body, key = randomUUID()) {
@@ -103,7 +103,7 @@ before(async () => {
   await call('POST', '/auth/register', '', { name: 'Moderator', email: 'mod@example.com', password: 'travel12345', consent: true });
   await connection.collection('users').updateOne({ emailNormalized: 'mod@example.com' }, { $set: { role: 'AirlineModerator', moderatorAssignment: { kind: 'Airline', providerId: new Types.ObjectId(airlineId) }, registrationConsent: null } });
   moderator = await login('mod@example.com', 'travel12345');
-  await call('PUT', `/airlines/${airlineId}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+  await call('PUT', `/airlines/${airlineId}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 });
   await call('PUT', `/airlines/${airlineId}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
 });
 after(async () => { if (app) await app.close(); if (database) await database.server.stop(); });
@@ -271,7 +271,7 @@ test('FLT-28 the owning operation rejects ineligible actors without relying on H
   const flight = await scheduled('2030-07-12', 6, layout);
   const owner = await traveler('seat-operation-actor@example.com');
   const bookingId = await confirmed(owner, flight);
-  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const actor = { id: owner.id, name: 'Owner', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'EGP', moderatorAssignment: null, mustChangePassword: false };
   for (const ineligible of [{ ...actor, role: 'Administrator' }, { ...actor, status: 'Suspended' }, { ...actor, mustChangePassword: true }]) {
     await assert.rejects(app.get(FlightSeatsService, { strict: false }).chooseSeat(ineligible, bookingId, { segmentIndex: 0, passengerIndex: 0, seatNumber: '1A' }, randomUUID(), new Date()), error => error.getStatus() === 403);
   }

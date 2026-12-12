@@ -22,8 +22,8 @@ import {
  */
 export function bookingPolicyFingerprint(booking: HotelBookingRecord): string {
   return createHash('sha256').update(canonicalJson({
-    bookingId: booking._id.toString(), policy: booking.policySnapshot, totalUsdMinor: booking.totalUsdMinor,
-    rooms: booking.rooms.map((room) => ({ roomId: room.roomId.toString(), nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, adultCount: room.adultCount, childrenAges: room.childrenAges })),
+    bookingId: booking._id.toString(), policy: booking.policySnapshot, totalMinor: booking.totalMinor,
+    rooms: booking.rooms.map((room) => ({ roomId: room.roomId.toString(), nightlyPriceMinor: room.nightlyPriceMinor, adultCount: room.adultCount, childrenAges: room.childrenAges })),
   })).digest('hex');
 }
 
@@ -55,7 +55,7 @@ export class HotelSettlementService implements HotelSettlementOperations {
     const booking: HotelBookingRecord | null = await this.find(bookingId, this.session(scope));
     if (booking === null) return null;
     return {
-      bookingId: booking._id.toString(), ownerId: booking.ownerId.toString(), status: booking.status, totalUsdMinor: booking.totalUsdMinor,
+      bookingId: booking._id.toString(), ownerId: booking.ownerId.toString(), status: booking.status, totalMinor: booking.totalMinor, currency: booking.currency,
       holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
       policyFingerprint: bookingPolicyFingerprint(booking), policyAcceptedAt: booking.policyAcceptedAt ? booking.policyAcceptedAt.toISOString() : null,
       // PAY-03: only confirmation assigns the reference, so a never-confirmed hold has none.

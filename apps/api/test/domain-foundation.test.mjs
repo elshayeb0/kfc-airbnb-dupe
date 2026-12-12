@@ -6,7 +6,7 @@ import { flightDefinitions } from '../dist/modules/flights/persistence/flights.s
 import { hotelDefinitions } from '../dist/modules/hotels/persistence/hotels.schemas.js';
 import { itineraryDefinitions } from '../dist/modules/itineraries/persistence/itineraries.schemas.js';
 import { communityDefinitions } from '../dist/modules/community/persistence/community.schemas.js';
-import { airlineReadiness, heldMembershipIncludesRevision, confirmedMembershipIncludesRevision, providerCancelledFlightRefundUsdMinor, qualifiesAdultSeatPrice } from '../dist/modules/flights/contracts.js';
+import { airlineReadiness, heldMembershipIncludesRevision, confirmedMembershipIncludesRevision, providerCancelledFlightRefundMinor, qualifiesAdultSeatPrice } from '../dist/modules/flights/contracts.js';
 import { hotelReadiness } from '../dist/modules/hotels/contracts.js';
 import { cloneAttributionForSource, isCloneSourceReady } from '../dist/modules/itineraries/contracts.js';
 import { isContentPubliclyVisible } from '../dist/modules/community/contracts.js';
@@ -35,9 +35,9 @@ test('source eligibility and hold clocks reject revival and enforce the verified
   assert.equal(heldMembershipIncludesRevision(membership, 5), false);
   assert.equal(confirmedMembershipIncludesRevision(membership, 5), true);
   assert.equal(confirmedMembershipIncludesRevision(membership, 9), false);
-  assert.equal(providerCancelledFlightRefundUsdMinor(12345), 12345);
-  assert.throws(() => providerCancelledFlightRefundUsdMinor(1.5), RangeError);
-  const candidate = { scheduled: true, providerActive: true, policiesReady: true, departureEpochSeconds: 200, availableSeatCount: 1, adultFareUsdMinor: 500 };
+  assert.equal(providerCancelledFlightRefundMinor(12345), 12345);
+  assert.throws(() => providerCancelledFlightRefundMinor(1.5), RangeError);
+  const candidate = { scheduled: true, providerActive: true, policiesReady: true, departureEpochSeconds: 200, availableSeatCount: 1, adultFareMinor: 500 };
   assert.equal(qualifiesAdultSeatPrice(candidate, 100, 500, 500), true);
   assert.equal(qualifiesAdultSeatPrice({ ...candidate, policiesReady: false }, 100, null, null), false);
 });
@@ -69,8 +69,8 @@ test('real MongoDB enforces unconfigured policies, hold evidence, lifetime revie
     const hotel = { ...eligibility, name: 'Hotel', address: 'Address', description: 'Description', cityId: 'cairo', countryCode: 'EG', timeZone: 'Africa/Cairo', starClass: 3, amenities: [], photoAssetIds: [], status: 'Active', checkInTime: null, checkOutTime: null, cancellationPolicy: null, revision: 0 };
     await models.Hotel.create(hotel);
     assert.deepEqual(hotelReadiness(hotel), { ready: false, missingPolicies: ['CheckInTime', 'CheckOutTime', 'CancellationPolicy'] });
-    const room = { roomId: id(), roomNumber: '1', type: 'Double', bedCount: 1, maxOccupancy: 2, adultCount: 1, childrenAges: [], nightlyPriceUsdMinor: 1000, priceVersion: 0, stayTotalUsdMinor: 2000 };
-    const booking = { ...hold, _id: id(), ownerId: id(), hotelId: id(), hotelEligibilityEpoch: 0, reference: null, status: 'PendingPayment', checkInDate: '2030-01-01', checkOutDate: '2030-01-03', rooms: [room], nightCount: 2, totalUsdMinor: 2000, policySnapshot: { version: 0, timeZone: 'Africa/Cairo', checkInTime: '14:00', checkOutTime: '12:00', tiers: [] }, policyAcceptedAt: null, effectiveCheckInAt: new Date('2030-01-01T12:00Z'), effectiveCompletionAt: new Date('2030-01-03T10:00Z'), clientRequestKey: 'hold', requestFingerprint: 'fingerprint', confirmedAt: null, completedAt: null, expiredAt: null, cancelledAt: null, cancellation: null, revision: 0 };
+    const room = { roomId: id(), roomNumber: '1', type: 'Double', bedCount: 1, maxOccupancy: 2, adultCount: 1, childrenAges: [], nightlyPriceMinor: 1000, priceVersion: 0, stayTotalMinor: 2000 };
+    const booking = { currency: 'EGP', ...hold, _id: id(), ownerId: id(), hotelId: id(), hotelEligibilityEpoch: 0, reference: null, status: 'PendingPayment', checkInDate: '2030-01-01', checkOutDate: '2030-01-03', rooms: [room], nightCount: 2, totalMinor: 2000, policySnapshot: { version: 0, timeZone: 'Africa/Cairo', checkInTime: '14:00', checkOutTime: '12:00', tiers: [] }, policyAcceptedAt: null, effectiveCheckInAt: new Date('2030-01-01T12:00Z'), effectiveCompletionAt: new Date('2030-01-03T10:00Z'), clientRequestKey: 'hold', requestFingerprint: 'fingerprint', confirmedAt: null, completedAt: null, expiredAt: null, cancelledAt: null, cancellation: null, revision: 0 };
     const bookings = connection.collection('hotelBookings');
     await bookings.insertOne(booking);
     await assert.rejects(bookings.updateOne({ _id: booking._id }, { $inc: { holdExpiresAtEpochSeconds: -1 } }), invalidDocument);
@@ -80,26 +80,26 @@ test('real MongoDB enforces unconfigured policies, hold evidence, lifetime revie
     assert.equal((await bookings.findOne({ _id: booking._id })).status, 'PendingPayment');
     await assert.rejects(bookings.updateOne({ _id: booking._id }, { $set: { status: 'Confirmed' } }), invalidDocument);
     const passengerId = id();
-    const segment = { flightId: id(), airlineId: id(), airlineEligibilityEpoch: 0, flightEligibilityEpoch: 0, flightRevision: 1, cabinClass: 'Economy', flightNumber: 'F1', departureAirportCode: 'CAI', arrivalAirportCode: 'DXB', selectedDepartureAt: new Date('2030-01-02T10:00Z'), selectedArrivalAt: new Date('2030-01-02T14:00Z'), cabinFareUsdMinor: 1000, priceVersion: 0, passengerCharges: [{ passengerId, category: 'Adult', occupiesSeat: true, fareUsdMinor: 1000, extraBagWeightsKg: [], extraBaggageUsdMinor: 0 }], seatCount: 1, totalUsdMinor: 1000, baggagePolicy: { version: 0, freeBagCount: 1, maxBagWeightKg: 20, extraBagUnitPriceUsdMinor: 100, maxExtraBagCount: 2 } };
+    const segment = { flightId: id(), airlineId: id(), airlineEligibilityEpoch: 0, flightEligibilityEpoch: 0, flightRevision: 1, cabinClass: 'Economy', flightNumber: 'F1', departureAirportCode: 'CAI', arrivalAirportCode: 'DXB', selectedDepartureAt: new Date('2030-01-02T10:00Z'), selectedArrivalAt: new Date('2030-01-02T14:00Z'), cabinFareMinor: 1000, priceVersion: 0, passengerCharges: [{ passengerId, category: 'Adult', occupiesSeat: true, fareMinor: 1000, extraBagWeightsKg: [], extraBaggageMinor: 0 }], seatCount: 1, totalMinor: 1000, baggagePolicy: { version: 0, freeBagCount: 1, maxBagWeightKg: 20, extraBagUnitPriceMinor: 100, maxExtraBagCount: 2 } };
     const returnSegment = { ...segment, flightId: id(), flightNumber: 'F2', departureAirportCode: 'DXB', arrivalAirportCode: 'CAI', selectedDepartureAt: new Date('2030-01-05T10:00Z'), selectedArrivalAt: new Date('2030-01-05T14:00Z') };
     const outboundClaim = { flightId: segment.flightId, cabinClass: 'Economy', seatCount: 1, disposition: 'Consumed', releasedAt: null, consumedAt: segment.selectedDepartureAt };
     const returnClaim = { flightId: returnSegment.flightId, cabinClass: 'Economy', seatCount: 1, disposition: 'Booked', releasedAt: null, consumedAt: null };
     const memberships = [segment, returnSegment].map(value => ({ flightId: value.flightId, heldFromRevision: 1, heldUntilRevision: 2, confirmedFromRevision: 2, confirmedUntilRevision: null }));
-    const flightBooking = { ...hold, _id: id(), ownerId: booking.ownerId, reference: 'FLT-ROUNDTRIP', status: 'Confirmed', segments: [segment, returnSegment], passengers: [{ passengerId, fullName: 'Traveller', dateOfBirth: '2000-01-01', passportOrIdNumber: 'test-identity' }], totalUsdMinor: 2000, policySnapshot: { version: 0, tiers: [] }, policyAcceptedAt: new Date('2030-01-01T00:00Z'), clientRequestKey: 'roundtrip', requestFingerprint: 'roundtrip', confirmedAt: new Date('2030-01-01T00:05Z'), completedAt: null, expiredAt: null, cancelledAt: null, cancellation: null, revision: 0, inventoryClaims: [outboundClaim, returnClaim], flightMemberships: memberships };
+    const flightBooking = { currency: 'EGP', ...hold, _id: id(), ownerId: booking.ownerId, reference: 'FLT-ROUNDTRIP', status: 'Confirmed', segments: [segment, returnSegment], passengers: [{ passengerId, fullName: 'Traveller', dateOfBirth: '2000-01-01', passportOrIdNumber: 'test-identity' }], totalMinor: 2000, policySnapshot: { version: 0, tiers: [] }, policyAcceptedAt: new Date('2030-01-01T00:00Z'), clientRequestKey: 'roundtrip', requestFingerprint: 'roundtrip', confirmedAt: new Date('2030-01-01T00:05Z'), completedAt: null, expiredAt: null, cancelledAt: null, cancellation: null, revision: 0, inventoryClaims: [outboundClaim, returnClaim], flightMemberships: memberships };
     const flightBookings = connection.collection('flightBookings');
     await flightBookings.insertOne(flightBooking);
     for (const change of [
-      { totalUsdMinor: 1999 },
+      { totalMinor: 1999 },
       { flightMemberships: [memberships[0], memberships[0]] },
       { flightMemberships: [{ ...memberships[0], confirmedUntilRevision: 2.5 }, memberships[1]] },
       { inventoryClaims: [{ ...outboundClaim, releasedAt: segment.selectedDepartureAt }, returnClaim] },
     ]) await assert.rejects(flightBookings.updateOne({ _id: flightBooking._id }, { $set: change }), invalidDocument);
     const cancelledAt = new Date('2030-01-03T00:00Z');
-    await flightBookings.updateOne({ _id: flightBooking._id }, { $set: { status: 'Cancelled', cancelledAt, cancellation: { actorId: id(), cause: 'ProviderCancellation', refundUsdMinor: 2000, policyVersion: 0, occurredAt: cancelledAt }, inventoryReleasedAt: cancelledAt, inventoryClaims: [outboundClaim, { ...returnClaim, disposition: 'Released', releasedAt: cancelledAt }], flightMemberships: memberships.map(value => ({ ...value, confirmedUntilRevision: 3 })) } });
+    await flightBookings.updateOne({ _id: flightBooking._id }, { $set: { status: 'Cancelled', cancelledAt, cancellation: { actorId: id(), cause: 'ProviderCancellation', refundMinor: 2000, policyVersion: 0, occurredAt: cancelledAt }, inventoryReleasedAt: cancelledAt, inventoryClaims: [outboundClaim, { ...returnClaim, disposition: 'Released', releasedAt: cancelledAt }], flightMemberships: memberships.map(value => ({ ...value, confirmedUntilRevision: 3 })) } });
     const cancelledRoundTrip = await flightBookings.findOne({ _id: flightBooking._id });
     assert.equal(cancelledRoundTrip.inventoryClaims[0].disposition, 'Consumed');
     assert.equal(cancelledRoundTrip.inventoryClaims[1].disposition, 'Released');
-    assert.equal(cancelledRoundTrip.cancellation.refundUsdMinor, 2000);
+    assert.equal(cancelledRoundTrip.cancellation.refundMinor, 2000);
     const review = await models.Review.create({ hotelBookingId: booking._id, hotelId: booking.hotelId, authorId: booking.ownerId, rating: 5, body: null, moderationState: 'Visible', deletedAt: null });
     await models.Review.updateOne({ _id: review._id }, { $set: { deletedAt: new Date() } });
     await assert.rejects(models.Review.create({ hotelBookingId: booking._id, hotelId: booking.hotelId, authorId: booking.ownerId, rating: 4, body: null, moderationState: 'Visible', deletedAt: null }), error => error.code === 11000);

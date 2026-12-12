@@ -31,7 +31,7 @@ async function scheduled(date, capacity) {
   const created = await call('POST', '/flights', moderator, { flightNumber: `AT${flightNumber}`, departureAirportCode: 'CAI', arrivalAirportCode: 'LHR', departureLocal: { date, time: '10:00' }, arrivalLocal: { date, time: '14:30' } });
   assert.equal(created.status, 201);
   const { id } = await created.json();
-  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareUsdMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareMinor: 20000, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
   return id;
 }
 const adult = { fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0 };
@@ -80,7 +80,7 @@ before(async () => {
   await call('POST', '/auth/register', '', { name: 'Moderator', email: 'mod@example.com', password: 'travel12345', consent: true });
   await connection.collection('users').updateOne({ emailNormalized: 'mod@example.com' }, { $set: { role: 'AirlineModerator', moderatorAssignment: { kind: 'Airline', providerId: new Types.ObjectId(airlineId) }, registrationConsent: null } });
   moderator = await login('mod@example.com', 'travel12345');
-  await call('PUT', `/airlines/${airlineId}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+  await call('PUT', `/airlines/${airlineId}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 });
   await call('PUT', `/airlines/${airlineId}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
 });
 after(async () => { if (app) await app.close(); if (database) await database.server.stop(); });
@@ -90,11 +90,11 @@ test('PAY-01/02 facts and held policies describe the hold; unknown bookings are 
   const flight = await scheduled('2030-06-01', 5);
   const bookingId = await held(person, flight);
   const read = await facts(bookingId);
-  assert.deepEqual([read.bookingKind, read.ownerId, read.status, read.totalUsdMinor, read.invalidated, read.policyAcceptedAt, read.bookingReference], ['Flight', person.id, 'PendingPayment', 20000, false, null, null]);
+  assert.deepEqual([read.bookingKind, read.ownerId, read.status, read.totalMinor, read.invalidated, read.policyAcceptedAt, read.bookingReference], ['Flight', person.id, 'PendingPayment', 20000, false, null, null]);
   assert.match(read.policyFingerprint, /^[0-9a-f]{64}$/);
   const policies = await inScope(scope => source.readHeldPolicies('Flight', bookingId, scope));
   assert.deepEqual(policies.flightPolicy, { version: 1, tiers: [{ daysBefore: 7, refundPercentage: 100 }] });
-  assert.deepEqual(policies.baggagePolicies, [{ version: 1, extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 }]);
+  assert.deepEqual(policies.baggagePolicies, [{ version: 1, extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 }]);
   assert.equal(policies.hotelPolicy, null); assert.equal(policies.policyFingerprint, read.policyFingerprint);
   assert.equal(await facts(new Types.ObjectId().toHexString()), null);
   await assert.rejects(inScope(scope => source.readPaymentBookingFacts('Hotel', bookingId, scope)), error => error.response?.code === 'WRONG_BOOKING_KIND');

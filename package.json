@@ -32,7 +32,9 @@
     "check:boundaries": "node tools/check-boundaries.mjs",
     "check:repo": "node tools/check-project-plan.mjs && node tools/check-repository-hygiene.mjs",
     "check": "npm run check:env && npm run check:repo && npm run check:boundaries && npm run typecheck && npm run lint && npm run build && npm test",
-    "check:config": "npm run build --workspace @giu/api && npm run check:config --workspace @giu/api"
+    "check:config": "npm run build --workspace @giu/api && npm run check:config --workspace @giu/api",
+    "evaluation:plan": "npm run build --workspace @giu/api && node tools/plan-evaluation.mjs",
+    "evaluation:identity:init": "npm run build --workspace @giu/api && npm run evaluation:identity:init --workspace @giu/api --"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

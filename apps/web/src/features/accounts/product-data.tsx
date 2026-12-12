@@ -58,10 +58,10 @@ interface FieldFeedback {
   names: readonly string[];
   render: (errors: readonly ApiFieldError[]) => ReactNode;
 }
-export function ActionForm({ children, submit, label, busyLabel, tone, onPendingChange, fieldFeedback }: {
+export function ActionForm({ children, submit, label, busyLabel, tone, onPendingChange, fieldFeedback, noValidate }: {
   children?: ReactNode; submit: (data: FormData, key: string) => Promise<string | void>; label: string; busyLabel?: string;
   tone?: 'primary' | 'secondary' | 'quiet' | 'danger'; onPendingChange?: (pending: boolean) => void;
-  fieldFeedback?: FieldFeedback;
+  fieldFeedback?: FieldFeedback; noValidate?: boolean;
 }): ReactElement {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -84,7 +84,7 @@ export function ActionForm({ children, submit, label, busyLabel, tone, onPending
     finally { pending.current = false; setBusy(false); onPendingChange?.(false); }
   }
   function edited(): void { requestKey.current = null; setMessage(''); setError(''); setErrors([]); }
-  return <form onSubmit={attempt} onChange={edited} onClick={event => {
+  return <form noValidate={noValidate} onSubmit={attempt} onChange={edited} onClick={event => {
     if (event.target instanceof Element && event.target.closest('[data-validation-edit]')) edited();
   }}>
     <fieldset disabled={busy}>{fieldFeedback?.render(errors)}<ValidationScope errors={fieldFeedback ? [] : errors}>{children}</ValidationScope><Button appearance="product" tone={tone} type="submit" loading={busy}>{busy ? busyLabel ?? 'Working…' : label}</Button></fieldset>

@@ -71,8 +71,16 @@ try {
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext(); const page = await context.newPage();
   await page.goto(webOrigin);
-  await page.getByText('Egypt', { exact: true }).waitFor();
-  console.log('Browser smoke: reference data loaded');
+  await page.locator('main#main.aero-home').waitFor({ timeout: 30_000 });
+  await expect(page.locator('#main')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByRole('main')).toHaveCount(1, { timeout: 30_000 });
+  console.log('Homepage readiness: one main id and one accessible main landmark');
+  const seededCountries = await page.request.get(webOrigin + '/api/reference/countries');
+  assert.equal(seededCountries.status(), 200);
+  const countryPage = await seededCountries.json();
+  assert.equal(countryPage.total, 8);
+  assert.ok(countryPage.items.some(item => item.id === 'EG' && item.name === 'Egypt'));
+  console.log('Browser smoke: reference data loaded through the same-origin API');
   await page.goto(`${webOrigin}/account`);
   await page.locator('details.aero-account-register > summary').click();
   await page.locator('#register-name').fill('Browser Traveller');
@@ -266,12 +274,17 @@ try {
   const apiHeaders = { 'Content-Type': 'application/json', Origin: webOrigin };
   const storyRegistration = await fetch(`${apiOrigin}/api/auth/register`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ name: 'Story Author', email: 'story@example.com', password: 'Story12345', consent: true }) });
   assert.equal(storyRegistration.status, 201);
-  const storyLogin = await fetch(`${apiOrigin}/api/auth/login`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ email: 'story@example.com', password: 'Story12345' }) });
-  assert.equal(storyLogin.status, 200);
-  const storyCookie = storyLogin.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  async function signInStoryAuthor() {
+    const response = await fetch(`${apiOrigin}/api/auth/login`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ email: 'story@example.com', password: 'Story12345' }) });
+    assert.equal(response.status, 200);
+    return response.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  }
+  const storyCookie = await signInStoryAuthor();
   async function createStory(title, tags, publicationStatus) {
+    // Late fixtures must not reuse a captured five-minute access credential.
+    const cookie = await signInStoryAuthor();
     const response = await fetch(`${apiOrigin}/api/posts`, {
-      method: 'POST', headers: { ...apiHeaders, Cookie: storyCookie, 'Idempotency-Key': `browser-${title}` },
+      method: 'POST', headers: { ...apiHeaders, Cookie: cookie, 'Idempotency-Key': `browser-${title}` },
       body: JSON.stringify({ title, body: `Story of ${title}.`, tags, publicationStatus }),
     });
     assert.equal(response.status, 201);
@@ -841,7 +854,10 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.goto(webOrigin);
-  await page.getByText('Egypt', { exact: true }).waitFor();
+  await page.locator('main#main.aero-home').waitFor({ timeout: 30_000 });
+  await expect(page.locator('#main')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.getByRole('main')).toHaveCount(1, { timeout: 30_000 });
+  console.log('Homepage readiness: one main id and one accessible main landmark');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
   // ACC-08 / GEN-02: password rejection, field association and recovery.
@@ -1216,7 +1232,7 @@ try {
       const correctedRoom = await corrected.json();
 
       assert.equal(correctedRoom.roomNumber, 'GEN02-102');
-      assert.equal(correctedRoom.nightlyPriceUsdMinor, 8500);
+      assert.equal(correctedRoom.nightlyPriceMinor, 8500);
 
       await roomForm.getByText('Created room GEN02-102.', {
         exact: true
@@ -1473,7 +1489,7 @@ try {
 
           const requestHeaders = { Origin: webOrigin };
           assert.ok((await airlinePage.request.put(webOrigin + '/api/airlines/' + airline.id + '/baggage-policy', {
-            headers: requestHeaders, data: { extraBagUnitPriceUsdMinor: 2500, maxExtraBagCount: 2 }
+            headers: requestHeaders, data: { extraBagUnitPriceMinor: 2500, maxExtraBagCount: 2 }
           })).ok());
           assert.ok((await airlinePage.request.put(webOrigin + '/api/airlines/' + airline.id + '/cancellation-policy', {
             headers: requestHeaders, data: { tiers: [{ daysBefore: 1, refundPercentage: 50 }] }
@@ -1539,7 +1555,7 @@ try {
           const flight = await validSchedule.json();
           const cabin = await airlinePage.request.post(webOrigin + '/api/flights/' + flight.id + '/cabins', {
             headers: { ...requestHeaders, 'Idempotency-Key': crypto.randomUUID() },
-            data: { cabinClass: 'Economy', capacity: 10, fareUsdMinor: 15000, freeBagCount: 1, maxBagWeightKg: 23, seatLayout: { firstRow: 1, lastRow: 5, letters: ['A', 'B'] } }
+            data: { cabinClass: 'Economy', capacity: 10, fareMinor: 15000, freeBagCount: 1, maxBagWeightKg: 23, seatLayout: { firstRow: 1, lastRow: 5, letters: ['A', 'B'] } }
           });
           assert.ok(cabin.ok());
           console.log('GEN-02 flight schedule validation passed: real same-airport rejection and successful correction');
@@ -1583,7 +1599,7 @@ try {
           const bookingUrl = webOrigin + '/api/flight-bookings/' + syntheticBookingId;
           const syntheticBooking = {
             summary: { id: syntheticBookingId, kind: 'Flight', reference: 'BROWSER-SEAT-FIXTURE', providerName: 'GEN02 Test Airline',
-              travelStartDate: stayStart, travelEndDate: stayStart, totalUsdMinor: seatQuote.totalUsdMinor, currency: 'USD',
+              travelStartDate: stayStart, travelEndDate: stayStart, totalMinor: seatQuote.totalMinor, currency: 'EGP',
               status: 'Confirmed', holdExpiresAt: null, invalidationReason: null, refund: null },
             segments: seatQuote.segments, passengers: seatQuote.selection.passengers.map(p => ({ ...p, seats: [] })),
             cancellation: null
@@ -1656,9 +1672,9 @@ try {
             const replacementId = new mongoose.Types.ObjectId().toHexString();
             const modificationId = new mongoose.Types.ObjectId().toHexString();
             const originalSegment = syntheticBooking.segments[0];
-            const originalTotal = syntheticBooking.summary.totalUsdMinor;
+            const originalTotal = syntheticBooking.summary.totalMinor;
             const replacementFlight = { ...originalSegment.flight, id: replacementId, flightNumber: 'MOD-TEST-27' };
-            const replacement = { ...originalSegment, flight: replacementFlight, totalUsdMinor: originalSegment.totalUsdMinor - 100 };
+            const replacement = { ...originalSegment, flight: replacementFlight, totalMinor: originalSegment.totalMinor - 100 };
             const fingerprint = 'a'.repeat(64);
             const deadline = new Date(Date.now() + 600000).toISOString();
             const policy = seatQuote.cancellationPolicy;
@@ -1666,8 +1682,8 @@ try {
               departureAirportCode: segment.flight.departureAirport.id, arrivalAirportCode: segment.flight.arrivalAirport.id,
               departureAt: segment.flight.departureAt, arrivalAt: segment.flight.arrivalAt, cabinClass: segment.cabinClass, seatCount: segment.seatCount });
             let journal = { id: modificationId, bookingId: syntheticBookingId, segmentIndex: 0, originalFlightId: originalSegment.flight.id,
-              replacementFlightId: replacementId, original: snapshot(originalSegment), replacement: snapshot(replacement), originalTotalUsdMinor: originalTotal, replacementTotalUsdMinor: originalTotal - 100,
-              differenceUsdMinor: -100, currency: 'USD', status: 'Held', deadline, releaseReason: null,
+              replacementFlightId: replacementId, original: snapshot(originalSegment), replacement: snapshot(replacement), originalTotalMinor: originalTotal, replacementTotalMinor: originalTotal - 100,
+              differenceMinor: -100, currency: 'EGP', status: 'Held', deadline, releaseReason: null,
               quoteFingerprint: fingerprint, replacementCancellationPolicy: policy, paymentId: null, appliedAt: null };
             let reserved = 0, confirmedChange = 0;
             let enabled = false;
@@ -1687,9 +1703,9 @@ try {
               assert.equal(route.request().method(), 'POST');
               assert.deepEqual(route.request().postDataJSON(), { segmentIndex: 0, replacementFlightId: replacementId });
               await route.fulfill({ status: 200, json: { bookingId: syntheticBookingId, bookingRevision: 0, segmentIndex: 0,
-                originalFlightId: originalSegment.flight.id, replacement, originalTotalUsdMinor: originalTotal,
-                replacementTotalUsdMinor: originalTotal + delta, differenceUsdMinor: delta, additionalPaymentUsdMinor: Math.max(delta, 0),
-                refundUsdMinor: Math.max(-delta, 0), currency: 'USD', replacementCancellationPolicy: policy, fingerprint,
+                originalFlightId: originalSegment.flight.id, replacement, originalTotalMinor: originalTotal,
+                replacementTotalMinor: originalTotal + delta, differenceMinor: delta, additionalPaymentMinor: Math.max(delta, 0),
+                refundMinor: Math.max(-delta, 0), currency: 'EGP', replacementCancellationPolicy: policy, fingerprint,
                 computedAt: new Date().toISOString(), reservesInventory: false } });
             });
             await seatPage.route(bookingUrl + '/modifications', async route => {
@@ -1713,9 +1729,9 @@ try {
               if (delta > 0) { journal = { ...journal, paymentId: adjustmentPaymentId }; }
               else {
                 journal = { ...journal, status: 'Applied', appliedAt: new Date().toISOString() }; active = false;
-                syntheticBooking.summary.totalUsdMinor = originalTotal + delta;
-                if (delta < 0) syntheticBooking.summary.refundSummary = { amountUsdMinor: -delta, refundedUsdMinor: 0, pendingUsdMinor: -delta,
-                  failedUsdMinor: 0, count: 1, currency: 'USD', status: 'Pending', updatedAt: new Date().toISOString() };
+                syntheticBooking.summary.totalMinor = originalTotal + delta;
+                if (delta < 0) syntheticBooking.summary.refundSummary = { amountMinor: -delta, refundedMinor: 0, pendingMinor: -delta,
+                  failedMinor: 0, count: 1, currency: 'EGP', status: 'Pending', updatedAt: new Date().toISOString() };
                 syntheticBooking.segments[0] = replacement;
               }
               await route.fulfill({ status: 200, json: syntheticBooking });
@@ -1753,20 +1769,20 @@ try {
             await seatPage.getByText('The flight change has been applied by the server.', { exact: true }).waitFor();
             assert.equal(reserved, 1); assert.equal(confirmedChange, 1);
             await seatPage.getByRole('link', { name: 'View updated booking', exact: true }).click();
-            await expect(seatPage.getByRole('region', { name: 'Booking refund summary' })).toContainText('Pending: USD');
+            await expect(seatPage.getByRole('region', { name: 'Booking refund summary' })).toContainText('Pending: EGP');
             console.log('FLT-27 browser contract: availability, fixed-route search, quote, reservation, server recovery, consent and applied refund obligation (synthetic journal; no real provider)');
 
             // Recover prepared higher/equal fare journals from a bare URL. No Stripe browser network or card simulation is payment acceptance.
             await seatPage.route(webOrigin + '/api/payments/' + adjustmentPaymentId, async route => {
               await route.fulfill({ status: 200, json: { id: adjustmentPaymentId, bookingKind: 'Flight', bookingId: syntheticBookingId,
-                amountUsdMinor: 500, currency: 'USD', status: paymentStatus, holdExpiresAt: deadline } });
+                amountMinor: 500, currency: 'EGP', status: paymentStatus, holdExpiresAt: deadline } });
             });
             for (const difference of [0, 500]) {
               delta = difference; active = true; paymentStatus = 'Pending';
-              syntheticBooking.summary.totalUsdMinor = originalTotal;
+              syntheticBooking.summary.totalMinor = originalTotal;
               syntheticBooking.segments[0] = originalSegment;
               delete syntheticBooking.summary.refundSummary;
-              journal = { ...journal, status: 'Held', appliedAt: null, paymentId: null, differenceUsdMinor: delta, replacementTotalUsdMinor: originalTotal + delta };
+              journal = { ...journal, status: 'Held', appliedAt: null, paymentId: null, differenceMinor: delta, replacementTotalMinor: originalTotal + delta };
               await seatPage.goto(detailUrl + '/change-flight', coldRouteNavigation);
               const confirmNext = seatPage.getByRole('button', { name: 'Confirm flight change', exact: true });
               await expect(confirmNext).toBeDisabled();
@@ -1777,7 +1793,7 @@ try {
                 await expect(seatPage.getByRole('heading', { name: 'Additional payment', exact: true })).toHaveCount(0);
               } else {
                 await seatPage.getByText('Payment status: Pending', { exact: true }).waitFor();
-                assert.equal(syntheticBooking.summary.totalUsdMinor, originalTotal);
+                assert.equal(syntheticBooking.summary.totalMinor, originalTotal);
                 await expect(seatPage.getByText('The flight change has been applied by the server.', { exact: true })).toHaveCount(0);
                 paymentStatus = 'Processing';
                 await seatPage.getByRole('button', { name: 'Refresh modification status', exact: true }).click();
@@ -1785,7 +1801,7 @@ try {
                 await expect(seatPage.getByRole('button', { name: 'Open secure payment', exact: true })).toHaveCount(0);
                 paymentStatus = 'Succeeded'; active = false;
                 journal = { ...journal, status: 'Applied', appliedAt: new Date().toISOString() };
-                syntheticBooking.summary.totalUsdMinor = originalTotal + delta;
+                syntheticBooking.summary.totalMinor = originalTotal + delta;
                 await seatPage.getByRole('button', { name: 'Refresh modification status', exact: true }).click();
                 await seatPage.getByText('The flight change has been applied by the server.', { exact: true }).waitFor();
               }
@@ -1807,13 +1823,13 @@ try {
             const reverseReplacement = { ...reverse, flight: { ...reverse.flight, id: returnReplacementId, flightNumber: 'MOD-RETURN-NEW',
               departureAt: nextDeparture, arrivalAt: nextArrival, departureLocal: { ...reverse.flight.departureLocal, date: nextDeparture.slice(0,10) } } };
             syntheticBooking.segments = [originalSegment, reverse];
-            const roundTotal = originalSegment.totalUsdMinor + reverse.totalUsdMinor;
-            syntheticBooking.summary.totalUsdMinor = roundTotal;
+            const roundTotal = originalSegment.totalMinor + reverse.totalMinor;
+            syntheticBooking.summary.totalMinor = roundTotal;
             active = false;
             const returnPolicy = { version: 7, tiers: [{ daysBefore: 7, refundPercentage: 100 }] };
             journal = { ...journal, id: returnJournalId, segmentIndex: 1, originalFlightId: returnId, replacementFlightId: returnReplacementId,
-              original: snapshot(reverse), replacement: snapshot(reverseReplacement), originalTotalUsdMinor: roundTotal,
-              replacementTotalUsdMinor: roundTotal, differenceUsdMinor: 0, status: 'Held', paymentId: null, appliedAt: null, replacementCancellationPolicy: returnPolicy };
+              original: snapshot(reverse), replacement: snapshot(reverseReplacement), originalTotalMinor: roundTotal,
+              replacementTotalMinor: roundTotal, differenceMinor: 0, status: 'Held', paymentId: null, appliedAt: null, replacementCancellationPolicy: returnPolicy };
             await seatPage.unroute(bookingUrl + '/modifications');
             await seatPage.unroute(bookingUrl + '/modification-quote');
             await seatPage.unroute(bookingUrl + '/change-flight');
@@ -1827,8 +1843,8 @@ try {
             await seatPage.route(bookingUrl + '/modification-quote', async route => {
               assert.deepEqual(route.request().postDataJSON(), { segmentIndex: 1, replacementFlightId: returnReplacementId });
               await route.fulfill({ status: 200, json: { bookingId: syntheticBookingId, bookingRevision: 0, segmentIndex: 1, originalFlightId: returnId,
-                replacement: reverseReplacement, originalTotalUsdMinor: roundTotal, replacementTotalUsdMinor: roundTotal, differenceUsdMinor: 0,
-                additionalPaymentUsdMinor: 0, refundUsdMinor: 0, currency: 'USD', replacementCancellationPolicy: returnPolicy,
+                replacement: reverseReplacement, originalTotalMinor: roundTotal, replacementTotalMinor: roundTotal, differenceMinor: 0,
+                additionalPaymentMinor: 0, refundMinor: 0, currency: 'EGP', replacementCancellationPolicy: returnPolicy,
                 fingerprint, computedAt: new Date().toISOString(), reservesInventory: false } });
             });
             await seatPage.route(bookingUrl + '/modifications', async route => {
@@ -1853,8 +1869,20 @@ try {
             await seatPage.getByRole('button', { name: 'Review MOD-RETURN-NEW', exact: true }).click();
             await seatPage.getByRole('button', { name: 'Reserve replacement', exact: true }).click();
             await expect(seatPage).toHaveURL(new RegExp('modification=' + returnJournalId));
-            await seatPage.goto(detailUrl + '/change-flight', coldRouteNavigation);
+            // Leave the previous document before observing recovery: its journal poll
+            // must not satisfy the new navigation's response waiter. Chromium can
+            // discard the old response body on navigation, so verify the exact GET
+            // and status, then let the application validate and render the journal.
+            await seatPage.goto('about:blank', coldRouteNavigation);
+            const recoveryStartedAt = Date.now();
+            const [recoveredReturn] = await Promise.all([
+              seatPage.waitForResponse(response => response.url() === bookingUrl + '/modifications/' + returnJournalId && response.request().method() === 'GET'),
+              seatPage.goto(detailUrl + '/change-flight', coldRouteNavigation),
+            ]);
+            assert.equal(recoveredReturn.status(), 200);
+            console.log('FLT-27 return recovery: journal response observed', { elapsedMilliseconds: Date.now() - recoveryStartedAt });
             await expect(seatPage.getByRole('region', { name: 'Replacement flight', exact: true })).toContainText('MOD-RETURN-NEW');
+            await expect(seatPage).toHaveURL(new RegExp('modification=' + returnJournalId));
             await expect(seatPage.getByText('The accepted outbound cancellation policy remains in effect.', { exact: true })).toBeVisible();
             await expect(seatPage.getByRole('button', { name: 'Confirm flight change', exact: true })).toBeDisabled();
             await seatPage.getByRole('checkbox', { name: /I accept the replacement fare/ }).check();
@@ -1966,12 +1994,12 @@ try {
           dayIds.push((await added.json()).id);
         }
         // Real budget writes on pages 1, 2, 4 and 6; independent expected
-        // USD totals use exact fixture arithmetic (EUR / 0.5, EGP / 50).
+        // EGP totals use exact synthetic fixture arithmetic (USD x 50, EUR x 100).
         const expenses = [
-          { index: 0, amount: '12.34', currency: 'USD', usd: '12.34' },
-          { index: 10, amount: '3.21', currency: 'USD', usd: '3.21' },
-          { index: 30, amount: '10.10', currency: 'EUR', usd: '20.20' },
-          { index: 59, amount: '375', currency: 'EGP', usd: '7.50' },
+          { index: 0, amount: '12.34', currency: 'USD', egp: '617.00' },
+          { index: 10, amount: '3.21', currency: 'USD', egp: '160.50' },
+          { index: 30, amount: '10.10', currency: 'EUR', egp: '1010.00' },
+          { index: 59, amount: '375', currency: 'EGP', egp: '375.00' },
         ];
         const expectedDayTotals = Array.from({length: 60}, () => '0.00');
         for (const expense of expenses) {
@@ -1984,9 +2012,9 @@ try {
           assert.equal(entry.dayId, dayIds[expense.index]);
           assert.equal(entry.currency, expense.currency);
           assert.equal(entry.category, 'Food');
-          expectedDayTotals[expense.index] = expense.usd;
+          expectedDayTotals[expense.index] = expense.egp;
         }
-        const expectedTotal = '43.25';
+        const expectedTotal = '2162.50';
         assert.equal((await authorPage.request.patch(webOrigin + longBase, {headers: {Origin: webOrigin}, data: {visibility: 'Public'}})).status(), 200);
         const longPublicPath = '/itineraries/public/' + longTrip.id;
         const longGuestContext = await browser.newContext();
@@ -2000,7 +2028,7 @@ try {
           const budgetBody = await realBudget.text();
           assert.equal(realBudget.status(), 200, 'GEN-05 real public budget summary: ' + budgetBody);
           const budget = JSON.parse(budgetBody);
-          assert.equal(budget.currency, 'USD');
+          assert.equal(budget.currency, 'EGP');
           assert.equal(budget.rateDate, fixtureRateDate.toISOString());
           assert.equal(budget.total, expectedTotal);
           assert.equal(budget.categories.find(item => item.category === 'Food')?.amount, expectedTotal);
@@ -2011,7 +2039,7 @@ try {
           assert.deepEqual(budget.cityGroups.map(group => group.dayCount), Array(60).fill(1));
           assert.deepEqual(budget.cityGroups.map(group => group.cityId), Array.from({length: 60}, (_, index) => index % 2 === 0 ? 'cairo' : 'london'));
           assert.deepEqual(budget.cityGroups.map(group => group.total), expectedDayTotals);
-          console.log('GEN-05 real budget summary: 60 days, 60 city groups, USD 43.25 exact total and fixture conversion verified');
+          console.log('GEN-05 real budget summary: 60 days, 60 city groups, EGP 2162.50 exact total and fixture conversion verified');
           const dayRows = longGuest.locator('.aero-itinerary-days > li');
           const dayNav = longGuest.getByRole('navigation', { name: 'Public itinerary days pages' });
           await dayRows.first().waitFor();
@@ -2031,18 +2059,18 @@ try {
           const budgetTotal = longGuest.getByRole('heading', {name:'Trip budget', exact:true}).locator('..').locator('p.page-title');
           await budgetTotal.waitFor();
           const originalTotal = await budgetTotal.innerText();
-          assert.equal(originalTotal, 'USD ' + expectedTotal);
+          assert.equal(originalTotal, 'EGP ' + expectedTotal);
           async function assertLedgerPage(rows, nav, pageNumber, dailyLedger) {
             const first = (pageNumber - 1) * 10;
             await expect(nav.getByRole('status')).toHaveText(new RegExp('Page ' + pageNumber + ' of 6'));
             await expect(rows).toHaveCount(10);
-            await expect(rows.locator('dd')).toHaveText(expectedDayTotals.slice(first, first + 10).map(value => 'USD ' + value));
+            await expect(rows.locator('dd')).toHaveText(expectedDayTotals.slice(first, first + 10).map(value => 'EGP ' + value));
             if (dailyLedger) await expect(rows.locator('dt')).toHaveText(budget.days.slice(first, first + 10).map(day => day.date));
             else {
               const dates = await rows.locator('dt small').allTextContents();
               assert.deepEqual(dates, budget.cityGroups.slice(first, first + 10).map(group => group.checkInDate + ' – ' + group.checkOutDate));
             }
-            await expect(budgetTotal).toHaveText('USD ' + expectedTotal);
+            await expect(budgetTotal).toHaveText('EGP ' + expectedTotal);
           }
           await assertLedgerPage(dailyRows, dailyNav, 1, true);
           const firstDailyDate = await dailyRows.first().locator('dt').innerText();
@@ -2079,7 +2107,7 @@ try {
           await expect(cityNav.getByRole('button', {name:'Next', exact:true})).toBeDisabled();
           await expect(dayNav.getByRole('status')).toHaveText(/Page 6 of 6/);
           await expect(budgetTotal).toHaveText(originalTotal);
-          console.log('GEN-05 public itinerary and budget UI: all six pages of each ledger and exact USD 43.25 total verified');
+          console.log('GEN-05 public itinerary and budget UI: all six pages of each ledger and exact EGP 2162.50 total verified');
         } finally { await longGuestContext.close(); }
         await authorPage.goto(webOrigin + '/itineraries/' + longTrip.id, coldRouteNavigation);
         const strip = authorPage.getByRole('region', {name:'Itinerary days', exact:true});
@@ -2223,6 +2251,8 @@ try {
   await verifyJourneyStudio({ browser, connection, database, webOrigin, env });
   const { verifyCommunity } = await import('./test-browser-community.mjs');
   await verifyCommunity({ browser, connection, database, webOrigin, env, runtimeDirectory });
+  const { verifyFlights } = await import('./test-browser-flights.mjs');
+  await verifyFlights({ browser, connection, database, webOrigin, env, runtimeDirectory });
 } catch (error) {
   console.error(logs.join('').slice(-7000)); throw error;
 } finally {

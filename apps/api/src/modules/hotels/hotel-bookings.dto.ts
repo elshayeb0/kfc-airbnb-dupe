@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMinSize, Equals, IsArray, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
@@ -35,16 +36,16 @@ export class RoomQuoteView {
   @ApiProperty() adultCount!: number;
   @ApiProperty({ type: [Number] }) childrenAges!: number[];
   @ApiProperty({ minimum: 1 }) nightCount!: number;
-  @ApiProperty({ description: 'USD cents' }) nightlyPriceUsdMinor!: number;
-  @ApiProperty({ description: 'USD cents' }) stayTotalUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) nightlyPriceMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) stayTotalMinor!: number;
 }
 
 /** HTL-16/PAY-02: a non-reserving preview; nothing is held until POST /hotel-bookings. */
 export class HotelPreviewView {
   @ApiProperty({ type: HotelSelectionDto }) selection!: HotelSelectionDto;
   @ApiProperty({ type: [RoomQuoteView] }) rooms!: RoomQuoteView[];
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ type: HotelPoliciesView }) policies!: HotelPoliciesView;
   @ApiProperty() fingerprint!: string;
   @ApiProperty({ description: 'ISO instant' }) computedAt!: string;
@@ -66,8 +67,8 @@ export class BookingSummaryView {
   @ApiProperty() providerName!: string;
   @ApiProperty() travelStartDate!: string;
   @ApiProperty() travelEndDate!: string;
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: bookingStatuses }) status!: BookingStatus;
   @ApiProperty({ type: String, nullable: true, description: 'ISO instant; set while payment is pending' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
@@ -78,7 +79,7 @@ export class BookingSummaryView {
 /** HTL-21: how and when a reservation was cancelled, with the refund amount frozen at that moment. */
 export class BookingCancellationView {
   @ApiProperty({ enum: ['User', 'Provider'] }) cause!: 'User' | 'Provider';
-  @ApiProperty({ description: 'USD cents' }) refundUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) refundMinor!: number;
   @ApiProperty({ description: 'ISO instant' }) occurredAt!: string;
 }
 
@@ -126,8 +127,8 @@ export class HotelBookingPage {
 export class CancellationQuoteView {
   @ApiProperty() bookingId!: string;
   @ApiProperty({ enum: bookingStatuses }) status!: BookingStatus;
-  @ApiProperty({ description: 'USD cents, from the accepted tiers on the full total' }) refundUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents, from the accepted tiers on the full total' }) refundMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty() policyVersion!: number;
   @ApiProperty({ description: 'ISO instant: start of the local check-in date' }) eligibleUntil!: string;
   @ApiProperty() fingerprint!: string;

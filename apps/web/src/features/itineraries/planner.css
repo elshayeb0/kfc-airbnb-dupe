@@ -199,12 +199,10 @@
   align-items: center;
   gap: var(--space-2);
   padding: 1rem .75rem;
-  border-radius: var(--radius-control);
   color: var(--ink);
   text-decoration: none;
 }
 
-.aero-itinerary-result-link:is(:hover, :focus-visible) { background: var(--surface); }
 .aero-itinerary-result-link:is(:hover, :focus-visible) h3,
 .aero-itinerary-result-arrow {
   color: var(--primary);
@@ -357,10 +355,9 @@
 }
 .aero-itinerary-library-content .planner-rows > .aero-journey-tile { border: 0; padding: 0; min-width: 0; }
 .aero-journey-tile-link { display: flex; flex-direction: column; height: 100%; min-height: 10rem; padding: clamp(1.1rem, 2vi, 1.7rem); gap: .9rem;
-  border: 1px solid var(--aero-product-edge); border-radius: var(--radius-surface); text-decoration: none; color: var(--ink);
-  background: radial-gradient(ellipse at 98% 0%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 70%), var(--surface);
+  text-decoration: none; color: var(--ink);
 }
-.aero-journey-tile-link:is(:hover, :focus-visible) { border-color: var(--primary); background-color: var(--aero-product-surface); }
+.aero-journey-tile-link:is(:hover, :focus-visible) h2 { color: var(--primary); }
 .aero-journey-tile-top { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .55rem; font-size: .8rem; font-weight: 650; color: var(--muted); }
 .aero-journey-tile-top > span, .aero-journey-tile-meta > div { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; overflow-wrap: anywhere; }
 .aero-journey-tile-top svg, .aero-journey-tile-meta svg { flex: none; color: var(--primary); }
@@ -498,12 +495,7 @@
 
   padding: var(--aero-space-5);
 
-  border: 1px solid var(--aero-product-edge);
-  border-radius: var(--aero-radius-card);
 
-  background: color-mix(
-    in srgb, var(--surface) 52%, transparent
-  );
 }
 
 .aero-itinerary-discovery .aero-itinerary-result h3 {
@@ -530,8 +522,7 @@
 
 .aero-itinerary-discovery
 .aero-itinerary-result-link:is(:hover, :focus-visible) {
-  background: var(--surface);
-  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .aero-itinerary-discovery .aero-itinerary-search > h2 {

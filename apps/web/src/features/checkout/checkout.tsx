@@ -1,11 +1,13 @@
 'use client';
 
+import { TransactionHeading, TransactionSectionHeading, TransactionLedger } from '../../components/ui/product-workflow';
+
 import { PaginatedList } from '../../components/ui/paginated-list';
 
 import dynamic from 'next/dynamic';
 import { ArrowRight, BedDouble, CheckCircle, Clock, Lock, Luggage, Plane, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { changeTravel, flightError, readTravel, readable, usd, type BookingKind } from '../../lib/flight-api';
+import { changeTravel, flightError, readTravel, readable, formatPlatformMoney, type BookingKind } from '../../lib/flight-api';
 import { openPayment, readInvoice, readMatchedPayment, type Invoice, type Payment, type PaymentSession, type Policies } from '../../lib/payment-api';
 import { Button, ButtonLink } from '../../components/ui/button';
 import { Checkbox } from '../../components/ui/form-controls';
@@ -47,7 +49,7 @@ function PolicyText({ policy }: {policy:Policies}): ReactElement {
     </section>}
     {policy.flightPolicy && <section className={styles.reviewSection}><h3><ShieldCheck size={19} aria-hidden="true" /> Cancellation</h3><Tiers tiers={policy.flightPolicy.tiers} /></section>}
     {!!policy.baggagePolicies?.length && <section className={styles.reviewSection}><h3><Luggage size={19} aria-hidden="true" /> Extra baggage</h3>
-      {policy.baggagePolicies.map((b, i) => <p key={i}>Flight {i + 1} · {usd(b.extraBagUnitPriceUsdMinor)} per extra bag, maximum {b.maxExtraBagCount} per traveler.</p>)}
+      {policy.baggagePolicies.map((b, i) => <p key={i}>Flight {i + 1} · {formatPlatformMoney(b.extraBagUnitPriceMinor)} per extra bag, maximum {b.maxExtraBagCount} per traveler.</p>)}
     </section>}
   </>;
 }
@@ -107,7 +109,7 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
     if(!policy?.acceptedAt || !pending) return;
     await action.run('pay:'+(paymentId||id),async key=>{
       const next=paymentId ? await changeTravel<PaymentSession>('POST','/payments/'+paymentId+'/retry',{},key) : await openPayment(kind,id,key);
-      if(next.payment.bookingKind!==kind || next.payment.bookingId!==id || next.payment.amountUsdMinor!==data?.invoice.summary.totalUsdMinor) throw new Error('Payment details differ from this booking. Refresh the booking status.');
+      if(next.payment.bookingKind!==kind || next.payment.bookingId!==id || next.payment.amountMinor!==data?.invoice.summary.totalMinor || next.payment.currency!==data?.invoice.summary.currency || next.payment.currency!=='EGP') throw new Error('Payment details differ from this booking. Refresh the booking status.');
       setPaymentId(next.payment.id);
       const url = new URL(window.location.href);
       url.searchParams.set('payment',next.payment.id);
@@ -130,7 +132,7 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
       <div className={`${styles.decision} ${visual.decision}`}>
         <ReadNotice pending={action.busy} error={action.error || error} />
         {pending && policy && !acceptedAt && <section className={visual.panel} aria-labelledby="checkout-policy-title">
-          <div className={visual.sectionHeading}><span className={visual.marker}><ShieldCheck size={22} aria-hidden="true" /></span><div><h2 id="checkout-policy-title">Provider policies</h2><p>Review the terms for this booking before continuing to payment.</p></div></div>
+          <TransactionSectionHeading icon={<ShieldCheck size={22}/>} title="Provider policies" description="Review the terms for this booking before continuing to payment." headingProps={{id:"checkout-policy-title"}}/>
           <PolicyText policy={policy} />
           <form className={`${styles.policyAcceptance} ${visual.consent}`} onSubmit={event => {
             event.preventDefault();
@@ -147,7 +149,7 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
         </section>}
 
         {pending && policy && acceptedAt && <section className={visual.panel} aria-labelledby="checkout-payment-title">
-          <div className={visual.sectionHeading}><span className={visual.marker}><Lock size={22} aria-hidden="true" /></span><div><h2 id="checkout-payment-title" ref={paymentHeading} tabIndex={-1}>Secure payment</h2><p>Use Stripe test payment details only.</p></div></div>
+          <TransactionSectionHeading icon={<Lock size={22}/>} title="Secure payment" description="Use Stripe test payment details only." headingProps={{id:"checkout-payment-title",ref:paymentHeading,tabIndex:-1}}/>
           {payment && <p>Payment status · {readable(payment.status)}</p>}
           {message && <p className={styles.state} role="status">{message}</p>}
           {outcome === 'uncertain' && !message && <p className={styles.state} role="status">Checking whether your payment settled. Refresh the booking status before trying again.</p>}
@@ -172,7 +174,7 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
         </section>}
 
         {!pending && <section className={visual.panel}>
-          <div className={visual.sectionHeading}>{confirmed && <span className={visual.marker}><CheckCircle size={22} aria-hidden="true" /></span>}<h2>{confirmed ? 'Booking confirmed' : readable(invoice.summary.status)}</h2></div>
+          <TransactionSectionHeading icon={confirmed && <CheckCircle size={22}/>} title={confirmed ? "Booking confirmed" : readable(invoice.summary.status)}/>
           {confirmed && <p>Find your confirmed details{kind === 'Flight' ? ' and e-ticket' : ''} in your booking.</p>}
           {invoice.summary.invalidationReason && <p>{invoice.summary.invalidationReason}</p>}
         </section>}
@@ -183,24 +185,28 @@ function Checkout({kind,id,initialPayment}:CheckoutProps): ReactElement {
         </div>
       </div>
 
-      <aside className={`${styles.summary} ${visual.ledger}`} aria-label="Booking summary">
+      <TransactionLedger className={`${styles.summary} ${visual.ledger}`} aria-label="Booking summary">
         <h2>Booking summary</h2>
         <div className={visual.provider}><span className={visual.marker}>{kind === 'Flight' ? <Plane size={22} aria-hidden="true" /> : <BedDouble size={22} aria-hidden="true" />}</span><div><strong>{invoice.summary.providerName}</strong><p>{invoice.summary.travelStartDate}{invoice.summary.travelEndDate !== invoice.summary.travelStartDate && <> – {invoice.summary.travelEndDate}</>}</p></div></div>
         {invoice.summary.reference && <p>Booking reference <strong>{invoice.summary.reference}</strong></p>}
         {pending && expires && <HoldClock key={expires} expires={expires} />}
-        <div className={`${styles.amount} ${visual.total}`}><span>{pending ? 'Total payable' : 'Booking total'}</span><strong>{usd(invoice.summary.totalUsdMinor)}</strong></div>
+        <div className={`${styles.amount} ${visual.total}`}><span>{pending ? 'Total payable' : 'Booking total'}</span><strong>{formatPlatformMoney(invoice.summary.totalMinor)}</strong></div>
         <details className={`${styles.disclosure} ${visual.priceDetails}`}>
           <summary>Price details</summary>
-          <PaginatedList items={invoice.lines} label="Invoice lines">{(lines, first) => <dl className={styles.summaryFacts}>{lines.map((line, index) => <div key={first + index}><dt>{line.label}</dt><dd>{usd(line.amount)}</dd></div>)}</dl>}</PaginatedList>
+          <PaginatedList items={invoice.lines} label="Invoice lines">{(lines, first) => <dl className={styles.summaryFacts}>{lines.map((line, index) => <div key={first + index}><dt>{line.label}</dt><dd>{formatPlatformMoney(line.amount)}</dd></div>)}</dl>}</PaginatedList>
         </details>
-        {invoice.summary.refund && <p>Refund · {usd(invoice.summary.refund.amountUsdMinor)} · {readable(invoice.summary.refund.status)}</p>}
-      </aside>
+        {invoice.summary.refund && <p>Refund · {formatPlatformMoney(invoice.summary.refund.amountMinor)} · {readable(invoice.summary.refund.status)}</p>}
+      </TransactionLedger>
     </div>
   </>;
 }
 export function BookingCheckout(props:CheckoutProps):ReactElement {
-  return <main id="main" tabIndex={-1} data-aero-flight-journey={props.kind === 'Flight' ? '' : undefined} className={`community-main ${browse.page} ${browse.workspace} ${visual.page}`}>
-    <header className={visual.header}><p><Lock size={15} aria-hidden="true" /> Booking checkout</p><h1>{props.kind === 'Flight' ? 'Flight ' : 'Hotel '}<em>checkout</em></h1></header>
+  return <main id="main" tabIndex={-1} data-aero-product-journey="" data-aero-optics="actions" data-aero-flight-journey={props.kind === 'Flight' ? '' : undefined} className={`community-main ${browse.page} ${browse.workspace} ${visual.page}`}>
+    <TransactionHeading
+      ancestors={[props.kind === 'Flight' ? {label:'Flights',href:'/flights'} : {label:'Hotels',href:'/hotels'}]}
+      current="Checkout"
+      title={<>{props.kind === 'Flight' ? 'Flight ' : 'Hotel '}<em>checkout</em></>}
+    />
     <TravelGate roles={['RegisteredUser']}>{()=><Checkout key={props.kind+props.id} {...props}/>}</TravelGate>
   </main>;
 }

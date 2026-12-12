@@ -75,7 +75,7 @@ export class RoomsService {
     const hotel: HotelRecord = await this.loadHotel(hotelId);
     const canonical = {
       hotelId, roomNumber: input.roomNumber, type: input.type, bedCount: input.bedCount, maxOccupancy: input.maxOccupancy,
-      nightlyPriceUsdMinor: input.nightlyPriceUsdMinor,
+      nightlyPriceMinor: input.nightlyPriceMinor,
     };
     try {
       return await this.requestKeys.run(
@@ -108,7 +108,7 @@ export class RoomsService {
         const session: ClientSession = transactionSession(this.connection, scope);
         const room: RoomRecord = await this.guardRoom(hotelId, roomId, session);
         if (patch.status === 'Deactivated' && room.status === 'Active') assertNoReservations(await this.inventory.reservedNights(room._id, session, now));
-        const priceChanged: boolean = patch.nightlyPriceUsdMinor !== undefined && patch.nightlyPriceUsdMinor !== room.nightlyPriceUsdMinor;
+        const priceChanged: boolean = patch.nightlyPriceMinor !== undefined && patch.nightlyPriceMinor !== room.nightlyPriceMinor;
         const updated: RoomRecord | null = await this.rooms.findOneAndUpdate(
           { _id: room._id },
           { $set: { ...Object.fromEntries(supplied), ...(priceChanged ? { priceVersion: room.priceVersion + 1 } : {}) } },
@@ -206,7 +206,7 @@ export class RoomsService {
         const status: CalendarStatus = calendarStatus(facts.get(cell.room._id.toString()) as RoomCalendarFacts, cell.date, now);
         const claim: ClaimRecord | undefined = claims.find((item: ClaimRecord): boolean => item.roomId.equals(cell.room._id) && item.stayDate === cell.date);
         return {
-          roomId: cell.room._id.toString(), date: cell.date, status,
+          roomId: cell.room._id.toString(), roomNumber: cell.room.roomNumber, date: cell.date, status,
           reservationReference: status === 'Booked' && claim !== undefined ? references.get(claim.bookingId.toString()) ?? null : null,
           holdExpiresAt: status === 'Held' && claim?.holdExpiresAt ? claim.holdExpiresAt.toISOString() : null,
         };
@@ -226,7 +226,7 @@ export class RoomsService {
     assertStayDates(stay, localToday(hotel.timeZone, now));
     const rooms: RoomRecord[] = isHotelBookable(hotel) ? await this.rooms.find({ hotelId: hotel._id, status: 'Active' }).lean<RoomRecord[]>().exec() : [];
     const free: RoomRecord[] = (await this.inventory.freeRooms(rooms, stay, now)).sort((left: RoomRecord, right: RoomRecord): number =>
-      left.nightlyPriceUsdMinor - right.nightlyPriceUsdMinor || left._id.toString().localeCompare(right._id.toString()));
+      left.nightlyPriceMinor - right.nightlyPriceMinor || left._id.toString().localeCompare(right._id.toString()));
     const nights: number = nightCount(stay);
     return {
       items: free.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((room: RoomRecord): RoomView => toPricedRoomView(room, nights)),

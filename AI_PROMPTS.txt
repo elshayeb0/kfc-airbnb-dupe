@@ -2852,4 +2852,110 @@ Entry type: Acceptance test, defect investigation and evidence report update
 Prompt summary: Hana shared Ziad's requested changes on PR #94 and asked the assistant to complete the follow-ups under her account.
 Output and review: The assistant added one real-browser scenario to tools/test-browser-community.mjs: a guest sees an author's page, the author deactivates their own account, then the guest gets 404 from the API, "Author unavailable" and "Post not found". It inspected the Hotels review code and found that a hidden hotel review cannot be read by its author (GEN-10), a defect in Hotels that was documented for the module owner and not changed. docs/qa/m2-issue-84.md records the integrated CI evidence, the #85 dependency for a genuine review, and the manual walkthrough as NOT RUN because no running environment was available.
 Verification: CI run 48858881207 at 3a97ed3 succeeded: 803 API tests passed, 0 failed, and 15 of 15 Community scenarios passed, including the new one. check-project-plan and check-repository-hygiene exited 0. No application, schema, dependency or shared-database changes; no secrets.
+Student: Ahmed Dakroury
+Tool: Claude Opus 5.5 in VS Code (Claude Code)
+Related task: [M2 QA] Flights acceptance (#81); FLT-01, FLT-02, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-11, FLT-12, FLT-15, FLT-17, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26, FLT-28, FLT-29, FLT-30, GEN-06, GEN-11
+Entry type: Acceptance tests and evidence report
+Prompt summary: Ahmed asked the assistant to check the new milestone 2 issues, recommend the work for issue #81, then start it, run the tests and open the PR.
+Output and review: The assistant mapped the #81 checklist to the existing Flights API and browser tests and found that the only browser seat check used a route-mocked booking, while cancellation, e-ticket download, the moderator manifest/CSV and the airline logo had no browser check. It added tools/test-browser-flights.mjs: five real-browser scenarios run from tools/test-browser.mjs in the harness's disposable database, on bookings confirmed by the real Flights payment-booking operation with a synthetic provider success. Two wrong expectations in the first run (quoted CSV cells; a repeated owner cancel intentionally replays 200) were corrected in the test after reading cancelByTraveler, not in the application. docs/qa/m2-issue-81.md records PASS, NOT RUN and BLOCKED per item and labels simulated payment evidence. No application, schema, dependency or shared-database changes; no secrets.
+============================================================
+Date: 11 December 2026
+Student: Ahmed Dakroury
+Tool: Claude Opus 5.5 in VS Code (Claude Code)
+Related task: [M2 QA] Flights acceptance (#81), review follow-up on PR #95; FLT-04, FLT-06, FLT-11, FLT-12, FLT-15, FLT-17, FLT-19, FLT-21, FLT-25, FLT-30, GEN-05, GEN-06, GEN-11, GEN-14, GEN-15, GEN-16, GEN-17, ACC-10, ACC-11
+Entry type: Acceptance tests and evidence report
+Prompt summary: Ahmed asked the assistant to complete the remaining #81 scope from Ziad's PR #95 review and to ask Ziad for Stripe test keys.
+Output and review: The assistant asked Ziad on PR #95 for Stripe test-mode keys to be shared privately, read the Flights search, reservation, booking and management components, and added six real-browser scenarios to tools/test-browser-flights.mjs: populated search with combined filters, sorting, 10/11 pages, local times, cabin and no-match; a round-trip reservation with adult/child/infant fares, baggage validation, retained values, exact USD totals and a hold; guest sign-in return with role and ownership limits; departure and arrival eligibility using departure times moved in the disposable database (simulated clock); moderator cabin management and flight cancellation; and layouts at 1440/768/390 px with keyboard, focus, loading, error and retry checks, saving sanitized screenshots in docs/qa/m2-issue-81/. A keyboard step that ran before the airport directory loaded was fixed in the test. The report was rewritten per checklist item and reconciled with #85, #86 and #93 (genuine Stripe sandbox evidence in #93 is cited as pending acceptance, not as PASS). A pre-existing home-page smoke-check flake caused by an auto-rotating carousel was escalated rather than changed. No application, schema, dependency or shared-database changes; no secrets.
+============================================================
+Date: 11 December 2026
+Student: Renad Osama
+Tool: Claude Opus 5.5 in the Claude desktop app (Claude Code)
+Related task: [M2 QA] Journey Studio follow-up acceptance (#83, with #85 and #88); ITN-07, ITN-08, ITN-12, ITN-14, ITN-18, ITN-27, ITN-28, GEN-05, GEN-14
+Entry type: Acceptance tests, filmstrip defect fix and evidence report
+Prompt summary: Renad shared Ziad's follow-up authorization for the remaining executable Journey Studio QA. Renad created their own Stripe sandbox and FXRatesAPI server token, installed the Stripe CLI listener and typed every secret directly into the ignored apps/api/.env and apps/web/.env.local; the assistant only checked value prefixes and never displayed them.
+Output and review: The assistant built a dedicated local MongoDB replica set and a unique QA database (host verified before initialization; the shared-Atlas env file preserved in an ignored backup), created synthetic airline, flight and hotel inventory through admin and moderator APIs, and paid two bookings through the real Stripe Elements checkout with the official 4242 test card. Signed webhooks confirmed both bookings and later settled both refunds; ITN-27 budget effects matched the documented rules. Live FXRatesAPI conversions and a simulated cached-rate/no-cache outage were checked in the browser, the Arabic PDF was rendered and inspected, and six viewport/theme combinations were walked. Five browser scenarios were added to tools/test-browser-journey-studio.mjs. A pointer-drag test exposed a real defect (mandatory scroll snapping made dnd-kit auto-scroll run away on long itineraries); the cause was isolated by disabling only snapping, and the fix suspends snapping while a day is dragged. Test-code mistakes during the runs were fixed in the tests. Sanitized screenshots are in docs/qa/evidence/m2-issue-83. No schema, payment, dependency or shared-database changes; no secrets.
+============================================================
+
+============================================================
+Date: 2026-12-11 (Africa/Cairo)
+Student: Ziad
+Tool: OpenAI Codex desktop
+Related requirements: FLT-27, PAY-01, PAY-03
+Entry type: FLT-27 completion candidate and owner-authorized development schema work
+
+Prompt summary:
+Continue the completed read-only readiness investigation, restore shared development safely,
+rehearse and separately authorize the financial index transition, implement default-disabled
+deployment activation in a dedicated checkout, and qualify the integrated release before issue #25 closure.
+
+Material assistance and current evidence:
+- Used the pinned Node/npm toolchain and isolated source changes from frontend design and evaluation work.
+- Restored the development-only backup to local MongoDB 8.0.38; all 3,289 records and original metadata matched.
+- Fresh shared preflight scanned 3,289 records with zero issues or planned adoption.
+- Applied reviewed additive setup, then only after explicit owner authorization removed the two exact superseded
+  financial unique indexes. Original document-value fingerprints and stored financial reconciliation were preserved.
+- Added FLT27_ENABLED, false by default, preserving the isolated acceptance gate and startup schema/index assertions.
+- Focused configuration, isolated migration and composed HTTP scenarios passed 7/7 with simulated provider responses.
+- Owner relayed an independent approved EGP cutover. Genuine Stripe work is held until its stable source handoff;
+  no monetary contracts changed here, no provider qualification or production activation is claimed.
+- No commit, push, merge, issue closure, production database operation, reset, seed or record adoption was authorized.
+- The complete browser runner exposed a stale story-fixture cookie after five minutes. A disposable real-API
+  reproduction returned ACCESS_EXPIRED for the expired credential and 201 after a fresh login. The fixture
+  now authenticates before each story creation; production authentication and its lifetime remain unchanged.
+
+
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: Codex
+Task: Step 03B evaluation foundation and PAY-04 EGP cutover
+Owner approved neutral transaction money fields, explicit EGP invariants, EGP
+account/guest defaults, unchanged USD FX base and seven itinerary currencies.
+Implemented offline official seed manifest/date planning and isolation/protected
+booking/generation guards. Existing USD databases and provider history are not
+converted. Historical synthetic fixtures remain proposals with explicit provenance;
+no natural lifecycle or genuine Stripe evidence is fabricated. Validation outcomes
+are recorded after execution. No dependency versions, production FLT-27 gate,
+shared database or deployment were changed. All infrastructure remains free.
+
+================================================
+Date: 2026-12-11 (Africa/Cairo)
+Student: Ziad Elshayeb
+Tool: ChatGPT
+Task: Step 04A evaluation identity source and local regression
+Added explicit EGP target identity initialization and read-only runtime/setup gates; bound date, generation, schema and official manifest. No existing database adoption, live seed, provider transaction or deployment requested. The local test report records actual outcomes; no external acceptance claimed.
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT desktop
+Task: Evaluation seed foundation, first disposable rehearsal (A1, U1-U7, M1-M5, AL1/AL2/AL4, H1/H2).
+Uses owning account/provider APIs, verifies role scope, password replacement, U3 suspension and account pagination; U4 remains unlocked until evaluation. Synthetic names, codes, addresses, amenities/star classes and unspecified AL2/AL4/H2 policy values are implementation choices, not official reference data. No live seed, media completion, financial or historical acceptance claimed. Populated targets refuse replay; no reset implemented.
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT desktop (direct script; no Codex)
+Task: Consolidated university evaluation nonfinancial scenario seed and disposable rehearsal. Existing verified foundation retained; approved Luxor/LXR reference extension separately documented, original IDs preserved. Synthetic unspecified flight schedules, fares, room/profile data, media and supporting accounts explicitly chosen for coursework. Owning application APIs used; no genuine financial, historical, provider, full reset, rendering, or deployment completion claimed. Evidence and per-entity journal retained outside repository. Live nonfinancial execution requires separate exact target approval after local rehearsal.
+
+Date: 2026-12-11
+Student: Ziad Elshayeb
+Tool: ChatGPT desktop (direct terminal repair; no Codex)
+Task: Repair Step 06 repository-hygiene false positive on a dynamic MongoDB URI template by using URL construction with equivalent normalized runtime parameters. Preserve the credential scanner and prior implementation; test with synthetic passwords, rerun governance, boundaries and disposable rehearsal. No live writes without explicit target approval.
+
+============================================================
+Date: 11 December 2026
+Student: Ziad Elshayeb
+Tool: ChatGPT GPT-6.2 via GitHub connector
+Related task: #82 / PR #96; HTL-01, HTL-08, HTL-16, GEN-02, GEN-16, GEN-17
+Entry type: Owner-authorized scoped defect remediation
+Prompt summary: Fix hotel profile amenities corruption, native adult-count validation, report-review styling and moderator room labels on the existing QA branch.
+Output and review: Read repository guidance, exact-branch implementation, QA report and relevant contract. Corrected amenities newline joining, opted only the hotel guest form into structured validation with explicit blank handling, reused the compact secondary product button for review reporting, and added roomNumber to the existing scoped calendar response and contract while preserving roomId for operations. Strengthened API and standalone browser regressions; removed known-failure exclusions for the repaired cases. No dependency, persistence schema, inventory, payment or authorization changes. GitHub connector edits are source-level; runtime tests and visual acceptance are not claimed as executed. CI and dedicated hotel walkthrough remain required.
+============================================================
+
+Date: 11 December 2026
+Student: Ziad Elshayeb
+Tool: OpenAI Codex desktop
+Related task: Final AERO Milestone 2 release consolidation (#23, #81–#86)
+Entry type: Owner-directed local release integration and acceptance reconciliation
+Prompt summary: Preserve the deployed checkpoint and teammate commit ancestry while integrating the five remaining QA and refinement heads, adapting tests to EGP and the refined interface, and checking submission archive size. Keep GitHub publication and the populated environment under owner control.
+Output and review: Fetched and independently checked the five PR heads. Preserved historical QA reports and screenshots, restored contribution logs from both lines of history, and reconciled the hotel calendar against the refined product button. Ran isolated API and targeted browser checks with provider credentials disabled. The owner acceptance ledger records the exact scope and outstanding provider, staff and deployment gates.
 ============================================================

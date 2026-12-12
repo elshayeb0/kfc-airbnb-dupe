@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ButtonLink } from '../../components/ui/button';
+import { Button, ButtonLink } from '../../components/ui/button';
+import { TransactionHeading } from '../../components/ui/product-workflow';
 import { useEffect, useId, useState, type ReactElement } from 'react';
 import { ApiError, getAuthCapabilities, signOut, type Actor, type ApiFieldError } from '../../lib/api';
 import { changePassword, deactivate, removeFavourite, resendVerification, updateProfile, type AuthenticationMethods, type Favourite, type Profile } from '../../lib/accounts-api';
@@ -29,7 +30,7 @@ function ProfileForm({ onSaved }: { onSaved: (name: string) => void }): ReactEle
   const [updated, setUpdated] = useState<Profile | null>(null);
   const state = useProductRead<Profile>('/users/me', revision);
   if (state.phase !== 'ready') return <section className="panel aero-account-profile"><h2>Traveler profile</h2><Loading state={state} />
-    {state.phase === 'error' && <button type="button" className="secondary" onClick={() => refresh(value => value + 1)}>Retry loading profile</button>}
+    {state.phase === 'error' && <Button appearance="product" tone="secondary" type="button" onClick={() => refresh(value => value + 1)}>Retry loading profile</Button>}
   </section>;
   const profile: Profile = updated ?? state.data;
   return <section className="panel aero-account-profile"><h2>Traveler profile</h2><p className="muted">{profile.email} · Joined {new Date(profile.registeredAt).toLocaleDateString()}</p>
@@ -59,11 +60,11 @@ function Favourites(): ReactElement {
   const [revision, refresh] = useState(0);
   const list = useProductRead<Page<Favourite>>('/favourites?page=' + page, revision);
   return <section className="panel" id="favourites"><h2>Saved places &amp; plans</h2>{list.phase !== 'ready' ? <><Loading state={list} />
-    {list.phase === 'error' && <button type="button" className="secondary" onClick={() => refresh(value => value + 1)}>Retry loading saved places</button>}
+    {list.phase === 'error' && <Button appearance="product" tone="secondary" type="button" onClick={() => refresh(value => value + 1)}>Retry loading saved places</Button>}
   </> : <>
     {list.data.items.length === 0 && <p className="empty-state">Your favourite hotels and public itineraries will appear here.</p>}
     {list.data.items.length > 0 && <ul className="aero-account-favourites">{list.data.items.map(item => <li key={item.id}><Link href={(item.kind === 'Hotel' ? '/hotels/' : '/itineraries/public/') + item.targetId}>{item.title}</Link><span className="muted"> · {item.kind}</span>
-      <details><summary>Remove from favourites</summary><ActionForm label="Confirm removal" submit={async () => { await removeFavourite(item.id); if (list.data.items.length === 1 && page > 1) change(page - 1); else refresh(x => x + 1); }} /></details>
+      <details><summary>Remove from favourites</summary><ActionForm tone="secondary" label="Confirm removal" submit={async () => { await removeFavourite(item.id); if (list.data.items.length === 1 && page > 1) change(page - 1); else refresh(x => x + 1); }} /></details>
     </li>)}</ul>}<Pager page={page} total={list.data.total} size={list.data.pageSize} change={change} /></>}</section>;
 }
 interface PasswordSettingsProps {
@@ -236,8 +237,9 @@ function AccountHome({ actor }: {actor: Actor}): ReactElement {
   const [name, setName] = useState(actor.name);
   if (signedOut) return <section className="panel"><h1>Your account</h1><p role="status">{signedOut}</p><a className="hero-link" href="/account">Sign in</a></section>;
   const role = actor.role;
-  return <div className="aero-account-home"><header className="aero-account-header"><h1>{name}</h1>
-    <p className="muted">Your account · {({RegisteredUser:'Traveler', AirlineModerator:'Airline moderator', HotelModerator:'Hotel moderator', Administrator:'Administrator'})[role]} · {actor.status}</p></header>
+  return <div className="aero-account-home" data-aero-operational="account" data-aero-optics="actions">
+    <TransactionHeading ancestors={[]} current="Account" title={name}
+      description={<p>Your account · {({RegisteredUser:'Traveler', AirlineModerator:'Airline moderator', HotelModerator:'Hotel moderator', Administrator:'Administrator'})[role]} · {actor.status}</p>} />
     {actor.mustChangePassword ? <p className="notice">Change your temporary password before opening your workspace.</p> : <>
       <nav className="aero-account-workspace" aria-label="Your workspace">{role === 'RegisteredUser' ? <>
         <ButtonLink tone="secondary" href="/hotels/bookings">Hotel reservations</ButtonLink><ButtonLink tone="secondary" href="/flights/bookings">Flight bookings</ButtonLink>
@@ -249,11 +251,11 @@ function AccountHome({ actor }: {actor: Actor}): ReactElement {
     <section className="panel aero-account-security"><h2>Account security</h2>{actor.mustChangePassword
       ? <ChangePasswordSettings mandatory onSignedOut={setSignedOut} />
       : <ConfiguredAuthenticationMethods onSignedOut={setSignedOut} />
-    }{!actor.mustChangePassword && role === 'RegisteredUser' && <details><summary>Email verification</summary><ActionForm label="Resend verification email" submit={async () => { await resendVerification(); return 'Verification request received. Check your inbox.'; }} /></details>}
-    <ActionForm label="Sign out" submit={async () => { await signOut(); setSignedOut('You have signed out.'); }} /></section>
+    }{!actor.mustChangePassword && role === 'RegisteredUser' && <details><summary>Email verification</summary><ActionForm tone="secondary" label="Resend verification email" submit={async () => { await resendVerification(); return 'Verification request received. Check your inbox.'; }} /></details>}
+    <ActionForm tone="secondary" label="Sign out" submit={async () => { await signOut(); setSignedOut('You have signed out.'); }} /></section>
     {role === 'RegisteredUser' && !actor.mustChangePassword && <section className="panel aero-account-lifecycle"><h2>Account lifecycle</h2><details><summary>Deactivate account</summary>
       <p>You can deactivate after all confirmed travel is complete. Your sessions will end and your public posts and itineraries will be hidden.</p>
-      <ActionForm label="Deactivate my account" submit={async () => { await deactivate(); setSignedOut('Your account has been deactivated.'); }}>
+      <ActionForm tone="danger" label="Deactivate my account" submit={async () => { await deactivate(); setSignedOut('Your account has been deactivated.'); }}>
         <label className="consent"><Checkbox appearance="product" required />I confirm that I want to deactivate my account.</label>
       </ActionForm></details></section>}
     </div></div>
@@ -323,9 +325,9 @@ export function AccountScreen({
     const next = actor.mustChangePassword ? '/account' : returnTo ?? ({RegisteredUser:'/account', HotelModerator:'/hotels/manage', AirlineModerator:'/flights/manage', Administrator:'/admin'})[actor.role];
     window.location.assign(next);
   }
-  return <div className="aero-account-auth"><header className="aero-account-header"><h1>Your account</h1>
-    <p>Sign in to manage bookings, save places, and plan itineraries.</p>
-  </header>
+  return <div className="aero-account-auth" data-aero-operational="account" data-aero-optics="actions">
+    <TransactionHeading ancestors={[]} current="Account" title={<>Your <em>account.</em></>}
+      description="Sign in to manage bookings, save places, and plan itineraries." />
     {googleError && <p role="alert" className="notice error">{googleError}</p>}
     <div className="aero-account-layout">
     <section className="panel aero-account-signin"><SignInForm onSignedIn={onSignIn} returnTo={returnTo} /><Link className="aero-account-recovery-link" href="/account/forgot-password">Forgot your password?</Link></section>

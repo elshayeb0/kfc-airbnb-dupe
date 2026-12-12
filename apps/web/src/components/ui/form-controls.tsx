@@ -87,3 +87,8 @@ export function SelectionGroup({
     ) || undefined}
   />;
 }
+
+/** Native radio/checkbox label with shared optical selection treatment. */
+export function SelectionOption({ className, ...props }: ComponentProps<'label'>): ReactElement {
+  return <label {...props} data-aero-option="optical" className={clsx(styles.option, className)}/>;
+}

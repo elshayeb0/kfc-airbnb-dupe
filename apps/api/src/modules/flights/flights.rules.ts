@@ -32,8 +32,8 @@ export function toStoredTiers(tiers: readonly TierView[]): StoredTier[] {
 export function toTierViews(stored: readonly StoredTier[]): TierView[] {
   return stored.map((tier: StoredTier): TierView => ({ daysBefore: tier.daysBeforeDeparture, refundPercentage: tier.refundPercentage }));
 }
-/** FLT-08: baggage policy values must be safe whole USD cents and a non-negative bag count, for every caller. */
-export function assertBaggagePolicyValues(extraBagUnitPriceUsdMinor: number, maxExtraBagCount: number): void {
-  if (!Number.isSafeInteger(extraBagUnitPriceUsdMinor) || extraBagUnitPriceUsdMinor < 1) throw new ApiException(400, 'INVALID_EXTRA_BAG_PRICE', 'Extra bag price must be a positive whole number of USD cents');
+/** FLT-08: baggage policy values must be safe whole EGP cents and a non-negative bag count, for every caller. */
+export function assertBaggagePolicyValues(extraBagUnitPriceMinor: number, maxExtraBagCount: number): void {
+  if (!Number.isSafeInteger(extraBagUnitPriceMinor) || extraBagUnitPriceMinor < 1) throw new ApiException(400, 'INVALID_EXTRA_BAG_PRICE', 'Extra bag price must be a positive whole number of EGP cents');
   if (!Number.isSafeInteger(maxExtraBagCount) || maxExtraBagCount < 0) throw new ApiException(400, 'INVALID_MAX_EXTRA_BAGS', 'Maximum extra bags must be a non-negative whole number');
 }

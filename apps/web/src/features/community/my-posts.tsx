@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import Link from 'next/link';
+import { ResultsHeading } from '../../components/ui/discovery-patterns';
+import { Breadcrumb } from '../../components/ui/breadcrumb';
 import { listMyPosts, type PostPage, type PostSummary } from '../../lib/community-api';
 import { ErrorMessage, errorMessage } from '../foundation/error-message';
 import { DeletePostButton } from './delete-post-button';
 import { PostMeta } from './post-parts';
+import { ButtonLink } from '../../components/ui/button';
 
 /** BLG-03: moderation hiding is shown first, because it overrides publication for everyone but the author. */
 function statusLabel(post: PostSummary): string {
@@ -14,7 +17,7 @@ function statusLabel(post: PostSummary): string {
 }
 
 function MyPostCard({ post, onDeleted }: { post: PostSummary; onDeleted: () => void }): ReactElement {
-  return <article className="post-card">
+  return <article className="post-card aero-optical" data-aero-material="panel">
     <div className="card-heading">
       <h3><Link href={`/posts/${post.id}`}>{post.title}</Link></h3>
       <span className={`status-badge status-${statusLabel(post).toLowerCase()}`}>{statusLabel(post)}</span>
@@ -22,7 +25,7 @@ function MyPostCard({ post, onDeleted }: { post: PostSummary; onDeleted: () => v
     <PostMeta post={post} />
     <p className="post-excerpt">{post.excerpt}</p>
     <div className="action-row">
-      <Link className="button-link" href={`/posts/${post.id}/edit`}>Edit</Link>
+      <ButtonLink tone="secondary" href={`/posts/${post.id}/edit`}>Edit</ButtonLink>
       <DeletePostButton id={post.id} title={post.title} onDeleted={onDeleted} />
     </div>
   </article>;
@@ -64,16 +67,15 @@ export function MyPosts(): ReactElement {
 
   return <section className="community-mine" aria-labelledby="mine-title">
     <div className="panel-heading community-section-heading">
-      <h1 id="mine-title" className="page-title">My stories</h1>
-      <Link className="button-link" href="/posts/new">Write a new story</Link>
+      <div><Breadcrumb ancestors={[{label: "Community", href: "/posts"}]} current="My stories"/><h1 id="mine-title" className="page-title">My stories</h1></div>
+      <ButtonLink tone="primary" href="/posts/new">Write a new story</ButtonLink>
     </div>
     <div className="post-results" aria-busy={data === null && error === ''}>
-      <h2 className="community-results-heading" ref={listHeading} tabIndex={-1}>Your story list</h2>
+      <ResultsHeading headingRef={listHeading} title="Your story list" count={data ? `${data.total} ${data.total === 1 ? 'story' : 'stories'} · Page ${data.page} of ${pages}` : undefined}/>
       {data === null && error === '' && <p role="status" className="muted">Loading your stories…</p>}
       <ErrorMessage message={error} />
       {error && <button className="secondary" onClick={(): void => setAttempt(attempt + 1)}>Retry</button>}
       {data && <>
-        <p className="result-count" role="status">{data.total} {data.total === 1 ? 'story' : 'stories'} · Page {data.page} of {pages}</p>
         {data.items.length === 0
           ? <p className="empty-state">You have not written any stories yet.</p>
           : <div className="post-grid">{data.items.map((post: PostSummary): ReactElement => <MyPostCard key={post.id} post={post} onDeleted={(): void => setAttempt(attempt + 1)} />)}</div>}

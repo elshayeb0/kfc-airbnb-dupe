@@ -103,13 +103,13 @@ test('FLT-27 isolated legacy financial index rehearsal: preflight, preservation,
     const attempts = connection.collection('paymentIntentAttempts');
     const now = new Date();
     const payerId = id(), bookingId = id(), paymentId = id(), attemptId = id();
-    const payment = { _id: paymentId, bookingKind: 'Flight', bookingId, payerId, amountUsdMinor: 20000, currency: 'USD',
+    const payment = { _id: paymentId, bookingKind: 'Flight', bookingId, payerId, amountMinor: 20000, currency: 'EGP',
       state: 'Succeeded', activeAttemptId: attemptId, successfulAttemptId: attemptId, revision: 1, createdAt: now, updatedAt: now, __v: 0 };
     const attempt = { _id: attemptId, paymentId, sequence: 1, stripePaymentIntentId: 'pi_migration_fixture', stripeStatus: 'succeeded',
       providerCreateKey: 'migration-fixture-intent', lastAttemptOutcome: 'Succeeded', lastErrorCode: null, succeededAt: now, cancelledAt: null,
       revision: 1, createdAt: now, updatedAt: now, __v: 0 };
     const refund = { _id: id(), paymentId, paymentIntentAttemptId: attemptId, bookingKind: 'Flight', bookingId, recipientId: payerId,
-      operationKey: 'refund:migration-fixture', amountUsdMinor: 1000, currency: 'USD', reason: 'UserCancellation', invalidationCause: null,
+      operationKey: 'refund:migration-fixture', amountMinor: 1000, currency: 'EGP', reason: 'UserCancellation', invalidationCause: null,
       policyBasis: { policyVersion: 1, remainingDays: 8, refundPercentage: 5, quotedAt: now }, status: 'Refunded',
       stripeRefundId: 're_migration_fixture', providerStatusVerifiedAt: now, lastErrorCode: null, completedAt: now,
       revision: 1, createdAt: now, updatedAt: now, __v: 0 };
@@ -128,12 +128,12 @@ test('FLT-27 isolated legacy financial index rehearsal: preflight, preservation,
     await assert.rejects(() => assertFlightModificationIndexesReady(connection), /financial index migration required/);
     for (const spec of legacy) assert.equal(await exactIndex(connection, spec), true, 'additive setup preserves legacy restrictions');
     const modificationId = id();
-    const additional = { ...payment, _id: id(), modificationId, modificationTerms: { originalTotalUsdMinor: 20000,
-      replacementTotalUsdMinor: 25000, quoteFingerprint: 'a'.repeat(64), deadline: new Date(now.getTime()+600000) },
-      amountUsdMinor: 5000, state: 'Pending', activeAttemptId: null, successfulAttemptId: null, revision: 0 };
-    const differenceRefund = { ...refund, _id: id(), modificationId: id(), modificationTerms: { originalTotalUsdMinor: 20000,
-      replacementTotalUsdMinor: 19500, quoteFingerprint: 'b'.repeat(64), deadline: new Date(now.getTime()+600000) },
-      operationKey: 'refund:migration-difference', amountUsdMinor: 500, reason: 'FlightFareDifference',
+    const additional = { ...payment, _id: id(), modificationId, modificationTerms: { originalTotalMinor: 20000,
+      replacementTotalMinor: 25000, quoteFingerprint: 'a'.repeat(64), deadline: new Date(now.getTime()+600000) },
+      amountMinor: 5000, state: 'Pending', activeAttemptId: null, successfulAttemptId: null, revision: 0 };
+    const differenceRefund = { ...refund, _id: id(), modificationId: id(), modificationTerms: { originalTotalMinor: 20000,
+      replacementTotalMinor: 19500, quoteFingerprint: 'b'.repeat(64), deadline: new Date(now.getTime()+600000) },
+      operationKey: 'refund:migration-difference', amountMinor: 500, reason: 'FlightFareDifference',
       policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now },
       status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, completedAt: null, revision: 0 };
     const duplicate = error => error?.code === 11000;
@@ -155,7 +155,7 @@ test('FLT-27 isolated legacy financial index rehearsal: preflight, preservation,
     await assert.rejects(() => payments.insertOne({ ...additional, _id: id(), bookingId: id() }), duplicate);
     await assert.rejects(() => refunds.insertOne({ ...refund, _id: id(), operationKey: 'refund:duplicate-original', stripeRefundId: 're_duplicate_original' }), duplicate);
     await assert.rejects(() => refunds.insertOne({ ...differenceRefund, _id: id(), operationKey: 'refund:duplicate-modification' }), duplicate);
-    await assert.rejects(() => payments.insertOne({ ...additional, _id: id(), modificationId: id(), amountUsdMinor: 4999 }), error => error?.code === 121);
+    await assert.rejects(() => payments.insertOne({ ...additional, _id: id(), modificationId: id(), amountMinor: 4999 }), error => error?.code === 121);
     await assert.rejects(() => rollbackBeforeActivation(connection, database), /adjustment history blocks/);
     await assert.rejects(() => cutover(connection, database), /adjustment history blocks/);
     for (const spec of legacy) assert.equal(await exactIndex(connection, spec), false);

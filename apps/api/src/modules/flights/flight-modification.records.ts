@@ -20,8 +20,8 @@ export interface FlightModificationRecord {
   readonly replacement: StoredSegment;
   readonly originalPolicy: StoredPolicySnapshot;
   readonly replacementPolicy: StoredPolicySnapshot;
-  readonly originalTotalUsdMinor: number;
-  readonly replacementTotalUsdMinor: number;
+  readonly originalTotalMinor: number;
+  readonly replacementTotalMinor: number;
   readonly originalDepartureAt: Date;
   readonly heldAt: Date;
   readonly deadline: Date;
@@ -40,7 +40,7 @@ export interface ModificationApplicationEvidence {
   readonly originalMembership: StoredMembership;
   readonly replacementConfirmedRevision: number;
   readonly financialKind: 'EqualFare' | 'AdditionalPayment' | 'FareRefund';
-  readonly financialAmountUsdMinor: number;
+  readonly financialAmountMinor: number;
   readonly paymentId: Types.ObjectId | null;
   readonly refundIds: readonly Types.ObjectId[];
 }
