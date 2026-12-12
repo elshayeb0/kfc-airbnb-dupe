@@ -2959,3 +2959,18 @@ Entry type: Owner-directed local release integration and acceptance reconciliati
 Prompt summary: Preserve the deployed checkpoint and teammate commit ancestry while integrating the five remaining QA and refinement heads, adapting tests to EGP and the refined interface, and checking submission archive size. Keep GitHub publication and the populated environment under owner control.
 Output and review: Fetched and independently checked the five PR heads. Preserved historical QA reports and screenshots, restored contribution logs from both lines of history, and reconciled the hotel calendar against the refined product button. Ran isolated API and targeted browser checks with provider credentials disabled. The owner acceptance ledger records the exact scope and outstanding provider, staff and deployment gates.
 ============================================================
+
+================================================
+Date: 2026-12-12 (Africa/Cairo)
+Student: Ziad
+Tool: ChatGPT GPT-6.2
+Related requirements: GEN-10, HTL-23/24, ACC-11
+Entry type: Post-submission targeted correction
+
+Prompt summary: Restore author access to hidden hotel reviews without changing
+public review visibility, rating totals, pagination or protected evaluation data.
+Material assistance: proposed an authenticated, owner-filtered read-only endpoint,
+a separate private review section reusing review controls, contract traceability,
+and isolated API/browser regression cases. Original submission remains unchanged.
+Verification: source prepared against PR98 HEAD 1a880cc; local execution and
+acceptance pending. No production deployment or shared database mutation.

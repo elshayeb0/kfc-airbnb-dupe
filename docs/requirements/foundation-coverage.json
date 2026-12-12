@@ -6034,7 +6034,8 @@
         "PATCH /api/admin/reports/:id",
         "DELETE /api/admin/content/:type/:id",
         "GET /api/admin/content/:type/:id",
-        "PATCH /api/admin/content/:type/:id/hide"
+        "PATCH /api/admin/content/:type/:id/hide",
+        "GET /api/hotels/:id/reviews/mine-hidden"
       ],
       "backendStatus": "implemented",
       "frontendStatus": "implemented",

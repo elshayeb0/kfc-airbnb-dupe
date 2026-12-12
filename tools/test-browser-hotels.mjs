@@ -755,6 +755,46 @@ try {
     });
   }
 
+  await check('GEN10-hidden-review-owner', 'GEN-10: hidden review is visible and editable only to its author in the private section, excluded from public list and rating, and deletable', async () => {
+    const publicPath = `/hotels/${nile.id}/reviews`;
+    const before = must(await call('GET', publicPath), 200, 'public reviews');
+    const review = before.items.find(item => item.author.name === travellers.C.name);
+    assert.ok(review, 'expected a real review from traveller C');
+    const target = `/admin/content/Review/${review.id}`;
+    must(await call('PATCH', `${target}/hide`, admin, { confirmed: true, reason: 'GEN-10 isolated QA' }), 200, 'hide review');
+    const after = must(await call('GET', publicPath), 200, 'public reviews after hide');
+    assert.equal(after.total, before.total - 1);
+    const ratingAfterHide = must(await call('GET', `/hotels/${nile.id}`), 200, 'hotel after hide');
+    assert.equal(ratingAfterHide.ratingCount, after.total);
+    const ownerPage = await signedInPage(travellers.C.email, password, travellers.C.name);
+    evidencePages.ownerHidden = ownerPage;
+    await ownerPage.goto(`${webOrigin}/hotels/${nile.id}`);
+    const hidden = ownerPage.getByRole('region', { name: 'Your hidden reviews' });
+    const reviewText = hidden.locator('article.comment > p').filter({ hasText: review.body });
+    await ex(reviewText).toHaveCount(1);
+    await ex(reviewText).toHaveText(review.body);
+    await ex(reviewText).toBeVisible();
+    const publicSection = ownerPage.locator('section.panel').filter({ has: ownerPage.getByRole('heading', { name: 'Guest reviews' }) });
+    await ex(publicSection.getByText(review.body, { exact: true })).toHaveCount(0);
+    await hidden.getByText('Manage your review').click();
+    await hidden.getByLabel('Rating').selectOption('2');
+    await hidden.getByRole('button', { name: 'Save review' }).click();
+    await ex(hidden.getByRole('heading', { name: /^2 / })).toBeVisible();
+    for (const viewer of [guest, travellerA, nileModerator]) {
+      await viewer.goto(`${webOrigin}/hotels/${nile.id}`);
+      await ex(viewer.getByRole('heading', { name: 'Guest reviews' })).toBeVisible();
+      await ex(viewer.getByText(review.body, { exact: true })).toHaveCount(0);
+    }
+    if (!(await hidden.getByRole('checkbox').isVisible())) await hidden.getByText('Manage your review').click();
+    await hidden.getByRole('checkbox').check();
+    await hidden.getByRole('button', { name: 'Delete review' }).click();
+    await ex(hidden).toHaveCount(0);
+    assert.equal(must(await call('GET', `/hotels/${nile.id}/reviews/mine-hidden`, travellers.C.cookie), 200, 'hidden reviews after delete').total, 0);
+    assert.equal(must(await call('GET', publicPath), 200, 'public reviews after delete').total, after.total);
+    const ratingAfterDelete = must(await call('GET', `/hotels/${nile.id}`), 200, 'hotel after delete');
+    assert.deepEqual([ratingAfterDelete.ratingCount, ratingAfterDelete.averageRating], [ratingAfterHide.ratingCount, ratingAfterHide.averageRating]);
+  });
+
   const failed = results.filter(result => result.result === 'FAIL').length;
   const passed = results.filter(result => result.result === 'PASS').length;
   const observed = results.filter(result => result.result === 'OBSERVED').length;

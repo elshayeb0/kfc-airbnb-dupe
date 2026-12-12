@@ -251,6 +251,20 @@ export class HotelReviewsService implements ModerationTarget {
     return { items: records.map((review: ReviewRecord): ReviewView => toReviewView(review, authors)), page, pageSize: PAGE_SIZE, total };
   }
 
+  /** GEN-10: a traveller can read their own hidden, non-deleted reviews; never part of the public rating/list. */
+  async listOwnHiddenHotelReviews(actor: Actor, hotelId: string, page: number): Promise<ReviewPage> {
+    assertTraveller(actor);
+    const hotel: HotelRecord | null = await this.hotels.findOne({ _id: parseObjectId(hotelId, 'HOTEL_NOT_FOUND', 'Hotel not found'), status: 'Active' }).lean<HotelRecord>().exec();
+    if (hotel === null) throw new ApiException(404, 'HOTEL_NOT_FOUND', 'Hotel not found');
+    const filter = { hotelId: hotel._id, authorId: new Types.ObjectId(actor.id), deletedAt: null, moderationState: 'Hidden' as const };
+    const [records, total]: [ReviewRecord[], number] = await Promise.all([
+      this.reviews.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean<ReviewRecord[]>().exec(),
+      this.reviews.countDocuments(filter).exec(),
+    ]);
+    const authors: Map<string, PublicAuthorSummary> = await this.authorsOf(records);
+    return { items: records.map((review: ReviewRecord): ReviewView => toReviewView(review, authors)), page, pageSize: PAGE_SIZE, total };
+  }
+
   /** HTL-23: the reservation already used its one lifetime review (live, or deleted and kept as a tombstone). */
   private async lifetimeIdentityTaken(bookingId: Types.ObjectId): Promise<ApiException> {
     const existing: ReviewRecord | null = await this.reviews.findOne({ hotelBookingId: bookingId }).lean<ReviewRecord>().exec();
