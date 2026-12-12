@@ -21260,6 +21260,85 @@
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
+    },
+    {
+      "method": "GET",
+      "path": "/api/hotels/:id/reviews/mine-hidden",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapihotelsidreviewsParams"
+        },
+        "query": {
+          "$ref": "#/$defs/PageQuery"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/ReviewPage"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Current active traveller only; filter by hotel and authenticated author, hidden state and no deletion before paging or counting.",
+        "Ten per page, newest first with deterministic ID tie-breaker. Public review totals and hotel ratings remain unchanged. Response is private and not cacheable."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id or not active."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/hotels/:id/reviews/mine-hidden",
+      "source": "supporting",
+      "requirementIds": [
+        "GEN-10"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-foundation-convention",
+      "owner": "Youssef Koury",
+      "evidenceRefs": [
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "tools/test-browser-hotels.mjs"
+      ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts",
+        "apps/api/src/modules/hotels/hotel-reviews.service.ts"
+      ]
     }
   ]
 }
