@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-450 -310 900 620" preserveAspectRatio="none">
+
+      <defs>
+
+        <!-- White-hot solar emergence -->
+
+        <radialGradient id="core">
+          <stop offset="0" stop-color="#ffffff"/>
+          <stop offset=".12" stop-color="#ffffff"/>
+          <stop offset=".27" stop-color="#fff8e4" stop-opacity=".98"/>
+          <stop offset=".43" stop-color="#ffe2ac" stop-opacity=".87"/>
+          <stop offset=".62" stop-color="#ffc17f" stop-opacity=".48"/>
+          <stop offset=".82" stop-color="#ff9e61" stop-opacity=".13"/>
+          <stop offset="1" stop-color="#ff9e61" stop-opacity="0"/>
+        </radialGradient>
+
+
+        <!-- Feathered directional light -->
+
+        <radialGradient id="ray">
+          <stop offset="0" stop-color="#fff9e6" stop-opacity=".94"/>
+          <stop offset=".14" stop-color="#ffe3b0" stop-opacity=".7"/>
+          <stop offset=".32" stop-color="#ffc88b" stop-opacity=".42"/>
+          <stop offset=".53" stop-color="#ffad75" stop-opacity=".19"/>
+          <stop offset=".76" stop-color="#ef8a6c" stop-opacity=".055"/>
+          <stop offset="1" stop-color="#ef8a6c" stop-opacity="0"/>
+        </radialGradient>
+
+
+        <!-- Extended atmospheric horizon bloom -->
+
+        <radialGradient id="horizon">
+          <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+          <stop offset=".13" stop-color="#fff8dc" stop-opacity=".91"/>
+          <stop offset=".3" stop-color="#ffdfae" stop-opacity=".65"/>
+          <stop offset=".52" stop-color="#ffb480" stop-opacity=".3"/>
+          <stop offset=".76" stop-color="#ef9a82" stop-opacity=".09"/>
+          <stop offset="1" stop-color="#b8dcfe" stop-opacity="0"/>
+        </radialGradient>
+
+
+        <!-- Secondary optical dispersion -->
+
+        <radialGradient id="corona">
+          <stop offset="0" stop-color="#fff2cd" stop-opacity=".82"/>
+          <stop offset=".2" stop-color="#ffd096" stop-opacity=".6"/>
+          <stop offset=".43" stop-color="#ffad6b" stop-opacity=".32"/>
+          <stop offset=".7" stop-color="#ef8a6c" stop-opacity=".11"/>
+          <stop offset="1" stop-color="#ef8a6c" stop-opacity="0"/>
+        </radialGradient>
+
+
+        <!-- Soft attenuation below the planetary limb -->
+
+        <linearGradient id="occlusion" gradientUnits="userSpaceOnUse" x1="0" y1="-310" x2="0" y2="130">
+
+          <stop offset="0" stop-color="#ffffff"/>
+          <stop offset=".60" stop-color="#ffffff"/>
+          <stop offset=".69" stop-color="#ffffff" stop-opacity=".98"/>
+          <stop offset=".74" stop-color="#ffffff" stop-opacity=".44"/>
+          <stop offset=".81" stop-color="#ffffff" stop-opacity=".09"/>
+          <stop offset=".93" stop-color="#ffffff" stop-opacity="0"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+
+        <mask id="planetAttenuation" maskUnits="userSpaceOnUse" x="-450" y="-310" width="900" height="620">
+
+          <rect x="-450" y="-310" width="900" height="620" fill="url(#occlusion)"/>
+        </mask>
+
+      <radialGradient id="secondaryRay"><stop offset="0" stop-color="#fff7df" stop-opacity="0.76"/><stop offset="0.1" stop-color="#ffe6b8" stop-opacity="0.61"/><stop offset="0.23" stop-color="#ffd09b" stop-opacity="0.39"/><stop offset="0.39" stop-color="#ffb57d" stop-opacity="0.23"/><stop offset="0.58" stop-color="#ff9e70" stop-opacity="0.105"/><stop offset="0.78" stop-color="#ef8a6c" stop-opacity="0.025"/><stop offset="1" stop-color="#ef8a6c" stop-opacity="0"/></radialGradient></defs>
+
+
+      <!-- Local planetary tangent alignment -->
+
+      <g transform="rotate(16)">
+
+        <g mask="url(#planetAttenuation)">
+
+          <!-- Soft, irregular optical corona -->
+
+          <ellipse cx="0" cy="-12" rx="98" ry="83" fill="url(#corona)" opacity=".82"/>
+
+
+          <!-- Long primary upward ray -->
+
+          <ellipse cx="0" cy="-47.84" rx="26.88" ry="184" transform="rotate(-72)" fill="url(#secondaryRay)" opacity="0.2184"/><ellipse cx="0" cy="-58.760000000000005" rx="14.56" ry="226" transform="rotate(-59)" fill="url(#secondaryRay)" opacity="0.2964"/><ellipse cx="0" cy="-50.18" rx="24.64" ry="193" transform="rotate(-32)" fill="url(#secondaryRay)" opacity="0.2106"/><ellipse cx="0" cy="-56.68" rx="13.44" ry="218" transform="rotate(-4)" fill="url(#secondaryRay)" opacity="0.2184"/><ellipse cx="0" cy="-61.88" rx="23.52" ry="238" transform="rotate(25)" fill="url(#secondaryRay)" opacity="0.2730"/><ellipse cx="0" cy="-60.32" rx="13.44" ry="232" transform="rotate(59)" fill="url(#secondaryRay)" opacity="0.3042"/><ellipse cx="0" cy="-49.4" rx="29.12" ry="190" transform="rotate(82)" fill="url(#secondaryRay)" opacity="0.1794"/><ellipse cx="0" cy="0" rx="17" ry="252" transform="rotate(-17)" fill="url(#ray)" opacity="0.56"/>
+
+
+          <!-- Broad diagonal sunrise ray -->
+
+          <ellipse cx="0" cy="0" rx="24" ry="216" transform="rotate(47)" fill="url(#ray)" opacity="0.67"/>
+
+
+          <!-- Secondary asymmetric ray -->
+
+          <ellipse cx="0" cy="0" rx="13" ry="176" transform="rotate(-46)" fill="url(#ray)" opacity="0.4"/>
+
+
+          <!-- Short near-vertical scattering -->
+
+          <ellipse cx="0" cy="0" rx="31" ry="166" transform="rotate(8)" fill="url(#ray)" opacity="0.31"/>
+
+
+          <!-- Low-angle atmospheric dispersion -->
+
+          <ellipse cx="0" cy="0" rx="21" ry="196" transform="rotate(71)" fill="url(#ray)" opacity="0.36"/>
+
+        </g>
+
+
+        <!-- Broad horizon illumination -->
+
+        <ellipse cx="0" cy="0" rx="288" ry="33" fill="url(#horizon)" opacity=".67"/>
+
+
+        <!-- Concentrated anamorphic highlight -->
+
+        <ellipse cx="0" cy="-2" rx="132" ry="13" fill="url(#horizon)" opacity=".88"/>
+
+
+        <!-- Single partially obscured solar core -->
+
+        <g mask="url(#planetAttenuation)">
+
+          <ellipse cx="0" cy="-7" rx="55" ry="32" fill="url(#core)"/>
+
+        </g>
+
+      </g>
+
+    </svg>

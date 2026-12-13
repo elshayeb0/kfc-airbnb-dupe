@@ -1,0 +1,72 @@
+# Milestone 2 acceptance evidence
+
+## Owner reconciliation · 11 December 2026
+
+The [public Render service](https://aero-giu.onrender.com) runs `b0491c6e4f55a5389aaefe14f292cafec305fa62`. The consolidation branch adds local QA merges and scoped fixes. Each teammate report retains its original revision, results and evidence labels.
+
+| QA issue | Original tested revisions and evidence | Consolidation disposition and open acceptance |
+| --- | --- | --- |
+| [#81 Flights](../qa/m2-issue-81.md) | First round `1b8b684`, local follow-up `b19d78e`, integrated base `3988ae3`; CI passed on PR #95 head `2be38c1`. | Browser suite and screenshots incorporated, with EGP fields, quote assertions and refined selectors. Keep exact-release acceptance open for genuine EGP confirmation, tier and airline cancellation refunds, and remaining manual checks. |
+| [#82 Hotels](../qa/m2-issue-82.md) | Base `b19d78e`; initial evidence `870450b`, revised walkthrough `da464c6`, revised report `6bff22d`. | PR #96 incorporates room numbers across API and web, room-price preservation and visible-review paging regressions, amenities and guest validation fixes. Genuine EGP settlement, natural lifecycle and review-author access to their hidden reviews remain open. |
+| [#83 Journey Studio](../qa/m2-issue-83.md) | PR #91 tested on `53ecac1`; PR #93 follow-up based on `1b8b684`, with sandbox evidence cited at `f5e100b` and keyboard CI scope in the report. | Filmstrip correction, screenshots and expanded browser checks incorporated. Genuine USD flight and hotel checkout, signed confirmation/refund and live FX evidence remain historical. Formal contrast and GEN-05 interpretation (#88) remain open. |
+| [#84 Community](../qa/m2-issue-84.md) | Base `1b8b684`; CI on `b0c5ae0` and `3a97ed3` recorded 803 API passes each, and 14 and 15 Community cases respectively. | PR #94 and gallery fix are in the deployed ancestry. Manual theme/device walkthrough and authentic paid-stay review moderation are open. The hidden-review author defect belongs to Hotels. |
+| [#85 Payments](../qa/m2-issue-85.md) | Base `53ecac1`; reconciliation test `be2c9f1`, with simulated provider rows. | PR #90 regression reconciled to EGP. Genuine EGP payment/refund and manual checkout, expiry and notification acceptance remain open. PAY-01 C-03 awaits course decision (#87). |
+| [#86 Shared systems](../qa/m2-issue-86.md) | Base `53ecac1` plus the QA branch's individual test and review-fix commits. | PR #92 is in the deployed ancestry. Confirmation and refund evidence from this report uses provider simulation. Notification-copy/invitation delivery and shared reference verification remain open. |
+
+Historical verification includes CI run [48720995056](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48720995056) with 796/796 backend tests at `bb2d0d2`, 805/805 at EGP checkpoint `7699573`, and 296/296 targeted browser checks on the separate frontend refinement. At `b0491c6` the checkpoint records governance, boundaries, typecheck, lint and production builds passing, plus seven deployed HTTP 200 route checks and backend readiness. Full backend regression, the complete combined browser runner and deployed functional acceptance remain pending.
+
+### Consolidation checks
+
+- Runtime pins, repository governance and hygiene, boundary checks, workspace TypeScript, ESLint, both production builds and Git diff integrity passed. TypeScript and the web build passed after supplying the localhost API rewrite URL.
+- The focused payment and hotel API files passed 35/35 on disposable MongoDB. The refund reconciliation passed again after asserting the schema rules for original charges and refunds.
+- The targeted Chromium run passed all 11 Flights and 14 Journey Studio scenarios using the shared harness setup. Payment outcomes and FX rates in automation used simulated provider state.
+- The standalone Hotels Chromium walkthrough passed 32/32 on rerun, including room numbers, frozen prices, review paging, amenities, guest validation and three viewport widths. The first run was 29 passed and 3 failed. The rerun opened the refined sort disclosure and accounted for Unicode spacing in EGP labels.
+- The complete combined browser runner, full backend suite and deployed EGP payment, refund and lifecycle workflows are pending.
+
+The original reports identify genuine historical Stripe sandbox transactions and live FX by revision and environment. The [current status](../CURRENT_STATUS.md) records owner issue gates, FLT-27 disabled status and the moderate dependency advisory.
+
+## Historical checkpoint — 6c44667
+
+- Application checkpoint: [6c44667](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/6c44667f6071a758b0e7bdeaa760a55cdf2cb59b), including Google authentication and the GEN-02 / ACC-10 corrections.
+- [Repository checks #207](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48464987073): all 15 steps successful; backend 775/775 passed, zero failed, skipped or cancelled; complete browser regression passed.
+- [PR issue reference #167](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48464987052): all five steps successful.
+- Evidence basis: the committed workbook-derived [requirements snapshot](requirements.json), [coverage matrix](foundation-coverage.json), source references and the actual CI job log. Source provenance validation passed; the binary workbook was not independently re-extracted for this reconciliation.
+
+## Interpretation of the matrix
+
+All 104 mandatory, 11 workbook bonus and one additional PDF deployment records are retained. Original coursework wording, source rows, owners, contracts, operation/task links, observable acceptance, previous evidence and legacy requiredVerification flags are unchanged. The legacy validator couples implementation to the existing verification flag; this reconciliation does not change that schema or weaken the checker. The earlier backend acceptance remains scoped to Milestone 1, with integrated regression rerun at the checkpoint above. New evidence kinds record frontend source, representative verification where explicitly established, and remaining acceptance independently. An implemented frontend status means implementation is present, not that the complete coursework scenario has passed. Source-only evidence is not runtime acceptance.
+
+Frontend status counts: implemented: 104; partial-starter: 7; not-applicable: 3; deferred: 2. 53 records carry new representative verification entries; these overlap and are not independent test counts. Partial-starter is a legacy enum retained for ACC-10, GEN-02, GEN-05 and GEN-14–17: substantial frontend implementation exists, but universal coverage, unresolved scope or full frontend-only acceptance is not established. ACC-18, GEN-13 and GEN-01-B are backend-owned obligations without a separate frontend implementation requirement; related UI context is retained. FLT-27 and PDF-7.3-DEPLOYMENT remain deferred. Ten workbook bonuses have backend implementation, not necessarily final acceptance.
+
+## Specific verified evidence
+
+- Google authentication: integrated backend regression covers account resolution, consent, privileged-account restrictions, transactional lifecycle, safe return destinations, invalidation, capability settings and indexes. [Google release notes](../GOOGLE_AUTH_RELEASE.md) report earlier isolated live provider acceptance (69/69 checkpoints, not independent tests). Live Google provider replay at 6c44667, shared Atlas migration/readiness and operational production enrollment approval are separate; external provider availability is not established by CI. Google OAuth is an additional capability, not a new coursework bonus ID.
+- GEN-02: consolidated browser suite passed including real rejected/corrected inputs across major domains. FLT-28 browser test uses a synthetic confirmed booking to verify invalid/taken seat and passenger field feedback, retention, general conflict and corrected response. Ten real backend seat tests passed; this is not a live checkout/seat-allocation browser test.
+- ACC-10 / ITN-21: real guest password login restores the original public itinerary and creates an independent private clone. This does not prove every restricted action or Google callback in a live browser.
+- CI dependency installation reported zero vulnerabilities. Non-blocking log warnings: 124 Mongoose deprecated new-option warnings and one node-domexception deprecation. No dependency upgrade or persistence refactor is implied.
+
+## Historical outstanding acceptance at 6c44667 — superseded
+
+- GEN-05: literal every-list pagination requirement remains unresolved for long public itinerary days, daily totals and city-group totals; the draggable filmstrip is a scope decision, not an accepted exception.
+- PAY-01: preserve C-03 safe operational non-card metadata under owner-approved interpretation; course staff confirmation of the literal four-field requirement remains outstanding. No payment contract change is made.
+- Shared populated demonstration: earlier catalog/planner evidence is separate from exact-release browser acceptance. Reconcile actual population journals, verify shared database schema readiness after Google changes, and perform role/provider, planner, Community and responsive/accessibility walkthroughs. Do not infer completion from CI or the presence of fixtures.
+- Genuine Stripe test-mode checkout, refunds, policy acceptance, hold expiry, inventory release, notification/analytics reconciliation, linked bookings and natural lifecycle demonstrations on the integrated release remain separate gates. Earlier isolated live checks do not establish exact-release acceptance.
+- Configured SMTP delivery and real email verification/reset redemption are separate from DTO and simulated provider tests.
+- FLT-27 and public deployment remain optional deferred work. No course submission, staff acceptance, production readiness or merge is implied by this document.
+
+The per-requirement remaining-acceptance entries in the coverage matrix are the working ledger. Preserve the original backend evidence and update scope only when actual new evidence is available. PR #76 remains subject to owner approval and final CI.
+
+
+## Step 19 addendum — GEN-05 isolated candidate, 2026-12-10
+
+This later addendum supersedes the earlier description of unpaginated itinerary days, daily totals and city groups **on the isolated candidate only**. The preceding statements are historical evidence, not the latest status. WEB-02 remains at 376b2b7; no release integration or final course acceptance has occurred.
+
+- [Post-reconciliation repository checks #208](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48467785112) and [issue reference #168](https://github.com/elshayeb0/kfc-airbnb-dupe/actions/runs/48467785118) passed at 376b2b7. Independently inspected repository job 148884101144: 775/775 backend tests, zero failed/skipped/cancelled; full browser regression passed; planning validator passed 104 mandatory, 11 workbook bonuses, one deployment bonus, 119 coursework API operations, 32 supporting operations, 351 named shapes, 29 sprint briefs; planning sources/link validation passed 12 Markdown documents and 153 local file links. Hygiene passed (677 tracked files, limited credential-pattern scope). Structural validators do not test application behavior.
+- [GEN-05 candidate deee760](https://github.com/elshayeb0/kfc-airbnb-dupe/commit/deee76005195e135932a2330b9b6ad7cb7b55b30): nine commits ahead of 376b2b7, 16 changed files, +568/-78; only frontend source and browser harness. Initial 686aaaa static verification passed (owner terminal log), including zero vulnerabilities, 429 source files in module boundary check, and 24/24 static routes. Subsequent three commits are test-only. Owner's final verification-18g.log reports complete isolated browser PASS at deee760; final tracked-file check completed. No separate 775-test backend rerun on candidate; integrated CI remains required.
+- Real regression: comments API ordered IDs and 10/1/0/10 cardinalities; eleven-row hotel native/structured off-page errors and full submit; eleven-row airline uncontrolled input retention and full submit; public itinerary 60 days across six pages; real budget summary and both six-page ledgers, exact USD 43.25 and unchanged totals; all 60 filmstrip controls/options and day 60 selection; 21 target reports displayed 10/10/1 with draft retention (synthetic read responses); existing GEN-02/ACC-10 and remaining browser smoke passed.
+- FX fixture covers all seven reference currencies (AED, EGP, EUR, GBP, JPY, SAR, USD); Decimal128 snapshot seeded in disposable MongoDB only. Real budget service exercised with synthetic rates, not a live FX provider. No backend or payment contract change. Filmstrip remains continuous; selecting day 60 does not prove every drag-and-drop interaction, and a course-approved interpretation of GEN-05 remains outstanding.
+- GEN-05 remains partial-starter; earlier source and backend evidence unchanged, new scoped entries appended. The 104 implemented / 7 partial / 3 not-applicable / 2 deferred frontend record counts remain unchanged. Broader list and form boundary acceptance (including room/date, invoice, seat and amenity cases), responsive/keyboard testing, and integration CI remain open.
+- Separate execution track, latest reported (not independently reprocessed here): Gate 2B population 356/356 at f25a017; Gate 2C 14 bookings (6 confirmed, 4 cancelled, 4 expired), 10 Stripe test payments, 4 refunds, gross USD 3,318, refunded USD 1,184, net USD 2,134. Shared Atlas migration/readiness was reported at 376b2b7; exact migration journal must be reconciled. Integrated live Google OAuth replay reportedly passed at 376b2b7 in a dedicated auth database, not evidence of unrestricted production enrollment or final candidate acceptance. Do not replay transactions or population blindly.
+- Owner approved full SMTP integration and genuine email verification, password recovery and email-notification acceptance in the separate execution conversation on December 10. This is an authorized outstanding work item, not a passed acceptance result. Keep configuration/secret handling and any SMTP implementation changes with that track; reconcile exact commits, delivery evidence and compatibility before integration. No secrets or provider configuration are added by this documentation commit.
+
+See [Release handoff](../RELEASE_HANDOFF.md) for the commit ledger, failure chronology, boundaries and next actions.

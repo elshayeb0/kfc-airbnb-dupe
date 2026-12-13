@@ -1,8 +1,10 @@
+import { PLATFORM_CURRENCY } from '../../../platform/money';
 import { eligibilityFields } from '../../../database/eligibility';
 import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
 import { InferSchemaType, Schema, Types } from 'mongoose';
 import { isSupportedRefundPercentage } from '../flights.rules';
+import { maximumSeatLetters, maximumSeatRow } from '../flight-seat.rules';
 export const maximumCabinClasses: number = 4;
 const integer = {
     type: Number, required: true, min: 0, max: Number.MAX_SAFE_INTEGER, validate: Number.isSafeInteger
@@ -21,14 +23,22 @@ const cancellationSchema = new Schema({ version: integer, tiers: {
         }[]): boolean => new Set(tiers.map(tier => tier.daysBeforeDeparture)).size === tiers.length
     } }, { _id: false, strict: 'throw' });
 const baggageSchema = new Schema({
-    version: integer, extraBagUnitPriceUsdMinor: positiveInteger, maxExtraBagCount: integer
+    version: integer, extraBagUnitPriceMinor: positiveInteger, maxExtraBagCount: integer
+}, { _id: false, strict: 'throw' });
+/** FLT-28: optional seat grid of a cabin; seat numbers are row + letter (for example `12C`). */
+const seatLayoutSchema = new Schema({
+    firstRow: { ...positiveInteger, max: maximumSeatRow }, lastRow: { ...positiveInteger, max: maximumSeatRow },
+    letters: {
+        type: [{ type: String, match: /^[A-Z]$/ }], required: true, default: undefined,
+        validate: (letters: string[]): boolean => letters.length >= 1 && letters.length <= maximumSeatLetters && new Set(letters).size === letters.length
+    }
 }, { _id: false, strict: 'throw' });
 const cabinSchema = new Schema({
     cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] },
-    capacity: positiveInteger, heldSeats: integer, bookedSeats: integer, fareUsdMinor: positiveInteger,
+    capacity: positiveInteger, heldSeats: integer, bookedSeats: integer, fareMinor: positiveInteger,
     freeBagCount: integer, maxBagWeightKg: {
         type: Number, required: true, min: Number.MIN_VALUE, validate: Number.isFinite
-    }, priceVersion: integer
+    }, priceVersion: integer, seatLayout: { type: seatLayoutSchema, default: undefined }
 }, { _id: false, strict: 'throw' });
 type Cabin = InferSchemaType<typeof cabinSchema>;
 const airlineSchema = new Schema({
@@ -74,39 +84,39 @@ const chargeSchema = new Schema({
         type: Boolean, required: true, validate: function (this: {
             category: string;
         }, value: boolean): boolean { return value === (this.category !== 'Infant'); }
-    }, fareUsdMinor: integer, extraBagWeightsKg: {
+    }, fareMinor: integer, extraBagWeightsKg: {
         type: [{
                 type: Number, min: Number.MIN_VALUE, validate: Number.isFinite
             }], required: true, default: undefined
-    }, extraBaggageUsdMinor: integer
+    }, extraBaggageMinor: integer
 }, { _id: false, strict: 'throw' });
 const segmentBaggageSchema = new Schema({
     version: integer, freeBagCount: integer, maxBagWeightKg: {
         type: Number, required: true, min: Number.MIN_VALUE, validate: Number.isFinite
-    }, extraBagUnitPriceUsdMinor: positiveInteger, maxExtraBagCount: integer
+    }, extraBagUnitPriceMinor: positiveInteger, maxExtraBagCount: integer
 }, { _id: false, strict: 'throw' });
 const segmentSchema = new Schema({
     flightId: objectId, airlineId: objectId, airlineEligibilityEpoch: integer, flightEligibilityEpoch: integer, flightRevision: integer, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] }, flightNumber: text, departureAirportCode: text, arrivalAirportCode: text, selectedDepartureAt: { type: Date, required: true }, selectedArrivalAt: {
         type: Date, required: true, validate: function (this: {
             selectedDepartureAt: Date;
         }, value: Date): boolean { return value > this.selectedDepartureAt; }
-    }, cabinFareUsdMinor: positiveInteger, priceVersion: integer, passengerCharges: {
+    }, cabinFareMinor: positiveInteger, priceVersion: integer, passengerCharges: {
         type: [chargeSchema], required: true, default: undefined, validate: (charges: {
             passengerId: Types.ObjectId;
         }[]): boolean => charges.length > 0 && new Set(charges.map(charge => charge.passengerId.toString())).size === charges.length
-    }, seatCount: positiveInteger, totalUsdMinor: positiveInteger, baggagePolicy: { type: segmentBaggageSchema, required: true }
+    }, seatCount: positiveInteger, totalMinor: positiveInteger, baggagePolicy: { type: segmentBaggageSchema, required: true }
 }, { _id: false, strict: 'throw' });
 type SegmentSnapshot = InferSchemaType<typeof segmentSchema>;
 /** FLT-19/21: local snapshot arithmetic only; live eligibility and atomic inventory effects remain owning-operation work. */
 function hasConsistentSegmentAmounts(segment: SegmentSnapshot): boolean {
     const charges = segment.passengerCharges;
     return segment.seatCount === charges.filter(charge => charge.occupiesSeat).length
-        && segment.totalUsdMinor === charges.reduce((sum, charge) => sum + charge.fareUsdMinor + charge.extraBaggageUsdMinor, 0)
+        && segment.totalMinor === charges.reduce((sum, charge) => sum + charge.fareMinor + charge.extraBaggageMinor, 0)
         && charges.every(charge => charge.extraBagWeightsKg.length <= segment.baggagePolicy.maxExtraBagCount
             && charge.extraBagWeightsKg.every(weight => weight <= segment.baggagePolicy.maxBagWeightKg));
 }
 const cancellationSnapshotSchema = new Schema({
-    actorId: objectId, cause: text, refundUsdMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
+    actorId: objectId, cause: text, refundMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
 const inventoryClaimSchema = new Schema({
     flightId: objectId, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'] }, seatCount: positiveInteger,
@@ -117,19 +127,24 @@ const membershipSchema = new Schema({
     confirmedFromRevision: { type: Number, min: 0, max: Number.MAX_SAFE_INTEGER, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value), default: null }, confirmedUntilRevision: { type: Number, min: 0, max: Number.MAX_SAFE_INTEGER, validate: (value: number | null): boolean => value === null || Number.isSafeInteger(value), default: null },
 }, { _id: false, strict: 'throw' });
 const bookingSchema = new Schema({
+    currency: { type: String, required: true, enum: [PLATFORM_CURRENCY], immutable: true },
     ...bookingEvidenceFields,
     flightMemberships: { type: [membershipSchema], required: true, default: undefined },
     inventoryClaims: { type: [inventoryClaimSchema], required: true, default: undefined },
     ownerId: objectId, reference: {
         type: String, match: /^FLT-\S+$/, default: undefined
     }, status: { ...text, enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }, segments: {
-        type: [segmentSchema], required: true, default: undefined, immutable: true, validate: (segments: SegmentSnapshot[]): boolean => segments.length >= 1 && segments.length <= 2 && new Set(segments.map(segment => segment.flightId.toString())).size === segments.length && segments.every(hasConsistentSegmentAmounts)
+        // Active segments may change only through the owning FLT-27 settlement transaction; the journal retains prior evidence.
+        type: [segmentSchema], required: true, default: undefined, validate: (segments: SegmentSnapshot[]): boolean => segments.length >= 1 && segments.length <= 2 && new Set(segments.map(segment => segment.flightId.toString())).size === segments.length && segments.every(hasConsistentSegmentAmounts)
     }, passengers: {
         type: [passengerSchema], required: true, default: undefined, immutable: true, validate: (passengers: {
             passengerId: Types.ObjectId;
         }[]): boolean => passengers.length > 0 && new Set(passengers.map(passenger => passenger.passengerId.toString())).size === passengers.length
-    }, totalUsdMinor: { ...positiveInteger, immutable: true }, policySnapshot: {
-        type: cancellationSchema, required: true, immutable: true
+    // Active total is reconciled to active segments by the collection validator; the journal retains prior amounts.
+    }, totalMinor: positiveInteger, policySnapshot: {
+        // Only the owning modification settlement may replace accepted outbound terms;
+        // the journal retains both immutable policy snapshots.
+        type: cancellationSchema, required: true
     }, policyAcceptedAt: { type: Date, default: undefined }, holdExpiresAt: {
         type: Date, required: true, immutable: true
     }, clientRequestKey: text, requestFingerprint: text, confirmedAt: { type: Date, default: undefined }, completedAt: { type: Date, default: undefined }, expiredAt: { type: Date, default: undefined }, cancelledAt: { type: Date, default: undefined }, cancellation: { type: cancellationSnapshotSchema, default: undefined }, revision: integer
@@ -159,8 +174,8 @@ bookingSchema.pre('validate', function (): void {
         if (!this.segments.every(segment => segment.passengerCharges.length === passengerIds.size && segment.passengerCharges.every(charge => passengerIds.has(charge.passengerId.toString())))) {
             this.invalidate('segments', 'Each segment must capture exactly one charge for each booked passenger.');
         }
-        if (this.totalUsdMinor !== this.segments.reduce((sum, segment) => sum + segment.totalUsdMinor, 0)) {
-            this.invalidate('totalUsdMinor', 'Booking total must equal the sum of captured segment totals.');
+        if (this.totalMinor !== this.segments.reduce((sum, segment) => sum + segment.totalMinor, 0)) {
+            this.invalidate('totalMinor', 'Booking total must equal the sum of captured segment totals.');
         }
     }
 });
@@ -175,11 +190,11 @@ bookingSchema.index({
 bookingSchema.index({
     status: 1, holdExpiresAt: 1, _id: 1
 });
-/** FLT-01/03/04: the catalog POST operations that carry an Idempotency-Key. */
-export const flightRequestOperations = ['CreateAirline', 'CreateFlight', 'AddCabin'] as const;
+/** FLT-01/03/04/28: the catalog operations that carry an Idempotency-Key. */
+export const flightRequestOperations = ['CreateAirline', 'CreateFlight', 'AddCabin', 'ChooseSeat'] as const;
 /**
  * FLT-01/03/04: one record per actor, operation and Idempotency-Key. It stores only the canonical-input fingerprint and
- * the created resource id (the flight for AddCabin), never the request body. Records are kept, not TTL-deleted.
+ * the result id (the flight for AddCabin, the booking for ChooseSeat), never the request body. Records are kept, not TTL-deleted.
  */
 const requestKeySchema = new Schema({
     actorId: { ...objectId, immutable: true }, operation: { ...text, enum: flightRequestOperations, immutable: true },
@@ -191,18 +206,167 @@ const requestKeySchema = new Schema({
 });
 // The concurrency backstop: two requests with the same actor, operation and key can never both commit.
 requestKeySchema.index({ actorId: 1, operation: 1, requestKey: 1 }, { unique: true });
-/** FLT-01/03/04/05/08/09/22: private catalog, booking and request-key schemas; indexes are applied by the reviewed setup commands. */
-export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }];
+/**
+ * FLT-28: one chosen seat of one traveler on one booked flight. The unique (flight, cabin, seat) index makes concurrent
+ * picks of the same seat commit at most once; the unique (booking, flight, traveler) index keeps one seat per traveler per
+ * segment. Released seats are deleted (booking or flight cancellation); this is not booking history.
+ */
+const seatAssignmentSchema = new Schema({
+    flightId: { ...objectId, immutable: true }, cabinClass: { ...text, enum: ['Economy', 'PremiumEconomy', 'Business', 'First'], immutable: true },
+    seatCode: { type: String, required: true, match: /^[1-9]\d{0,2}[A-Z]$/, immutable: true },
+    bookingId: { ...objectId, immutable: true }, passengerId: { ...objectId, immutable: true }, ownerId: { ...objectId, immutable: true }
+}, {
+    collection: 'flightSeatAssignments', timestamps: { createdAt: true, updatedAt: false }, strict: 'throw'
+});
+seatAssignmentSchema.index({ flightId: 1, cabinClass: 1, seatCode: 1 }, { unique: true });
+seatAssignmentSchema.index({ bookingId: 1, flightId: 1, passengerId: 1 }, { unique: true });
+
+/** FLT-27: isolated, durable replacement reservation and internal application evidence. */
+const modificationApplicationSchema = new Schema({
+    appliedAt: { type: Date, required: true }, priorBookingRevision: integer,
+    originalMembership: { type: membershipSchema, required: true }, replacementConfirmedRevision: positiveInteger,
+    financialKind: { ...text, enum: ['EqualFare', 'AdditionalPayment', 'FareRefund'] },
+    financialAmountMinor: integer,
+    paymentId: { type: Schema.Types.ObjectId, default: null },
+    refundIds: { type: [Schema.Types.ObjectId], required: true, default: undefined },
+}, { _id: false, strict: 'throw' });
+const modificationPaymentAcceptanceSchema = new Schema({
+    acceptedAt: { type: Date, required: true }, paymentId: objectId,
+}, { _id: false, strict: 'throw' });
+const modificationSchema = new Schema({
+    bookingId: { ...objectId, immutable: true }, ownerId: { ...objectId, immutable: true },
+    requestKey: { type: String, required: true, match: /^[\x21-\x7e]{1,128}$/, immutable: true },
+    requestFingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/, immutable: true },
+    quoteFingerprint: { type: String, required: true, match: /^[a-f0-9]{64}$/, immutable: true },
+    sourceBookingRevision: { ...integer, immutable: true },
+    ownerEligibilityEpoch: { ...integer, immutable: true },
+    segmentIndex: { ...integer, max: 1, immutable: true },
+    revenueAirlineId: { ...objectId, immutable: true },
+    original: { type: segmentSchema, required: true, immutable: true },
+    replacement: { type: segmentSchema, required: true, immutable: true },
+    originalPolicy: { type: cancellationSchema, required: true, immutable: true },
+    replacementPolicy: { type: cancellationSchema, required: true, immutable: true },
+    originalTotalMinor: { ...positiveInteger, immutable: true },
+    replacementTotalMinor: { ...positiveInteger, immutable: true },
+    originalDepartureAt: { type: Date, required: true, immutable: true },
+    heldAt: { type: Date, required: true, immutable: true },
+    deadline: { type: Date, required: true, immutable: true },
+    status: { ...text, enum: ['Held', 'Released', 'Applied'] },
+    application: { type: modificationApplicationSchema, default: null },
+    paymentAcceptance: { type: modificationPaymentAcceptanceSchema, default: null },
+    releasedAt: { type: Date, default: null },
+    releaseReason: { type: String, enum: ['Expired', 'BookingClosed', 'FlightChanged', 'AccountInvalidated', 'ProviderInvalidated', 'SettlementRejected', null], default: null },
+    revision: integer
+}, { collection: 'flightModifications', timestamps: true, strict: 'throw' });
+modificationSchema.pre('validate', function (): void {
+    const original = this.original, replacement = this.replacement;
+    if (original && replacement) {
+        if (original.flightId.equals(replacement.flightId) || original.cabinClass !== replacement.cabinClass ||
+            original.departureAirportCode !== replacement.departureAirportCode || original.arrivalAirportCode !== replacement.arrivalAirportCode) this.invalidate('replacement', 'Replacement requires a different flight on the same route and cabin.');
+        if (!hasConsistentSegmentAmounts(original) || !hasConsistentSegmentAmounts(replacement) ||
+            this.replacementTotalMinor !== this.originalTotalMinor - original.totalMinor + replacement.totalMinor) this.invalidate('replacementTotalMinor', 'Modification totals must reconcile.');
+        const sourceIds = original.passengerCharges.map(charge => charge.passengerId.toString()).sort();
+        const targetIds = replacement.passengerCharges.map(charge => charge.passengerId.toString()).sort();
+        if (JSON.stringify(sourceIds) !== JSON.stringify(targetIds)) this.invalidate('replacement', 'Passenger identity must be preserved.');
+        if (this.deadline > replacement.selectedDepartureAt) this.invalidate('deadline', 'Hold cannot extend beyond replacement departure.');
+    }
+    if (this.deadline <= this.heldAt || this.deadline.getTime() - this.heldAt.getTime() > 600000 || this.deadline > this.originalDepartureAt) this.invalidate('deadline', 'Invalid modification deadline.');
+    if (this.status === 'Released' ? !(this.releasedAt instanceof Date) || this.releasedAt < this.heldAt || !this.releaseReason || (this.releaseReason === 'Expired' && this.releasedAt < this.deadline) : this.releasedAt !== null || this.releaseReason !== null) this.invalidate('releasedAt', 'Release evidence must match the lifecycle.');
+    const acceptance = this.paymentAcceptance;
+    const delta: number = this.replacementTotalMinor - this.originalTotalMinor;
+    if (acceptance && (delta <= 0 || acceptance.acceptedAt < this.heldAt || acceptance.acceptedAt >= this.deadline)) this.invalidate('paymentAcceptance', 'Invalid additional-payment acceptance.');
+    const application = this.application;
+    if (this.status === 'Applied') {
+        if (!application || application.appliedAt < this.heldAt || application.appliedAt >= this.deadline ||
+            application.priorBookingRevision !== this.sourceBookingRevision + 1 ||
+            !application.originalMembership.flightId.equals(this.original.flightId) ||
+            typeof application.originalMembership.confirmedFromRevision !== 'number' || typeof application.originalMembership.confirmedUntilRevision !== 'number' ||
+            application.originalMembership.confirmedUntilRevision <= application.originalMembership.confirmedFromRevision ||
+            application.replacementConfirmedRevision <= this.replacement.flightRevision ||
+            application.financialAmountMinor !== Math.abs(delta) ||
+            (delta === 0 ? application.financialKind !== 'EqualFare' || application.paymentId !== null || application.refundIds.length !== 0 || acceptance !== null
+                : delta > 0 ? application.financialKind !== 'AdditionalPayment' || !acceptance || !application.paymentId?.equals(acceptance.paymentId) || application.appliedAt < acceptance.acceptedAt || application.refundIds.length !== 0
+                : application.financialKind !== 'FareRefund' || application.paymentId !== null || application.refundIds.length === 0 || new Set(application.refundIds.map(id => id.toHexString())).size !== application.refundIds.length || acceptance !== null)) this.invalidate('application', 'Invalid modification application evidence.');
+    } else if (application !== null) this.invalidate('application', 'Only Applied modifications carry application evidence.');
+});
+modificationSchema.index({ ownerId: 1, requestKey: 1 }, { unique: true });
+modificationSchema.index({ bookingId: 1 }, { unique: true, partialFilterExpression: { status: 'Held' } });
+modificationSchema.index({ status: 1, deadline: 1, _id: 1 });
+modificationSchema.index({ status: 1, 'replacement.flightId': 1 });
+modificationSchema.index({ status: 1, 'replacement.airlineId': 1 });
+modificationSchema.index({ status: 1, ownerId: 1 });
+modificationSchema.index({ bookingId: 1, status: 1, segmentIndex: 1, sourceBookingRevision: 1 });
+
+/** FLT-01/03/04/05/08/09/22/28: private catalog, booking, request-key and seat schemas; indexes are applied by the reviewed setup commands. */
+export const flightDefinitions: ModelDefinition[] = [{ name: 'Airline', schema: airlineSchema }, { name: 'Flight', schema: flightSchema }, { name: 'FlightBooking', schema: bookingSchema }, { name: 'FlightRequestKey', schema: requestKeySchema }, { name: 'FlightSeatAssignment', schema: seatAssignmentSchema }, { name: 'FlightModification', schema: modificationSchema }];
 
 /** FLT-03/04/05: database backstops for raw writes; transactions and live eligibility remain operations. */
 export const flightCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
+    FlightModification: { $expr: { $and: [
+        { $ne: ['$original.flightId', '$replacement.flightId'] },
+        { $or: [{ $ne: ['$segmentIndex', 0] }, { $eq: ['$revenueAirlineId', '$replacement.airlineId'] }] },
+        { $eq: ['$original.cabinClass', '$replacement.cabinClass'] },
+        { $eq: ['$original.departureAirportCode', '$replacement.departureAirportCode'] },
+        { $eq: ['$original.arrivalAirportCode', '$replacement.arrivalAirportCode'] },
+        { $setEquals: ['$original.passengerCharges.passengerId', '$replacement.passengerCharges.passengerId'] },
+        { $eq: ['$replacementTotalMinor', { $add: [{ $subtract: ['$originalTotalMinor', '$original.totalMinor'] }, '$replacement.totalMinor'] }] },
+        { $allElementsTrue: { $map: { input: ['$original', '$replacement'], as: 'segment', in: { $and: [
+            { $gt: ['$$segment.selectedArrivalAt', '$$segment.selectedDepartureAt'] },
+            { $eq: [{ $size: '$$segment.passengerCharges' }, { $size: { $setUnion: ['$$segment.passengerCharges.passengerId', []] } }] },
+            { $eq: ['$$segment.seatCount', { $size: { $filter: { input: '$$segment.passengerCharges', as: 'charge', cond: '$$charge.occupiesSeat' } } }] },
+            { $eq: ['$$segment.totalMinor', { $sum: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $add: ['$$charge.fareMinor', '$$charge.extraBaggageMinor'] } } } }] },
+            { $allElementsTrue: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $and: [
+                { $eq: ['$$charge.occupiesSeat', { $ne: ['$$charge.category', 'Infant'] }] },
+                { $lte: [{ $size: '$$charge.extraBagWeightsKg' }, '$$segment.baggagePolicy.maxExtraBagCount'] },
+                { $allElementsTrue: { $map: { input: '$$charge.extraBagWeightsKg', as: 'weight', in: { $lte: ['$$weight', '$$segment.baggagePolicy.maxBagWeightKg'] } } } },
+            ] } } } },
+        ] } } } },
+        { $gt: ['$deadline', '$heldAt'] },
+        { $lte: [{ $subtract: ['$deadline', '$heldAt'] }, 600000] },
+        { $lte: ['$deadline', '$originalDepartureAt'] },
+        { $lte: ['$deadline', '$replacement.selectedDepartureAt'] },
+        { $cond: [{ $eq: ['$status', 'Released'] }, { $and: [{ $eq: [{ $type: '$releasedAt' }, 'date'] }, { $gte: ['$releasedAt', '$heldAt'] }, { $ne: ['$releaseReason', null] }, { $or: [{ $ne: ['$releaseReason', 'Expired'] }, { $gte: ['$releasedAt', '$deadline'] }] }] }, { $and: [{ $eq: ['$releasedAt', null] }, { $eq: ['$releaseReason', null] }] }] },
+        { $cond: [{ $eq: ['$paymentAcceptance', null] }, true, { $and: [
+            { $gt: ['$replacementTotalMinor', '$originalTotalMinor'] },
+            { $gte: ['$paymentAcceptance.acceptedAt', '$heldAt'] }, { $lt: ['$paymentAcceptance.acceptedAt', '$deadline'] },
+            { $eq: [{ $type: '$paymentAcceptance.paymentId' }, 'objectId'] },
+        ] }] },
+        { $cond: [{ $eq: ['$status', 'Applied'] }, { $and: [
+            { $eq: [{ $type: '$application' }, 'object'] },
+            { $gte: ['$application.appliedAt', '$heldAt'] }, { $lt: ['$application.appliedAt', '$deadline'] },
+            { $eq: ['$application.priorBookingRevision', { $add: ['$sourceBookingRevision', 1] }] },
+            { $eq: ['$application.originalMembership.flightId', '$original.flightId'] },
+            { $ne: ['$application.originalMembership.heldUntilRevision', null] },
+            { $gt: ['$application.originalMembership.heldUntilRevision', '$application.originalMembership.heldFromRevision'] },
+            { $gte: ['$application.originalMembership.confirmedFromRevision', '$application.originalMembership.heldUntilRevision'] },
+            { $ne: ['$application.originalMembership.confirmedFromRevision', null] },
+            { $gt: ['$application.originalMembership.confirmedUntilRevision', '$application.originalMembership.confirmedFromRevision'] },
+            { $gt: ['$application.replacementConfirmedRevision', '$replacement.flightRevision'] },
+            { $eq: ['$application.financialAmountMinor', { $abs: { $subtract: ['$replacementTotalMinor', '$originalTotalMinor'] } }] },
+            { $switch: { branches: [
+                { case: { $eq: ['$replacementTotalMinor', '$originalTotalMinor'] }, then: { $and: [
+                    { $eq: ['$application.financialKind', 'EqualFare'] }, { $eq: ['$application.paymentId', null] },
+                    { $eq: ['$paymentAcceptance', null] }, { $eq: [{ $size: '$application.refundIds' }, 0] },
+                ] } },
+                { case: { $gt: ['$replacementTotalMinor', '$originalTotalMinor'] }, then: { $and: [
+                    { $eq: ['$application.financialKind', 'AdditionalPayment'] }, { $eq: [{ $type: '$paymentAcceptance' }, 'object'] },
+                    { $eq: ['$application.paymentId', '$paymentAcceptance.paymentId'] },
+                    { $gte: ['$application.appliedAt', '$paymentAcceptance.acceptedAt'] }, { $eq: [{ $size: '$application.refundIds' }, 0] },
+                ] } },
+            ], default: { $and: [
+                { $eq: ['$application.financialKind', 'FareRefund'] }, { $eq: ['$application.paymentId', null] },
+                { $eq: ['$paymentAcceptance', null] }, { $gt: [{ $size: '$application.refundIds' }, 0] },
+                { $eq: [{ $size: '$application.refundIds' }, { $size: { $setUnion: ['$application.refundIds', []] } }] },
+            ] } } },
+        ] }, { $eq: ['$application', null] }] },
+    ] } },
     FlightBooking: { $expr: { $and: [bookingClockExpression(),
         { $gt: [{ $size: '$passengers' }, 0] },
         { $eq: [{ $size: '$passengers' }, { $size: { $setUnion: ['$passengers.passengerId', []] } }] },
-        { $eq: ['$totalUsdMinor', { $sum: '$segments.totalUsdMinor' }] },
+        { $eq: ['$totalMinor', { $sum: '$segments.totalMinor' }] },
         { $allElementsTrue: { $map: { input: '$segments', as: 'segment', in: { $and: [
             { $eq: ['$$segment.seatCount', { $size: { $filter: { input: '$$segment.passengerCharges', as: 'charge', cond: '$$charge.occupiesSeat' } } }] },
-            { $eq: ['$$segment.totalUsdMinor', { $sum: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $add: ['$$charge.fareUsdMinor', '$$charge.extraBaggageUsdMinor'] } } } }] },
+            { $eq: ['$$segment.totalMinor', { $sum: { $map: { input: '$$segment.passengerCharges', as: 'charge', in: { $add: ['$$charge.fareMinor', '$$charge.extraBaggageMinor'] } } } }] },
             { $eq: [{ $size: '$$segment.passengerCharges' }, { $size: '$passengers' }] },
             { $setEquals: ['$$segment.passengerCharges.passengerId', '$passengers.passengerId'] },
             { $gt: ['$$segment.selectedArrivalAt', '$$segment.selectedDepartureAt'] },

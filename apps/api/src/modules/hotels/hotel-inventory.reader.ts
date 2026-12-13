@@ -100,5 +100,5 @@ export class HotelInventoryReader {
 
 /** HTL-11/12: the price facts search needs from a free room. */
 export function toFreeRoom(room: RoomRecord): FreeRoom {
-  return { roomId: room._id.toString(), maxOccupancy: room.maxOccupancy, nightlyPriceUsdMinor: room.nightlyPriceUsdMinor };
+  return { roomId: room._id.toString(), maxOccupancy: room.maxOccupancy, nightlyPriceMinor: room.nightlyPriceMinor };
 }

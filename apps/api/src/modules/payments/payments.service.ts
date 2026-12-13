@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -10,6 +11,8 @@ import { isValidIdempotencyKey, requestFingerprint } from './payment-idempotency
 import type { BookingKind, IdempotentOperation, PaymentIntentAttemptRecord, PaymentRecord, PaymentRequestKeyRecord, PendingPaymentActionRecord } from './payment.types';
 import { RetryPolicy, runWithBoundedRetry } from '../../platform/provider-retry';
 import { PAYMENT_PROVIDER_RETRY_POLICY } from './provider-retry';
+import { modificationPaymentIdentity } from './modification-payment-identity';
+import { MODIFICATION_NEVER_SUBMITTED } from './modification-recovery.rules';
 import { isRecoverableStripeFailure, PROVIDER_OUTCOME_UNCERTAIN, ProviderPaymentIntent, STRIPE_PAYMENT_GATEWAY, StripeGatewayError, StripePaymentGateway, stripeRetryAfter } from './stripe-gateway';
 
 /** Server clock port so every operation uses one explicit server-selected instant. */
@@ -21,7 +24,7 @@ export const PAYMENT_CLOCK: unique symbol = Symbol('PAYMENT_CLOCK');
 type Stored<Record> = Record & { readonly _id: Types.ObjectId };
 
 interface HoldTerms {
-  readonly amountUsdMinor: number;
+  readonly amountMinor: number;
   readonly holdExpiresAt: Date;
 }
 
@@ -47,7 +50,8 @@ const ineligibilityMessages: Readonly<Record<Exclude<PaymentIneligibility, 'NotB
   BookingInvalidated: 'The booking hold is no longer valid because its inventory was released',
   HoldExpired: 'The booking hold has expired; payment can no longer be created or retried',
   PolicyNotAccepted: 'Accept the booking policies before paying',
-  InvalidBookingTotal: 'The booking total is not a payable USD amount',
+  InvalidBookingCurrency: 'The booking does not have EGP transaction provenance; do not pay historical USD records with this release',
+  InvalidBookingTotal: 'The booking total is not a payable EGP amount',
 };
 
 function parseObjectId(value: string): Types.ObjectId | null {
@@ -167,6 +171,38 @@ export class PaymentsService implements PaymentOperations {
     return provided.setup;
   }
 
+  /**
+   * FLT-27 internal submission of the already prepared adjustment generation.
+   * Uses the existing idempotent provider machinery; never creates a new payment
+   * or generation on retry. No controller exposes this operation yet.
+   */
+  async submitModificationPayment(paymentId: string, actorId: string, correlationId: string): Promise<PaymentSetup> {
+    const paymentObjectId: Types.ObjectId | null = parseObjectId(paymentId);
+    const ownerObjectId: Types.ObjectId | null = parseObjectId(actorId);
+    if (!paymentObjectId || !ownerObjectId) throw notFound();
+    const prepare = (): Promise<AttemptPlan> => runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<AttemptPlan> => {
+      const session: ClientSession = transactionSession(this.connection, scope);
+      const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentObjectId).session(session).lean<Stored<PaymentRecord>>().exec();
+      if (!payment || !payment.modificationId || !payment.payerId.equals(ownerObjectId)) throw notFound();
+      const identity = modificationPaymentIdentity(payment);
+      if (payment.state !== 'Pending' || !payment.activeAttemptId || this.clock.now() >= identity.deadline) throw stateConflict('Modification payment is no longer payable');
+      const owner = this.bookings.modificationPayments;
+      if (!owner) throw new ApiException(503, 'MODIFICATION_SETTLEMENT_UNAVAILABLE', 'Modification payment integration is not available');
+      if (!await owner.authorizeSubmission(identity, scope)) throw stateConflict('Modification is no longer eligible for payment');
+      const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (!attempt || !attempt.paymentId.equals(payment._id) || !['CreateWithStoredKey', 'ReconcileExisting'].includes(decideAttemptAction(attempt))) throw reconciliationRequired();
+      const action = await this.actions.exists({ paymentId: payment._id, paymentIntentAttemptId: attempt._id, kind: 'CreateIntent', operationKey: attempt.providerCreateKey }).session(session).exec();
+      if (!action) throw reconciliationRequired();
+      return { paymentId: payment._id, attemptId: attempt._id, providerCreateKey: attempt.providerCreateKey, stripePaymentIntentId: attempt.stripePaymentIntentId,
+        bookingKind: 'Flight', bookingId: identity.bookingId, amountMinor: identity.amountMinor, holdExpiresAt: identity.deadline };
+    });
+    const provided: ProvidedSetup = await this.provideSetup(prepare, correlationId);
+    // A reservation may be invalidated during provider I/O. Never disclose a
+    // usable secret after the owner has rejected the same frozen terms.
+    await prepare();
+    return provided.setup;
+  }
+
   /** PAY-01: reconcile the same intent; replace only a verified cancellation while the original hold is valid. */
   async retryBookingPayment(request: PaymentRetryRequest): Promise<PaymentSetup> {
     const paymentId: Types.ObjectId | null = parseObjectId(request.paymentId);
@@ -215,9 +251,9 @@ export class PaymentsService implements PaymentOperations {
     if (paymentId === null || attemptId === null) throw reconciliationRequired();
     const session: ClientSession = transactionSession(this.connection, scope);
     const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-    if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
+    if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) throw notFound();
     const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
-    if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
+    if (payment.amountMinor !== terms.amountMinor || payment.currency !== PLATFORM_CURRENCY) throw stateConflict('The booking amount or currency no longer matches the recorded payment; reconciliation is required');
     if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
     const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
     if (attempt === null || !attempt.paymentId.equals(paymentId)) throw reconciliationRequired();
@@ -246,14 +282,24 @@ export class PaymentsService implements PaymentOperations {
       const session: ClientSession = transactionSession(this.connection, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
       if (payment === null || !payment.payerId.equals(actorId)) return null;
+      if (payment.currency !== PLATFORM_CURRENCY) throw reconciliationRequired();
       const attemptId: Types.ObjectId | null = payment.successfulAttemptId ?? payment.activeAttemptId;
       const attempt: Stored<PaymentIntentAttemptRecord> | null = attemptId === null ? null
         : await this.attempts.findById(attemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
+      if (attemptId !== null && (!attempt || !attempt.paymentId.equals(payment._id))) throw reconciliationRequired();
+      // FLT-27: adjustment status is owner-readable, but its deadline comes
+      // from the frozen journal terms, never the original confirmed hold.
+      if (payment.modificationId) {
+        const identity = modificationPaymentIdentity(payment);
+        return { id: payment._id.toHexString(), bookingKind: 'Flight', bookingId: identity.bookingId,
+          stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountMinor: identity.amountMinor, currency: PLATFORM_CURRENCY,
+          status: paymentStatusView(payment.state, attempt), holdExpiresAt: identity.deadline };
+      }
       const facts = await this.bookings.readPaymentBookingFacts(payment.bookingKind, payment.bookingId.toHexString(), scope);
-      if (facts === null) throw reconciliationRequired();
+      if (facts === null || facts.currency !== payment.currency) throw reconciliationRequired();
       return {
         id: payment._id.toHexString(), bookingKind: payment.bookingKind, bookingId: payment.bookingId.toHexString(),
-        stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountUsdMinor: payment.amountUsdMinor, currency: 'USD',
+        stripePaymentId: attempt?.stripePaymentIntentId ?? null, amountMinor: payment.amountMinor, currency: PLATFORM_CURRENCY,
         status: paymentStatusView(payment.state, attempt), holdExpiresAt: new Date(facts.holdExpiresAtEpochSeconds * 1000),
       };
     });
@@ -264,7 +310,7 @@ export class PaymentsService implements PaymentOperations {
     for (let round: number = 1; round <= 2; round += 1) {
       const plan: AttemptPlan = await prepare();
       const intent: ProviderPaymentIntent = await this.obtainIntent(plan, correlationId);
-      if (intent.amountUsdMinor !== plan.amountUsdMinor || intent.currency !== 'USD') {
+      if (intent.amountMinor !== plan.amountMinor || intent.currency !== PLATFORM_CURRENCY) {
         await this.flagProviderMismatch(plan);
         this.logger.error({ event: 'payment_intent_mismatch', correlationId, paymentId: plan.paymentId.toHexString(), stripePaymentIntentId: intent.id });
         throw new ApiException(502, 'PAYMENT_PROVIDER_MISMATCH', 'The provider intent does not match the payment amount; reconciliation is required');
@@ -279,7 +325,7 @@ export class PaymentsService implements PaymentOperations {
         setup: {
           payment: {
             id: plan.paymentId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId, stripePaymentId: intent.id,
-            amountUsdMinor: plan.amountUsdMinor, currency: 'USD', holdExpiresAt: plan.holdExpiresAt,
+            amountMinor: plan.amountMinor, currency: PLATFORM_CURRENCY, holdExpiresAt: plan.holdExpiresAt,
             status: paymentStatusView('Pending', { stripeStatus: intent.status, lastAttemptOutcome: intent.lastPaymentErrorCode === null ? 'Pending' : 'Failed' }),
           },
           clientSecret: intent.clientSecret,
@@ -306,7 +352,7 @@ export class PaymentsService implements PaymentOperations {
       if (current === null) throw reconciliationRequired();
       if (current.paymentIntentAttemptId !== null || current.paymentId !== null) return this.prepareReplay(current, actorId, scope);
       const terms: HoldTerms = await this.eligibleTerms(request.bookingKind, request.bookingId, request.actorId, scope);
-      const existing: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId }).session(session).lean<Stored<PaymentRecord>>().exec();
+      const existing: Stored<PaymentRecord> | null = await this.payments.findOne({ bookingKind: request.bookingKind, bookingId, modificationId: null }).session(session).lean<Stored<PaymentRecord>>().exec();
       const plan: AttemptPlan = existing === null
         ? await this.openPayment(request.bookingKind, bookingId, actorId, terms, request.correlationId, session)
         : await this.usableAttempt(existing, actorId, terms, request.correlationId, session);
@@ -322,7 +368,7 @@ export class PaymentsService implements PaymentOperations {
       if (current === null) throw reconciliationRequired();
       if (current.paymentIntentAttemptId !== null || current.paymentId !== null) return this.prepareReplay(current, actorId, scope);
       const payment: Stored<PaymentRecord> | null = await this.payments.findById(paymentId).session(session).lean<Stored<PaymentRecord>>().exec();
-      if (payment === null || !payment.payerId.equals(actorId)) throw notFound();
+      if (payment === null || payment.modificationId || !payment.payerId.equals(actorId)) throw notFound();
       const terms: HoldTerms = await this.eligibleTerms(payment.bookingKind, payment.bookingId.toHexString(), actorId.toHexString(), scope);
       const plan: AttemptPlan = await this.usableAttempt(payment, actorId, terms, correlationId, session);
       await this.bindRequestKey(current, plan, session);
@@ -336,14 +382,14 @@ export class PaymentsService implements PaymentOperations {
     if (facts === null || facts.bookingKind !== bookingKind || facts.bookingId !== bookingId) throw notFound();
     const eligibility = assessPaymentEligibility(facts, actorId, epochSeconds(this.clock.now()));
     if (!eligibility.eligible) throw ineligible(eligibility.reason);
-    return { amountUsdMinor: eligibility.amountUsdMinor, holdExpiresAt: eligibility.holdExpiresAt };
+    return { amountMinor: eligibility.amountMinor, holdExpiresAt: eligibility.holdExpiresAt };
   }
 
   private async openPayment(bookingKind: BookingKind, bookingId: Types.ObjectId, actorId: Types.ObjectId, terms: HoldTerms, correlationId: string, session: ClientSession): Promise<AttemptPlan> {
     const paymentId: Types.ObjectId = new Types.ObjectId();
     const attemptId: Types.ObjectId = new Types.ObjectId();
     await this.payments.create([{
-      _id: paymentId, bookingKind, bookingId, payerId: actorId, amountUsdMinor: terms.amountUsdMinor, currency: 'USD',
+      _id: paymentId, bookingKind, bookingId, payerId: actorId, amountMinor: terms.amountMinor, currency: PLATFORM_CURRENCY,
       state: 'Pending', activeAttemptId: attemptId, successfulAttemptId: null, revision: 0,
     }], { session });
     const key: string = await this.insertGeneration(paymentId, attemptId, 1, correlationId, session);
@@ -352,7 +398,7 @@ export class PaymentsService implements PaymentOperations {
 
   private async usableAttempt(payment: Stored<PaymentRecord>, actorId: Types.ObjectId, terms: HoldTerms, correlationId: string, session: ClientSession): Promise<AttemptPlan> {
     if (!payment.payerId.equals(actorId)) throw notFound();
-    if (payment.amountUsdMinor !== terms.amountUsdMinor) throw stateConflict('The booking amount no longer matches the recorded payment amount; reconciliation is required');
+    if (payment.amountMinor !== terms.amountMinor || payment.currency !== PLATFORM_CURRENCY) throw stateConflict('The booking amount or currency no longer matches the recorded payment; reconciliation is required');
     if (payment.state === 'Succeeded') throw stateConflict('Payment already succeeded for this booking');
     if (payment.activeAttemptId === null) throw reconciliationRequired();
     const attempt: Stored<PaymentIntentAttemptRecord> | null = await this.attempts.findById(payment.activeAttemptId).session(session).lean<Stored<PaymentIntentAttemptRecord>>().exec();
@@ -401,7 +447,7 @@ export class PaymentsService implements PaymentOperations {
         if (this.clock.now().getTime() >= plan.holdExpiresAt.getTime()) throw ineligible('HoldExpired');
         submitted = true;
         return this.stripe.createPaymentIntent({
-          idempotencyKey: plan.providerCreateKey, amountUsdMinor: plan.amountUsdMinor, currency: 'USD',
+          idempotencyKey: plan.providerCreateKey, amountMinor: plan.amountMinor, currency: PLATFORM_CURRENCY,
           metadata: { paymentId: plan.paymentId.toHexString(), paymentIntentAttemptId: plan.attemptId.toHexString(), bookingKind: plan.bookingKind, bookingId: plan.bookingId },
         });
       }
@@ -435,8 +481,10 @@ export class PaymentsService implements PaymentOperations {
    */
   private async prepareProviderSubmission(plan: AttemptPlan): Promise<void> {
     const now: Date = this.clock.now();
-    await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null }, { $set: { firstSubmittedAt: now } }).exec();
+    // First submission and local retirement race on the same action document.
+    await this.actions.updateOne({ operationKey: plan.providerCreateKey, firstSubmittedAt: null, state: 'Pending', reconciliationRequired: false }, { $set: { firstSubmittedAt: now } }).exec();
     const action: Stored<PendingPaymentActionRecord> | null = await this.actions.findOne({ operationKey: plan.providerCreateKey }).lean<Stored<PendingPaymentActionRecord>>().exec();
+    if (action?.lastErrorCode === MODIFICATION_NEVER_SUBMITTED) throw stateConflict('Modification payment expired before provider submission');
     if (action === null || action.firstSubmittedAt === null) throw reconciliationRequired();
     // An uncertain or rejected earlier outcome (for example a cached 500) is never resent with this or a new key.
     if (action.reconciliationRequired) throw providerReconciliationRequired();

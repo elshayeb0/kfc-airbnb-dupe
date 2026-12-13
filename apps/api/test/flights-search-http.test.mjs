@@ -33,10 +33,10 @@ async function moderatorFor(email, airlineId) {
   return login(email, 'travel12345');
 }
 async function configure(airlineId, cookie) {
-  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, cookie, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airlineId}/baggage-policy`, cookie, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', `/airlines/${airlineId}/cancellation-policy`, cookie, { tiers: [{ daysBefore: 7, refundPercentage: 100 }, { daysBefore: 1, refundPercentage: 50 }] })).status, 200);
 }
-/** Schedules a flight and adds the given cabins; each cabin is { cabinClass, capacity, fareUsdMinor }. */
+/** Schedules a flight and adds the given cabins; each cabin is { cabinClass, capacity, fareMinor }. */
 async function scheduled(cookie, flight, cabins) {
   const created = await call('POST', '/flights', cookie, flight);
   assert.equal(created.status, 201, JSON.stringify(await created.clone().json()));
@@ -51,7 +51,7 @@ const route = (number, from, to, date, departure, arrival) => ({
   flightNumber: number, departureAirportCode: from, arrivalAirportCode: to,
   departureLocal: { date, time: departure }, arrivalLocal: { date: arrival.date ?? date, time: arrival.time ?? arrival },
 });
-const economy = (capacity, fareUsdMinor) => ({ cabinClass: 'Economy', capacity, fareUsdMinor });
+const economy = (capacity, fareMinor) => ({ cabinClass: 'Economy', capacity, fareMinor });
 const search = params => call('GET', `/flights/search?${new URLSearchParams(params)}`, '');
 const ids = page => page.items.map(item => item.id);
 async function errorCode(response) { return (await response.json()).code; }
@@ -82,7 +82,7 @@ before(async () => {
   await configure(airline.id, moderator);
   await configure(deactivated.id, deactivatedModerator);
 
-  match = await scheduled(moderator, route('AF100', 'CAI', 'LHR', '2030-01-20', '10:00', '14:30'), [economy(5, 20000), { cabinClass: 'Business', capacity: 2, fareUsdMinor: 90000 }]);
+  match = await scheduled(moderator, route('AF100', 'CAI', 'LHR', '2030-01-20', '10:00', '14:30'), [economy(5, 20000), { cabinClass: 'Business', capacity: 2, fareMinor: 90000 }]);
   // 00:30 in Cairo on 20 January is still 19 January in UTC; search uses the departure-airport local date.
   lateEvening = await scheduled(moderator, route('AF101', 'CAI', 'LHR', '2030-01-20', '00:30', '04:30'), [economy(5, 18000)]);
   otherDate = await scheduled(moderator, route('AF102', 'CAI', 'LHR', '2030-01-21', '10:00', '14:30'), [economy(5, 20000)]);
@@ -166,9 +166,9 @@ test('FLT-15 inclusive adult-fare filter, min > max error, price/duration/depart
   const durations = shortest.outbound.items.map(item => item.durationMinutes);
   assert.deepEqual(durations, [...durations].sort((a, b) => a - b));
   // Fares are 11000..22000; the inclusive range 12000..14000 keeps exactly three flights.
-  const ranged = await (await search({ ...base, minPriceUsdMinor: '12000', maxPriceUsdMinor: '14000', sort: 'PriceAsc' })).json();
-  assert.deepEqual(ranged.outbound.items.map(item => item.cabins[0].fareUsdMinor), [12000, 13000, 14000]);
-  assert.equal(await errorCode(await search({ ...base, minPriceUsdMinor: '15000', maxPriceUsdMinor: '14000' })), 'INVALID_PRICE_RANGE');
+  const ranged = await (await search({ ...base, minPriceMinor: '12000', maxPriceMinor: '14000', sort: 'PriceAsc' })).json();
+  assert.deepEqual(ranged.outbound.items.map(item => item.cabins[0].fareMinor), [12000, 13000, 14000]);
+  assert.equal(await errorCode(await search({ ...base, minPriceMinor: '15000', maxPriceMinor: '14000' })), 'INVALID_PRICE_RANGE');
 });
 
 test('FLT-11 invalid search input is rejected', async () => {
@@ -194,9 +194,9 @@ test('FLT-17 flight details show airline, airports, local times, duration, cabin
   assert.deepEqual(detail.departureLocal, { date: '2030-01-20', time: '10:00', utcOffset: '+02:00' });
   assert.deepEqual(detail.arrivalLocal, { date: '2030-01-20', time: '14:30', utcOffset: '+00:00' });
   assert.equal(detail.durationMinutes, 390);
-  assert.deepEqual(detail.cabins.map(cabin => [cabin.cabinClass, cabin.fareUsdMinor, cabin.availableSeats, cabin.freeBagCount, cabin.maxBagWeightKg]), [['Economy', 20000, 5, 1, 23], ['Business', 90000, 2, 1, 23]]);
+  assert.deepEqual(detail.cabins.map(cabin => [cabin.cabinClass, cabin.fareMinor, cabin.availableSeats, cabin.freeBagCount, cabin.maxBagWeightKg]), [['Economy', 20000, 5, 1, 23], ['Business', 90000, 2, 1, 23]]);
   assert.deepEqual(detail.cancellationPolicy.tiers, [{ daysBefore: 1, refundPercentage: 50 }, { daysBefore: 7, refundPercentage: 100 }]);
-  assert.equal(detail.airline.baggagePolicy.extraBagUnitPriceUsdMinor, 3000);
+  assert.equal(detail.airline.baggagePolicy.extraBagUnitPriceMinor, 3000);
 });
 
 test('FLT-17 unbookable flights are hidden from the public but visible to the assigned moderator', async () => {

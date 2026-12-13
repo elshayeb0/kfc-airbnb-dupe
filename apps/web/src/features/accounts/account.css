@@ -1,0 +1,217 @@
+.aero-account {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  padding-block: clamp(1rem, 4vi, 3rem);
+}
+
+.aero-account-stack,
+.aero-account-auth,
+.aero-account-home {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.aero-account-header {
+  display: grid;
+  gap: var(--aero-space-2);
+  padding: 0;
+}
+
+.aero-account-header h1 {
+  margin: 0 0 var(--space-1);
+  font: var(--aero-heading-workspace);
+  letter-spacing: -.04em;
+}
+
+
+
+.aero-account-auth .aero-account-header h1 {
+  font: var(--aero-heading-editorial);
+  letter-spacing: -.035em;
+}
+
+.aero-account-header p {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--muted);
+}
+
+.aero-account-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.aero-account-layout > :only-child {
+  grid-column: 1 / -1;
+}
+
+.aero-account .panel {
+  padding: var(--aero-panel-padding);
+  border-color: var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+}
+
+.aero-account .panel h2,
+.aero-account-layout form > h3 {
+  margin: 0 0 var(--space-2);
+  font-size: clamp(1.25rem, 2.3vi, 1.6rem);
+  font-weight: 680;
+  letter-spacing: -.027em;
+}
+
+.aero-account-layout .registration-form {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.aero-account-register form button.secondary {
+  border-color: var(--control-border);
+}
+
+.aero-account-register > summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--primary);
+  font-weight: 730;
+  cursor: pointer;
+}
+
+.aero-account-register[open] > summary {
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.aero-account-recovery-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-block-start: var(--space-1);
+  font-size: .875rem;
+  font-weight: 650;
+  color: var(--primary);
+  text-underline-offset: .2em;
+}
+
+.aero-account-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.aero-account-workspace a {
+  text-decoration: none;
+}
+
+.aero-account-favourites {
+  padding: 0;
+  list-style: none;
+}
+
+.aero-account-favourites > li {
+  border-block-start: 1px solid var(--line);
+  padding-block: var(--space-2);
+}
+
+.aero-account-favourites > li > a {
+  font-weight: 700;
+  text-underline-offset: .18em;
+}
+
+.aero-account :is(.aero-account-security, .aero-account-lifecycle, .aero-account-favourites) summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 680;
+}
+
+.aero-account-security > details + details {
+  border-block-start: 1px solid var(--line);
+}
+
+.aero-account-security > form button,
+.aero-account-lifecycle form button,
+.aero-account-favourites form button {
+  width: auto;
+}
+
+.aero-account-profile > .secondary,
+.aero-account #favourites > .secondary {
+  margin-block-start: var(--space-2);
+}
+
+.aero-account-recovery {
+  max-width: 48rem;
+}
+
+.aero-account-recovery .panel h1 {
+  margin-block-end: var(--space-2);
+  font-size: clamp(2rem, 6vi, 3.4rem);
+}
+
+.aero-account-recovery .panel .back-link {
+  min-height: 44px;
+  margin-block: var(--space-1);
+  align-content: center;
+  color: var(--primary);
+  text-underline-offset: .2em;
+}
+
+@media (max-width: 720px) {
+  .aero-account-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Shared account workspace rhythm */
+
+.aero-account-auth,
+.aero-account-home {
+  gap: var(--aero-page-gap);
+}
+
+
+/* Compact account composition; retain solid identity fields. */
+.aero-account :is(.aero-account-auth, .aero-account-home) {
+  gap: var(--aero-space-5);
+}
+
+.aero-account .aero-account-workspace {
+  gap: var(--aero-space-2);
+}
+
+.aero-account .aero-account-layout {
+  gap: var(--aero-space-5);
+}
+
+.aero-account .aero-account-stack {
+  gap: var(--aero-space-4);
+}
+
+.aero-account .aero-account-favourites {
+  margin-block: var(--aero-space-3);
+}
+
+.aero-account .aero-account-favourites > li {
+  padding-block: var(--aero-space-4);
+}
+
+.aero-account .aero-account-security > details,
+.aero-account .aero-account-lifecycle > details {
+  padding-block: var(--aero-space-2);
+}
+
+.aero-account-recovery {
+  width: min(var(--aero-page-rail), var(--reading));
+  padding-inline: 0;
+  margin-inline: auto;
+}
+
+.aero-account .aero-account-register > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}

@@ -78,6 +78,7 @@ before(async () => {
     { _id: 'EGP', name: 'Egyptian Pound', fractionDigits: 2 },
   ]);
   owner = await signIn('Owner', 'owner@example.com');
+  await connection.collection('users').updateOne({ _id: objectId(owner.id) }, { $set: { preferredCurrency: 'USD' } });
   other = await signIn('Other', 'other@example.com');
   await app.get(AccountsService).seedAdministrator('admin@example.com', 'AdminPassword123');
   const login = await auth('login', { email: 'admin@example.com', password: 'AdminPassword123' });

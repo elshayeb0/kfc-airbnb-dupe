@@ -6,13 +6,14 @@ import { ApiException } from '../../platform/http';
 import { AccountsService } from '../accounts/accounts.service';
 import type {
   AdminBookingCriteria, AdminBookingDomainPage, BookingHoldInvalidation, BookingLifecycleOperations,
-  LifecycleProviderStatus, ProviderStatusChange,
+  BookingProvider, BookingProviderReader, LifecycleProviderStatus, ProviderStatusChange,
 } from '../accounts/booking-lifecycle.contracts';
 import type { PublicAuthorSummary } from '../accounts/contracts';
 import type { AirportFacts } from '../reference/contracts';
 import { ReferenceService } from '../reference/reference.service';
 import type { AirlineRecord } from './airlines.service';
 import { BookingSummaryView, FlightBookingPresenter, FlightBookingSummaryRecord } from './flight-booking.presenter';
+import type { FlightModificationRecord } from './flight-modification.records';
 import { FlightBookingRecord, StoredInvalidation } from './flight-booking.records';
 import { releaseFlightHoldClaims } from './flight-inventory';
 import { FlightHoldsService } from './flight-holds.service';
@@ -61,13 +62,20 @@ function requireId(id: string, message: string): Types.ObjectId {
 }
 
 /** Flight-owned account/provider lifecycle effects and read-only admin booking visibility. */
+/** BON-01: an internal caller passed something that is not a booking id; this is a programming error. */
+function providerReadId(value: string, what: string): Types.ObjectId {
+  if (!/^[0-9a-fA-F]{24}$/.test(value)) throw new Error(`Invalid ${what} id for a provider read: ${JSON.stringify(value)}`);
+  return new Types.ObjectId(value);
+}
+
 @Injectable()
-export class FlightAccountLifecycleService implements BookingLifecycleOperations {
+export class FlightAccountLifecycleService implements BookingLifecycleOperations, BookingProviderReader {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('Airline') private readonly airlines: Model<AirlineRecord>,
     @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
+    @InjectModel('FlightModification') private readonly modifications: Model<FlightModificationRecord>,
     private readonly holds: FlightHoldsService,
     private readonly accounts: AccountsService,
     private readonly reference: ReferenceService,
@@ -79,6 +87,7 @@ export class FlightAccountLifecycleService implements BookingLifecycleOperations
     if (input.target === 'Hotel') return [];
     const session: ClientSession = transactionSession(this.connection, scope);
     const id: Types.ObjectId = requireId(input.id, 'Invalid flight hold subject');
+    await this.holds.invalidateUnpaidModifications(input.target === 'User' ? { ownerId: id, epoch: input.eligibilityEpoch } : { airlineId: id, epoch: input.eligibilityEpoch }, input.effectiveAt, scope);
     const match: QueryFilter<FlightBookingRecord> = input.target === 'User'
       ? { ownerId: id, ownerEligibilityEpoch: { $lt: input.eligibilityEpoch } }
       : { segments: { $elemMatch: { airlineId: id, airlineEligibilityEpoch: { $lt: input.eligibilityEpoch } } } };
@@ -166,7 +175,7 @@ export class FlightAccountLifecycleService implements BookingLifecycleOperations
       ...(Object.keys(date).length === 0 ? {} : { 'departure.departureLocalDate': date }),
     };
     const selection: PipelineStage[] = [
-      { $project: { ownerId: 1, status: 1, reference: 1, totalUsdMinor: 1, holdExpiresAt: 1, invalidation: 1, cancellation: 1, 'segments.flightId': 1 } },
+      { $project: { ownerId: 1, status: 1, reference: 1, totalMinor: 1, holdExpiresAt: 1, invalidation: 1, cancellation: 1, 'segments.flightId': 1 } },
       lookupDeparture, lookupArrival, setArrival,
       {
         $set: {
@@ -215,5 +224,66 @@ export class FlightAccountLifecycleService implements BookingLifecycleOperations
     return this.bookings.aggregate<ScheduleRow>([
       { $match: filter }, lookupArrival, setArrival, { $project: { ownerId: 1, status: 1, arrival: 1 } },
     ]).session(session).exec();
+  }
+
+  /**
+   * BON-01: the airline each requested booking's revenue belongs to (the outbound, first segment's airline, matching the
+   * admin booking list and the outbound cancellation tiers) with the airline's current name. Reads only.
+   */
+  /** A positive-delta capture (including a subsequently compensated capture) is attributed to the frozen proposed outbound airline. */
+  async readModificationCashProviders(requests: readonly { readonly bookingId: string; readonly modificationId: string }[], scope: TransactionScope): Promise<ReadonlyMap<string, BookingProvider>> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const ids: Types.ObjectId[] = [...new Set(requests.map(row => row.modificationId))].map(value => providerReadId(value, 'flight modification'));
+    if (!ids.length) return new Map();
+    const journals: Pick<FlightModificationRecord, '_id' | 'bookingId' | 'revenueAirlineId' | 'paymentAcceptance'>[] = await this.modifications.find({ _id: { $in: ids } })
+      .select('bookingId revenueAirlineId paymentAcceptance').session(session).lean<Pick<FlightModificationRecord, '_id' | 'bookingId' | 'revenueAirlineId' | 'paymentAcceptance'>[]>().exec();
+    const byId = new Map(journals.map(row => [row._id.toHexString(), row]));
+    const airlines: Pick<AirlineRecord, '_id' | 'name'>[] = await this.airlines.find({ _id: { $in: journals.map(row => row.revenueAirlineId) } })
+      .select('name').session(session).lean<Pick<AirlineRecord, '_id' | 'name'>[]>().exec();
+    const names = new Map(airlines.map(row => [row._id.toHexString(), row.name]));
+    const result: Map<string, BookingProvider> = new Map();
+    for (const request of requests) {
+      const journal = byId.get(request.modificationId);
+      if (!journal || journal.bookingId.toHexString() !== request.bookingId || !journal.paymentAcceptance) throw new Error('Modification cash has no matching accepted journal');
+      const providerId: string = journal.revenueAirlineId.toHexString();
+      const providerName: string | undefined = names.get(providerId);
+      if (providerName === undefined) throw new Error('Modification cash airline does not exist');
+      result.set(request.modificationId, { bookingId: request.bookingId, providerId, providerName });
+    }
+    return result;
+  }
+
+  async readBookingProviders(bookingIds: readonly string[], scope: TransactionScope): Promise<readonly BookingProvider[]> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const ids: Types.ObjectId[] = [...new Set(bookingIds)].map((id: string): Types.ObjectId => providerReadId(id, 'flight booking'));
+    if (ids.length === 0) return [];
+    const bookings: { _id: Types.ObjectId; segments: { airlineId: Types.ObjectId }[] }[] = await this.bookings.find({ _id: { $in: ids } })
+      .select('_id segments.airlineId').session(session).lean<{ _id: Types.ObjectId; segments: { airlineId: Types.ObjectId }[] }[]>().exec();
+    if (bookings.length !== ids.length) throw new Error(`Payments reference ${ids.length - bookings.length} flight booking(s) that do not exist`);
+    const outbound: Map<string, Types.ObjectId> = new Map(bookings.map((booking): [string, Types.ObjectId] => {
+      const first: { airlineId: Types.ObjectId } | undefined = booking.segments[0];
+      if (first === undefined) throw new Error(`Flight booking ${booking._id.toHexString()} has no segment`);
+      return [booking._id.toHexString(), first.airlineId];
+    }));
+    // The first applied outbound replacement retains the initial booking's
+    // original airline. Later replacements must never rewrite its past cash.
+    const history: Pick<FlightModificationRecord, 'bookingId' | 'original'>[] = await this.modifications.find({
+      bookingId: { $in: ids }, status: 'Applied', segmentIndex: 0,
+    }).sort({ sourceBookingRevision: 1, _id: 1 }).select('bookingId original.airlineId').session(session)
+      .lean<Pick<FlightModificationRecord, 'bookingId' | 'original'>[]>().exec();
+    const seen: Set<string> = new Set<string>();
+    for (const row of history) {
+      const key: string = row.bookingId.toHexString();
+      if (!seen.has(key)) { outbound.set(key, row.original.airlineId); seen.add(key); }
+    }
+    const airlines: Pick<AirlineRecord, '_id' | 'name'>[] = await this.airlines.find({ _id: { $in: [...outbound.values()] } })
+      .select('_id name').session(session).lean<Pick<AirlineRecord, '_id' | 'name'>[]>().exec();
+    const names: ReadonlyMap<string, string> = new Map(airlines.map((airline): [string, string] => [airline._id.toHexString(), airline.name]));
+    return ids.map((id: Types.ObjectId): BookingProvider => {
+      const airlineId: Types.ObjectId | undefined = outbound.get(id.toHexString());
+      const name: string | undefined = airlineId === undefined ? undefined : names.get(airlineId.toHexString());
+      if (airlineId === undefined || name === undefined) throw new Error(`The airline of flight booking ${id.toHexString()} does not exist`);
+      return { bookingId: id.toHexString(), providerId: airlineId.toHexString(), providerName: name };
+    });
   }
 }

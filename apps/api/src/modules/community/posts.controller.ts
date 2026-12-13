@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiHeader, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Actor, ActorParam, OptionalActorParam } from '../accounts/actor';
 import { AuthGuard, OptionalAuthGuard } from '../accounts/auth.guard';
 import { RequireRoles, RolesGuard } from '../accounts/roles.guard';
-import { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostIdParamDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
+import { ConfirmPostDeletionDto, CreatePostDto, PostFeedQueryDto, PostIdParamDto, PostItineraryDto, PostPageQueryDto, UpdatePostDto } from './post.dto';
 import { PostsService } from './posts.service';
 import type { PostPageView, PostView } from './post-view';
 
@@ -64,6 +64,19 @@ export class PostsController {
   }
 
   /** BLG-04: author only; the service conceals other users' posts and requires confirmation for every caller. */
+  @Patch(':id/itinerary')
+  @UseGuards(AuthGuard, RolesGuard)
+  @RequireRoles(['RegisteredUser'])
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'BLG-13 (bonus): attach one of your own public itineraries to your post, or detach it with null' })
+  @ApiOkResponse({ description: 'The post; its itinerary shows only while the itinerary stays public' })
+  @ApiBadRequestResponse({ description: 'Missing, unknown or invalid fields' })
+  @ApiNotFoundResponse({ description: 'Post not found or not yours, or the itinerary is not one of your current public itineraries (private ones are not revealed)' })
+  @ApiConflictResponse({ description: 'STATE_CONFLICT: the post changed concurrently; retry' })
+  attachItinerary(@ActorParam() actor: Actor, @Param() params: PostIdParamDto, @Body() input: PostItineraryDto): Promise<PostView> {
+    return this.posts.attachItinerary(actor, params.id, input.itineraryId);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @UseGuards(AuthGuard, RolesGuard)

@@ -41,8 +41,8 @@ function matchingCabins(flight: FlightRecord, airline: AirlineView, criteria: Fl
     return (criteria.cabinClass === null || cabin.cabinClass === criteria.cabinClass) && seats >= criteria.passengerCount
       && qualifiesAdultSeatPrice({
         scheduled: flight.status === 'Scheduled', providerActive: airline.status === 'Active', policiesReady: airline.bookable,
-        departureEpochSeconds: Math.floor(flight.departureAt.getTime() / 1000), availableSeatCount: seats, adultFareUsdMinor: cabin.fareUsdMinor,
-      }, Math.floor(now.getTime() / 1000), criteria.minPriceUsdMinor, criteria.maxPriceUsdMinor);
+        departureEpochSeconds: Math.floor(flight.departureAt.getTime() / 1000), availableSeatCount: seats, adultFareMinor: cabin.fareMinor,
+      }, Math.floor(now.getTime() / 1000), criteria.minPriceMinor, criteria.maxPriceMinor);
   });
 }
 
@@ -77,7 +77,7 @@ export class FlightSearchService {
     return this.search({
       departureAirportCodes: [request.originAirportCode.trim()], arrivalAirportCodes: request.destinationAirportCodes.map((code: string): string => code.trim()),
       departureDate: request.outboundDate, returnDate: request.returnDate, passengerCount: request.passengerCount, cabinClass: request.cabinClass,
-      minPriceUsdMinor: null, maxPriceUsdMinor: null, sort: 'DepartureAsc', page: request.page,
+      minPriceMinor: null, maxPriceMinor: null, sort: 'DepartureAsc', page: request.page,
     }, new Date());
   }
 
@@ -111,8 +111,8 @@ export class FlightSearchService {
       if (airline === undefined || !isPubliclyBookable(flight, airline, now)) return [];
       const cabins: CabinRecord[] = matchingCabins(flight, airline, criteria, overdue, now);
       if (cabins.length === 0) return [];
-      const priceUsdMinor: number = Math.min(...cabins.map((cabin: CabinRecord): number => cabin.fareUsdMinor));
-      return [{ flight, airline, cabins, ranked: { flightId: flight._id.toHexString(), priceUsdMinor, durationMinutes: durationMinutes(flight), departureEpochMs: flight.departureAt.getTime() } }];
+      const priceMinor: number = Math.min(...cabins.map((cabin: CabinRecord): number => cabin.fareMinor));
+      return [{ flight, airline, cabins, ranked: { flightId: flight._id.toHexString(), priceMinor, durationMinutes: durationMinutes(flight), departureEpochMs: flight.departureAt.getTime() } }];
     });
     const byId: ReadonlyMap<string, LegMatch> = new Map(matches.map((match: LegMatch): [string, LegMatch] => [match.ranked.flightId, match]));
     const page: PageSlice<RankedFlight> = sortAndPage(matches.map((match: LegMatch): RankedFlight => match.ranked), criteria.sort, criteria.page);

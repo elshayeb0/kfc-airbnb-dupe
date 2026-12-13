@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import mongoose from 'mongoose';
 import { startTestDatabase } from './helpers.mjs';
 import { inspectFoundationMigration, migrateFoundation } from '../dist/setup/migration.js';
-import { assertSetupReady } from '../dist/setup/model-registry.js';
+import { assertSetupReady, modelDefinitions } from '../dist/setup/model-registry.js';
 
 const adoptedAt = new Date('2030-01-01T00:00:00Z');
 // Read-only metadata captured from the previous shared Atlas schema; contains no account data.
 const legacyUserValidator = JSON.parse(await readFile(new URL('./fixtures/legacy-user-validator.json', import.meta.url), 'utf8'));
 function legacyUser() {
-  return { _id: new mongoose.Types.ObjectId(), name: 'Legacy traveller', email: 'legacy@example.com', emailNormalized: 'legacy@example.com', passwordHash: 'preserved-password-hash', phone: null, preferredCurrency: 'USD', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null, registrationConsent: { acceptedAt: adoptedAt, termsVersion: 'v1', privacyVersion: 'v1' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: adoptedAt, updatedAt: adoptedAt };
+  return { _id: new mongoose.Types.ObjectId(), name: 'Legacy traveller', email: 'legacy@example.com', emailNormalized: 'legacy@example.com', passwordHash: 'preserved-password-hash', phone: null, preferredCurrency: 'EGP', role: 'RegisteredUser', status: 'Active', moderatorAssignment: null, registrationConsent: { acceptedAt: adoptedAt, termsVersion: 'v1', privacyVersion: 'v1' }, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, createdAt: adoptedAt, updatedAt: adoptedAt };
 }
 
 test('read-only preflight and repeatable migration preserve credentials and initialize explicit eligibility evidence', async () => {
@@ -35,7 +35,26 @@ test('read-only preflight and repeatable migration preserve credentials and init
     assert.equal((await migrateFoundation(connection, new Date('2030-01-02T00:00Z'))).appliedRecords, 0);
     assert.deepEqual((await inspectFoundationMigration(connection, adoptedAt)).issues, []);
     await assertSetupReady(connection);
-    assert.equal((await connection.db.listCollections().toArray()).length, 46);
+    const expectedCollections = modelDefinitions.map(definition =>
+      definition.collection ?? definition.schema.options.collection
+    );
+
+    assert.ok(expectedCollections.every(name => typeof name === 'string' && name.length > 0));
+    assert.equal(new Set(expectedCollections).size, expectedCollections.length, 'Model registry contains duplicate collection names');
+
+    const actualCollections = (await connection.db.listCollections().toArray())
+      .map(collection => collection.name)
+      .sort();
+
+    assert.deepEqual(
+      actualCollections,
+      expectedCollections.sort(),
+      'Migration must initialize exactly the registered collections'
+    );
+
+    for (const name of ['externalIdentities', 'oauthTransactions', 'oauthCompletions']) {
+      assert.ok(actualCollections.includes(name), `Missing authentication collection: ${name}`);
+    }
   } finally { await connection.close(); await database.server.stop(); }
 });
 

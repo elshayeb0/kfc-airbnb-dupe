@@ -6,7 +6,7 @@
     "validation": "JSON Schema field shapes + owning-operation rules; reject unknown fields, validate real calendar/IANA/reference relationships beyond lexical patterns. PATCH only named optional mutable fields, min one field.",
     "pagination": "Every list is page10 with total after authorization/visibility filtering and deterministic id tie-breaker. Omitted page is normalized to1 at HTTP boundary. Arrays bounded to <=60 days / <=5 images / <=4 cabins may be embedded; unbounded children use paged supporting APIs.",
     "actors": "Guest means unauthenticated access permitted; RegisteredUser alone has traveler features. All roles may manage own profile/password; administrator private-itinerary exception is narrow moderation evidence only.",
-    "money": "Booking/payment/refund cents USD safe integers; original budget amounts/rates are exact decimal strings; half-up each converted entry then sum.",
+    "money": "Booking/payment/refund EGP minor units safe integers; original budget amounts/rates are exact decimal strings; half-up each converted entry then sum.",
     "policyAdapter": "API daysBefore maps explicitly to owning Flight daysBeforeDeparture / Hotel daysBeforeCheckIn; no universal booking engine.",
     "errors": "Status/code/message/requestId retained; fieldErrors additive safe [{field,code,message}] with dotted/index paths. Transport actual DTO code owns implemented shapes. Never expose credentials/passports or provider secret payloads.",
     "idempotency": "Planned POST mutation header Idempotency-Key required unless auth/webhook/read-only preview exception; scope to actor and operation; fingerprint canonical allowed input; no input mutation.",
@@ -673,7 +673,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "extraBagUnitPriceUsdMinor": {
+        "extraBagUnitPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "maxExtraBagCount": {
@@ -684,7 +684,7 @@
       },
       "required": [
         "version",
-        "extraBagUnitPriceUsdMinor",
+        "extraBagUnitPriceMinor",
         "maxExtraBagCount"
       ],
       "additionalProperties": false
@@ -692,7 +692,7 @@
     "BaggagePolicyInput": {
       "type": "object",
       "properties": {
-        "extraBagUnitPriceUsdMinor": {
+        "extraBagUnitPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "maxExtraBagCount": {
@@ -702,7 +702,7 @@
         }
       },
       "required": [
-        "extraBagUnitPriceUsdMinor",
+        "extraBagUnitPriceMinor",
         "maxExtraBagCount"
       ],
       "additionalProperties": false
@@ -962,7 +962,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "freeBagCount": {
@@ -973,12 +973,15 @@
         "maxBagWeightKg": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "seatLayout": {
+          "$ref": "#/$defs/SeatLayout"
         }
       },
       "required": [
         "cabinClass",
         "capacity",
-        "fareUsdMinor",
+        "fareMinor",
         "freeBagCount",
         "maxBagWeightKg"
       ],
@@ -992,7 +995,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "freeBagCount": {
@@ -1003,6 +1006,9 @@
         "maxBagWeightKg": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "seatLayout": {
+          "$ref": "#/$defs/SeatLayout"
         }
       },
       "required": [],
@@ -1025,7 +1031,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "freeBagCount": {
@@ -1036,15 +1042,26 @@
         "maxBagWeightKg": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "seatLayout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeatLayout"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "cabinClass",
         "capacity",
         "availableSeats",
-        "fareUsdMinor",
+        "fareMinor",
         "freeBagCount",
-        "maxBagWeightKg"
+        "maxBagWeightKg",
+        "seatLayout"
       ],
       "additionalProperties": false
     },
@@ -1217,10 +1234,10 @@
         "cabinClass": {
           "$ref": "#/$defs/CabinClass"
         },
-        "minPriceUsdMinor": {
+        "minPriceMinor": {
           "$ref": "#/$defs/Money"
         },
-        "maxPriceUsdMinor": {
+        "maxPriceMinor": {
           "$ref": "#/$defs/Money"
         },
         "sort": {
@@ -1331,6 +1348,98 @@
       ],
       "additionalProperties": false
     },
+    "SeatLayout": {
+      "type": "object",
+      "description": "FLT-28 (bonus, proposed): cabin seat grid; seat numbers are row + letter, for example 12C.",
+      "properties": {
+        "firstRow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "lastRow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999
+        },
+        "letters": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z]$"
+          },
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "firstRow",
+        "lastRow",
+        "letters"
+      ],
+      "additionalProperties": false
+    },
+    "PassengerSeat": {
+      "type": "object",
+      "description": "FLT-28 (bonus, proposed): a chosen seat of one traveler on one booking segment.",
+      "properties": {
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "seatNumber": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,2}[A-Z]$"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "seatNumber"
+      ],
+      "additionalProperties": false
+    },
+    "BookedPassenger": {
+      "type": "object",
+      "description": "A booked passenger in booking responses: the Passenger fields plus chosen seats (FLT-28, empty when none).",
+      "properties": {
+        "fullName": {
+          "$ref": "#/$defs/Text"
+        },
+        "birthDate": {
+          "$ref": "#/$defs/LocalDate"
+        },
+        "documentNumber": {
+          "$ref": "#/$defs/Text"
+        },
+        "extraBags": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "bagWeightKg": {
+          "type": "number",
+          "minimum": 0
+        },
+        "seats": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PassengerSeat"
+          },
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "fullName",
+        "birthDate",
+        "documentNumber",
+        "extraBags",
+        "bagWeightKg",
+        "seats"
+      ],
+      "additionalProperties": false
+    },
     "FlightSelection": {
       "type": "object",
       "properties": {
@@ -1390,13 +1499,13 @@
           "minimum": 0,
           "maximum": 1
         },
-        "fareUsdMinor": {
+        "fareMinor": {
           "$ref": "#/$defs/Money"
         },
-        "baggageUsdMinor": {
+        "baggageMinor": {
           "$ref": "#/$defs/Money"
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/Money"
         }
       },
@@ -1404,9 +1513,9 @@
         "passengerIndex",
         "category",
         "seatCount",
-        "fareUsdMinor",
-        "baggageUsdMinor",
-        "totalUsdMinor"
+        "fareMinor",
+        "baggageMinor",
+        "totalMinor"
       ],
       "additionalProperties": false
     },
@@ -1430,7 +1539,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "baggagePolicy": {
@@ -1442,7 +1551,7 @@
         "cabinClass",
         "charges",
         "seatCount",
-        "totalUsdMinor",
+        "totalMinor",
         "baggagePolicy"
       ],
       "additionalProperties": false
@@ -1461,11 +1570,11 @@
           "minItems": 1,
           "maxItems": 2
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "cancellationPolicy": {
           "$ref": "#/$defs/CancellationPolicy"
@@ -1483,7 +1592,7 @@
       "required": [
         "selection",
         "segments",
-        "totalUsdMinor",
+        "totalMinor",
         "currency",
         "cancellationPolicy",
         "fingerprint",
@@ -1518,7 +1627,7 @@
             "Provider"
           ]
         },
-        "refundUsdMinor": {
+        "refundMinor": {
           "description": "Refund amount is hidden from airline moderators.",
           "anyOf": [
             {
@@ -1535,7 +1644,7 @@
       },
       "required": [
         "cause",
-        "refundUsdMinor",
+        "refundMinor",
         "occurredAt"
       ],
       "additionalProperties": false
@@ -1556,11 +1665,11 @@
         "bookingId": {
           "$ref": "#/$defs/Id"
         },
-        "amountUsdMinor": {
+        "amountMinor": {
           "$ref": "#/$defs/Money"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "type": "string",
@@ -1578,7 +1687,7 @@
         "id",
         "bookingKind",
         "bookingId",
-        "amountUsdMinor",
+        "amountMinor",
         "currency",
         "status",
         "updatedAt"
@@ -1620,11 +1729,11 @@
         "travelEndDate": {
           "$ref": "#/$defs/LocalDate"
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "$ref": "#/$defs/BookingStatus"
@@ -1658,6 +1767,10 @@
               "type": "null"
             }
           ]
+        },
+        "refundSummary": {
+          "$ref": "#/$defs/BookingRefundSummary",
+          "description": "Optional aggregate of adjusted or multiple refund obligations, visible only to authorized financial readers. Does not replace an individual refund ID."
         }
       },
       "required": [
@@ -1668,7 +1781,7 @@
         "providerName",
         "travelStartDate",
         "travelEndDate",
-        "totalUsdMinor",
+        "totalMinor",
         "currency",
         "status",
         "holdExpiresAt",
@@ -1694,7 +1807,7 @@
         "passengers": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Passenger"
+            "$ref": "#/$defs/BookedPassenger"
           }
         },
         "policyAcceptedAt": {
@@ -1867,11 +1980,11 @@
         "status": {
           "$ref": "#/$defs/BookingStatus"
         },
-        "refundUsdMinor": {
+        "refundMinor": {
           "$ref": "#/$defs/Money"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "policyVersion": {
           "type": "integer",
@@ -1891,7 +2004,7 @@
       "required": [
         "bookingId",
         "status",
-        "refundUsdMinor",
+        "refundMinor",
         "currency",
         "policyVersion",
         "eligibleUntil",
@@ -1919,16 +2032,21 @@
     "FlightChange": {
       "type": "object",
       "properties": {
-        "selection": {
-          "$ref": "#/$defs/FlightSelection"
+        "modificationId": {
+          "$ref": "#/$defs/Id"
         },
-        "expectedPreviewFingerprint": {
-          "$ref": "#/$defs/Text"
+        "quoteFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "confirmed": {
+          "const": true
         }
       },
       "required": [
-        "selection",
-        "expectedPreviewFingerprint"
+        "modificationId",
+        "quoteFingerprint",
+        "confirmed"
       ],
       "additionalProperties": false
     },
@@ -2118,7 +2236,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         }
       },
@@ -2127,7 +2245,7 @@
         "type",
         "bedCount",
         "maxOccupancy",
-        "nightlyPriceUsdMinor"
+        "nightlyPriceMinor"
       ],
       "additionalProperties": false
     },
@@ -2150,7 +2268,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "status": {
@@ -2190,7 +2308,7 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "status": {
@@ -2200,7 +2318,7 @@
             "Deactivated"
           ]
         },
-        "stayTotalUsdMinor": {
+        "stayTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         }
       },
@@ -2211,7 +2329,7 @@
         "type",
         "bedCount",
         "maxOccupancy",
-        "nightlyPriceUsdMinor",
+        "nightlyPriceMinor",
         "status"
       ],
       "additionalProperties": false
@@ -2333,6 +2451,9 @@
         "roomId": {
           "$ref": "#/$defs/Id"
         },
+        "roomNumber": {
+          "$ref": "#/$defs/Text"
+        },
         "date": {
           "$ref": "#/$defs/LocalDate"
         },
@@ -2369,6 +2490,7 @@
       },
       "required": [
         "roomId",
+        "roomNumber",
         "date",
         "status",
         "reservationReference",
@@ -2484,10 +2606,10 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "minNightlyPriceUsdMinor": {
+        "minNightlyPriceMinor": {
           "$ref": "#/$defs/Money"
         },
-        "maxNightlyPriceUsdMinor": {
+        "maxNightlyPriceMinor": {
           "$ref": "#/$defs/Money"
         },
         "minRating": {
@@ -2589,7 +2711,7 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "cheapestQualifyingNightlyPriceUsdMinor": {
+        "cheapestQualifyingNightlyPriceMinor": {
           "anyOf": [
             {
               "$ref": "#/$defs/PositiveMoney"
@@ -2617,7 +2739,7 @@
         "policies",
         "averageRating",
         "ratingCount",
-        "cheapestQualifyingNightlyPriceUsdMinor",
+        "cheapestQualifyingNightlyPriceMinor",
         "bookable"
       ],
       "additionalProperties": false
@@ -2732,10 +2854,10 @@
           "minimum": 1,
           "maximum": 9007199254740991
         },
-        "nightlyPriceUsdMinor": {
+        "nightlyPriceMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
-        "stayTotalUsdMinor": {
+        "stayTotalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         }
       },
@@ -2744,8 +2866,8 @@
         "adultCount",
         "childrenAges",
         "nightCount",
-        "nightlyPriceUsdMinor",
-        "stayTotalUsdMinor"
+        "nightlyPriceMinor",
+        "stayTotalMinor"
       ],
       "additionalProperties": false
     },
@@ -2762,11 +2884,11 @@
           },
           "minItems": 1
         },
-        "totalUsdMinor": {
+        "totalMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "policies": {
           "$ref": "#/$defs/HotelPolicies"
@@ -2784,7 +2906,7 @@
       "required": [
         "selection",
         "rooms",
-        "totalUsdMinor",
+        "totalMinor",
         "currency",
         "policies",
         "fingerprint",
@@ -2961,6 +3083,16 @@
         },
         "updatedAt": {
           "$ref": "#/$defs/Instant"
+        },
+        "reply": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewReply"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -2970,7 +3102,8 @@
         "author",
         "rating",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "reply"
       ],
       "additionalProperties": false
     },
@@ -3009,7 +3142,9 @@
       "type": "object",
       "properties": {
         "body": {
-          "$ref": "#/$defs/Text"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
         }
       },
       "required": [
@@ -3132,11 +3267,11 @@
             }
           ]
         },
-        "amountUsdMinor": {
+        "amountMinor": {
           "$ref": "#/$defs/PositiveMoney"
         },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         },
         "status": {
           "type": "string",
@@ -3157,7 +3292,7 @@
         "bookingKind",
         "bookingId",
         "stripePaymentId",
-        "amountUsdMinor",
+        "amountMinor",
         "currency",
         "status",
         "holdExpiresAt"
@@ -4519,6 +4654,16 @@
         },
         "likedByMe": {
           "type": "boolean"
+        },
+        "itinerary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AttachedItinerary"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -4526,7 +4671,8 @@
         "body",
         "images",
         "comments",
-        "likedByMe"
+        "likedByMe",
+        "itinerary"
       ],
       "additionalProperties": false
     },
@@ -4973,7 +5119,8 @@
             "RefundStatus",
             "FlightScheduleChanged",
             "AccountStatusChanged",
-            "ProviderStatusChanged"
+            "ProviderStatusChanged",
+            "FlightBookingModified"
           ]
         },
         "subjectKind": {
@@ -5113,23 +5260,35 @@
         "providerId": {
           "$ref": "#/$defs/Id"
         },
+        "providerName": {
+          "$ref": "#/$defs/Text"
+        },
         "bookingCount": {
           "type": "integer",
           "minimum": 0,
           "maximum": 9007199254740991
         },
-        "revenueUsdMinor": {
+        "grossRevenueMinor": {
           "$ref": "#/$defs/Money"
         },
+        "refundedMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "revenueMinor": {
+          "$ref": "#/$defs/SignedMoney"
+        },
         "currency": {
-          "const": "USD"
+          "const": "EGP"
         }
       },
       "required": [
         "kind",
         "providerId",
+        "providerName",
         "bookingCount",
-        "revenueUsdMinor",
+        "grossRevenueMinor",
+        "refundedMinor",
+        "revenueMinor",
         "currency"
       ],
       "additionalProperties": false
@@ -6882,6 +7041,28 @@
       "required": [],
       "additionalProperties": false
     },
+    "ReviewReply": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "body",
+        "createdAt",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
     "GetapiitinerariespubliciddaysdayIdactivitiesParams": {
       "type": "object",
       "properties": {
@@ -6925,6 +7106,530 @@
         }
       },
       "required": [],
+      "additionalProperties": false
+    },
+    "ItineraryBookingLink": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "itineraryId": {
+          "$ref": "#/$defs/Id"
+        },
+        "dayId": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingKind": {
+          "type": "string",
+          "enum": [
+            "Flight",
+            "Hotel"
+          ]
+        },
+        "bookingId": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingReference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bookingStatus": {
+          "type": "string",
+          "enum": [
+            "PendingPayment",
+            "Confirmed",
+            "Completed",
+            "Expired",
+            "Cancelled"
+          ]
+        },
+        "amount": {
+          "$ref": "#/$defs/Decimal"
+        },
+        "currency": {
+          "const": "EGP"
+        },
+        "countsInBudget": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "id",
+        "itineraryId",
+        "dayId",
+        "bookingKind",
+        "bookingId",
+        "bookingReference",
+        "bookingStatus",
+        "amount",
+        "currency",
+        "countsInBudget",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "ItineraryBookingLinkPage": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ItineraryBookingLink"
+          }
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "pageSize": {
+          "const": 10
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "page",
+        "pageSize",
+        "total"
+      ],
+      "additionalProperties": false
+    },
+    "GetapiitinerariesidbookingsParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "DeleteapiitinerariesidbookingslinkIdParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "linkId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "linkId"
+      ],
+      "additionalProperties": false
+    },
+    "AttachedItinerary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "countryCodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReferenceId"
+          }
+        },
+        "startDate": {
+          "$ref": "#/$defs/LocalDate"
+        },
+        "dayCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "countryCodes",
+        "startDate",
+        "dayCount"
+      ],
+      "additionalProperties": false
+    },
+    "SignedMoney": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "PostapiauthresendverificationParams": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "BookingRefundSummary": {
+      "type": "object",
+      "properties": {
+        "amountMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "refundedMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "pendingMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "failedMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "currency": {
+          "const": "EGP"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending",
+            "Refunded",
+            "Failed"
+          ]
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "amountMinor",
+        "refundedMinor",
+        "pendingMinor",
+        "failedMinor",
+        "count",
+        "currency",
+        "status",
+        "updatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationQuoteInput": {
+      "type": "object",
+      "properties": {
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "replacementFlightId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "replacementFlightId"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationReserve": {
+      "type": "object",
+      "properties": {
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "replacementFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "quoteFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      },
+      "required": [
+        "segmentIndex",
+        "replacementFlightId",
+        "quoteFingerprint"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationParams": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "modificationId": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "id",
+        "modificationId"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationQuote": {
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "originalFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "replacement": {
+          "$ref": "#/$defs/FlightSegmentQuote"
+        },
+        "originalTotalMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "replacementTotalMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "differenceMinor": {
+          "$ref": "#/$defs/SignedMoney"
+        },
+        "additionalPaymentMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "refundMinor": {
+          "$ref": "#/$defs/Money"
+        },
+        "currency": {
+          "const": "EGP"
+        },
+        "replacementCancellationPolicy": {
+          "$ref": "#/$defs/CancellationPolicy"
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "computedAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "reservesInventory": {
+          "const": false
+        }
+      },
+      "required": [
+        "bookingId",
+        "bookingRevision",
+        "segmentIndex",
+        "originalFlightId",
+        "replacement",
+        "originalTotalMinor",
+        "replacementTotalMinor",
+        "differenceMinor",
+        "additionalPaymentMinor",
+        "refundMinor",
+        "currency",
+        "replacementCancellationPolicy",
+        "fingerprint",
+        "computedAt",
+        "reservesInventory"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationView": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "bookingId": {
+          "$ref": "#/$defs/Id"
+        },
+        "segmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "originalFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "replacementFlightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "originalTotalMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "replacementTotalMinor": {
+          "$ref": "#/$defs/PositiveMoney"
+        },
+        "differenceMinor": {
+          "$ref": "#/$defs/SignedMoney"
+        },
+        "currency": {
+          "const": "EGP"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Held",
+            "Applied",
+            "Released"
+          ]
+        },
+        "deadline": {
+          "$ref": "#/$defs/Instant"
+        },
+        "releaseReason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "quoteFingerprint": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "replacementCancellationPolicy": {
+          "$ref": "#/$defs/CancellationPolicy"
+        },
+        "paymentId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appliedAt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "original": {
+          "$ref": "#/$defs/FlightModificationSegment"
+        },
+        "replacement": {
+          "$ref": "#/$defs/FlightModificationSegment"
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "segmentIndex",
+        "originalFlightId",
+        "replacementFlightId",
+        "originalTotalMinor",
+        "replacementTotalMinor",
+        "differenceMinor",
+        "currency",
+        "status",
+        "deadline",
+        "releaseReason",
+        "quoteFingerprint",
+        "replacementCancellationPolicy",
+        "paymentId",
+        "appliedAt",
+        "original",
+        "replacement"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationAvailability": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "active": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlightModificationView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "FlightModificationSegment": {
+      "type": "object",
+      "properties": {
+        "flightId": {
+          "$ref": "#/$defs/Id"
+        },
+        "flightNumber": {
+          "$ref": "#/$defs/Text"
+        },
+        "departureAirportCode": {
+          "$ref": "#/$defs/Text"
+        },
+        "arrivalAirportCode": {
+          "$ref": "#/$defs/Text"
+        },
+        "departureAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "arrivalAt": {
+          "$ref": "#/$defs/Instant"
+        },
+        "cabinClass": {
+          "$ref": "#/$defs/CabinClass"
+        },
+        "seatCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "flightId",
+        "flightNumber",
+        "departureAirportCode",
+        "arrivalAirportCode",
+        "departureAt",
+        "arrivalAt",
+        "cabinClass",
+        "seatCount"
+      ],
       "additionalProperties": false
     }
   },
@@ -7022,24 +7727,18 @@
         "Guest"
       ],
       "rules": [
-        "Consume single-use verified email token; bonus deferred.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "ACC-02: consume a current EmailVerification token once (24-hour lifetime, superseded by any newer verification token) and set emailVerifiedAt; only the SHA-256 digest is stored. Concurrent redemptions have one winner. Unknown, used, superseded and expired tokens and tokens of deactivated accounts all answer the same 404."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "token missing or not the 43-character base64url code, or an unknown query field."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The identity bonus is disabled, or the link is unknown, used, superseded, expired or belongs to a deactivated account."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -7049,13 +7748,103 @@
       "requirementIds": [
         "ACC-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/resend-verification",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PostapiauthresendverificationParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 202,
+        "schema": {
+          "$ref": "#/$defs/Accepted"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "ACC-02: a new verification email for the signed-in, active, unverified traveller; the new token supersedes the older link. At most one per minute per account (429 otherwise); concurrent resends serialize on the account revision."
+      ],
+      "errors": [
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED)."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Not an active RegisteredUser (ROLE_FORBIDDEN) or a temporary-password session (PASSWORD_CHANGE_REQUIRED)."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "The identity bonus is disabled."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "The email is already verified (implemented code EMAIL_ALREADY_VERIFIED)."
+        },
+        {
+          "status": 429,
+          "code": "TOO_MANY_REQUESTS",
+          "when": "Less than a minute since the previous verification email (implemented code RESEND_COOLDOWN)."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        }
+      ],
+      "idempotency": "Authentication exception: no Idempotency-Key; the one-minute cooldown prevents duplicate emails from retries.",
+      "timeBoundary": "Use explicit server UTC now for the cooldown and token expiry; recheck the account state in the transaction.",
+      "id": "POST /api/auth/resend-verification",
+      "source": "supporting",
+      "requirementIds": [
+        "ACC-02"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
+      "owner": "Ziad",
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
     },
     {
       "method": "POST",
@@ -7230,24 +8019,18 @@
         "Guest"
       ],
       "rules": [
-        "Always generic accepted response; bonus token/email flow deferred.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "ACC-07: always 202 { accepted: true }, identical for known, unknown, suspended, deactivated and staff emails, after a fixed minimum response time. Only an Active RegisteredUser gets a reset email: a 30-minute single-use token (digest stored) that supersedes older reset tokens, queued in the same transaction; at most one new email per account per minute."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "email missing or not an email address, or an unknown field."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The identity bonus is disabled."
         },
         {
           "status": 403,
@@ -7255,20 +8038,27 @@
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
         }
       ],
-      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
+      "idempotency": "Authentication exception: no Idempotency-Key (the header shape is empty). Repeats within a minute issue nothing new; a later request supersedes the earlier link.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "POST /api/auth/forgot-password",
       "source": "pdf",
       "requirementIds": [
         "ACC-07"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
     },
     {
       "method": "POST",
@@ -7297,24 +8087,23 @@
         "Guest"
       ],
       "rules": [
-        "Validate token/password and revoke all sessions; bonus deferred.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "ACC-07: in one transaction consume the current PasswordReset token, replace the password (ACC-01 rules), clear mustChangePassword and the failed-login lock, and revoke every session; one winner on concurrent redemption. Only an Active RegisteredUser may reset; otherwise 409 and the token stays unused."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "token not the 43-character code, a new password that breaks the ACC-01 rules, or an unknown field."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "The identity bonus is disabled, or the link is unknown, used, superseded or expired."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The account is suspended, deactivated or not a registered traveller (implemented code ACCOUNT_NOT_ELIGIBLE)."
         },
         {
           "status": 403,
@@ -7329,13 +8118,20 @@
       "requirementIds": [
         "ACC-07"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/identity-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/accounts.controller.ts",
+        "apps/api/src/modules/accounts/identity.service.ts",
+        "apps/api/src/modules/shared/email-outbox.worker.ts"
+      ]
     },
     {
       "method": "POST",
@@ -10440,8 +11236,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus: preserve original booking until atomic replacement/payment difference succeeds; contract requires additional bonus design before implementation.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Confirm the exact owned reserved journal and fingerprint with confirmed=true. Equal/lower fare applies atomically; higher fare prepares one additional payment while returning the unchanged active booking until a verified provider success applies the replacement.",
+        "The mutation is available only under the isolated acceptance gate pending controlled migration and full qualification."
       ],
       "errors": [
         {
@@ -10473,9 +11269,14 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
         }
       ],
-      "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
+      "idempotency": "The journal identity is the operation identity; replay preserves the original accepted terms and never reapplies a settled modification.",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "PATCH /api/flight-bookings/:id/change-flight",
       "source": "pdf",
@@ -10578,7 +11379,7 @@
           "$ref": "#/$defs/Empty"
         },
         "headers": {
-          "$ref": "#/$defs/Empty"
+          "$ref": "#/$defs/IdempotencyHeader"
         },
         "body": {
           "$ref": "#/$defs/SeatChoice"
@@ -10594,8 +11395,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus: per-segment seat choice and uniqueness require separate approved optional seat-map design.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Approved bonus: the owner chooses or changes one seat per traveler per segment of a Confirmed booking, free of charge, until 1 hour before the flight's current departure.",
+        "The seat must exist in the cabin seat layout set by the airline moderator; a cabin without a layout offers no seat choice. Infants occupy no seat.",
+        "A unique (flight, cabin, seat) index makes concurrent picks of one seat commit at most once; one seat per traveler per segment. Seats are released when the booking or the flight is cancelled and kept on a schedule change."
       ],
       "errors": [
         {
@@ -10627,22 +11429,67 @@
           "status": 403,
           "code": "ORIGIN_REJECTED",
           "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_SEAT",
+          "when": "The seat number does not exist in the cabin seat layout."
+        },
+        {
+          "status": 400,
+          "code": "INVALID_SEAT_TARGET",
+          "when": "segmentIndex or passengerIndex does not match the booking."
+        },
+        {
+          "status": 409,
+          "code": "BOOKING_NOT_CONFIRMED",
+          "when": "The booking is not Confirmed."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_SELECTION_CLOSED",
+          "when": "The flight departs within 1 hour or is no longer Scheduled."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_MAP_UNAVAILABLE",
+          "when": "The cabin has no seat layout yet."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_NOT_APPLICABLE",
+          "when": "The traveler (an infant) occupies no seat."
+        },
+        {
+          "status": 409,
+          "code": "SEAT_TAKEN",
+          "when": "Another traveler holds the seat, including a concurrent pick that committed first."
+        },
+        {
+          "status": 409,
+          "code": "IDEMPOTENCY_KEY_REUSED",
+          "when": "The Idempotency-Key was used for different input."
         }
       ],
-      "idempotency": "conditional current-resource transition; repeated identical state change has no duplicated effects",
+      "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
       "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
       "id": "PATCH /api/flight-bookings/:id/seat",
       "source": "pdf",
       "requirementIds": [
         "FLT-28"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ahmed Dakroury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/flights-seats-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/flights/flight-seats.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -11065,7 +11912,7 @@
         "HotelModerator"
       ],
       "rules": [
-        "Assigned hotel, unique room number/name within provider; positive beds, capacity and integer USD cents."
+        "Assigned hotel, unique room number/name within provider; positive beds, capacity and integer EGP minor units."
       ],
       "errors": [
         {
@@ -11434,7 +12281,7 @@
         {
           "status": 400,
           "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
-          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "A free room total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER EGP minor units; never rounded."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -12079,12 +12926,12 @@
         {
           "status": 400,
           "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
-          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER EGP minor units, the same exact rule as the free-room search; never rounded."
         },
         {
           "status": 400,
           "code": "HOTEL_TOTAL_TOO_LARGE",
-          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER EGP minor units; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -12783,8 +13630,8 @@
         "HotelModerator"
       ],
       "rules": [
-        "Deferred bonus moderator reply; only assigned hotel and eligible public review.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Assigned hotel moderator replies once to a visible review; conceal foreign, hidden and deleted reviews, preserve rating and review timestamps, and replay idempotent requests safely.",
+        "The hotel has one immutable plain-text reply of 1-1000 trimmed characters; no email or notification is sent. The same Idempotency-Key and input replay, while changed input conflicts."
       ],
       "errors": [
         {
@@ -12825,13 +13672,18 @@
       "requirementIds": [
         "HTL-26"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Youssef Koury",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/hotel-review-reply-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotel-reviews.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -13269,7 +14121,8 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Payment owner only; expose normalized operational status without card data/client secret."
+        "Payment owner only; expose normalized operational status without card data/client secret.",
+        "For an adjustment payment, return its frozen modification deadline rather than the original hold deadline."
       ],
       "errors": [
         {
@@ -15763,15 +16616,17 @@
       "response": {
         "status": 201,
         "schema": {
-          "$ref": "#/$defs/Itinerary"
+          "$ref": "#/$defs/ItineraryBookingLink"
         }
       },
       "actors": [
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus owner-only linkage and budget deduplication; no mandatory dependency on linking.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Approved bonus owner-only linkage and budget deduplication; no mandatory dependency on linking.",
+        "Only the itinerary owner may link, and only their own Flight or Hotel booking (read through the owning domain's exported operation in the same transaction); another user's or an unknown booking is 404.",
+        "Only a Confirmed or Completed booking is linkable (409 BOOKING_NOT_LINKABLE). One booking is linked at most once per itinerary (unique index; 409 BOOKING_ALREADY_LINKED), so the budget counts it once.",
+        "A linked booking counts in the owner's budget summary at its exact EGP total (Hotel as Accommodation, Flight as IntercityTransport), converted like any entry; after cancellation its cost is the total minus successful refunds read from Payments in the same snapshot; pending and failed refunds do not reduce cost, and Expired bookings count zero. Public summaries and clones never include links."
       ],
       "errors": [
         {
@@ -15792,12 +16647,27 @@
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "Itinerary, day or booking missing, or concealed because it belongs to another user."
+        },
+        {
+          "status": 409,
+          "code": "BOOKING_NOT_LINKABLE",
+          "when": "The booking is PendingPayment, Expired or Cancelled."
+        },
+        {
+          "status": 409,
+          "code": "BOOKING_ALREADY_LINKED",
+          "when": "The same booking is already linked to this itinerary."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The Idempotency-Key was already used with a different link request."
+        },
+        {
+          "status": 410,
+          "code": "GONE",
+          "when": "The link created with this Idempotency-Key was removed."
         },
         {
           "status": 403,
@@ -15812,13 +16682,168 @@
       "requirementIds": [
         "ITN-27"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-booking-links.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/booking-links.service.ts"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/itineraries/:id/bookings",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapiitinerariesidbookingsParams"
+        },
+        "query": {
+          "$ref": "#/$defs/PageQuery"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/ItineraryBookingLinkPage"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Owner parent only; stable page of ten ordered oldest first by ID, each link with the owning domain's current booking status and current EGP budget cost; the budget always counts every link independent of page."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Itinerary missing or owned by another user."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization and current booking facts",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/itineraries/:id/bookings",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-27"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
+      "owner": "Renad Osama",
+      "evidenceRefs": [
+        "apps/api/test/itineraries-booking-links.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs"
+      ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/booking-links.service.ts"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/itineraries/:id/bookings/:linkId",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/DeleteapiitinerariesidbookingslinkIdParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/ConfirmedAction"
+        }
+      },
+      "response": {
+        "status": 204,
+        "schema": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Owner only, after explicit confirmation, under the parent guard. Removes only the link: the booking is never changed or cancelled, other links stay, and the budget stops counting it. Deleting the day or itinerary also removes its links."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Link or itinerary missing, or owned by another user."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        }
+      ],
+      "idempotency": "confirmed delete; repeating it after success returns 404",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "DELETE /api/itineraries/:id/bookings/:linkId",
+      "source": "supporting",
+      "requirementIds": [
+        "ITN-27"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
+      "owner": "Renad Osama",
+      "evidenceRefs": [
+        "apps/api/test/itineraries-booking-links.test.mjs",
+        "apps/api/test/payment-settlement.test.mjs"
+      ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/booking-links.service.ts"
+      ]
     },
     {
       "method": "GET",
@@ -15847,8 +16872,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus owner-authorized print/export from coherent private itinerary snapshot.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Approved bonus owner-authorized print/export from coherent private itinerary snapshot.",
+        "Owner only; another user's itinerary, even a public one, is 404. Itinerary, days, activities, budget entries, transport costs, linked bookings and the converted budget summary are read in one snapshot transaction.",
+        "A4 PDF with an embedded licensed Unicode font and shaped Arabic text, several pages as needed; unsupported font characters return 400 PDF_CHARACTER_UNSUPPORTED. Served as an attachment with Cache-Control no-store."
       ],
       "errors": [
         {
@@ -15875,6 +16901,16 @@
           "status": 409,
           "code": "STATE_CONFLICT",
           "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 503,
+          "code": "FX_RATES_UNAVAILABLE",
+          "when": "No stored exchange rates exist for the budget summary."
+        },
+        {
+          "status": 400,
+          "code": "PDF_CHARACTER_UNSUPPORTED",
+          "when": "Itinerary text contains a character outside the embedded font coverage; edit the reported character before export."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -15884,13 +16920,18 @@
       "requirementIds": [
         "ITN-28"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Renad Osama",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/itineraries-pdf.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/itineraries/itinerary-pdf.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -17231,8 +18272,9 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred bonus author-owned eligible itinerary association; avoid disclosing private source.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "Approved bonus author-owned eligible itinerary association; avoid disclosing private source.",
+        "Only the post's author; eligible means one of the author's own itineraries that Itineraries currently lists as Public and Visible (the BLG-12 public-author read). Anything else, including the author's own private itinerary, is 404 without a reason. null detaches; repeating the current state changes nothing; a concurrent post change is 409.",
+        "Only the reference is stored. Every post read re-checks the source, so Post.itinerary shows the public summary (id, title, countries, start date, day count) only while the itinerary is public and is null after it becomes private, hidden or deleted, or its author is deactivated. Feed summaries are unchanged."
       ],
       "errors": [
         {
@@ -17253,12 +18295,12 @@
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "Post missing or not the actor's own, or the itinerary is not currently one of the author's public itineraries (private ones are not revealed)."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The post changed concurrently between the read and the guarded write; retry."
         },
         {
           "status": 403,
@@ -17273,13 +18315,18 @@
       "requirementIds": [
         "BLG-13"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Hana Ahmed",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/community-post-itinerary.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/community/posts.service.ts"
+      ]
     },
     {
       "method": "POST",
@@ -17485,12 +18532,12 @@
         {
           "status": 400,
           "code": "HOTEL_STAY_TOTAL_TOO_LARGE",
-          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER USD cents, the same exact rule as the free-room search; never rounded."
+          "when": "One selected room's stay total (nightly price times nights) exceeds Number.MAX_SAFE_INTEGER EGP minor units, the same exact rule as the free-room search; never rounded."
         },
         {
           "status": 400,
           "code": "HOTEL_TOTAL_TOO_LARGE",
-          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER USD cents; never rounded."
+          "when": "The sum of the selected rooms' stay totals exceeds Number.MAX_SAFE_INTEGER EGP minor units; never rounded."
         }
       ],
       "idempotency": "owner/operation-scoped Idempotency-Key and canonical request fingerprint; same key/input returns same result; changed input 409",
@@ -19386,34 +20433,25 @@
         "Administrator"
       ],
       "rules": [
-        "Deferred BON-01: read-only provider bookings/revenue grouped over selected inclusive calendar period; revenue recognition/refund accounting needs bonus design.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-01: Administrator only (active, no temporary password), rechecked in the read transaction. fromDate and toDate are required real YYYY-MM-DD dates, fromDate <= toDate, inclusive UTC calendar days, at most 366 days; page defaults to 1.",
+        "BON-01 cash basis: grossRevenueMinor = payments whose successful provider attempt succeeded inside the period; refundedMinor = refunds with status Refunded whose completedAt is inside the period; revenueMinor = gross - refunded (negative when the period only holds refunds of earlier payments); bookingCount = bookings whose payment succeeded in the period. Pending and Failed refunds never count. EGP safe-integer minor units.",
+        "BON-01: a provider appears when it has any counted payment or refund in the period, deactivated providers included, with its current name. A flight booking belongs to its outbound (first segment) airline. Order: revenueMinor descending, then providerId ascending, then kind; ten per page with total."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "Missing fromDate or toDate, a date that is not a real YYYY-MM-DD calendar date, fromDate after toDate, a period of more than 366 days, a page that is not a whole number from 1, or an unknown query field."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED)."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Not an active Administrator (ROLE_FORBIDDEN) or a temporary-password session (PASSWORD_CHANGE_REQUIRED)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -19423,13 +20461,21 @@
       "requirementIds": [
         "BON-01"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/admin-analytics-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/accounts/admin-analytics.controller.ts",
+        "apps/api/src/modules/accounts/admin-analytics.workflow.ts",
+        "apps/api/src/modules/accounts/admin-analytics.ts",
+        "apps/api/src/modules/payments/payment-revenue.reader.ts"
+      ]
     },
     {
       "method": "GET",
@@ -19458,34 +20504,23 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred BON-02: own favourites, currently accessible hotels/public itineraries only.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-02: the owner's favourites only, newest createdAt first with the id descending as the final tie-breaker. Every read asks Hotels (Active hotels) and Itineraries (Public, Visible, author not deactivated) which targets are public now; a concealed target is left out of items and total before the page of ten is taken, and returns when it becomes public again. title is the current hotel name or itinerary title, never a stored copy."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "page is not a whole number from 1 to 9007199254740991, or an unknown query field."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED); a suspension revokes every session."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
-        },
-        {
-          "status": 404,
-          "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "Not a RegisteredUser (ROLE_FORBIDDEN), or a temporary-password session (PASSWORD_CHANGE_REQUIRED); a suspended account cannot sign in (ACCOUNT_SUSPENDED)."
         }
       ],
       "idempotency": "read-only; repeated reads recheck current authorization",
@@ -19495,13 +20530,20 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/favourites-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/favourites/favourites.controller.ts",
+        "apps/api/src/modules/favourites/favourites.service.ts",
+        "apps/api/src/modules/favourites/favourite-rules.ts"
+      ]
     },
     {
       "method": "POST",
@@ -19530,34 +20572,34 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred BON-02: owner-target uniqueness and current public eligibility; never grants private access.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-02: save an Active hotel or a Public, Visible itinerary of an author who is not deactivated (own private itineraries included in the refusal). Unknown, deactivated, private, hidden, deleted, deactivated-author or wrong-kind targets get one identical 404 with no reason. One favourite per owner, kind and target (unique index); a duplicate with another key is 409.",
+        "BON-02: the Idempotency-Key is decided before the target: other input with a used key is 409 whatever the target; the same key and input replay the stored favourite only while its target is still public (otherwise 404); a key whose favourite was removed is 409, so a removal is never silently undone. Key records last 30 days."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "Missing Idempotency-Key, a key of more than 128 characters after trimming, kind not Hotel or Itinerary, targetId not a 24-character hexadecimal id, or an unknown field; fieldErrors names the field."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED); a suspension revokes every session."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
+          "when": "Not a RegisteredUser (ROLE_FORBIDDEN), or a temporary-password session (PASSWORD_CHANGE_REQUIRED); a suspended account cannot sign in (ACCOUNT_SUSPENDED)."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
+          "when": "The target does not exist or is not public now; the same answer for every reason."
         },
         {
           "status": 409,
           "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "The target is already saved, the key was used with other input, or the favourite saved with this key was removed."
         },
         {
           "status": 403,
@@ -19572,13 +20614,20 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/favourites-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/favourites/favourites.controller.ts",
+        "apps/api/src/modules/favourites/favourites.service.ts",
+        "apps/api/src/modules/favourites/favourite-rules.ts"
+      ]
     },
     {
       "method": "DELETE",
@@ -19607,34 +20656,28 @@
         "RegisteredUser"
       ],
       "rules": [
-        "Deferred BON-02: remove own favourite only.",
-        "Field shape reserves an optional interface only; detailed bonus business decisions and implementation are deferred until mandatory backend acceptance."
+        "BON-02: remove one of the owner's favourites after { \"confirmed\": true }, whatever the target's current visibility. Another owner's or a missing favourite is 404; a repeated removal is 404 and changes nothing."
       ],
       "errors": [
         {
           "status": 400,
           "code": "HTTP_400",
-          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+          "when": "The body is not exactly { \"confirmed\": true } or the id is not a 24-character hexadecimal id."
         },
         {
           "status": 401,
           "code": "UNAUTHENTICATED",
-          "when": "No current active session or temporary-password session lacks capability."
+          "when": "No current active session (implemented codes AUTH_REQUIRED, SESSION_EXPIRED); a suspension revokes every session."
         },
         {
           "status": 403,
           "code": "FORBIDDEN",
-          "when": "Actor role/provider scope is insufficient."
+          "when": "Not a RegisteredUser (ROLE_FORBIDDEN), or a temporary-password session (PASSWORD_CHANGE_REQUIRED); a suspended account cannot sign in (ACCOUNT_SUSPENDED)."
         },
         {
           "status": 404,
           "code": "NOT_FOUND",
-          "when": "Resource missing or concealed by ownership/visibility."
-        },
-        {
-          "status": 409,
-          "code": "STATE_CONFLICT",
-          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+          "when": "No favourite with this id belongs to the actor."
         },
         {
           "status": 403,
@@ -19649,13 +20692,20 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
-      "contractStatus": "deferred-design",
+      "status": "implemented",
+      "contractStatus": "approved-bonus-design",
       "owner": "Ziad",
-      "evidenceRefs": [],
+      "evidenceRefs": [
+        "apps/api/test/favourites-http.test.mjs"
+      ],
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/favourites/favourites.controller.ts",
+        "apps/api/src/modules/favourites/favourites.service.ts",
+        "apps/api/src/modules/favourites/favourite-rules.ts"
+      ]
     },
     {
       "method": "GET",
@@ -19765,7 +20815,7 @@
       ],
       "rules": [
         "Read-only budget of a public itinerary (ITN-21 requires viewing the budget) with the same exactly-once, half-up conversion and grouping rules as the owner summary.",
-        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise USD for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
+        "Target currency: the signed-in viewer's preferredCurrency when a valid session is present, otherwise EGP for a genuinely unauthenticated guest (no access cookie); a supplied cookie, even empty, is authenticated by the Accounts OptionalAuthGuard: empty, malformed, expired or revoked is rejected with 401 and a suspended or temporary-password session with 403, never downgraded to a guest.",
         "Readable only while Public, Visible and the author is not deactivated (Accounts readPublicAuthors); otherwise the same 404 as a missing itinerary. Rechecked on every request."
       ],
       "errors": [
@@ -19820,6 +20870,475 @@
       "errorResponseSchema": {
         "$ref": "#/$defs/Error"
       }
+    },
+    {
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/modification-quote",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/FlightModificationQuoteInput"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationQuote"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read-only preview of a same-route and cabin replacement; no reservation or payment mutation."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "No mutation; reprice from authoritative server facts on every preview.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "POST /api/flight-bookings/:id/modification-quote",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/modifications",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/IdempotencyHeader"
+        },
+        "body": {
+          "$ref": "#/$defs/FlightModificationReserve"
+        }
+      },
+      "response": {
+        "status": 201,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationView"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Reserve one replacement inventory claim while keeping the confirmed booking unchanged. Requires the current quote fingerprint."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "Same actor/key and request returns the same journal and deadline; changed input under that key is a conflict.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "POST /api/flight-bookings/:id/modifications",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/flight-bookings/:id/modifications/:modificationId",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/FlightModificationParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationView"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Read the exact owned nested journal, including its lifecycle, deadline and accepted additional payment identity."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "Read-only; ownership and parent relationship are checked every time.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/flight-bookings/:id/modifications/:modificationId",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/flight-bookings/:id/modifications/:modificationId/payment",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/FlightModificationParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/PaymentSession"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Return the accepted higher-fare generation's transient Stripe session with Cache-Control no-store. No client-supplied amount or success evidence."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 409,
+          "code": "STATE_CONFLICT",
+          "when": "State, inventory, policy fingerprint, uniqueness or idempotency conflicts with the requested mutation."
+        },
+        {
+          "status": 403,
+          "code": "ORIGIN_REJECTED",
+          "when": "Browser mutation missing exact configured Origin or origin is untrusted."
+        },
+        {
+          "status": 503,
+          "code": "MODIFICATION_SETTLEMENT_UNAVAILABLE",
+          "when": "The deployment has not enabled the isolated FLT-27 acceptance composition."
+        }
+      ],
+      "idempotency": "The accepted journal and stored provider generation identify the operation; repeat submission reuses its intent and original deadline.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "POST /api/flight-bookings/:id/modifications/:modificationId/payment",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/flight-bookings/:id/modifications",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/PatchapiflightbookingsidchangeflightParams"
+        },
+        "query": {
+          "$ref": "#/$defs/Empty"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/FlightModificationAvailability"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Return deployment availability and the single Held journal, if any, for an owned booking; no claim or payment mutation. Disabled deployments return enabled false and active null only after ownership verification."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        }
+      ],
+      "idempotency": "Read-only; recheck booking ownership every time, including when disabled.",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/flight-bookings/:id/modifications",
+      "source": "supporting",
+      "requirementIds": [
+        "FLT-27"
+      ],
+      "status": "deferred",
+      "contractStatus": "deferred-design",
+      "owner": "Ahmed Dakroury",
+      "evidenceRefs": [],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/hotels/:id/reviews/mine-hidden",
+      "request": {
+        "path": {
+          "$ref": "#/$defs/GetapihotelsidreviewsParams"
+        },
+        "query": {
+          "$ref": "#/$defs/PageQuery"
+        },
+        "headers": {
+          "$ref": "#/$defs/Empty"
+        },
+        "body": {
+          "$ref": "#/$defs/Empty"
+        }
+      },
+      "response": {
+        "status": 200,
+        "schema": {
+          "$ref": "#/$defs/ReviewPage"
+        }
+      },
+      "actors": [
+        "RegisteredUser"
+      ],
+      "rules": [
+        "Current active traveller only; filter by hotel and authenticated author, hidden state and no deletion before paging or counting.",
+        "Ten per page, newest first with deterministic ID tie-breaker. Public review totals and hotel ratings remain unchanged. Response is private and not cacheable."
+      ],
+      "errors": [
+        {
+          "status": 400,
+          "code": "HTTP_400",
+          "when": "Unknown/invalid fields, invalid references or inconsistent date/filter inputs; fieldErrors maps submitted field paths."
+        },
+        {
+          "status": 401,
+          "code": "UNAUTHENTICATED",
+          "when": "No current active session or temporary-password session lacks capability."
+        },
+        {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "when": "Actor role/provider scope is insufficient."
+        },
+        {
+          "status": 404,
+          "code": "NOT_FOUND",
+          "when": "Resource missing or concealed by ownership/visibility."
+        },
+        {
+          "status": 404,
+          "code": "HOTEL_NOT_FOUND",
+          "when": "Hotel missing, malformed id or not active."
+        }
+      ],
+      "idempotency": "read-only; repeated reads recheck current authorization",
+      "timeBoundary": "Use explicit server UTC now; recheck authorization and resource state when executing, not only at controller validation. Local dates stay calendar dates.",
+      "id": "GET /api/hotels/:id/reviews/mine-hidden",
+      "source": "supporting",
+      "requirementIds": [
+        "GEN-10"
+      ],
+      "status": "implemented",
+      "contractStatus": "approved-foundation-convention",
+      "owner": "Youssef Koury",
+      "evidenceRefs": [
+        "apps/api/test/hotel-reservations-http.test.mjs",
+        "tools/test-browser-hotels.mjs"
+      ],
+      "errorResponseSchema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementationRefs": [
+        "apps/api/src/modules/hotels/hotels.controller.ts",
+        "apps/api/src/modules/hotels/hotel-reviews.service.ts"
+      ]
     }
   ]
 }

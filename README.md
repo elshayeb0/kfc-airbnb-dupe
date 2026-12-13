@@ -1,230 +1,363 @@
-# GIU Airbnb
+<div align="center">
 
-**A travel booking, itinerary-planning, and community platform**  
-*German International University (GIU) · Software Project I · Winter 2026*
+# aero
 
-**Milestone 1: Backend Implementation & Swagger Demonstration** · **Status: Verified**
+**Beyond the horizon.**
 
-GIU Airbnb brings flight and hotel reservations, trip planning, budget tracking, and travel stories into one platform. Milestone 1 delivers a modular **NestJS REST API**, a shared **MongoDB Atlas** data layer, and **OpenAPI/Swagger** documentation. A **Next.js** web application is maintained in the same repository; the full frontend experience is outside the Milestone 1 backend acceptance scope.
+*Discover your next destination. Book your journey. Make it yours.*
 
-## Contents
+German International University · Software Project I · Winter 2026
 
-- [Milestone 1 deliverables](#milestone-1-deliverables)
-- [System architecture](#system-architecture)
-- [Technology stack](#technology-stack)
-- [Getting started](#getting-started)
-- [API documentation and demonstration](#api-documentation-and-demonstration)
-- [Verification and acceptance evidence](#verification-and-acceptance-evidence)
-- [Repository structure](#repository-structure)
-- [Project team](#project-team)
-- [Additional documentation](#additional-documentation)
+![Milestone](https://img.shields.io/badge/Milestone-02%20Frontend-6556B8?style=flat-square)
+![Backend](https://img.shields.io/badge/Backend-M1%20Verified-238B72?style=flat-square)
+![Acceptance](https://img.shields.io/badge/M2%20Acceptance-In%20Progress-B77936?style=flat-square)
 
-## Milestone 1 deliverables
+[Experience](#the-experience) · [Architecture](#system-architecture) · [Quick start](#getting-started) · [Verification](#verification-and-acceptance) · [Team](#project-team)
 
-| Domain | Backend capabilities |
+<br>
+
+<img src=".impeccable/reference/aero/master-reference.png" alt="Approved Aero homepage art-direction board showing the atmospheric Earth, editorial typography and integrated travel search" width="100%">
+
+<sub>Approved homepage concept board — art-direction reference, not a screenshot of the running application.</sub>
+
+</div>
+
+---
+
+## Current status
+
+AERO is live at [aero-giu.onrender.com](https://aero-giu.onrender.com) on Render Free. The deployed checkpoint is `b0491c6e4f55a5389aaefe14f292cafec305fa62`. The local Milestone 2 consolidation adds the remaining teammate QA reports and scoped fixes. Final functional acceptance on the exact deployed revision is pending. See [current status](docs/CURRENT_STATUS.md) and the [Milestone 2 acceptance ledger](docs/requirements/MILESTONE_2_ACCEPTANCE.md).
+
+## Overview
+
+**aero** is a full-stack travel platform that connects flight and hotel reservations, personal itinerary planning, budget management and travel storytelling in one coherent experience.
+
+Developed for Software Project I at the German International University, the project combines a modular **NestJS** backend with a cinematic **Next.js** frontend. The experience is designed around the traveler's journey — from discovering a destination to managing a reservation, planning each day and sharing the story afterward.
+
+Milestone 1 established the backend and API acceptance baseline. Milestone 2 integrated the Aero frontend and user-facing workflows. Automated checks passed on the integrated release; final populated-environment acceptance remains in progress.
+
+## The experience
+
+| | Product area | Experience |
+| :---: | --- | --- |
+| 01 | **Discover** | Atmospheric Earth, destination imagery, editorial storytelling and integrated travel search. |
+| 02 | **Flights** | One-way and round-trip discovery, cabin and passenger selection, reservation holds, checkout, booking history and cancellation. |
+| 03 | **Hotels** | Destination and stay search, property details, room availability, reservation holds, checkout, booking history and reviews. |
+| 04 | **Journey Studio** | Private itinerary planning, chronological days and activities, geographic exploration, transport, budgets and currency conversion. |
+| 05 | **Community** | Travel stories, public author profiles, tags, comments, likes, reporting and public itinerary discovery. |
+| 06 | **Account & operations** | Authentication, profiles, notifications, favourites, provider workspaces, administrator tools and content moderation. |
+
+These are implemented product areas, not a claim that every requirement or end-to-end scenario has passed final acceptance. Feature availability depends on role, data, configuration and applicable feature flags.
+
+### Journey Studio
+
+<img src=".impeccable/reference/aero/journey-studio/01-master-composition.png" alt="Approved Journey Studio concept board showing the itinerary workspace, geographical canvas, activity stream and budget" width="100%">
+
+<sub>Atmospheric Cartography — approved Journey Studio composition reference, not a runtime screenshot.</sub>
+
+The Journey Studio brings itinerary editing, chronological day navigation, activities, contextual travel searches and recorded spending into a single workspace. Its local geographical overview uses persisted city data; schematic connections are not turn-by-turn navigation. The separately opened interactive map can use external map tiles.
+
+## Design & engineering
+
+Aero's visual language is built around **Orbital Passage × Atmospheric Descent**: a continuous atmospheric journey that combines editorial typography, planetary imagery, light and purposeful motion.
+
+| Design foundation | Direction |
 | --- | --- |
-| **Accounts & Administration** | Registration, secure sessions, login protection, role-scoped access, account lifecycle, and administrative operations. |
-| **Flights** | Airline and flight management, cabin inventory, flight search, seat holds, booking lifecycle, cancellation, and refund coordination. |
-| **Hotels** | Hotel and room management, stay availability, multi-room reservation holds, booking lifecycle, cancellation, and reviews. |
-| **Payments** | Stripe **test-mode** PaymentIntents, verified webhook processing, payment confirmation, refunds, idempotency, and recovery behavior. |
-| **Itineraries** | Private itinerary editing, days and activities, budget calculations, exchange-rate integration, public discovery, and cloning. |
-| **Travel Community** | Posts, tags, comments, likes, visibility controls, reporting, and administrative moderation. |
-| **Shared Services** | Reference data, media handling, in-app notifications, audit records, and common API behavior. |
+| **Typography** | Manrope Variable for operational interfaces; Instrument Serif for editorial display. |
+| **Color** | Horizon, Opal and Afterglow gradient families, supported by shared semantic color tokens. |
+| **Materials** | Solid, Atmospheric and Optical surfaces; restrained acrylic and directional reflections. |
+| **Motion** | GSAP scroll choreography, Three.js / React Three Fiber spatial rendering and native interface transitions. |
+| **Accessibility** | Keyboard-operable controls, visible focus, reduced-motion alternatives and static scene fallbacks. WCAG 2.2 AA is a target, not a certification. |
 
-**Acceptance boundary:** The Milestone 1 evidence covers **99 verified mandatory backend requirements**. The requirements matrix separately identifies **5 frontend-only mandatory requirements**; those are not counted as backend-complete. Optional and deferred requirements are not presented as accepted deliverables.
+The homepage uses demand-based rendering and adaptive drawing-buffer limits. Essential information and travel actions remain available without WebGL. Dense transactional and administrative screens prioritize readable content and clear state over decorative effects.
 
-See the [requirements coverage matrix](docs/requirements/foundation-coverage.json) for per-requirement verification and evidence.
+The canonical visual direction, reference boards, interaction principles and outstanding design-validation work are documented in [DESIGN.md](apps/web/DESIGN.md) and [PRODUCT.md](apps/web/PRODUCT.md).
 
 ## System architecture
 
-The backend is a **modular monolith**: one deployable NestJS API with domain-owned operations and persistence boundaries, rather than separate microservices. Cross-domain booking and payment flows are composed through explicit interfaces; modules do not directly modify each other's private data models.
+Aero uses a **modular monolith** with two application workspaces: a Next.js frontend and a single NestJS API. Domain services own their business rules and persistence; cross-domain operations use explicit interfaces instead of direct writes to another domain's private models.
 
 ```mermaid
 flowchart TB
-    User[Traveler / Moderator / Administrator]
-    Web[Next.js Web App]
-    Docs[Swagger UI / API Client]
-    Api[NestJS REST API]
-    Domains["Domain modules: Accounts, Flights, Hotels, Payments, Itineraries, Community, Shared Services"]
-    Db[(MongoDB Atlas)]
-    Stripe[Stripe Test Mode]
-    FX[FXRatesAPI]
+    U["Travelers · Provider Moderators · Administrators"]
+    W["Next.js · Aero Web"]
+    S["OpenAPI / Swagger"]
+    A["NestJS REST API"]
 
-    User --> Web
-    User --> Docs
-    Web -->|Server-side /api proxy| Api
-    Docs -->|HTTP requests| Api
-    Api --> Domains
-    Domains -->|Mongoose · validated operations| Db
-    Domains -->|Payment and refund requests| Stripe
-    Stripe -->|Signed payment webhooks| Api
-    Domains -->|Exchange-rate refresh| FX
+    U --> W
+    U -.-> S
+    W -->|"Same-origin /api proxy"| A
+    S --> A
+
+    subgraph D["Domain-owned application services"]
+        AC["Accounts & Administration"]
+        FL["Flights"]
+        HT["Hotels"]
+        PA["Payments"]
+        IT["Itineraries"]
+        CO["Community"]
+        FA["Favourites"]
+        SH["Shared Services"]
+    end
+
+    A --> D
+    D -->|"Mongoose · validated persistence"| DB[("MongoDB Atlas")]
+    PA -->|"Test-mode payments / refunds"| ST["Stripe"]
+    ST -->|"Signed webhooks"| A
+    IT -->|"Exchange-rate refresh"| FX["FXRatesAPI"]
+    SH -->|"Optional email outbox"| EM["SMTP"]
 ```
 
-**Key engineering decisions:**
+**Engineering principles**
 
-- Domain-owned services enforce permissions and business rules beyond HTTP guards and DTO validation.
-- MongoDB transactions, guarded writes, unique indexes, and idempotency keys protect critical booking and settlement operations.
-- External provider operations are coordinated with durable application state; a Stripe call is not treated as part of a database transaction.
-- Database migrations and reference-data seeding are explicit, owner-controlled operations—not automatic startup mutations.
-- The application uses secure, HTTP-only authentication cookies and role-aware access controls.
+- **Domain ownership:** business invariants and authorization are enforced by owning operations, not solely by frontend controls or HTTP guards.
+- **Transactional integrity:** MongoDB transactions, guarded writes, unique indexes and idempotency keys protect inventory and booking state.
+- **Payment integrity:** durable application state coordinates external Stripe operations; confirmation depends on verified provider outcomes, not a client-reported success.
+- **Session integrity:** secure HttpOnly cookies and role-aware access controls support traveler, provider and administrative workflows.
+- **Explicit database operations:** reviewed migrations and reference-data seeding are owner-controlled, not automatic startup mutations.
 
-For deeper implementation details, see the [backend architecture and business rules](docs/BACKEND.md).
+Read the [backend architecture and business rules](docs/BACKEND.md) for detailed contracts, ownership and persistence decisions.
 
 ## Technology stack
 
 | Layer | Technologies |
 | --- | --- |
-| Backend | Node.js **24.22.2**, TypeScript, NestJS **12** |
-| Frontend workspace | Next.js **16**, React **19** |
-| Database | MongoDB Atlas, Mongoose **9** |
-| API contracts | REST, OpenAPI / Swagger, class-validator |
-| Authentication | Signed authentication/session tokens, secure HTTP-only cookies, role-based authorization |
-| External integrations | Stripe **test mode**, FXRatesAPI |
-| Verification | Node.js test runner, isolated MongoDB **8.0.38**, Playwright / Chromium |
-| Engineering workflow | npm workspaces, GitHub Issues and Pull Requests, GitHub Actions |
+| **Frontend** | Next.js 16, React 19, TypeScript, native CSS and shared design tokens |
+| **Immersive experience** | Three.js, React Three Fiber, GSAP |
+| **Interaction & mapping** | dnd-kit, MapLibre GL |
+| **Typography** | Fontsource, Manrope Variable, Instrument Serif |
+| **Backend** | Node.js 24.22.2, NestJS 12, TypeScript |
+| **Persistence** | MongoDB Atlas, Mongoose 9 |
+| **API contracts** | REST, OpenAPI / Swagger, class-validator |
+| **Payments & exchange rates** | Stripe test mode, FXRatesAPI |
+| **Optional email** | SMTP delivery and durable outbox |
+| **Testing** | Node.js test runner, disposable MongoDB 8.0.38, Playwright / Chromium |
+| **Delivery** | npm workspaces, GitHub Issues, pull requests, GitHub Actions |
 
-The committed manifests and `package-lock.json` are the authoritative source for exact dependency versions.
+The committed package manifests and `package-lock.json` are authoritative for exact package versions. Development AI tools are optional.
 
 ## Getting started
 
 ### 1. Prerequisites
 
-- Git and access to this repository.
-- **Node.js 24.22.2** and **npm 11.21.2** (the versions pinned by the project).
-- A prepared MongoDB Atlas development database and personal credentials for database-backed features.
-- Stripe **test-mode** and FXRatesAPI credentials only when exercising those integrations.
+| Requirement | Configuration |
+| --- | --- |
+| Node.js | `24.22.2` |
+| npm | `11.21.2` |
+| Git | Repository access |
+| MongoDB | Owner-prepared EGP evaluation database and scoped credentials |
+| Stripe / FXRatesAPI | Test integration credentials when demonstrating the respective workflows |
 
 ### 2. Clone and install
 
 ```bash
 git clone https://github.com/elshayeb0/kfc-airbnb-dupe.git
 cd kfc-airbnb-dupe
-git switch develop
 node tools/check-environment.mjs
 npm ci
 npm run setup:env
 ```
 
-`setup:env` creates ignored local environment files without overwriting existing configuration. It starts the API with database access disabled, which is sufficient for liveness and Swagger discovery **but not** for testing real business workflows.
+Check out the reviewed Milestone 2 revision before installing. The current public service runs the checkpoint listed above.
 
-### 3. Configure the API
+The environment setup command creates ignored local configuration files without overwriting existing settings. The default database-disabled configuration is suitable for liveness and API discovery, not database-backed product workflows.
 
-Edit the ignored `apps/api/.env` file. For a prepared shared-development database, configure:
+### 3. Configure local services
+
+Edit the ignored `apps/api/.env` file using credentials provided privately for an owner-approved EGP environment:
 
 ```dotenv
 DATABASE_ENABLED=true
-DATABASE_NAME=giu_airbnb_dev
-MONGODB_URI=<your-personal-Atlas-connection-URI>
-AUTH_SECRET=<privately-provided-shared-authentication-secret>
+DATABASE_NAME=aero_eval_egp_<name>
+AERO_EVALUATION_DATE=<YYYY-MM-DD>
+AERO_EVALUATION_GENERATION=<positive-integer>
+MONGODB_URI=<your-scoped-Atlas-connection-URI>
+AUTH_SECRET=<privately-provided-authentication-secret>
 ```
 
-Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `FX_RATES_API_KEY` in the **same ignored file** when required for integration demonstrations. Use only Stripe **test-mode** credentials. Never commit secrets, real connection strings, or access tokens.
+The date and generation must match the database’s prepared evaluation identity. Transactions use EGP and integer minor units with neutral field names such as `amountMinor`. Itineraries retain their selected currency and use USD-based FX snapshots. Legacy USD databases require their original compatible source.
 
-Database initialization and reference seeding are **owner-only** operations on the shared Atlas environment. Contributors and evaluators should use the prepared database rather than running migration or seed commands against it. See the [developer guide](docs/DEVELOPER_GUIDE.md#first-clone-and-daily-development) for setup and permissions.
+Configure `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `FX_RATES_API_KEY` in the same ignored file when exercising these integrations. Use Stripe **test-mode** credentials only. The web workspace uses `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` from the same Stripe sandbox. Optional identity and email features require their own approved configuration. Keep both FLT-27 flags disabled for deployment.
 
-### 4. Run the backend
+For the web workspace, follow the generated environment example and the [developer guide](docs/DEVELOPER_GUIDE.md#first-clone-and-daily-development). Keep the internal API destination and provider credentials server-side.
+
+> **Important:** Never commit real credentials. Shared Atlas migration, initialization and reference seeding are owner-controlled operations. Contributors and evaluators should use the prepared database rather than independently running schema or seed commands against it.
+
+### 4. Start Aero
 
 ```bash
 npm run check:config
-npm run dev:api
+npm run dev
 ```
 
-| Service | Local URL |
+| Service | Local address |
 | --- | --- |
-| Swagger UI | [http://localhost:4000/api/docs](http://localhost:4000/api/docs) |
-| API readiness | [http://localhost:4000/api/health/ready](http://localhost:4000/api/health/ready) |
-| API reference data | [http://localhost:4000/api/reference/countries](http://localhost:4000/api/reference/countries) |
-| Next.js application (when started) | [http://localhost:3000](http://localhost:3000) |
+| **Aero web application** | [localhost:3000](http://localhost:3000) |
+| **Swagger API documentation** | [localhost:4000/api/docs](http://localhost:4000/api/docs) |
+| **API readiness** | [localhost:4000/api/health/ready](http://localhost:4000/api/health/ready) |
+| **Reference data** | [localhost:4000/api/reference/countries](http://localhost:4000/api/reference/countries) |
 
-For the web and API workspaces together, run `npm run dev` instead. On a correctly initialized database, readiness should succeed; a `503` indicates that configuration or database readiness still needs attention.
+To run only the API, use `npm run dev:api`. A readiness response of `503` means configuration or database readiness requires attention.
 
-## API documentation and demonstration
+## Demonstration walkthrough
 
-**Swagger UI is the primary Milestone 1 demonstration interface:** [`http://localhost:4000/api/docs`](http://localhost:4000/api/docs).
+The Milestone 2 demonstration starts in the Aero web application. Swagger remains available for inspecting the underlying API contracts.
 
-The recommended walkthrough uses controlled test data, appropriate accounts/roles, and configured test providers:
+| Step | Role | Demonstration |
+| --- | --- | --- |
+| 01 | Guest / traveler | Explore the homepage, discover destinations and begin a travel search. |
+| 02 | Traveler | Sign in, complete a flight selection, preview the total and place a reservation hold. |
+| 03 | Traveler | Search hotel availability, select rooms and review the reservation and its policies. |
+| 04 | Traveler | Accept applicable policies, complete a Stripe test-mode payment and inspect booking status. |
+| 05 | Traveler | Cancel an eligible booking and inspect the resulting refund and notification. |
+| 06 | Traveler | Create an itinerary, manage days and activities, inspect budget conversion and explore its geographic overview. |
+| 07 | Traveler | Discover and publish stories, interact with the community and report eligible content. |
+| 08 | Moderator / administrator | Manage assigned providers, review eligible reservations, administer accounts and moderate content. |
 
-1. **Reference data and accounts:** Inspect public reference endpoints, sign in with `POST /api/auth/login`, and verify the authenticated session using `GET /api/auth/me`.
-2. **Flight lifecycle:** Search an eligible flight, preview a booking, create a seat hold, accept the applicable policies, and follow the test-payment confirmation flow.
-3. **Hotel lifecycle:** Search availability, preview a multi-room stay, place a hold, confirm payment, and inspect the resulting reservation.
-4. **Cancellation and settlement:** Cancel an eligible booking and inspect its recorded refund and associated notification. Stripe confirmations require **signed test webhook events**, not a client-asserted payment result.
-5. **Trip planning:** Create or edit an itinerary, manage days and activities, inspect budget/currency calculations, and demonstrate public discovery or cloning.
-6. **Community and administration:** Demonstrate posts and interactions, submit a report, perform authorized moderation, and inspect the audit history.
+Run the walkthrough with suitable demo data, configured test providers and authorized accounts. Payment confirmation requires verified Stripe events; a successful client-side interaction alone does not establish settlement.
 
-**Integration note:** Full settlement and live FX-refresh demonstrations require configured test credentials and appropriate reference data. Swagger availability alone does not prove that an external integration is configured on a new machine.
+For endpoint-level traceability, see the [course API inventory](docs/requirements/api-inventory.json) and [requirements coverage matrix](docs/requirements/foundation-coverage.json).
 
-The source-of-truth course operation inventory is available in [`docs/requirements/api-inventory.json`](docs/requirements/api-inventory.json).
+## Verification and acceptance
 
-## Verification and acceptance evidence
+### Milestone 1 — Backend baseline
 
-The following results were recorded for the **verified Milestone 1 `develop` commit `f1276d4`**, not asserted as fresh results for later commits or an arbitrary developer machine.
-
-| Verification | Recorded result |
+| Evidence | Recorded result |
 | --- | --- |
-| Isolated API tests | **562 passing API tests** against disposable MongoDB instances |
-| Mandatory backend requirements | **99 verified**; 5 additional mandatory requirements identified as frontend-only |
-| Running Swagger inventory | **110 mandatory course routes + 25 supporting routes** |
-| Stripe integration | Real **test-mode** Flight and Hotel payments confirmed through signed provider events; cancellation refunds and notices verified |
-| Database readiness | Atlas startup, collection validators, indexes, and reference reads checked |
-| Authentication/browser smoke | Swagger login, authenticated session, secure cookie handling, and browser smoke verified |
-| Code quality | Build, typecheck, lint, repository, and architecture-boundary checks included in the verification workflow |
+| Mandatory backend requirements | **99 verified** of 104 mandatory workbook requirements; five are frontend-only |
+| Optional workbook requirements | **10 accepted backend implementations** of 11 at the recorded M1 checkpoint; FLT-27 implementation was integrated later |
+| API catalog | **150 implemented operations** at the recorded M1 checkpoint; FLT-27 was integrated later |
+| Integration acceptance | **653 passing API scenarios** at `a1a4b50` on 28 November 2026 |
+| Quality checks | Both workspace typechecks and lint, Docker production builds, browser and isolated production-image smoke |
+| Shared Atlas | 52 collection validators and 97 registered indexes verified on 28 November 2026 |
+| External providers | Recorded Stripe test-mode Flight/Hotel payment and refund evidence, plus live FX refresh |
 
-**Evidence:** [Milestone 1 integration and acceptance issue #22](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/22) · [Verification documentation](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work) · [Requirement-level coverage](docs/requirements/foundation-coverage.json).
+These results describe the recorded Milestone 1 baseline, not a new test run against the current frontend release candidate.
 
-To run the repository's automated checks locally from the root:
+### Current integrated release — 11 December 2026
+
+The deployed EGP/frontend checkpoint passed governance, boundaries, lint, typecheck and production builds. The deployment checkpoint recorded seven HTTP 200 route checks and backend readiness. Earlier isolated checkpoints recorded 805/805 backend tests on `7699573` and 296/296 targeted browser checks on the frontend refinement. See the [Milestone 2 acceptance ledger](docs/requirements/MILESTONE_2_ACCEPTANCE.md) for the six original reports, exact evidence scope and remaining work.
+
+### Historical Aero integration checkpoint — 9 December 2026
+
+The following evidence is retained for its original checkpoint only. It predates the current integrated release and must not be used as current branch or acceptance status.
+
+Automated release verification was completed on 9 December 2026 against the reviewed source checkpoint `280be07`.
+
+| Area | Recorded result |
+| --- | --- |
+| Aero homepage, navigation and shared design system | Implemented |
+| Core traveler, provider and administrative screen families | Implemented |
+| Environment, repository, documentation and architectural checks | Passed |
+| TypeScript, ESLint and production builds | Both application workspaces passed |
+| Backend regression suite | **653/653 tests passed**; zero failures, cancellations or skips |
+| Browser regression suite | Passed on rerun, including authentication, Community, moderation, keyboard interaction and responsive regression checks |
+| Dependency security | **0 reported vulnerabilities** in full and production-only npm audits |
+| Production dependency integrity | Existing production dependency lockfile entries preserved during development dependency remediation |
+| Flight payment and refund | Isolated production-build browser checkout, signed Stripe settlement, PDF e-ticket, partial refund and inventory restoration verified |
+| Hotel payment and refund | Isolated production-build browser checkout, signed Stripe settlement, full refund and inventory restoration verified |
+| FX integration | Live exchange-rate refresh and itinerary currency conversion observed in isolated UAT |
+| Shared demonstration data | Representative accounts and catalog batch verified; broader population and acceptance ongoing |
+| Public deployment | Not claimed |
+
+#### Verification boundaries
+
+- The security remediation reduced reported development dependency findings from 13 to zero without changing existing production dependency lockfile entries.
+- An initial browser regression run encountered a reference-data visibility timeout. The original-dependency control run and updated-dependency rerun passed. The underlying intermittent failure has not been conclusively diagnosed.
+- Genuine Stripe test-mode payment and refund workflows were verified on an isolated production-build snapshot. Final representative replay against the exact committed release remains outstanding.
+- Automated test counts represent their respective suites; overlapping targeted tests are not added together as unique acceptance scenarios.
+- Final populated provider analytics, remaining role-based browser workflows, Journey Studio cloning and export, and broader accessibility acceptance remain in progress.
+- Real email delivery depends on approved configuration. The current demonstration configuration does not establish SMTP delivery acceptance.
+- Cross-platform verification beyond the recorded local environment remains subject to CI and further testing.
+
+These results establish the automated release baseline, not unconditional acceptance of every product requirement or a claim of production deployment.
+
+### Run the checks
+
+From the repository root, with the pinned toolchain:
 
 ```bash
 npm run check
 npm run test:browser
 ```
 
-These checks require the pinned toolchain and, for browser execution, local Chromium dependencies. Isolated tests use disposable test databases and must **never** target the shared Atlas application database. Passing tests substantiate their measured scenarios; they are not a claim of production deployment or production security certification.
+The first command checks the environment, repository and contracts, architectural boundaries, type safety, lint, builds and API tests. The browser suite uses Playwright and requires its local Chromium dependencies.
+
+Automated integration and browser tests must use disposable test databases, **never the shared Atlas application database**.
+
+Track acceptance through [Milestone 1 issue #22](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/22), [Milestone 2 issue #23](https://github.com/elshayeb0/kfc-airbnb-dupe/issues/23), and the [developer guide's evidence boundary](docs/DEVELOPER_GUIDE.md#evidence-boundary-and-remaining-work).
 
 ## Repository structure
 
 ```text
 kfc-airbnb-dupe/
 ├── apps/
-│   ├── api/                  # NestJS API, domains, setup scripts, integration tests
-│   └── web/                  # Next.js frontend workspace
+│   ├── api/                     # NestJS API, domains, setup and integration tests
+│   └── web/                     # Aero Next.js application
+│       ├── src/app/             # App Router, layouts and route-level styles
+│       ├── src/components/      # Shared UI, navigation and design primitives
+│       ├── src/features/        # Product workflows and immersive experiences
+│       ├── src/lib/             # Typed API integration and shared utilities
+│       ├── public/art/          # Runtime visual assets and attribution
+│       ├── DESIGN.md            # Canonical visual direction
+│       └── PRODUCT.md           # Product scope and commitments
+├── .impeccable/reference/aero/   # Approved design contracts and concept boards
 ├── docs/
-│   ├── requirements/         # Source-traceable requirements and acceptance coverage
-│   ├── api/                  # API contracts
-│   ├── BACKEND.md            # Architecture, business rules, domain boundaries
-│   ├── DEVELOPER_GUIDE.md    # Setup, workflows, checks, and evidence
-│   └── REPOSITORY_STRUCTURE.md
-├── tools/                    # Environment, quality, boundary, and browser tools
-├── .github/workflows/        # Automated repository checks
-├── AI_PROMPTS.txt            # Course-required AI-assistance record
-└── package.json              # Workspace scripts and pinned toolchain
+│   ├── requirements/            # Requirement, API and acceptance traceability
+│   ├── api/                     # API contracts
+│   ├── BACKEND.md               # Architecture and business invariants
+│   ├── DEVELOPER_GUIDE.md        # Setup, workflows and evidence
+│   └── REPOSITORY_STRUCTURE.md   # Detailed repository map
+├── tools/                       # Environment, quality and browser checks
+├── .github/workflows/           # Automated repository checks
+├── AI_PROMPTS.txt               # Academic AI-assistance record
+└── package.json                 # Workspace scripts and pinned toolchain
 ```
-
-See the [full repository map](docs/REPOSITORY_STRUCTURE.md) for file-level details.
 
 ## Project team
 
 | Contributor | Primary responsibility |
 | --- | --- |
-| **Ziad Elshayeb** — Project / Technical Lead | Accounts, authentication, administration, system architecture, integration, review, and final acceptance |
-| **Ahmed Saadallah** | Payments, refunds, and critical settlement review |
-| **Ahmed Dakroury** | Flights, airline management, inventory, holds, and booking operations |
-| **Renad Osama** | Itineraries, budgets, exchange rates, discovery, and cloning |
-| **Youssef Koury** | Hotels, availability, reservations, and reviews |
-| **Hana Ahmed** | Community posts, engagement, reporting, and moderation |
-| **Yaseen Zaki** | Reference data, media, notifications, and audit services |
+| **Ziad Elshayeb — Project & Technical Lead** | Accounts, authentication, administration, system architecture, Aero frontend direction, integration, review and final acceptance |
+| **Ahmed Saadallah** | Payments, refunds and critical settlement review |
+| **Ahmed Dakroury** | Flights, airline management, inventory, holds and booking operations |
+| **Renad Osama** | Itineraries, budgets, exchange rates, discovery and cloning |
+| **Youssef Koury** | Hotels, availability, reservations and reviews |
+| **Hana Ahmed** | Community posts, engagement, reporting and moderation |
+| **Yaseen Zaki** | Reference data, media, notifications and audit services |
 
-Responsibilities reflect the project's agreed domain ownership; implementation can involve cross-domain contributions. Git history and pull requests preserve individual contribution attribution.
+The table reflects agreed primary domain responsibilities, not exclusive authorship. Git history and pull requests preserve individual and cross-domain contributions.
 
-## Additional documentation
+## Documentation
 
-- [Developer guide](docs/DEVELOPER_GUIDE.md) — local setup, Atlas permissions, commands, and team workflow.
-- [Backend design](docs/BACKEND.md) — architecture, contracts, persistence, and business invariants.
-- [Repository structure](docs/REPOSITORY_STRUCTURE.md) — detailed file and folder descriptions.
-- [Requirements and coverage](docs/requirements/foundation-coverage.json) — mandatory and deferred requirement traceability.
-- [Course API inventory](docs/requirements/api-inventory.json) — required endpoints, grouped by course section.
-- [AI-assistance record](AI_PROMPTS.txt) — course-required development assistance documentation.
+| Resource | Purpose |
+| --- | --- |
+| [Developer guide](docs/DEVELOPER_GUIDE.md) | Local setup, Atlas permissions, workflows and verification |
+| [Backend design](docs/BACKEND.md) | Architecture, contracts, persistence and business rules |
+| [Aero design system](apps/web/DESIGN.md) | Visual foundations, interaction and design direction |
+| [Aero product definition](apps/web/PRODUCT.md) | Product capabilities, constraints and brand commitments |
+| [Homepage direction contract](.impeccable/reference/aero/direction-contract.md) | Approved atmospheric homepage reference |
+| [Journey Studio direction contract](.impeccable/reference/aero/journey-studio/direction-contract.md) | Approved itinerary workspace reference |
+| [Repository structure](docs/REPOSITORY_STRUCTURE.md) | Detailed file and folder map |
+| [Requirements coverage](docs/requirements/foundation-coverage.json) | Mandatory and bonus requirement traceability |
+| [Course API inventory](docs/requirements/api-inventory.json) | Source-traceable course endpoints |
+| [AI-assistance record](AI_PROMPTS.txt) | Material AI assistance, human decisions, review and verification |
+
+## Academic transparency & visual assets
+
+The project was developed collaboratively with AI-assisted planning, implementation and review. The [AI-assistance record](AI_PROMPTS.txt) documents material assistance, contributor decisions, verification results and unresolved limitations.
+
+Approved concept boards document design intent. Runtime artwork and geographic assets have separate attribution records in [the artwork directory](apps/web/public/art/), including [destination photography](apps/web/public/art/destination-photos-credit.md), [Earth imagery](apps/web/public/art/earth-surface-credit.md) and [Journey Studio imagery](apps/web/public/art/journey-assets-credit.md). Attribution records are not a blanket license for redistribution; individual asset terms apply.
 
 ---
 
-*GIU Software Project I · Milestone 1 submission · Winter 2026*
+<div align="center">
+
+**aero** · Beyond the horizon.
+
+German International University · Software Project I<br>
+Milestone 2 — Frontend Implementation & Integration · Winter 2026
+
+<sub>Academic project · Stripe test-mode integration · Final release acceptance in progress</sub>
+
+</div>

@@ -1,5 +1,5 @@
 import type { TransactionScope } from '../../database/transaction';
-import type { RefundStatusRead } from '../payments/payment.contracts';
+import type { BookingRefundSummary, RefundStatusRead } from '../payments/payment.contracts';
 
 export type LifecycleProviderKind = 'Airline' | 'Hotel';
 export type LifecycleProviderStatus = 'Active' | 'Deactivated';
@@ -31,12 +31,13 @@ export interface AdminBookingSummary {
   readonly providerName: string;
   readonly travelStartDate: string;
   readonly travelEndDate: string;
-  readonly totalUsdMinor: number;
-  readonly currency: 'USD';
+  readonly totalMinor: number;
+  readonly currency: 'EGP';
   readonly status: AdminBookingStatus;
   readonly holdExpiresAt: string | null;
   readonly invalidationReason: string | null;
   readonly refund: (Omit<RefundStatusRead, 'updatedAt'> & { readonly updatedAt: string }) | null;
+  readonly refundSummary?: Omit<BookingRefundSummary, 'updatedAt'> & { readonly updatedAt: string };
 }
 
 export interface AdminBookingDomainPage {
@@ -51,4 +52,20 @@ export interface BookingLifecycleOperations {
   setProviderStatus(id: string, status: LifecycleProviderStatus, now: Date, scope: TransactionScope): Promise<ProviderStatusChange | null>;
   listAffectedProviderTravellers(id: string, now: Date, scope: TransactionScope): Promise<readonly string[]>;
   listAdminBookings(criteria: AdminBookingCriteria, limit: number, scope: TransactionScope): Promise<AdminBookingDomainPage>;
+}
+
+/** BON-01: the provider a booking's revenue belongs to, with the provider's current name. */
+export interface BookingProvider {
+  readonly bookingId: string;
+  readonly providerId: string;
+  readonly providerName: string;
+}
+
+/**
+ * BON-01: a read-only booking-to-provider mapping that Flights and Hotels each offer to the administrator analytics
+ * composition. A flight booking belongs to its outbound (first) segment's airline; a hotel booking to its hotel. Every
+ * requested id must exist; a missing booking is a data error, never silently dropped.
+ */
+export interface BookingProviderReader {
+  readBookingProviders(bookingIds: readonly string[], scope: TransactionScope): Promise<readonly BookingProvider[]>;
 }

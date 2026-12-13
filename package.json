@@ -32,7 +32,9 @@
     "check:boundaries": "node tools/check-boundaries.mjs",
     "check:repo": "node tools/check-project-plan.mjs && node tools/check-repository-hygiene.mjs",
     "check": "npm run check:env && npm run check:repo && npm run check:boundaries && npm run typecheck && npm run lint && npm run build && npm test",
-    "check:config": "npm run build --workspace @giu/api && npm run check:config --workspace @giu/api"
+    "check:config": "npm run build --workspace @giu/api && npm run check:config --workspace @giu/api",
+    "evaluation:plan": "npm run build --workspace @giu/api && node tools/plan-evaluation.mjs",
+    "evaluation:identity:init": "npm run build --workspace @giu/api && npm run evaluation:identity:init --workspace @giu/api --"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -41,20 +43,14 @@
     "concurrently": "10.0.7",
     "eslint": "10.14.0",
     "globals": "17.14.0",
-    "mongodb-memory-server": "11.3.0",
+    "mongodb-memory-server": "12.0.0",
+    "pdfjs-dist": "5.5.207",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2"
   },
   "overrides": {
-    "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.6"
-    },
-    "eslint": {
-      "minimatch": "11.0.6"
-    },
-    "@eslint/config-array": {
-      "minimatch": "11.0.6"
-    }
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.12"
   },
   "allowScripts": {
     "@scarf/scarf": false,

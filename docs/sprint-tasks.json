@@ -900,7 +900,7 @@
     {
       "id": "WEB-01",
       "owner": "Ziad",
-      "title": "Out-of-scope frontend tracking",
+      "title": "Milestone 2 frontend integration",
       "requirementIds": [
         "ACC-04",
         "ACC-10",
@@ -913,30 +913,52 @@
         "GEN-14",
         "GEN-15",
         "GEN-16",
-        "GEN-17"
+        "GEN-17",
+        "BLG-01",
+        "BLG-02",
+        "BLG-03",
+        "BLG-04",
+        "BLG-05",
+        "BLG-06",
+        "BLG-07",
+        "BLG-08",
+        "BLG-09",
+        "GEN-09",
+        "GEN-10"
       ],
-      "status": "not-planned",
-      "blockingPredecessors": [],
+      "status": "partial",
+      "blockingPredecessors": [
+        "REL-01"
+      ],
       "contractPrerequisites": [],
-      "integrationDependencies": [],
+      "integrationDependencies": [
+        "BLG-CONTENT",
+        "BLG-INTERACT",
+        "BLG-MODERATE"
+      ],
       "sharedFileCoordination": [
         "Ziad reviews application wiring, manifests, shared DTO/contracts and explicit schema/index setup changes."
       ],
       "craft": {
         "context": "Read AGENTS.md, docs/DEVELOPER_GUIDE.md, the owning domain section of docs/BACKEND.md, docs/requirements/requirements.json records for these IDs, docs/api/foundation-contracts.json and this task. Inspect existing source/tests before editing.",
         "role": "Ziad owns this bounded domain slice and explains its Nest/TypeScript rules; coordinate cross-domain public operations with their owners.",
-        "ask": "No frontend implementation is planned in the current backend-only scope.",
-        "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
-        "thresholds": []
+        "ask": "Integrate feature-based Next.js screens against accepted backend operations. Community feed, authoring, interactions and administration moderation are delivered as a partial slice; complete the remaining product screens and browser acceptance without duplicating business rules in the view.",
+        "format": "Focused typed API client and feature screens, meaningful real browser scenarios, current requirement evidence and AI_PROMPTS contribution; preserve owning-domain rules and persistence boundaries.",
+        "thresholds": [
+          "Keep Community and moderation browser scenarios passing against disposable MongoDB, including deleted-target reports, images and deletion pagination.",
+          "Complete remaining Milestone 2 product screens and end-to-end acceptance before claiming full frontend delivery."
+        ]
       },
       "verificationPlan": {
-        "command": "node tools/check-project-plan.mjs",
+        "command": "npm run test:browser",
         "scenarios": [
-          "This tracking entry has no implementation or acceptance work in the current scope."
+          "Guest browses/searches tagged posts; traveller authors, likes, comments and reports; administrator dismisses, hides and deletes through owning-domain operations.",
+          "Deletion preserves comment/story pagination, deleted-content reports remain dismissible, authorized images render, and Review/Itinerary moderation is available.",
+          "Community screens preserve keyboard focus and fit desktop, tablet and mobile widths. Remaining product workflows require their own frontend acceptance."
         ],
-        "evidenceStatus": "not-applicable"
+        "evidenceStatus": "verified-feature-scenario"
       },
-      "allowedScope": "No implementation; retained only for requirement traceability."
+      "allowedScope": "apps/web/src; tools/test-browser.mjs; relevant coverage/handoff records; coordinate shared API contracts, DTOs and manifests before changing them."
     },
     {
       "id": "BON-IDENTITY",
@@ -947,12 +969,12 @@
         "ACC-07",
         "GEN-01-B"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and focused bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -964,36 +986,36 @@
         "ask": "Optional verification/password-reset/email invitations",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
-          "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
-          "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+          "Registration queues a verification link through SMTP; expiring, superseded and single-use tokens cannot be reused, and verification is enforced by the booking owner and transactional eligibility guard when enabled.",
+          "Forgot-password returns a generic response; the latest reset token expires after 30 minutes, redeems once, replaces the password and revokes every session without bypassing account status.",
+          "Every GEN-01 notification and moderator invitation queues one email in the source transaction; local SMTP delivery verifies content, rollback, deduplication, bounded retries and disabled-mode behavior."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: single-use expiring email verification and resend behavior require reviewed optional token/delivery design and actual inbox evidence.",
-          "Deferred: generic request response, single-use reset token, expiry and session revocation; verify end-to-end with test inbox before acceptance.",
-          "Deferred: SMTP test inbox receives required event messages and invitations once with durable delivery/retry; no mandatory email dependency."
+          "Registration queues a verification link through SMTP; expiring, superseded and single-use tokens cannot be reused, and verification is enforced by the booking owner and transactional eligibility guard when enabled.",
+          "Forgot-password returns a generic response; the latest reset token expires after 30 minutes, redeems once, replaces the password and revokes every session without bypassing account status.",
+          "Every GEN-01 notification and moderator invitation queues one email in the source transaction; local SMTP delivery verifies content, rollback, deduplication, bounded retries and disabled-mode behavior."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
     {
       "id": "BON-FLIGHT",
       "owner": "Ahmed Dakroury",
-      "title": "Optional flight changes and seat choice",
+      "title": "Optional flight changes and seat choice; FLT-27 release qualification deferred",
       "requirementIds": [
         "FLT-27",
         "FLT-28"
       ],
-      "status": "deferred",
+      "status": "partial",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "FLT-27 implementation is integrated through PR #79 and verified by CI at bb2d0d2; production activation and genuine provider qualification remain owner-gated in issue #25. Do not reimplement the integrated workflow. FLT-28 acceptance remains in issue #81."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1005,17 +1027,17 @@
         "ask": "Optional flight changes and seat choice",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation.",
-          "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation."
+          "FLT-27 is implemented and integrated; do not recreate it. Production activation remains disabled pending controlled migration and genuine Stripe qualification under owner issue #25.",
+          "Owner selects one available seat per seated traveler and segment of a Confirmed booking; reject foreign, duplicate and closed selections, and preserve correctness across cancellation and layout changes."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: coherent flight change with capacity, fare difference/refund and rollback must be designed against source before optional implementation.",
-          "Deferred: per-segment seat map/uniqueness and concurrent assignment require optional schema/operation design before implementation."
+          "Deferred: flight-change capacity, fare difference/refund and rollback remain design-only.",
+          "Owner selects one available seat per seated traveler and segment of a Confirmed booking; reject foreign, duplicate and closed selections, and preserve correctness across cancellation and layout changes."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-seat-choice-only"
       },
       "allowedScope": "apps/api/src/modules/flights; focused API tests; coordinate shared files before editing."
     },
@@ -1026,12 +1048,12 @@
       "requirementIds": [
         "HTL-26"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1043,15 +1065,15 @@
         "ask": "Optional hotel moderator review reply",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete."
+          "Assigned hotel moderator replies once to a visible review; conceal foreign, hidden and deleted reviews, preserve rating and review timestamps, and replay idempotent requests safely."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: assigned moderator review reply with author visibility and cross-provider rejection, after mandatory reviews complete."
+          "Assigned hotel moderator replies once to a visible review; conceal foreign, hidden and deleted reviews, preserve rating and review timestamps, and replay idempotent requests safely."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/hotels; focused API tests; coordinate shared files before editing."
     },
@@ -1063,12 +1085,12 @@
         "ITN-27",
         "ITN-28"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1080,17 +1102,17 @@
         "ask": "Optional booking-budget linking and itinerary PDF",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links.",
-          "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak."
+          "Owner links own paid bookings once per itinerary day association; exact currency conversion feeds the budget, cancelled bookings retain costs minus successful refunds, and unlinking never changes bookings. Public views and clones exclude links.",
+          "Owner exports a coherent multi-page PDF with readable Unicode day, activity and budget content; foreign itineraries remain concealed and unsupported font characters fail explicitly."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: own bookings link to itinerary day with currency/budget dedup and independent unlink behavior; mandatory budget works without links.",
-          "Deferred: owner-only coherent itinerary PDF/print with readable day/activity/budget output; no public private-content leak."
+          "Owner links own paid bookings once per itinerary day association; exact currency conversion feeds the budget, cancelled bookings retain costs minus successful refunds, and unlinking never changes bookings. Public views and clones exclude links.",
+          "Owner exports a coherent multi-page PDF with readable Unicode day, activity and budget content; foreign itineraries remain concealed and unsupported font characters fail explicitly."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/itineraries; focused API tests; coordinate shared files before editing."
     },
@@ -1101,12 +1123,12 @@
       "requirementIds": [
         "BLG-13"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1118,15 +1140,15 @@
         "ask": "Optional post itinerary attachment",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected."
+          "Post author attaches or detaches one own public itinerary; every read respects current source visibility and exposes only a public summary, while mandatory post flows remain independent."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: author attaches eligible itinerary without disclosing private content and source visibility changes are respected."
+          "Post author attaches or detaches one own public itinerary; every read respects current source visibility and exposes only a public summary, while mandatory post flows remain independent."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/community; focused API tests; coordinate shared files before editing."
     },
@@ -1137,12 +1159,12 @@
       "requirementIds": [
         "BON-01"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and focused bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1154,15 +1176,15 @@
         "ask": "Optional admin provider analytics",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+          "Active administrators read paged provider bookings and cash-basis gross, refunded and signed net USD cents over inclusive UTC calendar days; authorization and all owner reads share a snapshot."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: admin period/provider dashboard; settle gross/net revenue/refund accounting and date basis before optional implementation."
+          "Active administrators read paged provider bookings and cash-basis gross, refunded and signed net USD cents over inclusive UTC calendar days; authorization and all owner reads share a snapshot."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },
@@ -1173,12 +1195,12 @@
       "requirementIds": [
         "BON-02"
       ],
-      "status": "deferred",
+      "status": "implemented",
       "blockingPredecessors": [
         "REL-01"
       ],
       "contractPrerequisites": [
-        "Mandatory backend reviewed and accepted; optional detailed design reviewed before implementation"
+        "Mandatory backend accepted and focused bonus design reviewed."
       ],
       "integrationDependencies": [],
       "sharedFileCoordination": [
@@ -1190,15 +1212,15 @@
         "ask": "Optional saved hotel/public itinerary favourites",
         "format": "Focused DTO \u2192 owning operation \u2192 persistence \u2192 controller/Swagger \u2192 meaningful real integration scenario; report exact commands/results and AI_PROMPTS contribution.",
         "thresholds": [
-          "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+          "An active traveler saves public hotels and itineraries once per owner and target; idempotent saves, confirmed deletion, current visibility before totals/paging and private target concealment are enforced."
         ]
       },
       "verificationPlan": {
         "command": "npm test; npm run check:boundaries; npm run typecheck; npm run lint; npm run build",
         "scenarios": [
-          "Deferred: owner hotel/public-itinerary favorites uniqueness and current visibility; missing/private target cannot leak through saved list."
+          "An active traveler saves public hotels and itineraries once per owner and target; idempotent saves, confirmed deletion, current visibility before totals/paging and private target concealment are enforced."
         ],
-        "evidenceStatus": "not-run-feature-scenario"
+        "evidenceStatus": "verified-feature-scenario"
       },
       "allowedScope": "apps/api/src/modules/accounts; focused API tests; coordinate shared files before editing."
     },

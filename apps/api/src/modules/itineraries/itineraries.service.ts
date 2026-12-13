@@ -34,6 +34,7 @@ export class ItinerariesService implements ModerationTarget {
     @InjectModel('Activity') private readonly activities: Model<ItineraryChildRecord>,
     @InjectModel('BudgetEntry') private readonly budgetEntries: Model<ItineraryChildRecord>,
     @InjectModel('TransportCost') private readonly transportCosts: Model<ItineraryChildRecord>,
+    @InjectModel('ItineraryBookingLink') private readonly bookingLinks: Model<ItineraryChildRecord>,
     @InjectConnection() private readonly connection: Connection,
     private readonly reference: ReferenceService,
     private readonly accounts: AccountsService,
@@ -239,6 +240,8 @@ export class ItinerariesService implements ModerationTarget {
     await this.activities.deleteMany({ itineraryId: filter._id }).session(session).exec();
     await this.budgetEntries.deleteMany({ itineraryId: filter._id }).session(session).exec();
     await this.transportCosts.deleteMany({ itineraryId: filter._id }).session(session).exec();
+    // ITN-27: only the links go; the linked bookings belong to Flights and Hotels and are never changed here.
+    await this.bookingLinks.deleteMany({ itineraryId: filter._id }).session(session).exec();
     return true;
   }
 
@@ -305,6 +308,7 @@ export class ItinerariesService implements ModerationTarget {
       await this.activities.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       await this.budgetEntries.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       await this.transportCosts.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
+      await this.bookingLinks.deleteMany({ itineraryId: id, dayId: targetDayId }).session(session).exec();
       return this.presentOne(updated, { id: actor.id, name: actor.name }, session);
     });
   }

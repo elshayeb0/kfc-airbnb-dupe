@@ -47,15 +47,15 @@ test('logical payment and refund identities remain unique under concurrent inser
   await withFinancialDatabase(async connection => {
     const payments = connection.collection('payments');
     const paymentId = id();
-    const payment = { _id: paymentId, bookingKind: 'Flight', bookingId: id(), payerId: id(), amountUsdMinor: 1500, currency: 'USD', state: 'Pending', activeAttemptId: null, successfulAttemptId: null, revision: 0 };
+    const payment = { _id: paymentId, bookingKind: 'Flight', bookingId: id(), payerId: id(), amountMinor: 1500, currency: 'EGP', state: 'Pending', activeAttemptId: null, successfulAttemptId: null, revision: 0 };
     const outcomes = await Promise.allSettled([payments.insertOne(payment), payments.insertOne({ ...payment, _id: id() })]);
     assert.equal(outcomes.filter(outcome => outcome.status === 'fulfilled').length, 1);
     assert.equal(outcomes.find(outcome => outcome.status === 'rejected').reason.code, 11000);
-    for (const update of [{ amountUsdMinor: 1.5 }, { currency: 'EUR' }, { clientSecret: 'forbidden' }, { cardNumber: 'forbidden' }, { rawProviderPayload: {} }, { state: 'Succeeded' }]) {
+    for (const update of [{ amountMinor: 1.5 }, { currency: 'EUR' }, { currency: 'USD' }, { amountUsdMinor: 1500 }, { clientSecret: 'forbidden' }, { cardNumber: 'forbidden' }, { rawProviderPayload: {} }, { state: 'Succeeded' }]) {
       await assert.rejects(payments.updateOne({ bookingKind: payment.bookingKind, bookingId: payment.bookingId }, { $set: update }), invalidDocument);
     }
     const refunds = connection.collection('refunds');
-    const refund = { paymentId, paymentIntentAttemptId: id(), bookingKind: 'Flight', bookingId: payment.bookingId, recipientId: payment.payerId, operationKey: `refund:${paymentId}`, amountUsdMinor: 1500, currency: 'USD', reason: 'InvalidatedBookingPayment', invalidationCause: 'FlightCancelled', policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now }, status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0 };
+    const refund = { paymentId, paymentIntentAttemptId: id(), bookingKind: 'Flight', bookingId: payment.bookingId, recipientId: payment.payerId, operationKey: `refund:${paymentId}`, amountMinor: 1500, currency: 'EGP', reason: 'InvalidatedBookingPayment', invalidationCause: 'FlightCancelled', policyBasis: { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now }, status: 'Pending', stripeRefundId: null, providerStatusVerifiedAt: null, lastErrorCode: null, completedAt: null, revision: 0 };
     await refunds.insertOne(refund);
     await assert.rejects(refunds.insertOne({ ...refund, _id: id(), operationKey: 'another-webhook-same-payment' }), duplicateKey);
     await assert.rejects(refunds.updateOne({ paymentId }, { $set: { status: 'Refunded' } }), invalidDocument);
@@ -119,7 +119,7 @@ test('refund outcome notifications identify never-confirmed bookings without cla
   await withFinancialDatabase(async connection => {
     const notifications = connection.collection('notifications');
     const bookingId = id();
-    const message = { kind: 'Refund', bookingKind: 'Hotel', bookingId, bookingReference: null, refundId: id(), amountUsdMinor: 1200, status: 'Refunded', reason: 'ExpiredBookingPayment', invalidationCause: null, providerStatusVerifiedAt: now };
+    const message = { kind: 'Refund', bookingKind: 'Hotel', bookingId, bookingReference: null, refundId: id(), amountMinor: 1200, status: 'Refunded', reason: 'ExpiredBookingPayment', invalidationCause: null, providerStatusVerifiedAt: now };
     const notification = { recipientId: id(), sourceEventId: 'refund:verified:1', kind: 'Refund', subjectKind: 'HotelBooking', subjectId: bookingId, messageData: message, readAt: null };
     await notifications.insertOne(notification);
     await assert.rejects(notifications.insertOne({ ...notification, _id: id() }), duplicateKey);
@@ -141,7 +141,7 @@ test('PAY-01/03 GEN-01 every Payments refund reason, including UnconfirmableBook
       const refundId = id();
       return {
         recipientId: id(), sourceEventId: `refund:${refundId.toHexString()}:1:Refunded`, kind: 'Refund', subjectKind: 'FlightBooking', subjectId: bookingId,
-        messageData: { kind: 'Refund', bookingKind: 'Flight', bookingId, bookingReference: 'KFC-REF-1', refundId, amountUsdMinor: 1500, status: 'Refunded', reason, invalidationCause, providerStatusVerifiedAt: now },
+        messageData: { kind: 'Refund', bookingKind: 'Flight', bookingId, bookingReference: 'KFC-REF-1', refundId, amountMinor: 1500, status: 'Refunded', reason, invalidationCause, providerStatusVerifiedAt: now },
       };
     };
     const reasons = [['UserCancellation', null], ['ProviderCancellation', null], ['ExpiredBookingPayment', null], ['InvalidatedBookingPayment', 'FlightCancelled'], ['UnconfirmableBookingPayment', null]];

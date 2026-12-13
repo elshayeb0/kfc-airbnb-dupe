@@ -19,6 +19,22 @@ export interface HotelSearchOperations {
 }
 /** Injection token other modules use; they depend on HotelSearchOperations, never on HotelsService. */
 export const HOTEL_SEARCH_OPERATIONS: unique symbol = Symbol('HOTEL_SEARCH_OPERATIONS');
+/** HTL-02/BON-02: the public identity of a hotel another domain may show: its id and current name only. */
+export interface PublicHotelSummary {
+  readonly hotelId: string;
+  readonly name: string;
+}
+/** HTL-02/BON-02: at most this many ids per call, so one read stays one bounded `$in` query. */
+export const MAX_PUBLIC_HOTEL_SUMMARY_IDS: number = 500;
+/**
+ * HTL-02/BON-02: the only hotel read Favourites may call. It answers the hotels that are publicly readable now
+ * (status Active, the same rule as public GET /hotels/:id) and silently omits deactivated or unknown ones, so a caller
+ * cannot learn why a hotel is missing. It never exposes hotel persistence.
+ */
+export interface PublicHotelSummaries {
+  readPublicHotelSummaries(hotelIds: readonly string[]): Promise<readonly PublicHotelSummary[]>;
+}
+export const PUBLIC_HOTEL_SUMMARIES: unique symbol = Symbol('PUBLIC_HOTEL_SUMMARIES');
 export interface HotelPolicyConfiguration {
   readonly checkInTime: string | null;
   readonly checkOutTime: string | null;
@@ -34,7 +50,7 @@ export interface HotelBookingFacts {
   readonly hotelId: string;
   readonly reference: string | null;
   readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly holdExpiresAtEpochSeconds: number;
   readonly invalidated: boolean;
   readonly finalCompletionAt: string;

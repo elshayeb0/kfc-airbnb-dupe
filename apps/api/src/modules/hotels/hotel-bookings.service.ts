@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -44,16 +45,16 @@ function policyFacts(hotel: HotelRecord): PolicyFacts {
 function priceFacts(room: RoomRecord): RoomPriceFacts {
   return {
     roomId: room._id.toString(), roomNumber: room.roomNumber, type: room.type, bedCount: room.bedCount, maxOccupancy: room.maxOccupancy,
-    nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, priceVersion: room.priceVersion,
+    nightlyPriceMinor: room.nightlyPriceMinor, priceVersion: room.priceVersion,
   };
 }
 
 function quoteView(quote: RoomQuoteFacts, hotelId: string, status: 'Active' | 'Deactivated'): RoomQuoteView {
   const room: RoomPriceFacts = quote.room;
   return {
-    room: { id: room.roomId, hotelId, roomNumber: room.roomNumber, type: room.type, bedCount: room.bedCount, maxOccupancy: room.maxOccupancy, nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, status },
+    room: { id: room.roomId, hotelId, roomNumber: room.roomNumber, type: room.type, bedCount: room.bedCount, maxOccupancy: room.maxOccupancy, nightlyPriceMinor: room.nightlyPriceMinor, status },
     adultCount: quote.adultCount, childrenAges: [...quote.childrenAges], nightCount: quote.nightCount,
-    nightlyPriceUsdMinor: room.nightlyPriceUsdMinor, stayTotalUsdMinor: quote.stayTotalUsdMinor,
+    nightlyPriceMinor: room.nightlyPriceMinor, stayTotalMinor: quote.stayTotalMinor,
   };
 }
 
@@ -106,7 +107,7 @@ export class HotelBookingsService {
     return {
       selection: { hotelId: selection.hotelId, checkInDate: selection.checkInDate, checkOutDate: selection.checkOutDate, rooms: selection.rooms.map((room) => ({ roomId: room.roomId, adultCount: room.adultCount, childrenAges: [...room.childrenAges] })) },
       rooms: quote.rooms.map((room: RoomQuoteFacts): RoomQuoteView => quoteView(room, selection.hotelId, 'Active')),
-      totalUsdMinor: quote.totalUsdMinor, currency: 'USD',
+      totalMinor: quote.totalMinor, currency: PLATFORM_CURRENCY,
       policies: { ...policies, tiers: policies.tiers.map((tier) => ({ daysBefore: tier.daysBefore, refundPercentage: tier.refundPercentage })) },
       fingerprint: previewFingerprint(selection, quote, policies),
       computedAt: now.toISOString(), reservesInventory: false,
@@ -132,6 +133,7 @@ export class HotelBookingsService {
     if (!isAcceptedTravellerEligible(account, account.eligibilityEpoch)) {
       throw new ApiException(409, 'BOOKING_ACCOUNT_INELIGIBLE', 'This account cannot book right now');
     }
+    if (!account.emailVerified) throw new ApiException(403, 'EMAIL_NOT_VERIFIED', 'Verify your email before booking');
     try {
       const committed: { readonly bookingId: Types.ObjectId; readonly attemptedAt: Date } = await runDatabaseTransaction(this.connection,
         async (scope: TransactionScope): Promise<{ readonly bookingId: Types.ObjectId; readonly attemptedAt: Date }> => {
@@ -176,7 +178,7 @@ export class HotelBookingsService {
     const hotel: HotelRecord = await this.guardHotel(selection.hotelId, session);
     const stay: DateRange = { startDate: selection.checkInDate, endDate: selection.checkOutDate };
     assertStayDates(stay, localToday(hotel.timeZone, now));
-    await this.accounts.guardBookingEligibility(actor.id, identity.ownerEpoch, scope);
+    await this.accounts.guardNewBookingEligibility(actor.id, identity.ownerEpoch, scope);
     const rooms: RoomRecord[] = await this.guardRooms(hotel, selection, session);
     const policies: PolicyFacts = policyFacts(hotel);
     const quote: QuoteFacts = this.quote(selection, rooms, stay);
@@ -189,11 +191,11 @@ export class HotelBookingsService {
     const holdExpiresAt: Date = new Date((createdSeconds + HOLD_SECONDS) * 1000);
     const [booking] = await this.bookings.create([{
       ownerId: new Types.ObjectId(actor.id), hotelId: hotel._id, hotelEligibilityEpoch: hotel.eligibilityEpoch, ownerEligibilityEpoch: identity.ownerEpoch,
-      status: 'PendingPayment' as const, checkInDate: stay.startDate, checkOutDate: stay.endDate, nightCount: nightCount(stay), totalUsdMinor: quote.totalUsdMinor,
+      status: 'PendingPayment' as const, currency: 'EGP' as const, checkInDate: stay.startDate, checkOutDate: stay.endDate, nightCount: nightCount(stay), totalMinor: quote.totalMinor,
       rooms: quote.rooms.map((room: RoomQuoteFacts) => ({
         roomId: new Types.ObjectId(room.room.roomId), roomNumber: room.room.roomNumber, type: room.room.type, bedCount: room.room.bedCount,
         maxOccupancy: room.room.maxOccupancy, adultCount: room.adultCount, childrenAges: [...room.childrenAges],
-        nightlyPriceUsdMinor: room.room.nightlyPriceUsdMinor, priceVersion: room.room.priceVersion, stayTotalUsdMinor: room.stayTotalUsdMinor,
+        nightlyPriceMinor: room.room.nightlyPriceMinor, priceVersion: room.room.priceVersion, stayTotalMinor: room.stayTotalMinor,
       })),
       policySnapshot: {
         version: policies.version, timeZone: policies.timeZone, checkInTime: policies.checkInTime, checkOutTime: policies.checkOutTime,

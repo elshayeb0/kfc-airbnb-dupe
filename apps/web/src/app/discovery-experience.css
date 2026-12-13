@@ -1,0 +1,87 @@
+/* Living Journey — chapter-wide atmosphere and scroll-owned optical state. */
+@property --aero-discovery-primary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1e92ff;
+}
+
+@property --aero-discovery-secondary {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #b8dcfe;
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .aero-home .aero-discovery-stage > .aero-editorial:has([data-orbital-gallery]) {
+    position: relative;
+    background: transparent;
+    isolation: isolate;
+    /* Clip only at the chapter's horizontal edges, not the gallery's shadow plane. */
+    overflow-x: clip;
+    overflow-y: visible;
+    padding-top: clamp(3rem, 6vh, 5rem);
+    padding-bottom: clamp(3rem, 7vh, 6rem);
+    --aero-discovery-primary: var(--aero-horizon-3);
+    --aero-discovery-secondary: var(--aero-horizon-4);
+    transition:
+      --aero-discovery-primary 1000ms cubic-bezier(.25,.7,.2,1),
+      --aero-discovery-secondary 1200ms cubic-bezier(.25,.7,.2,1);
+  }
+
+  .aero-home .aero-discovery-stage > .aero-editorial:has([data-orbital-gallery][data-active="1"]) {
+    --aero-discovery-primary: var(--aero-opal-3);
+    --aero-discovery-secondary: var(--aero-opal-1);
+  }
+
+  .aero-home .aero-discovery-stage > .aero-editorial:has([data-orbital-gallery][data-active="2"]) {
+    --aero-discovery-primary: var(--aero-horizon-2);
+    --aero-discovery-secondary: var(--aero-opal-2);
+  }
+
+  .aero-home .aero-discovery-stage > .aero-editorial:has([data-orbital-gallery])::before {
+    content: "";
+    position: absolute;
+    inset: -14% 0 -18%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 65% at 24% 45%,
+        color-mix(in srgb, var(--aero-discovery-primary) 44%, transparent), transparent 85%),
+      radial-gradient(ellipse 60% 56% at 83% 29%,
+        color-mix(in srgb, var(--aero-discovery-secondary) 24%, transparent), transparent 85%),
+      radial-gradient(ellipse 45% 28% at 50% 70%,
+        color-mix(in srgb, var(--aero-discovery-primary) 22%, transparent), transparent 90%),
+      radial-gradient(ellipse 85% 76% at 50% 45%,
+        rgb(9 13 22 / 12%), rgb(9 13 22 / 65%) 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 24%, #000 68%, transparent 100%);
+    opacity: var(--aero-discovery-atmosphere, 1);
+  }
+
+  .aero-home [data-orbital-gallery] .aero-editorial-heading {
+    width: 100%;
+    text-align: center;
+  }
+
+  .aero-home [data-orbital-gallery] .aero-desktop-chapter {
+    display: block;
+    margin-bottom: 1.2rem;
+    font-size: .7rem;
+    letter-spacing: .28em;
+  }
+
+  .aero-home [data-orbital-gallery] #editorial-title {
+    font-size: clamp(3rem, 5.2vw, 6rem);
+    line-height: 1.05;
+    letter-spacing: -.045em;
+    text-wrap: balance;
+    perspective: 1100px;
+  }
+
+  .aero-home [data-orbital-gallery] #editorial-title br { display: none; }
+  .aero-home [data-orbital-gallery] [data-aero-discovery-word] { display: inline-block; }
+  .aero-home [data-orbital-gallery] [data-aero-gallery-handoff] { transform-origin: 50% 42%; }
+
+  .aero-home .aero-stage-scene .aero-globe-layer[data-ready="true"] {
+    opacity: var(--aero-discovery-earth-presence, 1);
+  }
+}

@@ -28,8 +28,8 @@ export interface PaymentRead {
     bookingKind: BookingKind;
     bookingId: string;
     stripePaymentId: string | null;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     status: PaymentStatusView;
     holdExpiresAt: Date;
 }
@@ -73,8 +73,8 @@ export interface VerifiedPaymentSuccess {
     stripePaymentIntentId: string;
     bookingKind: BookingKind;
     bookingId: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     providerEventOccurredAt: Date;
     verifiedAt: Date;
     stripeEventId: string;
@@ -83,8 +83,8 @@ export interface RefundRead {
     refundId: string;
     bookingKind: BookingKind;
     bookingId: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     status: RefundStatus;
     reason: RefundReason;
     invalidationCause: HoldInvalidationCause | null;
@@ -95,10 +95,21 @@ export interface RefundStatusRead {
     id: string;
     bookingKind: BookingKind;
     bookingId: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     status: RefundStatus;
     updatedAt: Date;
+}
+/** Read model for all obligations of a booking, not an individual refund resource. */
+export interface BookingRefundSummary {
+    readonly amountMinor: number;
+    readonly refundedMinor: number;
+    readonly pendingMinor: number;
+    readonly failedMinor: number;
+    readonly count: number;
+    readonly currency: 'EGP';
+    readonly status: RefundStatus;
+    readonly updatedAt: Date;
 }
 export interface RefundOwnerReadRequest {
     actorId: string;
@@ -116,8 +127,8 @@ export interface TrustedRefundInstruction {
     bookingKind: BookingKind;
     bookingId: string;
     recipientId: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     reason: RefundReason;
     invalidationCause: HoldInvalidationCause | null;
     policyBasis: RefundPolicyBasis;
@@ -135,20 +146,47 @@ export interface SucceededBookingPayment {
     paymentId: string;
     paymentIntentAttemptId: string;
     payerId: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
 }
 /** Reuse the payment's one logical operation; conflicting immutable instructions require explicit reconciliation. */
 export interface RefundOperations {
     findSucceededBookingPayment(request: SucceededBookingPaymentRequest, scope: TransactionScope): Promise<SucceededBookingPayment | null>;
     requestRefund(instruction: TrustedRefundInstruction, scope: TransactionScope): Promise<RefundRead>;
     readRefund(request: AuthorizedFinancialRead): Promise<RefundStatusRead | null>;
+    /** Optional on legacy/test compositions. All adjustment-aware compositions must implement this. */
+    readBookingRefundSummary?(request: AuthorizedFinancialRead): Promise<BookingRefundSummary | null>;
 }
 export interface AdminBookingRefundReader {
     listAdminBookingRefunds(actorId: string, bookings: readonly Readonly<SucceededBookingPaymentRequest>[], scope: TransactionScope): Promise<readonly RefundStatusRead[]>;
 }
 
 export const ADMIN_BOOKING_REFUND_READER: unique symbol = Symbol('ADMIN_BOOKING_REFUND_READER');
+
+/** BON-01: a half-open UTC instant range [fromInclusive, toExclusive) chosen by the caller. */
+export interface RevenuePeriod {
+    readonly fromInclusive: Date;
+    readonly toExclusive: Date;
+}
+/**
+ * BON-01: cash facts of one booking inside a period. `succeededMinor` is the payment amount when its successful
+ * provider attempt succeeded inside the period (else 0); `refundedMinor` sums its Refunded refunds whose
+ * `completedAt` is inside the period. No payer, attempt, refund or Stripe identity leaves Payments.
+ */
+export interface BookingCashFact {
+    /** Internal owning journal identity for an additional capture; omitted for original payments. */
+    readonly modificationId?: string;
+    readonly bookingKind: BookingKind;
+    readonly bookingId: string;
+    readonly succeededMinor: number;
+    readonly refundedMinor: number;
+    readonly paymentSucceededInPeriod: boolean;
+}
+/** BON-01: the only Payments read the administrator analytics composition uses. Read-only; null scope reads outside a transaction. */
+export interface PaymentRevenueReader {
+    readBookingCashFacts(period: RevenuePeriod, scope: TransactionScope | null): Promise<readonly BookingCashFact[]>;
+}
+export const PAYMENT_REVENUE_READER: unique symbol = Symbol('PAYMENT_REVENUE_READER');
 
 /** PAY-01/02/04: payment creation, retry, owner reads and policy acceptance (PAY-INTENT). */
 export interface PaymentOperations {
@@ -160,3 +198,9 @@ export interface PaymentOperations {
 }
 /** PAY-03: injection token for the narrow RefundOperations export used by Flights/Hotels cancellation workflows. */
 export const REFUND_OPERATIONS: unique symbol = Symbol('REFUND_OPERATIONS');
+
+/** ITN-27/PAY-03: successful refunds only, scoped to the booking payer and the caller's snapshot. */
+export interface BookingRefundReader {
+    readRefundedBookingAmount(request: AuthorizedFinancialRead, scope: TransactionScope): Promise<number>;
+}
+export const BOOKING_REFUND_READER: unique symbol = Symbol('BOOKING_REFUND_READER');

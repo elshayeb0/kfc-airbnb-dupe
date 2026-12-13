@@ -34,7 +34,7 @@ async function moderator(role, kind, providerId) {
   const email = `${kind.toLowerCase()}-moderator-${new Types.ObjectId()}@example.com`;
   const now = new Date();
   await connection.collection('users').insertOne({
-    name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'USD', role, status: 'Active',
+    name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(password), phone: null, preferredCurrency: 'EGP', role, status: 'Active',
     moderatorAssignment: { kind, providerId }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0,
     eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now,
   });
@@ -212,4 +212,44 @@ test('GEN-13 hotel and airline media reject malformed or unknown ids with 400/40
   await connection.collection('hotels').insertOne({ _id: hotelId, name: 'Detach Hotel', status: 'Active', photoAssetIds: [], revision: 0 });
   const owner = await moderator('HotelModerator', 'Hotel', hotelId);
   await expect(await remove(`/api/hotels/${hotelId}/images/${new Types.ObjectId()}`, owner, { confirmed: true }), 404, 'MEDIA_NOT_FOUND');
+});
+
+test('GEN-08/GEN-13 a hotel takes five images, rejects the sixth, frees a slot on removal, and refuses other moderators', async () => {
+  const hotelId = new Types.ObjectId();
+  const otherHotelId = new Types.ObjectId();
+  await connection.collection('hotels').insertMany([
+    { _id: hotelId, name: 'Five Photo Hotel', status: 'Active', photoAssetIds: [], revision: 0 },
+    { _id: otherHotelId, name: 'Neighbour Hotel', status: 'Active', photoAssetIds: [], revision: 0 },
+  ]);
+  const owner = await moderator('HotelModerator', 'Hotel', hotelId);
+  const neighbour = await moderator('HotelModerator', 'Hotel', otherHotelId);
+  const photoCount = async () => (await connection.collection('hotels').findOne({ _id: hotelId })).photoAssetIds.length;
+  const expectCode = async (response, status, code) => {
+    assert.equal(response.status, status, await response.clone().text());
+    assert.equal((await response.json()).code, code);
+  };
+
+  const images = [];
+  for (let index = 0; index < 5; index += 1) {
+    const created = await upload(`/api/hotels/${hotelId}/images`, owner, png, 'image/png');
+    assert.equal(created.status, 201, await created.clone().text());
+    images.push(await created.json());
+  }
+  assert.equal(await photoCount(), 5);
+  await expectCode(await upload(`/api/hotels/${hotelId}/images`, owner, png, 'image/png'), 409, 'IMAGE_LIMIT_REACHED');
+  assert.equal(await photoCount(), 5, 'a rejected sixth upload attaches nothing');
+
+  await expectCode(await upload(`/api/hotels/${hotelId}/images`, neighbour, png, 'image/png'), 403, 'PROVIDER_FORBIDDEN');
+  await expectCode(await remove(`/api/hotels/${hotelId}/images/${images[0].id}`, neighbour, { confirmed: true }), 403, 'PROVIDER_FORBIDDEN');
+  assert.equal(await photoCount(), 5, 'another hotel moderator changes nothing');
+  const stillServed = await fetch(`${base}${images[0].url}`);
+  assert.equal(stillServed.status, 200);
+  assert.ok(png.equals(Buffer.from(await stillServed.arrayBuffer())));
+
+  assert.equal((await remove(`/api/hotels/${hotelId}/images/${images[0].id}`, owner, { confirmed: true })).status, 204);
+  assert.equal(await photoCount(), 4);
+  assert.equal((await fetch(`${base}${images[0].url}`)).status, 404);
+  const replacement = await upload(`/api/hotels/${hotelId}/images`, owner, png, 'image/png');
+  assert.equal(replacement.status, 201, await replacement.clone().text());
+  assert.equal(await photoCount(), 5, 'removal frees exactly one slot');
 });

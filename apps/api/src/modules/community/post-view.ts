@@ -1,3 +1,4 @@
+import type { AttachedItineraryView } from './attached-itinerary';
 import type { CommentRecord, PostRecord } from './persistence/post.records';
 import { makeExcerpt } from './post-rules';
 
@@ -59,6 +60,8 @@ export interface PostView {
   readonly images: readonly MediaView[];
   readonly comments: CommentPageView;
   readonly likedByMe: boolean;
+  /** BLG-13: the attached itinerary's public summary while it is currently public, otherwise null. */
+  readonly itinerary: AttachedItineraryView | null;
 }
 
 /** BLG-01/02: the summary shape shared by detail, feed, own list and author page. */

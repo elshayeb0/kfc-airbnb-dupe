@@ -3,7 +3,8 @@ import { DynamicModule, Module, Provider } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import type { AppConfig } from '../../platform/config';
 import { ReferenceModule } from '../reference/reference.module';
-import { HOTEL_SEARCH_OPERATIONS } from './contracts';
+import { HOTEL_SEARCH_OPERATIONS, PUBLIC_HOTEL_SUMMARIES } from './contracts';
+import { PublicHotelSummariesService } from './public-hotel-summaries.service';
 import { HotelAccountLifecycleService } from './hotel-account-lifecycle.service';
 import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { HotelBookingsController, ReviewsController } from './hotel-bookings.controller';
@@ -32,8 +33,9 @@ export class HotelsModule {
       module: HotelsModule,
       imports: [SharedModule, MongooseModule.forFeature(hotelDefinitions), ReferenceModule, accounts],
       controllers: [HotelsController, HotelBookingsController, ReviewsController],
-      providers: [HotelAccountLifecycleService, HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService, HotelMaintenanceWorker, HotelMediaProvider,
+      providers: [HotelAccountLifecycleService, HotelsService, RoomsService, HotelInventoryReader, HotelRequestKeys, HotelBookingsService, HotelBookingPresenter, HotelReservationsService, HotelReviewsService, HotelSettlementService, HotelMaintenanceWorker, HotelMediaProvider, PublicHotelSummariesService,
         { provide: HOTEL_SEARCH_OPERATIONS, useExisting: HotelsService },
+        { provide: PUBLIC_HOTEL_SUMMARIES, useExisting: PublicHotelSummariesService },
         { provide: REVIEW_MODERATION_TARGET, useExisting: HotelReviewsService },
         { provide: HOTEL_MAINTENANCE_INTERVAL, useValue: config.environment === 'test' ? 0 : MAINTENANCE_INTERVAL_MILLISECONDS },
         { provide: HOTEL_SETTLEMENT_OPERATIONS, useExisting: HotelSettlementService },
@@ -41,7 +43,7 @@ export class HotelsModule {
         notifications ?? { provide: HOTEL_NOTIFICATION_WRITER, useClass: UnavailableNotificationWriter },
         refunds ?? { provide: HOTEL_REFUND_REQUESTS, useClass: UnavailableRefundRequests },
       ],
-      exports: [REVIEW_MODERATION_TARGET, HotelAccountLifecycleService, HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider],
+      exports: [REVIEW_MODERATION_TARGET, HotelAccountLifecycleService, HOTEL_SEARCH_OPERATIONS, HOTEL_SETTLEMENT_OPERATIONS, HotelMediaProvider, PUBLIC_HOTEL_SUMMARIES],
     };
   }
 }

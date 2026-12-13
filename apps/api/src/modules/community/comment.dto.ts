@@ -9,7 +9,7 @@ function trimText({ value }: TransformFnParams): unknown {
 
 /** BLG-05/07: body of POST /api/posts/:id/comments and PATCH /api/comments/:id; the owning operation repeats the checks. */
 export class CommentInputDto {
-  @ApiProperty({ minLength: 1, maxLength: MAX_COMMENT_LENGTH }) @Transform(trimText) @IsString() @MinLength(1) @MaxLength(MAX_COMMENT_LENGTH) body!: string;
+  @ApiProperty({ minLength: 1, maxLength: MAX_COMMENT_LENGTH }) @Transform(trimText) @IsString() @MinLength(1, { message: 'Write a comment' }) @MaxLength(MAX_COMMENT_LENGTH, { message: `Keep comments to ${MAX_COMMENT_LENGTH} characters` }) body!: string;
 }
 
 /** BLG-07: path parameter of the own-comment routes: an opaque 24-character identifier. */

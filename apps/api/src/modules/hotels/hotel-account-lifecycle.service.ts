@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, QueryFilter, Types } from 'mongoose';
 import type {
-  AdminBookingCriteria, AdminBookingDomainPage, BookingHoldInvalidation, ProviderStatusChange,
+  AdminBookingCriteria, AdminBookingDomainPage, BookingHoldInvalidation, BookingProvider, BookingProviderReader, ProviderStatusChange,
 } from '../accounts/booking-lifecycle.contracts';
 import { TransactionScope, transactionSession } from '../../database/transaction';
 import { ApiException } from '../../platform/http';
@@ -10,8 +10,14 @@ import { HotelBookingPresenter } from './hotel-booking.presenter';
 import { ClaimRecord, HotelBookingRecord, HotelRecord, parseObjectId } from './hotel-records';
 import { groupFilter } from './reservation-rules';
 
+/** BON-01: an internal caller passed something that is not a booking id; this is a programming error. */
+function providerReadId(value: string, what: string): Types.ObjectId {
+  if (!/^[0-9a-fA-F]{24}$/.test(value)) throw new Error(`Invalid ${what} id for a provider read: ${JSON.stringify(value)}`);
+  return new Types.ObjectId(value);
+}
+
 @Injectable()
-export class HotelAccountLifecycleService {
+export class HotelAccountLifecycleService implements BookingProviderReader {
   constructor(
     @InjectConnection() private readonly connection: Connection,
     @InjectModel('Hotel') private readonly hotels: Model<HotelRecord>,
@@ -106,5 +112,25 @@ export class HotelAccountLifecycleService {
     const bookings: HotelBookingRecord[] = await this.bookings.find(filter)
       .sort({ checkInDate: -1, _id: -1 }).limit(Math.min(limit, total)).session(session).lean<HotelBookingRecord[]>().exec();
     return { items: await this.presenter.presentSummaries(bookings, now, session), total };
+  }
+
+  /** BON-01: the hotel each requested booking's revenue belongs to, with the hotel's current name. Reads only. */
+  async readBookingProviders(bookingIds: readonly string[], scope: TransactionScope): Promise<readonly BookingProvider[]> {
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const ids: Types.ObjectId[] = [...new Set(bookingIds)].map((id: string): Types.ObjectId => providerReadId(id, 'hotel booking'));
+    if (ids.length === 0) return [];
+    const bookings: Pick<HotelBookingRecord, '_id' | 'hotelId'>[] = await this.bookings.find({ _id: { $in: ids } })
+      .select('_id hotelId').session(session).lean<Pick<HotelBookingRecord, '_id' | 'hotelId'>[]>().exec();
+    if (bookings.length !== ids.length) throw new Error(`Payments reference ${ids.length - bookings.length} hotel booking(s) that do not exist`);
+    const hotelOf: ReadonlyMap<string, Types.ObjectId> = new Map(bookings.map((booking): [string, Types.ObjectId] => [booking._id.toHexString(), booking.hotelId]));
+    const hotels: Pick<HotelRecord, '_id' | 'name'>[] = await this.hotels.find({ _id: { $in: [...hotelOf.values()] } })
+      .select('_id name').session(session).lean<Pick<HotelRecord, '_id' | 'name'>[]>().exec();
+    const names: ReadonlyMap<string, string> = new Map(hotels.map((hotel): [string, string] => [hotel._id.toHexString(), hotel.name]));
+    return ids.map((id: Types.ObjectId): BookingProvider => {
+      const hotelId: Types.ObjectId | undefined = hotelOf.get(id.toHexString());
+      const name: string | undefined = hotelId === undefined ? undefined : names.get(hotelId.toHexString());
+      if (hotelId === undefined || name === undefined) throw new Error(`The hotel of hotel booking ${id.toHexString()} does not exist`);
+      return { bookingId: id.toHexString(), providerId: hotelId.toHexString(), providerName: name };
+    });
   }
 }

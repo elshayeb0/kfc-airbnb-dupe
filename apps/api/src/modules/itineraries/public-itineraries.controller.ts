@@ -49,7 +49,7 @@ export class PublicItinerariesController {
   }
 
   @Get(':id/budget-summary')
-  @ApiOperation({ summary: 'ITN-21: the budget of a public itinerary in the signed-in viewer\'s preferred currency, or USD for guests' })
+  @ApiOperation({ summary: 'ITN-21: the budget of a public itinerary in the signed-in viewer\'s preferred currency, or EGP for guests' })
   @ApiOkResponse({ type: BudgetSummaryDto, description: 'Every entry counted once by category, day and city group, converted half-up with the newest complete rates' })
   @ApiNotFoundResponse({ type: ErrorResponseDto, description: 'NOT_FOUND: missing, private, hidden or by a deactivated author' })
   @ApiConflictResponse({ type: ErrorResponseDto, description: 'STATE_CONFLICT: the signed-in viewer\'s preferred currency is not supported' })

@@ -7,7 +7,11 @@
 3. Read the relevant requirement records in `docs/requirements/requirements.json`. The original workbook remains authoritative.
 4. Inspect current code, manifests, and changes before editing. Reuse existing logic.
 
-Current stage: owner-led foundation and mandatory backend sprint handoff. NestJS/Next.js, private domain persistence, reference/authentication starter and approved field-level handoff contracts exist. Read docs/DEVELOPER_GUIDE.md for setup, verification evidence and sprint handoff. Ziad reports replacement Atlas initialization and owner/runtime checks complete; the evidence section distinguishes those results from unverified teammate-machine onboarding. Stripe/FX business integration remains unverified. Labs add no project obligations. Do not report schemas, contracts or planned workflows as implemented business behavior.
+## Current status
+
+Read [docs/CURRENT_STATUS.md](docs/CURRENT_STATUS.md) first for the verified integrated application baseline, implementation and feature gates, exact-release CI, outstanding acceptance, ownership, and deployment status. Baseline `bb2d0d20a058ba2bdbf7130c0ad18cf80bee1dc2` was the `develop` revision verified before this documentation update; it is not a permanent `develop` HEAD. This documentation commit advances the branch without changing application behavior. Aero is integrated; final Milestone 2 acceptance remains open. FLT-27 is implemented and merged but production-disabled pending qualification. Production Atlas readiness is separate from shared-development Atlas readiness. The current status page supersedes any older milestone or release summaries below it; those remain historical evidence with their original scope.
+
+The modular NestJS API implements business workflows through private domain persistence and typed owning-domain contracts. The coverage ledger retains all 116 workbook/PDF requirement records and their provenance; implementation labels and representative checks are not full course acceptance. Labs add no project obligations.
 
 User instructions take precedence over this file. Carry out work already authorized by the task without asking for permission again. Surface unresolved business decisions before implementing behavior that depends on them.
 

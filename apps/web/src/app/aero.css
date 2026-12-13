@@ -1,0 +1,760 @@
+:root {
+
+  /* aero — cinematic design foundation */
+
+  /* Theme-independent immersive scene */
+  --aero-scene-canvas: #090d16;
+  --aero-scene-surface: #131a27;
+  --aero-scene-ink: #f4f6fa;
+  --aero-scene-muted: #bbc8dc;
+
+  /* Atmospheric color roles */
+  --aero-atmosphere-deep: var(--aero-afterglow-1);
+  --aero-atmosphere-mid: var(--aero-afterglow-2);
+  --aero-atmosphere-haze: var(--aero-afterglow-3);
+  --aero-atmosphere-sun: var(--aero-afterglow-4);
+  --aero-atmosphere-rim: var(--aero-horizon-4);
+  --aero-atmosphere-bloom: #ffffff;
+
+  --aero-scene-arrival: var(--afterglow);
+  --aero-scene-discovery: var(--horizon);
+  --aero-editorial-emphasis: var(--opal);
+
+  /* Material hierarchy */
+  --aero-material-solid: var(--surface);
+
+  --aero-material-atmospheric:
+    color-mix(in srgb, var(--aero-scene-canvas) 82%, transparent);
+
+  --aero-material-optical:
+    color-mix(in srgb, var(--aero-scene-ink) 10%, transparent);
+
+  --aero-material-edge:
+    color-mix(in srgb, var(--aero-scene-ink) 26%, transparent);
+
+  --aero-material-specular:
+    color-mix(in srgb, var(--aero-atmosphere-bloom) 72%, transparent);
+
+  --aero-material-blur: 20px;
+  --aero-material-saturation: 135%;
+
+  /* Product workspaces — theme-aware atmospheric material, not a second palette. */
+  --aero-product-surface: color-mix(in srgb, var(--surface) 93%, var(--primary));
+  --aero-product-selection: color-mix(in srgb, var(--surface) 82%, var(--primary));
+  --aero-product-edge: color-mix(in srgb, var(--line) 55%, var(--primary));
+
+  /* Cinematic typography */
+  --aero-display-family: var(--font-editorial);
+  --aero-display-leading: .95;
+  --aero-display-tracking: -.035em;
+
+  /* Cinematic interaction */
+  --aero-scene-focus: var(--aero-horizon-4);
+  --aero-scene-action: var(--aero-horizon-4);
+  --aero-scene-action-ink: var(--aero-scene-canvas);
+
+  /* Motion vocabulary */
+  --aero-motion-press: 110ms;
+  --aero-motion-hover: 220ms;
+  --aero-motion-settle: 480ms;
+  --aero-motion-editorial: 850ms;
+
+  --aero-ease-expressive: cubic-bezier(.22, 1, .36, 1);
+  --aero-ease-tactile: cubic-bezier(.2, .85, .3, 1.15);
+
+  color-scheme: light;
+  --font-ui: "Manrope Variable", system-ui, sans-serif;
+  --font-editorial: "Instrument Serif", Georgia, serif;
+  --paper: #f8f9fc;
+  --surface: #fff;
+  --line: #e2e6ed;
+  --ink: #111827;
+  --muted: #43516a;
+  --quiet: #ecf1f9;
+  --accent: #deecff;
+  --primary: #1653b8;
+  --primary-hover: #104391;
+  --primary-text: #fff;
+  --focus: #1653b8;
+  --control-border: #7a879a;
+  --success: #15803d;
+  --success-bg: #d6f4e0;
+  --warning: #b45309;
+  --warning-bg: #fff1d8;
+  --error: #dc2626;
+  --danger: #ad201a;
+  --danger-hover: #8b1714;
+  --danger-line: #e9a7a3;
+  --danger-bg: #fcedeb;
+  --space-1: .375rem;
+  --space-2: .75rem;
+  --space-3: 1.25rem;
+  --space-4: 2rem;
+  --space-5: 4rem;
+  --gutter: clamp(1.125rem, 4.6vw, 4.5rem);
+  --container: 84rem;
+
+  /* Shared product-page composition roles */
+
+  --aero-heading-editorial:
+    400 clamp(3rem, 5.7vw, 5.4rem)/1.03
+    var(--font-editorial);
+
+  --aero-heading-workspace:
+    400 clamp(2.5rem, 4.5vw, 4.5rem)/1.06
+    var(--font-editorial);
+
+  --aero-heading-reading:
+    400 clamp(2.75rem, 5vw, 5rem)/1.06
+    var(--font-editorial);
+
+  --aero-page-gap: var(--aero-space-5);
+
+  --aero-panel-padding:
+    clamp(1.15rem, 2.5vw, 2rem);
+
+  --aero-page-rail:
+    min(
+      var(--container),
+      calc(100% - 2 * var(--gutter))
+    );
+  --reading: 48rem;
+  --radius-control: .625rem;
+  --aero-radius-control: var(--radius-control);
+  --radius-surface: 1.125rem;
+  --elevation: 0 1.25rem 3rem #0d234115;
+  --overlay-z: 8;
+  --duration-fast: 160ms;
+  --ease-out: cubic-bezier(.2,.7,.2,1);
+  --aero-horizon-1: #d9d9d9;
+  --aero-horizon-2: #ef8a6c;
+  --aero-horizon-3: #1e92ff;
+  --aero-horizon-4: #b8dcfe;
+  --horizon: linear-gradient(140deg, var(--aero-horizon-1) 0%, var(--aero-horizon-2) 37%, var(--aero-horizon-3) 67%, var(--aero-horizon-4) 100%);
+  --aero-opal-1: #ff9b9a;
+  --aero-opal-2: #f6c46b;
+  --aero-opal-3: #b88deb;
+  --aero-opal-4: #8cb2f8;
+  --opal: linear-gradient(140deg, var(--aero-opal-1) 0%, var(--aero-opal-2) 37%, var(--aero-opal-3) 52%, var(--aero-opal-4) 100%);
+  --aero-afterglow-1: #1653b8;
+  --aero-afterglow-2: #4a70c1;
+  --aero-afterglow-3: #7289c6;
+  --aero-afterglow-4: #e26c29;
+  --afterglow: linear-gradient(145deg, var(--aero-afterglow-1) 0%, var(--aero-afterglow-2) 30%, var(--aero-afterglow-3) 57%, var(--aero-afterglow-4) 100%);
+  --aero-acrylic-radius: clamp(1.25rem, 2.4vi, 2.25rem);
+  --aero-acrylic-inset: calc(var(--aero-acrylic-radius) * .55);
+  --aero-acrylic-tint: color-mix(in srgb, var(--aero-scene-surface) 64%, transparent);
+  --aero-acrylic-rim: color-mix(in srgb, var(--aero-horizon-4) 52%, transparent);
+  --aero-acrylic-glint: color-mix(in srgb, var(--aero-atmosphere-bloom) 76%, transparent);
+
+  /* Shared cinematic optical shell */
+  --aero-acrylic-shell-background:     radial-gradient(
+      ellipse 38% 150% at 0% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 30%, transparent),
+      transparent 75%
+    ),
+    radial-gradient(
+      ellipse 28% 125% at 100% 8%,
+      color-mix(in srgb, var(--aero-horizon-2) 18%, transparent),
+      transparent 78%
+    ),
+    linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--aero-atmosphere-bloom) 3%, transparent),
+      transparent 48%
+    ),
+    color-mix(in srgb, var(--aero-acrylic-tint) 72%, transparent);
+
+  --aero-acrylic-shell-edge: color-mix(in srgb, var(--aero-acrylic-rim) 50%, transparent);
+
+  --aero-acrylic-shell-shadow:     inset 0 1px 1px
+      color-mix(in srgb, var(--aero-acrylic-glint) 22%, transparent),
+    inset 1px 0 2px
+      color-mix(in srgb, var(--aero-acrylic-rim) 28%, transparent),
+    inset 0 -1px 1px
+      color-mix(in srgb, var(--aero-horizon-4) 9%, transparent),
+    inset 0 0 1.25rem
+      color-mix(in srgb, var(--aero-horizon-4) 5%, transparent),
+    0 1rem 3rem
+      color-mix(in srgb, var(--aero-scene-canvas) 25%, transparent);
+
+  --aero-acrylic-shell-saturation: 165%;
+
+  /* Shared optical control variants */
+  --aero-acrylic-pill-radius: 100vmax;
+
+  --aero-acrylic-quiet-background:     radial-gradient(
+      ellipse at 15% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 20%, transparent),
+      transparent 72%
+    ),
+    color-mix(in srgb, var(--aero-scene-surface) 22%, transparent);
+
+  --aero-acrylic-quiet-edge:
+    var(--aero-acrylic-shell-edge);
+
+  --aero-acrylic-quiet-shadow:     inset 0 1px 1px
+      color-mix(in srgb, var(--aero-acrylic-glint) 22%, transparent),
+    inset 0 -1px 2px
+      color-mix(in srgb, var(--aero-horizon-4) 8%, transparent),
+    0 2px 8px
+      color-mix(in srgb, var(--aero-scene-canvas) 16%, transparent);
+
+  --aero-acrylic-selected-background:     radial-gradient(
+      ellipse at 18% 100%,
+      color-mix(in srgb, var(--aero-horizon-3) 30%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse at 85% 0%,
+      color-mix(in srgb, var(--aero-horizon-4) 24%, transparent),
+      transparent 80%
+    ),
+    color-mix(in srgb, var(--aero-scene-surface) 18%, transparent);
+
+  --aero-acrylic-selected-shadow:     inset 0 1px 2px
+      color-mix(in srgb, var(--aero-acrylic-glint) 28%, transparent),
+    inset 0 -2px 7px
+      color-mix(in srgb, var(--aero-horizon-4) 18%, transparent),
+    0 2px 10px
+      color-mix(in srgb, var(--aero-horizon-3) 14%, transparent);
+
+  --aero-acrylic-action-background:
+    linear-gradient(
+      165deg,
+      var(--aero-atmosphere-bloom),
+      var(--aero-horizon-4) 38%,
+      var(--aero-opal-4) 100%
+    );
+
+  --aero-acrylic-action-shadow:
+    inset 0 1px 3px
+      color-mix(in srgb, var(--aero-atmosphere-bloom) 80%, transparent),
+    inset 0 -2px 7px
+      color-mix(in srgb, var(--aero-atmosphere-bloom) 27%, transparent),
+    0 0 1rem
+      color-mix(in srgb, var(--aero-horizon-3) 15%, transparent);
+
+  --aero-acrylic-hover-shadow:
+    var(--aero-acrylic-quiet-shadow),
+    0 0 .8rem
+      color-mix(in srgb, var(--aero-horizon-3) 20%, transparent);
+
+
+  --aero-acrylic-shell-filter:
+    blur(var(--aero-material-blur))
+    saturate(var(--aero-acrylic-shell-saturation));
+
+
+  /* Canonical product typography and control geometry */
+
+
+  --aero-type-editorial-section: 2.5rem;
+
+
+  --aero-type-page: 2rem;
+
+
+  --aero-type-section: 1.125rem;
+
+
+  --aero-type-item: 1rem;
+
+
+  --aero-type-body: .875rem;
+
+
+  --aero-type-control: var(--aero-type-body);
+
+
+  --aero-type-meta: .75rem;
+
+
+  --aero-weight-regular: 400;
+
+
+  --aero-weight-strong: 700;
+
+
+  --aero-weight-heading: 750;
+
+
+  --aero-leading-heading: 1.2;
+
+
+  --aero-leading-body: 1.5;
+
+
+  --aero-leading-control: 1.25;
+
+
+  --aero-control-compact: 2.25rem;
+
+
+  --aero-control-standard: 2.75rem;
+
+
+  --aero-control-large: 3rem;
+
+
+  --aero-control-prominent: 3.5rem;
+
+
+  --aero-icon-standard: 1rem;
+
+
+  --aero-icon-large: 1.25rem;
+
+
+  --aero-icon-stroke: 1.75;
+
+
+  --aero-radius-pill: var(--aero-acrylic-pill-radius);
+
+
+  --aero-space-1: .25rem;
+
+
+  --aero-space-2: .5rem;
+
+
+  --aero-space-3: .75rem;
+
+
+  --aero-space-4: 1rem;
+
+
+  --aero-space-5: 1.5rem;
+
+
+  --aero-space-6: 2rem;
+
+
+  --aero-space-7: 3rem;
+
+
+  --aero-space-8: 4rem;
+
+
+  --aero-radius-card: 1rem;
+
+
+  --aero-radius-dock: 2rem;
+
+
+  --aero-control-gap: var(--aero-space-2);
+
+
+  --aero-control-padding-inline: var(--aero-space-4);
+
+
+  --aero-control-padding-block: var(--aero-space-2);
+
+}
+
+:root[data-aero-theme="dusk"] {
+    color-scheme: dark;
+    --paper: #090d16;
+    --surface: #131a27;
+    --line: #293344;
+    --ink: #f4f6fa;
+    --muted: #bbc8dc;
+    --quiet: #1c2738;
+    --accent: #293b56;
+    --primary: #8ab9ff;
+    --primary-hover: #b3d1ff;
+    --primary-text: #0c1a30;
+    --focus: #a6cfff;
+    --control-border: #8292ac;
+    --success: #79d4a0;
+    --success-bg: #163d31;
+    --warning: #ffd088;
+    --warning-bg: #412e16;
+    --error: #ff9e94;
+    --danger: #ffaba4;
+    --danger-hover: #ffc7c1;
+    --danger-line: #8e4d4a;
+    --danger-bg: #402128;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-aero-theme]) {
+    color-scheme: dark;
+    --paper: #090d16;
+    --surface: #131a27;
+    --line: #293344;
+    --ink: #f4f6fa;
+    --muted: #bbc8dc;
+    --quiet: #1c2738;
+    --accent: #293b56;
+    --primary: #8ab9ff;
+    --primary-hover: #b3d1ff;
+    --primary-text: #0c1a30;
+    --focus: #a6cfff;
+    --control-border: #8292ac;
+    --success: #79d4a0;
+    --success-bg: #163d31;
+    --warning: #ffd088;
+    --warning-bg: #412e16;
+    --error: #ff9e94;
+    --danger: #ffaba4;
+    --danger-hover: #ffc7c1;
+    --danger-line: #8e4d4a;
+    --danger-bg: #402128;
+
+  }
+}
+
+/* Product atmosphere carries the homepage palette through the application shell. */
+body:not(:has(> main.aero-home)) {
+  --aero-product-canvas:
+    radial-gradient(ellipse at 12% 5%, color-mix(in srgb, var(--aero-opal-3) 22%, transparent), transparent 52%),
+    radial-gradient(ellipse at 76% 0%, color-mix(in srgb, var(--aero-horizon-3) 23%, transparent), transparent 54%),
+    radial-gradient(ellipse at 100% 58%, color-mix(in srgb, var(--aero-horizon-2) 13%, transparent), transparent 58%);
+  --aero-product-panel: color-mix(in srgb, var(--surface) 84%, var(--aero-product-surface));
+  --aero-product-ledger:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--aero-opal-3) 17%, transparent), transparent 65%),
+    var(--aero-product-panel);
+  --aero-product-editorial: var(--primary);
+  min-height: 100dvh;
+  background-image: var(--aero-product-canvas);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+@media (forced-colors: none) {
+
+  :root[data-aero-theme="dusk"] body:not(:has(> main.aero-home)) {
+    --aero-product-editorial: var(--aero-opal-4);
+  }
+
+  :root[data-aero-theme="dusk"] :where([data-aero-flight-journey]) h1 em {
+    background: var(--aero-editorial-emphasis);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+}
+
+@media (forced-colors: active) {
+  :where([data-aero-flight-journey]) h1 em {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* Product pages share the same editorial and solid surface roles. */
+main[data-aero-product-journey] h1 {
+  font-family: var(--font-editorial);
+  font-weight: var(--aero-weight-regular);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+main[data-aero-product-journey] :where(.panel) {
+  background-color: var(--aero-product-panel, var(--surface));
+}
+
+@media (forced-colors: none) {
+
+  :root[data-aero-theme="dusk"] main[data-aero-product-journey] h1 em {
+    background: var(--aero-editorial-emphasis);
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+}
+
+/* Product optical materials: opt-in, shared across consumer workspaces.
+   The homepage keeps its existing cinematic scene and interaction finish. */
+:root {
+  --aero-product-glass-base: light-dark(
+    color-mix(in srgb, var(--surface) 95%, var(--aero-afterglow-2)),
+    color-mix(in srgb, var(--paper) 85%, var(--aero-afterglow-1)));
+  --aero-product-glass-edge: light-dark(rgb(59 84 124 / 28%), rgb(184 220 254 / 19%));
+  --aero-product-glass-glint: light-dark(rgb(255 255 255 / 82%), rgb(244 246 250 / 23%));
+  --aero-product-glass-control: light-dark(
+    color-mix(in srgb, var(--aero-afterglow-2) 11%, transparent),
+    color-mix(in srgb, var(--aero-horizon-4) 12%, transparent));
+  --aero-product-glass-control-hover: light-dark(
+    color-mix(in srgb, var(--aero-afterglow-2) 20%, transparent),
+    color-mix(in srgb, var(--aero-horizon-4) 20%, transparent));
+  --aero-product-glass-selected: linear-gradient(115deg,
+    color-mix(in srgb, var(--aero-horizon-3) 27%, transparent),
+    color-mix(in srgb, var(--aero-opal-3) 15%, transparent)),
+    var(--aero-product-glass-control);
+  --aero-product-glass-action: radial-gradient(ellipse at 15% 0%,
+    color-mix(in srgb, var(--aero-horizon-4) 34%, transparent), transparent 75%),
+    var(--aero-afterglow-1);
+  --aero-product-glass-action-ink: var(--aero-scene-ink);
+}
+
+/* Surface recipe: translucent fill, directional illumination, neutral rim.
+   Keep every colored layer inside the surface, not in its perimeter. */
+.aero-optical[data-aero-material] {
+  --optical-density: 53%;
+  --optical-warm: 24%;
+  --optical-blue: 20%;
+  --optical-violet: 16%;
+  --optical-blur: 12px;
+  color: var(--ink);
+  border: 1px solid var(--aero-product-glass-edge);
+  background: var(--surface);
+  box-shadow: none;
+}
+.aero-optical[data-aero-material="console"] {
+  --optical-density: 57%;
+  --optical-warm: 32%;
+  --optical-blue: 34%;
+  --optical-violet: 20%;
+  --optical-blur: 12px;
+  border-radius: var(--aero-radius-dock);
+}
+.aero-optical[data-aero-material="panel"] {
+  --optical-density: 51%;
+  --optical-warm: 24%;
+  --optical-blur: 12px;
+  border-radius: var(--radius-surface);
+}
+.aero-optical[data-aero-material="ticket"] {
+  --optical-density: 49%;
+  --optical-warm: 30%;
+  --optical-blue: 24%;
+  --optical-violet: 22%;
+  --optical-blur: 10px;
+  border-radius: var(--radius-surface);
+}
+.aero-optical[data-aero-material="review"] {
+  --optical-density: 54%;
+  --optical-warm: 21%;
+  border-radius: var(--radius-surface);
+}
+/* Daybreak uses more tint density to keep dark text readable over artwork. */
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material] {
+  --optical-density: 80%; --optical-warm: 8%; --optical-blue: 9%; --optical-violet: 7%;
+}
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material="console"] { --optical-density: 79%; --optical-warm: 12%; }
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material="ticket"] { --optical-density: 84%; }
+:root[data-aero-theme="daybreak"] .aero-optical[data-aero-material="review"] { --optical-density: 86%; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-aero-theme]) .aero-optical[data-aero-material] { --optical-density: 80%; --optical-warm: 8%; --optical-blue: 9%; --optical-violet: 7%; }
+}
+@media (forced-colors: none) {
+  @supports (backdrop-filter: blur(1px)) {
+    .aero-optical[data-aero-material] {
+      background:
+        radial-gradient(ellipse 48% 135% at 0% 0%, color-mix(in srgb, var(--aero-horizon-2) var(--optical-warm), transparent), transparent 86%),
+        radial-gradient(ellipse 62% 120% at 100% 0%, color-mix(in srgb, var(--aero-horizon-3) var(--optical-blue), transparent), transparent 87%),
+        radial-gradient(ellipse 58% 120% at 100% 100%, color-mix(in srgb, var(--aero-opal-3) var(--optical-violet), transparent), transparent 88%),
+        color-mix(in srgb, var(--aero-product-glass-base) var(--optical-density), transparent);
+      backdrop-filter: blur(var(--optical-blur)) saturate(125%);
+      box-shadow: inset 0 1px 1px var(--aero-product-glass-glint), inset 0 -1px 0 color-mix(in srgb, var(--aero-horizon-4) 8%, transparent);
+    }
+    .aero-optical[data-aero-material="console"] {
+      background:
+        radial-gradient(ellipse 5rem 3rem at 0% 0%, color-mix(in srgb, var(--aero-horizon-1) 28%, transparent), transparent 100%),
+        radial-gradient(ellipse 12rem 6rem at 0% 0%, color-mix(in srgb, var(--aero-horizon-2) var(--optical-warm), transparent), transparent 100%),
+        radial-gradient(ellipse 16rem 7rem at 100% 55%, color-mix(in srgb, var(--aero-horizon-4) 22%, transparent), transparent 100%),
+        radial-gradient(ellipse 55% 130% at 18% 0%, color-mix(in srgb, var(--aero-afterglow-1) var(--optical-blue), transparent), transparent 90%),
+        color-mix(in srgb, var(--aero-product-glass-base) var(--optical-density), transparent);
+    }
+    .aero-optical[data-aero-material="ticket"][data-selected="true"] {
+      --optical-blue: 29%;
+      border-color: color-mix(in srgb, var(--aero-horizon-4) 42%, var(--line));
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .aero-optical[data-aero-material] { background: var(--surface); backdrop-filter: none; box-shadow: none; }
+}
+@media (forced-colors: active) {
+  .aero-optical[data-aero-material] { background: Canvas; color: CanvasText; border-color: CanvasText; backdrop-filter: none; box-shadow: none; }
+  .aero-optical[data-aero-material][data-selected="true"] { border-color: Highlight; }
+}
+
+/* Reusable static environmental scene, derived from the homepage capture.
+   A single decorative layer; no live renderer and no screenshot script at runtime. */
+body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { isolation: isolate; }
+body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  block-size: 39rem;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/art/aero-product-orbit.webp') center -11.5rem / 100% auto no-repeat;
+  mask-image: linear-gradient(black 0%, black 45%, transparent 100%);
+}
+/* Daybreak is a separate illumination profile, not a white overlay on Dusk. */
+:root {
+  --aero-product-daylight-field:
+    radial-gradient(ellipse 75% 32rem at 92% 0%, color-mix(in srgb, var(--aero-horizon-4) 65%, transparent), transparent 100%),
+    radial-gradient(ellipse 60% 28rem at 0% 0%, color-mix(in srgb, var(--aero-opal-2) 18%, transparent), transparent 100%),
+    var(--paper);
+}
+:root[data-aero-theme="daybreak"] body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { background: var(--aero-product-daylight-field); }
+:root[data-aero-theme="daybreak"] body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before {
+  opacity: .22;
+  filter: brightness(1.45) saturate(.85);
+  mask-image: linear-gradient(black 0%, black 18%, transparent 90%);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-aero-theme]) body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { background: var(--aero-product-daylight-field); }
+  :root:not([data-aero-theme]) body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before {
+    opacity: .22;
+    filter: brightness(1.45) saturate(.85);
+    mask-image: linear-gradient(black 0%, black 18%, transparent 90%);
+  }
+}
+@media (max-width: 63.99rem) {
+  body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before { block-size: 30rem; background-size: auto 32rem; background-position: center -1rem; }
+}
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"])::before { display: none; }
+}
+@media (forced-colors: active) {
+  body:has(> main[data-aero-scene="orbital"], > main > [data-aero-scene="orbital"]) { background: Canvas; }
+}
+
+/* Consumer transaction selections retain a solid readable base. */
+[data-aero-transaction-option][data-selected="true"] {
+  --aero-transaction-option-fill:
+    var(--aero-product-glass-selected), var(--surface);
+  --aero-transaction-option-edge: var(--primary);
+}
+
+@media (forced-colors: active) {
+  [data-aero-transaction-option][data-selected="true"] {
+    --aero-transaction-option-fill: Canvas;
+    --aero-transaction-option-edge: Highlight;
+  }
+}
+
+
+/* Operational composition shared by identity, inbox and staff screens.
+   No independent palette or decorative backdrop. */
+
+:is(.aero-account, [data-aero-operational]) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.aero-account, [data-aero-operational]) .panel {
+  min-inline-size: 0;
+  padding: var(--aero-panel-padding);
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+}
+
+:is(.aero-account, [data-aero-operational]) .panel h2 {
+  font-family: var(--font-ui);
+  font-weight: var(--aero-weight-heading);
+  letter-spacing: -.025em;
+}
+
+:is(.aero-account, [data-aero-operational]) summary {
+  min-block-size: var(--aero-control-standard);
+  align-content: center;
+  cursor: pointer;
+}
+
+:is(.aero-account, [data-aero-operational]) summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+[data-aero-operational="admin"] {
+  display: grid;
+  align-content: start;
+  gap: var(--aero-space-5);
+}
+
+[data-aero-operational="admin"] .planner-form > fieldset > .domain-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--aero-space-3);
+  align-items: end;
+}
+
+[data-aero-operational="admin"] .domain-grid > label {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+[data-aero-operational="admin"] .planner-rows > li {
+  padding-block: var(--aero-space-4);
+}
+
+[data-aero-operational="moderation"] > .panel {
+  display: grid;
+  gap: var(--aero-space-4);
+}
+
+[data-aero-operational="moderation"] .post-detail {
+  width: 100%;
+  max-width: var(--reading);
+}
+
+[data-aero-operational="moderation"] .post-results {
+  min-height: 0;
+  margin-block-start: 0;
+}
+
+[data-aero-operational="moderation"] .report-queue > li {
+  min-inline-size: 0;
+  padding-block: var(--aero-space-4);
+}
+
+[data-aero-operational="moderation"] .evidence-text {
+  margin: 0;
+  border-color: var(--aero-product-edge);
+  border-radius: var(--aero-radius-control);
+  background: var(--quiet);
+}
+
+[data-aero-operational="moderation"] .action-row {
+  align-items: center;
+  gap: var(--aero-space-2);
+}
+
+[data-aero-operational="moderation"] .confirm-delete {
+  padding: var(--aero-space-4);
+  border-radius: var(--aero-radius-card);
+}
+
+[data-aero-operational="moderation"] .planner-form {
+  margin: var(--aero-space-2) 0;
+}
+
+[data-aero-operational="notifications"] {
+  gap: var(--aero-space-5);
+}
+
+[data-aero-operational="notifications"] .aero-notification-row {
+  min-inline-size: 0;
+  background: var(--surface);
+}
+
+@media (max-width: 36rem) {
+  [data-aero-operational="moderation"] .card-heading {
+    flex-wrap: wrap;
+  }
+
+  [data-aero-operational="moderation"] .pagination {
+    flex-wrap: wrap;
+  }
+
+  [data-aero-operational="admin"] .planner-form fieldset > button {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.aero-account, [data-aero-operational]) .panel {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}

@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../../platform/money';
 import { eligibilityFields } from '../../../database/eligibility';
 import { bookingEvidenceFields, bookingClockExpression, hasValidHoldClock } from '../../../database/booking-evidence';
 import { ModelDefinition } from '@nestjs/mongoose';
@@ -51,13 +52,13 @@ const hotelSchema = new Schema({
     collection: 'hotels', timestamps: true, strict: 'throw'
 });
 const roomSchema = new Schema({
-    hotelId: objectId, roomNumber: text, type: text, bedCount: positiveInteger, maxOccupancy: positiveInteger, nightlyPriceUsdMinor: positiveInteger, status, priceVersion: integer, hasReservationHistory: { type: Boolean, required: true }, revision: integer
+    hotelId: objectId, roomNumber: text, type: text, bedCount: positiveInteger, maxOccupancy: positiveInteger, nightlyPriceMinor: positiveInteger, status, priceVersion: integer, hasReservationHistory: { type: Boolean, required: true }, revision: integer
 }, {
     collection: 'rooms', timestamps: true, strict: 'throw'
 });
 roomSchema.index({ hotelId: 1, roomNumber: 1 }, { unique: true });
 roomSchema.index({
-    hotelId: 1, status: 1, nightlyPriceUsdMinor: 1, _id: 1
+    hotelId: 1, status: 1, nightlyPriceMinor: 1, _id: 1
 });
 const rangeSchema = new Schema({
     roomId: objectId, kind: { ...text, enum: ['Bookable', 'Blocked'] }, startDate: localDate, endDate: { ...localDate, validate: [{ validator: localDate.validate }, { validator: function (this: {
@@ -86,10 +87,18 @@ inventorySchema.pre('validate', function (): void {
 });
 inventorySchema.index({ roomId: 1, stayDate: 1 }, { unique: true });
 inventorySchema.index({ bookingId: 1, _id: 1 });
+/**
+ * HTL-26: the hotel's single reply to a review. Only body and timestamps are public; the replying moderator id is
+ * kept for audit and never exposed. Idempotency-Key records live in hotelRequestKeys (operation ReplyToReview).
+ */
+const reviewReplySchema = new Schema({
+    body: { type: String, required: true, minlength: 1, maxlength: 1000 }, authorId: objectId,
+    createdAt: { type: Date, required: true }, updatedAt: { type: Date, required: true }
+}, { _id: false, strict: 'throw' });
 const reviewSchema = new Schema({
     deletedAt: { type: Date, default: null }, hotelBookingId: objectId, hotelId: objectId, authorId: objectId, rating: { ...positiveInteger, max: 5 }, body: {
         type: String, maxlength: 1000, default: undefined
-    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }
+    }, moderationState: { ...text, enum: ['Visible', 'Hidden'] }, reply: { type: reviewReplySchema, default: null }
 }, {
     collection: 'reviews', timestamps: true, strict: 'throw'
 });
@@ -102,16 +111,17 @@ const roomSnapshotSchema = new Schema({
         type: [{
                 type: Number, min: 0, max: 17, validate: Number.isSafeInteger
             }], required: true, default: undefined
-    }, nightlyPriceUsdMinor: positiveInteger, priceVersion: integer, stayTotalUsdMinor: positiveInteger
+    }, nightlyPriceMinor: positiveInteger, priceVersion: integer, stayTotalMinor: positiveInteger
 }, { _id: false, strict: 'throw' });
 type RoomSnapshot = InferSchemaType<typeof roomSnapshotSchema>;
 const acceptedPolicySchema = new Schema({
     version: integer, timeZone: hotelSchema.obj.timeZone, checkInTime: localTime, checkOutTime: localTime, tiers: policySchema.obj.tiers
 }, { _id: false, strict: 'throw' });
 const cancellationSnapshotSchema = new Schema({
-    actorId: objectId, cause: text, refundUsdMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
+    actorId: objectId, cause: text, refundMinor: integer, policyVersion: integer, occurredAt: { type: Date, required: true }
 }, { _id: false, strict: 'throw' });
 const bookingSchema = new Schema({
+    currency: { type: String, required: true, enum: [PLATFORM_CURRENCY], immutable: true },
     ...bookingEvidenceFields,
     ownerId: objectId, hotelId: objectId, hotelEligibilityEpoch: { ...integer, immutable: true }, reference: {
         type: String, match: /^HTL-\S+$/, default: undefined
@@ -121,7 +131,7 @@ const bookingSchema = new Schema({
                 }, value: string): boolean { return value > this.checkInDate; } }]
     }, rooms: {
         type: [roomSnapshotSchema], required: true, default: undefined, immutable: true, validate: (rooms: RoomSnapshot[]): boolean => rooms.length > 0 && new Set(rooms.map(room => room.roomId.toString())).size === rooms.length && rooms.reduce((sum, room) => sum + room.adultCount, 0) >= 1 && rooms.every(room => room.adultCount + room.childrenAges.length <= room.maxOccupancy)
-    }, nightCount: { ...positiveInteger, immutable: true }, totalUsdMinor: { ...positiveInteger, immutable: true }, policySnapshot: {
+    }, nightCount: { ...positiveInteger, immutable: true }, totalMinor: { ...positiveInteger, immutable: true }, policySnapshot: {
         type: acceptedPolicySchema, required: true, immutable: true
     }, policyAcceptedAt: { type: Date, default: undefined }, holdExpiresAt: {
         type: Date, required: true, immutable: true
@@ -139,8 +149,8 @@ bookingSchema.pre('validate', function (): void {
     if (this.checkInDate && this.checkOutDate && this.rooms) {
         const expectedNights = (Date.parse(`${this.checkOutDate}T00:00:00Z`) - Date.parse(`${this.checkInDate}T00:00:00Z`)) / 86400000;
         if (this.nightCount !== expectedNights) this.invalidate('nightCount', 'Night count must equal the half-open local-date stay duration.');
-        if (!this.rooms.every(room => room.stayTotalUsdMinor === room.nightlyPriceUsdMinor * this.nightCount)) this.invalidate('rooms', 'Each captured room total must equal nightly price multiplied by night count.');
-        if (this.totalUsdMinor !== this.rooms.reduce((sum, room) => sum + room.stayTotalUsdMinor, 0)) this.invalidate('totalUsdMinor', 'Booking total must equal the sum of captured room totals.');
+        if (!this.rooms.every(room => room.stayTotalMinor === room.nightlyPriceMinor * this.nightCount)) this.invalidate('rooms', 'Each captured room total must equal nightly price multiplied by night count.');
+        if (this.totalMinor !== this.rooms.reduce((sum, room) => sum + room.stayTotalMinor, 0)) this.invalidate('totalMinor', 'Booking total must equal the sum of captured room totals.');
     }
     if (this.effectiveCheckInAt && this.effectiveCompletionAt && this.effectiveCompletionAt <= this.effectiveCheckInAt) this.invalidate('effectiveCompletionAt', 'Completion instant must be after check-in.');
 });
@@ -160,7 +170,7 @@ bookingSchema.index({
  * operation and key; it stores only the canonical-input fingerprint and the created resource id, never the input.
  */
 const requestKeySchema = new Schema({
-    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview', 'CancelBooking'], immutable: true },
+    actorId: { ...objectId, immutable: true }, operation: { ...text, enum: ['CreateHotel', 'CreateRoom', 'AddAvailability', 'CreateReview', 'CancelBooking', 'ReplyToReview'], immutable: true },
     requestKey: { type: String, required: true, minlength: 1, maxlength: 128, match: /^[\x21-\x7e]+$/, immutable: true },
     requestFingerprint: { type: String, required: true, minlength: 64, maxlength: 64, match: /^[a-f0-9]{64}$/, immutable: true },
     resultId: { ...objectId, immutable: true }
@@ -189,10 +199,10 @@ export const hotelCollectionRules: Readonly<Record<string, Record<string, unknow
         { $gt: ['$checkOutDate', '$checkInDate'] },
         { $eq: ['$nightCount', { $divide: [{ $subtract: [{ $dateFromString: { dateString: '$checkOutDate', format: '%Y-%m-%d', timezone: 'UTC' } }, { $dateFromString: { dateString: '$checkInDate', format: '%Y-%m-%d', timezone: 'UTC' } }] }, 86400000] }] },
         { $gt: [{ $size: '$rooms' }, 0] }, { $eq: [{ $size: '$rooms' }, { $size: { $setUnion: ['$rooms.roomId', []] } }] },
-        { $gte: [{ $sum: '$rooms.adultCount' }, 1] }, { $eq: ['$totalUsdMinor', { $sum: '$rooms.stayTotalUsdMinor' }] },
+        { $gte: [{ $sum: '$rooms.adultCount' }, 1] }, { $eq: ['$totalMinor', { $sum: '$rooms.stayTotalMinor' }] },
         { $allElementsTrue: { $map: { input: '$rooms', as: 'room', in: { $and: [
             { $lte: [{ $add: ['$$room.adultCount', { $size: '$$room.childrenAges' }] }, '$$room.maxOccupancy'] },
-            { $eq: ['$$room.stayTotalUsdMinor', { $multiply: ['$$room.nightlyPriceUsdMinor', '$nightCount'] }] },
+            { $eq: ['$$room.stayTotalMinor', { $multiply: ['$$room.nightlyPriceMinor', '$nightCount'] }] },
         ] } } } },
         { $gt: ['$effectiveCompletionAt', '$effectiveCheckInAt'] },
     ] } },

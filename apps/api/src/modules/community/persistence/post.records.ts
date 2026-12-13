@@ -12,6 +12,8 @@ export interface PostRecord {
   tags: string[];
   imageAssetIds: Types.ObjectId[];
   revision: number;
+  /** BLG-13: absent when no itinerary is attached. */
+  attachedItineraryId?: Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
 }

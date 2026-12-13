@@ -1,7 +1,8 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ArrayMinSize, Equals, IsArray, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import { RefundDto } from '../payments/payments.dto';
+import { BookingRefundSummaryDto, RefundDto } from '../payments/payments.dto';
 import { HotelPoliciesView, HotelView, IsLocalDate, RoomView } from './hotels.dto';
 
 const OBJECT_ID: RegExp = /^[a-fA-F0-9]{24}$/;
@@ -35,16 +36,16 @@ export class RoomQuoteView {
   @ApiProperty() adultCount!: number;
   @ApiProperty({ type: [Number] }) childrenAges!: number[];
   @ApiProperty({ minimum: 1 }) nightCount!: number;
-  @ApiProperty({ description: 'USD cents' }) nightlyPriceUsdMinor!: number;
-  @ApiProperty({ description: 'USD cents' }) stayTotalUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) nightlyPriceMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) stayTotalMinor!: number;
 }
 
 /** HTL-16/PAY-02: a non-reserving preview; nothing is held until POST /hotel-bookings. */
 export class HotelPreviewView {
   @ApiProperty({ type: HotelSelectionDto }) selection!: HotelSelectionDto;
   @ApiProperty({ type: [RoomQuoteView] }) rooms!: RoomQuoteView[];
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ type: HotelPoliciesView }) policies!: HotelPoliciesView;
   @ApiProperty() fingerprint!: string;
   @ApiProperty({ description: 'ISO instant' }) computedAt!: string;
@@ -66,18 +67,19 @@ export class BookingSummaryView {
   @ApiProperty() providerName!: string;
   @ApiProperty() travelStartDate!: string;
   @ApiProperty() travelEndDate!: string;
-  @ApiProperty({ description: 'USD cents' }) totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents' }) totalMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: bookingStatuses }) status!: BookingStatus;
   @ApiProperty({ type: String, nullable: true, description: 'ISO instant; set while payment is pending' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
   @ApiProperty({ type: RefundDto, nullable: true }) refund!: (Omit<RefundDto, 'updatedAt'> & { updatedAt: string }) | null;
+  @ApiPropertyOptional({ type: BookingRefundSummaryDto, description: 'Aggregate refund obligations when applicable; absent for ordinary hotel bookings' }) refundSummary?: BookingRefundSummaryDto;
 }
 
 /** HTL-21: how and when a reservation was cancelled, with the refund amount frozen at that moment. */
 export class BookingCancellationView {
   @ApiProperty({ enum: ['User', 'Provider'] }) cause!: 'User' | 'Provider';
-  @ApiProperty({ description: 'USD cents' }) refundUsdMinor!: number;
+  @ApiProperty({ description: 'EGP cents' }) refundMinor!: number;
   @ApiProperty({ description: 'ISO instant' }) occurredAt!: string;
 }
 
@@ -125,8 +127,8 @@ export class HotelBookingPage {
 export class CancellationQuoteView {
   @ApiProperty() bookingId!: string;
   @ApiProperty({ enum: bookingStatuses }) status!: BookingStatus;
-  @ApiProperty({ description: 'USD cents, from the accepted tiers on the full total' }) refundUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ description: 'EGP cents, from the accepted tiers on the full total' }) refundMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty() policyVersion!: number;
   @ApiProperty({ description: 'ISO instant: start of the local check-in date' }) eligibleUntil!: string;
   @ApiProperty() fingerprint!: string;
@@ -150,7 +152,24 @@ export class ReviewDeleteDto {
   @ApiProperty({ enum: [true] }) @Equals(true) confirmed!: true;
 }
 
-/** HTL-23/24: a review as shown publicly. */
+/** HTL-26: the hotel reply as shown publicly; the replying moderator is never exposed. */
+export class ReviewReplyView {
+  @ApiProperty({ minLength: 1, maxLength: 1000 }) body!: string;
+  @ApiProperty({ description: 'ISO instant' }) createdAt!: string;
+  @ApiProperty({ description: 'ISO instant' }) updatedAt!: string;
+}
+
+/**
+ * HTL-26: reply input. Normalization is explicit: leading and trailing whitespace is trimmed before validation,
+ * and the trimmed text is what is validated (1-1000 characters), fingerprinted, stored and returned.
+ */
+export class ReplyInputDto {
+  @ApiProperty({ minLength: 1, maxLength: 1000, description: 'Plain text; surrounding whitespace is trimmed' })
+  @Transform(({ value }: { value: unknown }): unknown => typeof value === 'string' ? value.trim() : value)
+  @IsString() @IsNotEmpty() @MaxLength(1000) body!: string;
+}
+
+/** HTL-23/24/26: a review as shown publicly, with the hotel's reply when there is one. */
 export class ReviewView {
   @ApiProperty() id!: string;
   @ApiProperty() hotelId!: string;
@@ -158,6 +177,7 @@ export class ReviewView {
   @ApiProperty({ type: AuthorView }) author!: AuthorView;
   @ApiProperty({ minimum: 1, maximum: 5 }) rating!: number;
   @ApiPropertyOptional({ maxLength: 1000 }) body?: string;
+  @ApiProperty({ type: ReviewReplyView, nullable: true, description: 'HTL-26: the hotel reply, attributed to the hotel' }) reply!: ReviewReplyView | null;
   @ApiProperty({ description: 'ISO instant' }) createdAt!: string;
   @ApiProperty({ description: 'ISO instant' }) updatedAt!: string;
 }

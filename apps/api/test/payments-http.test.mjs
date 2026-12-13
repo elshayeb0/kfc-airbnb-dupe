@@ -110,10 +110,10 @@ test('PAY-01/02 real application wiring: auth, Origin, validation, Swagger and m
     assert.equal(noOrigin.status, 403);
     assert.equal((await noOrigin.json()).code, 'ORIGIN_REJECTED');
 
-    const invalid = await call('POST', '/api/payments', { cookie: traveller.cookie, key: 'k-2', body: { bookingKind: 'Car', bookingId: 'nope', amountUsdMinor: 1 }, origin });
+    const invalid = await call('POST', '/api/payments', { cookie: traveller.cookie, key: 'k-2', body: { bookingKind: 'Car', bookingId: 'nope', amountMinor: 1 }, origin });
     assert.equal(invalid.status, 400);
     const invalidBody = await invalid.json();
-    assert.deepEqual([...new Set(invalidBody.fieldErrors.map(error => error.field))].sort(), ['amountUsdMinor', 'bookingId', 'bookingKind'], 'client-supplied amounts are rejected, not trusted');
+    assert.deepEqual([...new Set(invalidBody.fieldErrors.map(error => error.field))].sort(), ['amountMinor', 'bookingId', 'bookingKind'], 'client-supplied amounts are rejected, not trusted');
     const missingKey = await call('POST', '/api/payments', { cookie: traveller.cookie, body: { bookingKind: 'Flight', bookingId }, origin });
     assert.equal(missingKey.status, 400);
     assert.equal((await missingKey.json()).fieldErrors[0].field, 'Idempotency-Key');
@@ -197,7 +197,7 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     const { call, signIn } = client(await app.getUrl());
     const owner = await signIn('owner@example.com');
     const stranger = await signIn('stranger@example.com');
-    const hold = bookings.hold({ bookingKind: 'Hotel', ownerId: owner.id, totalUsdMinor: 91_500, policyAcceptedAt: null });
+    const hold = bookings.hold({ bookingKind: 'Hotel', ownerId: owner.id, totalMinor: 91_500, policyAcceptedAt: null });
     const policiesPath = `/api/bookings/Hotel/${hold.bookingId}/policies`;
     const acceptPath = `/api/bookings/Hotel/${hold.bookingId}/accept-policies`;
 
@@ -222,7 +222,7 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     const session = await created.json();
     assert.equal(session.clientSecret, 'pi_fake_1_secret_fakeClientSecret');
     assert.deepEqual({ ...session.payment, id: undefined }, {
-      id: undefined, bookingKind: 'Hotel', bookingId: hold.bookingId, stripePaymentId: 'pi_fake_1', amountUsdMinor: 91_500, currency: 'USD',
+      id: undefined, bookingKind: 'Hotel', bookingId: hold.bookingId, stripePaymentId: 'pi_fake_1', amountMinor: 91_500, currency: 'EGP',
       status: 'Pending', holdExpiresAt: new Date(hold.holdExpiresAtEpochSeconds * 1000).toISOString(),
     });
     const providerCreate = stripe.requests.find(request => request.method === 'POST');
@@ -236,16 +236,16 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     assert.equal(stripe.intents.size, 1, 'repeating the request creates no second intent');
 
     // Idempotency-Key contract (catalog IdempotencyHeader): actor- and operation-scoped, fingerprinted input.
-    const otherHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 12_000 });
+    const otherHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalMinor: 12_000 });
     const conflicting = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-1', body: { bookingKind: 'Flight', bookingId: otherHold.bookingId }, origin });
     assert.equal(conflicting.status, 409, 'the same key with a different body is rejected');
     assert.match((await conflicting.json()).message, /different request/);
     assert.equal(stripe.intents.size, 1);
-    const strangerHold = bookings.hold({ bookingKind: 'Flight', ownerId: stranger.id, totalUsdMinor: 15_000 });
+    const strangerHold = bookings.hold({ bookingKind: 'Flight', ownerId: stranger.id, totalMinor: 15_000 });
     const strangerSameKey = await call('POST', '/api/payments', { cookie: stranger.cookie, key: 'pay-1', body: { bookingKind: 'Flight', bookingId: strangerHold.bookingId }, origin });
     assert.equal(strangerSameKey.status, 201, 'another user\'s identical key does not interfere');
     assert.notEqual((await strangerSameKey.json()).payment.id, session.payment.id);
-    const concurrentHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 17_000 });
+    const concurrentHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalMinor: 17_000 });
     const concurrent = await Promise.all(Array.from({ length: 3 }, () => call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-concurrent', body: { bookingKind: 'Flight', bookingId: concurrentHold.bookingId }, origin })));
     assert.deepEqual(concurrent.map(response => response.status), [201, 201, 201]);
     const concurrentBodies = await Promise.all(concurrent.map(response => response.json()));
@@ -263,9 +263,9 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     assert.equal(retried.headers.get('cache-control'), 'no-store');
     assert.equal((await retried.json()).payment.stripePaymentId, 'pi_fake_1');
     assert.equal((await call('POST', `/api/payments/${session.payment.id}/retry`, { cookie: stranger.cookie, key: 'retry-2', body: {}, origin })).status, 404);
-    assert.equal((await call('POST', `/api/payments/${session.payment.id}/retry`, { cookie: owner.cookie, key: 'retry-3', body: { amountUsdMinor: 1 }, origin })).status, 400);
+    assert.equal((await call('POST', `/api/payments/${session.payment.id}/retry`, { cookie: owner.cookie, key: 'retry-3', body: { amountMinor: 1 }, origin })).status, 400);
 
-    const second = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 30_000 });
+    const second = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalMinor: 30_000 });
     const intentsBeforeOutage = stripe.intents.size;
     stripe.failures.push(502, 503, 504);
     const outage = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-2', body: { bookingKind: 'Flight', bookingId: second.bookingId }, origin });
@@ -278,7 +278,7 @@ test('PAY-01/02/04 HTTP happy path: owner-only policies, acceptance, payment cre
     assert.ok(stripe.requests.every(request => request.headers.authorization === `Bearer ${fakeSecretKey}`));
 
     // Cached Stripe 500 (API v1 replays it for the same idempotency key): clear 409, no retry loop, no new key.
-    const uncertainHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalUsdMinor: 22_000 });
+    const uncertainHold = bookings.hold({ bookingKind: 'Flight', ownerId: owner.id, totalMinor: 22_000 });
     const requestsBefore = stripe.requests.length;
     stripe.failures.push({ status: 500, headers: {}, body: { error: { type: 'api_error' } } });
     const uncertain = await call('POST', '/api/payments', { cookie: owner.cookie, key: 'pay-uncertain', body: { bookingKind: 'Flight', bookingId: uncertainHold.bookingId }, origin });

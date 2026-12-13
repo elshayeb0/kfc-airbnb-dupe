@@ -45,9 +45,9 @@ function createFakeStripe() {
       if (!intentId) {
         intentId = `pi_test_${intents.size + 1}`;
         intentByKey.set(command.idempotencyKey, intentId);
-        intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountUsdMinor: command.amountUsdMinor, currency: 'USD', clientSecret: `${intentId}_secret_x`, lastPaymentErrorCode: null, attemptIdFromMetadata: command.metadata.paymentIntentAttemptId });
+        intents.set(intentId, { id: intentId, status: 'requires_payment_method', amountMinor: command.amountMinor, currency: 'EGP', clientSecret: `${intentId}_secret_x`, lastPaymentErrorCode: null, attemptIdFromMetadata: command.metadata.paymentIntentAttemptId });
       }
-      if (createFault === 'wrong-amount') intents.set(intentId, { ...intents.get(intentId), amountUsdMinor: command.amountUsdMinor + 1 });
+      if (createFault === 'wrong-amount') intents.set(intentId, { ...intents.get(intentId), amountMinor: command.amountMinor + 1 });
       if (typeof this.onCreateIntent === 'function') this.onCreateIntent();
       if (createFault === 'cached-500-after-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 after the intent was created', null);
       return copy(intents.get(intentId));
@@ -72,7 +72,7 @@ function createFakeStripe() {
       if (!refundId) {
         refundId = `re_test_${refunds.size + 1}`;
         refundByKey.set(command.idempotencyKey, refundId);
-        refunds.set(refundId, { id: refundId, status: this.refundCreateStatus, amountUsdMinor: command.amountUsdMinor, currency: refundFault === 'wrong-currency' ? 'EUR' : 'USD', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null });
+        refunds.set(refundId, { id: refundId, status: this.refundCreateStatus, amountMinor: command.amountMinor, currency: refundFault === 'wrong-currency' ? 'EUR' : 'EGP', paymentIntentId: command.paymentIntentId, refundIdFromMetadata: command.metadata.refundId, failureReason: null });
       }
       if (refundFault === 'uncertain-after-create') throw new StripeGatewayError(PROVIDER_OUTCOME_UNCERTAIN, false, 'Simulated cached Stripe 500 after the refund was created', null);
       if (this.loseNextRefundResponse) { this.loseNextRefundResponse = false; throw new StripeGatewayError('api_timeout', true, 'Simulated timeout after Stripe created the refund', null); }
@@ -199,17 +199,25 @@ test('PAY-01 out-of-order failure and cancellation events never downgrade a veri
 });
 
 test('PAY-01/03 a success at the original deadline is never confirmed and is refunded in full exactly once with a notification', async () => {
-  await withSettlement(async ({ connection, stripe, paidBooking, deliver, doc, count, bookings, bookingOf, notifications, logged }) => {
-    const { booking, paymentId, intentId } = await paidBooking({ totalUsdMinor: 77_777 });
+  await withSettlement(async ({ connection, stripe, settlement, paidBooking, deliver, doc, count, bookings, bookingOf, notifications, logged }) => {
+    const { booking, paymentId, intentId } = await paidBooking({ totalMinor: 77_777 });
     stripe.setIntent(intentId, { status: 'succeeded' });
     await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
     assert.equal(bookings.calls.confirm.length, 0, 'a late success never reaches booking confirmation');
     assert.equal(bookingOf(booking).status, 'PendingPayment');
     const refund = await doc('refunds', { paymentId: oid(paymentId) });
     assert.equal(refund.reason, 'ExpiredBookingPayment');
-    assert.equal(refund.amountUsdMinor, 77_777);
+    assert.equal(refund.amountMinor, 77_777);
     assert.equal(refund.policyBasis.refundPercentage, 100);
     assert.equal(refund.status, 'Refunded');
+    const request = { actorId: ownerId, bookingKind: booking.bookingKind, bookingId: booking.bookingId };
+    assert.equal(await runDatabaseTransaction(connection, scope => settlement.readRefundedBookingAmount(request, scope)), 77_777);
+    assert.equal(await runDatabaseTransaction(connection, scope => settlement.readRefundedBookingAmount({ ...request, actorId: new mongoose.Types.ObjectId().toHexString() }, scope)), 0);
+    for (const status of ['Pending', 'Failed']) {
+      await connection.collection('refunds').updateOne({ _id: refund._id }, { $set: { status, completedAt: null } });
+      assert.equal(await runDatabaseTransaction(connection, scope => settlement.readRefundedBookingAmount(request, scope)), 0);
+    }
+    await connection.collection('refunds').updateOne({ _id: refund._id }, { $set: { status: 'Refunded', completedAt: refund.completedAt } });
     assert.ok(refund.completedAt instanceof Date && refund.providerStatusVerifiedAt instanceof Date);
     assert.deepEqual(stripe.calls.createRefund, [`refund:${paymentId}`], 'the refund uses the stored logical idempotency key');
     assert.equal(notifications.entries.length, 1);
@@ -330,23 +338,23 @@ test('PAY-03 refund provider retries are bounded; exhaustion leaves Pending visi
 
 test('PAY-03 cancellation refunds follow the accepted tier, are idempotent, and refund reads are recipient-only', async () => {
   await withSettlement(async ({ connection, clock, stripe, settlement, paidBooking, deliver, doc, notifications }) => {
-    const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalUsdMinor: 48_251 });
+    const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalMinor: 48_251 });
     stripe.setIntent(intentId, { status: 'succeeded' });
     await deliver('payment_intent.succeeded', intentId, start + 100);
     const attemptId = String((await doc('paymentIntentAttempts', { stripePaymentIntentId: intentId }))._id);
     const instruction = {
-      paymentId, paymentIntentAttemptId: attemptId, bookingKind: 'Hotel', bookingId: booking.bookingId, recipientId: ownerId, amountUsdMinor: 24_126, currency: 'USD',
+      paymentId, paymentIntentAttemptId: attemptId, bookingKind: 'Hotel', bookingId: booking.bookingId, recipientId: ownerId, amountMinor: 24_126, currency: 'EGP',
       reason: 'UserCancellation', invalidationCause: null, policyBasis: { policyVersion: 5, remainingDays: 4, refundPercentage: 50, quotedAt: new Date((start + 500) * 1000) },
     };
     const request = changes => runDatabaseTransaction(connection, scope => settlement.requestRefund({ ...instruction, ...changes }, scope));
-    await assert.rejects(request({ amountUsdMinor: 24_125 }), error => error.getStatus() === 409 && /tier/.test(error.getResponse().message));
+    await assert.rejects(request({ amountMinor: 24_125 }), error => error.getStatus() === 409 && /tier/.test(error.getResponse().message));
     await assert.rejects(request({ recipientId: strangerId }), error => error.getStatus() === 409);
     await assert.rejects(request({ policyBasis: { ...instruction.policyBasis, policyVersion: 1.5 } }), error => error.name === 'ValidationError' && Object.keys(error.errors).join() === 'policyBasis.policyVersion', 'app-level validation still rejects a non-null invalid policy integer');
     const created = await request({});
     assert.equal(created.status, 'Pending');
-    assert.equal(created.amountUsdMinor, 24_126, '50% of 48,251 cents rounds half-up');
+    assert.equal(created.amountMinor, 24_126, '50% of 48,251 cents rounds half-up');
     assert.equal((await request({})).refundId, created.refundId, 'the same instruction returns the same refund');
-    await assert.rejects(request({ reason: 'ProviderCancellation', amountUsdMinor: 48_251, policyBasis: { ...instruction.policyBasis, refundPercentage: 100 } }), error => error.getStatus() === 409, 'a different instruction conflicts');
+    await assert.rejects(request({ reason: 'ProviderCancellation', amountMinor: 48_251, policyBasis: { ...instruction.policyBasis, refundPercentage: 100 } }), error => error.getStatus() === 409, 'a different instruction conflicts');
 
     const unpaid = await paidBooking({});
     await assert.rejects(runDatabaseTransaction(connection, scope => settlement.requestRefund({ ...instruction, paymentId: unpaid.paymentId, bookingId: unpaid.booking.bookingId, bookingKind: 'Flight' }, scope)), error => error.getStatus() === 409, 'an unpaid payment cannot be refunded');
@@ -357,7 +365,7 @@ test('PAY-03 cancellation refunds follow the accepted tier, are idempotent, and 
     assert.equal(notifications.entries.at(-1).message.reason, 'UserCancellation');
     assert.match(notifications.entries.at(-1).message.bookingReference, /^HTL-/);
     const owned = await settlement.readRefundForOwner({ actorId: ownerId, refundId: created.refundId });
-    assert.deepEqual(Object.keys(owned).sort(), ['amountUsdMinor', 'bookingId', 'bookingKind', 'currency', 'id', 'status', 'updatedAt']);
+    assert.deepEqual(Object.keys(owned).sort(), ['amountMinor', 'bookingId', 'bookingKind', 'currency', 'id', 'status', 'updatedAt']);
     assert.equal(owned.status, 'Refunded');
     assert.equal(await settlement.readRefundForOwner({ actorId: strangerId, refundId: created.refundId }), null);
     assert.equal(await settlement.readRefundForOwner({ actorId: ownerId, refundId: 'nope' }), null);
@@ -548,7 +556,7 @@ test('PAY-01 a signed redelivery recovers a receipt that exhausted its retries; 
 test('PAY-01 a provider amount mismatch is recorded as an integrity failure and confirms nothing', async () => {
   await withSettlement(async ({ stripe, settlement, paidBooking, doc, bookings }) => {
     const { intentId } = await paidBooking({});
-    stripe.setIntent(intentId, { status: 'succeeded', amountUsdMinor: 1 });
+    stripe.setIntent(intentId, { status: 'succeeded', amountMinor: 1 });
     const outcome = await settlement.acceptStripeEvent({ id: 'evt_mismatch', type: 'payment_intent.succeeded', createdAt: new Date((start + 10) * 1000), objectType: 'payment_intent', objectId: intentId, livemode: false }, 'corr');
     assert.equal(outcome.outcome, 'Failed');
     const receipt = await doc('stripeEventReceipts', { stripeEventId: 'evt_mismatch' });
@@ -586,7 +594,7 @@ test('PAY-01 crash recovery links an unrecorded intent only after its verified a
     const unlink = intentId => connection.collection('paymentIntentAttempts').updateOne({ stripePaymentIntentId: intentId }, { $set: { stripePaymentIntentId: null, stripeStatus: null } });
     const wrong = await paidBooking({});
     await unlink(wrong.intentId);
-    stripe.setIntent(wrong.intentId, { status: 'succeeded', amountUsdMinor: 1 });
+    stripe.setIntent(wrong.intentId, { status: 'succeeded', amountMinor: 1 });
     const failed = await deliver('payment_intent.succeeded', wrong.intentId, start + 10);
     assert.equal(failed.outcome, 'Failed');
     assert.equal(await connection.collection('paymentIntentAttempts').countDocuments({ stripePaymentIntentId: wrong.intentId }), 0, 'a mismatched intent is never linked');
@@ -777,12 +785,12 @@ test('PAY-03 a provider refund in another currency is flagged for reconciliation
 
 test('PAY-03 a verified refund webhook with a different amount flags the refund action instead of completing it', async () => {
   await withSettlement(async ({ stripe, paidBooking, deliver, doc, notifications }) => {
-    const { booking, paymentId, intentId } = await paidBooking({ totalUsdMinor: 50_000 });
+    const { booking, paymentId, intentId } = await paidBooking({ totalMinor: 50_000 });
     stripe.refundCreateStatus = 'pending';
     stripe.setIntent(intentId, { status: 'succeeded' });
     await deliver('payment_intent.succeeded', intentId, booking.holdExpiresAtEpochSeconds);
     assert.equal((await doc('pendingPaymentActions', { kind: 'IssueRefund' })).state, 'Pending', 'a pending provider refund keeps the action scheduled');
-    stripe.setRefund('re_test_1', { status: 'succeeded', amountUsdMinor: 49_999 });
+    stripe.setRefund('re_test_1', { status: 'succeeded', amountMinor: 49_999 });
     const outcome = await deliver('refund.updated', 're_test_1', start + 5_000);
     assert.equal(outcome.outcome, 'Failed');
     const receipt = await doc('stripeEventReceipts', { providerObjectId: 're_test_1' });
@@ -877,7 +885,7 @@ test('PAY-01/GEN-11 owner expiry retries are bounded; exhaustion flags the actio
 
 test('PAY-03 findSucceededBookingPayment gives an authorized cancellation only its succeeded payment, inside the caller transaction', async () => {
   await withSettlement(async ({ connection, stripe, settlement, paidBooking, deliver, notifications, bookingOf }) => {
-    const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalUsdMinor: 40_000 });
+    const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalMinor: 40_000 });
     const lookup = request => runDatabaseTransaction(connection, scope => settlement.findSucceededBookingPayment(request, scope));
     assert.equal(await lookup({ bookingKind: 'Hotel', bookingId: booking.bookingId }), null, 'a pending payment is not succeeded');
 
@@ -888,7 +896,7 @@ test('PAY-03 findSucceededBookingPayment gives an authorized cancellation only i
 
     const attemptId = String((await connection.collection('paymentIntentAttempts').findOne({ stripePaymentIntentId: intentId }))._id);
     const found = await lookup({ bookingKind: 'Hotel', bookingId: booking.bookingId });
-    assert.deepEqual(found, { paymentId, paymentIntentAttemptId: attemptId, payerId: ownerId, amountUsdMinor: 40_000, currency: 'USD' });
+    assert.deepEqual(found, { paymentId, paymentIntentAttemptId: attemptId, payerId: ownerId, amountMinor: 40_000, currency: 'EGP' });
     assert.ok(!JSON.stringify(found).includes('pi_'), 'no Stripe identifiers leave Payments');
 
     assert.equal(await lookup({ bookingKind: 'Flight', bookingId: booking.bookingId }), null, 'the booking kind is part of the identity');
@@ -900,12 +908,12 @@ test('PAY-03 findSucceededBookingPayment gives an authorized cancellation only i
       const paid = await settlement.findSucceededBookingPayment({ bookingKind: 'Hotel', bookingId: booking.bookingId }, scope);
       return settlement.requestRefund({
         paymentId: paid.paymentId, paymentIntentAttemptId: paid.paymentIntentAttemptId, bookingKind: 'Hotel', bookingId: booking.bookingId, recipientId: paid.payerId,
-        amountUsdMinor: 20_000, currency: paid.currency, reason: 'UserCancellation', invalidationCause: null,
+        amountMinor: 20_000, currency: paid.currency, reason: 'UserCancellation', invalidationCause: null,
         policyBasis: { policyVersion: 2, remainingDays: 5, refundPercentage: 50, quotedAt: new Date((start + 200) * 1000) },
       }, scope);
     });
     assert.equal(refund.status, 'Pending');
-    assert.equal(refund.amountUsdMinor, 20_000);
+    assert.equal(refund.amountMinor, 20_000);
 
     // A rolled-back cancellation leaves nothing behind: the lookup only reads within the caller scope.
     await assert.rejects(runDatabaseTransaction(connection, async scope => {
@@ -918,7 +926,7 @@ test('PAY-03 findSucceededBookingPayment gives an authorized cancellation only i
 
 /** Asserts the single full compensation of an unconfirmable captured charge, and that a replay keeps it single. */
 async function assertUnconfirmableCompensation({ stripe, paidBooking, deliver, doc, count, bookings, bookingOf, notifications }, unconfirmable) {
-  const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalUsdMinor: 61_234 });
+  const { booking, paymentId, intentId } = await paidBooking({ bookingKind: 'Hotel', totalMinor: 61_234 });
   bookings.update(booking, unconfirmable);
   stripe.setIntent(intentId, { status: 'succeeded' });
   assert.equal((await deliver('payment_intent.succeeded', intentId, start + 100)).outcome, 'Processed');
@@ -928,7 +936,7 @@ async function assertUnconfirmableCompensation({ stripe, paidBooking, deliver, d
   assert.equal(refund.reason, 'UnconfirmableBookingPayment');
   assert.equal(refund.invalidationCause, null, 'no cause is invented');
   assert.equal(refund.policyBasis.refundPercentage, 100);
-  assert.equal(refund.amountUsdMinor, 61_234, 'the full captured amount');
+  assert.equal(refund.amountMinor, 61_234, 'the full captured amount');
   assert.equal(refund.status, 'Refunded');
   assert.equal(notifications.entries.at(-1).message.reason, 'UnconfirmableBookingPayment');
   assert.equal((await deliver('payment_intent.succeeded', intentId, start + 101)).outcome, 'Processed');
@@ -1073,5 +1081,190 @@ test('PAY-01/GEN-11 backlog: 40 older unverified cancellations (beyond the page 
     assert.equal(stripe.calls.cancelIntent.filter(key => key === `cancel-intent:${laterAttempt._id}`).length, 1, 'Stripe cancel is called once for the later intent');
     assert.ok(older.every(entry => bookingOf(entry.booking).status === 'PendingPayment'), 'no older hold is expired without a verified cancellation');
     assert.equal(await count('pendingPaymentActions', { kind: 'CancelIntent', state: 'Pending', nextAttemptAt: null }), 40);
+  });
+});
+
+
+test('FLT-27 prepared additional intent is owner-gated, reuses its generation and compensates a verified unapplied capture without confirming the original booking again', async () => {
+  await withSettlement(async ({ connection, clock, bookings, stripe, payments, paidBooking, deliver, doc, count, bookingOf }) => {
+    const { ModificationFundingService } = await import('../dist/modules/payments/modification-funding.service.js');
+    const original = await paidBooking({ totalMinor: 20000 });
+    stripe.setIntent(original.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', original.intentId, start + 1)).outcome, 'Processed');
+    clock.current = new Date((start + 2) * 1000);
+    const model = name => connection.model(name);
+    const funding = new ModificationFundingService(connection, model('Payment'), model('PaymentIntentAttempt'), model('Refund'), model('PendingPaymentAction'), bookings, clock);
+    const modificationId = id();
+    const terms = { modificationId, bookingId: original.booking.bookingId, ownerId, originalTotalMinor: 20000,
+      replacementTotalMinor: 25000, quoteFingerprint: 'b'.repeat(64), deadline: new Date((start + 100) * 1000) };
+    const prepared = await runDatabaseTransaction(connection, scope => funding.prepareAdditionalPayment(terms, scope));
+    await assert.rejects(payments.submitModificationPayment(prepared.paymentId, ownerId, randomUUID()), /integration is not available/);
+    assert.equal(stripe.calls.createIntent, 1);
+    let submissions = 0, settlements = 0;
+    let eligible = true;
+    // Deliberate owner-port stand-in: no real flight claim mutation in this test.
+    bookings.modificationPayments = {
+      async authorizeSubmission(identity, scope) {
+        assert.ok(scope); assert.equal(identity.modificationId, modificationId);
+        assert.equal(identity.paymentId, prepared.paymentId); assert.equal(identity.amountMinor, 5000);
+        submissions++; return eligible;
+      },
+      async settleVerifiedCapture(command, scope) {
+        assert.ok(scope); assert.equal(command.paymentId, prepared.paymentId);
+        assert.equal(command.providerSucceededAt.getTime(), (start + 20) * 1000);
+        settlements++; return { outcome: 'Compensate' };
+      },
+      async shouldCancel() { return !eligible; },
+      async expireCancelledIntent() { return { outcome: 'AlreadyFinal' }; },
+    };
+    await assert.rejects(payments.submitModificationPayment(prepared.paymentId, strangerId, randomUUID()), /not found/);
+    const setup = await payments.submitModificationPayment(prepared.paymentId, ownerId, randomUUID());
+    assert.equal(setup.payment.amountMinor, 5000);
+    assert.equal(setup.payment.id, prepared.paymentId);
+    assert.equal(setup.payment.holdExpiresAt.getTime(), terms.deadline.getTime());
+    const replay = await payments.submitModificationPayment(prepared.paymentId, ownerId, randomUUID());
+    assert.equal(replay.payment.stripePaymentId, setup.payment.stripePaymentId);
+    assert.equal(stripe.calls.createIntent, 2);
+    assert.ok(submissions >= 2);
+    eligible = false;
+    await assert.rejects(payments.submitModificationPayment(prepared.paymentId, ownerId, randomUUID()), /no longer eligible/);
+    stripe.setIntent(setup.payment.stripePaymentId, { status: 'succeeded' });
+    clock.current = new Date((start + 21) * 1000);
+    assert.equal((await deliver('payment_intent.succeeded', setup.payment.stripePaymentId, start + 20)).outcome, 'Processed');
+    assert.equal((await deliver('payment_intent.succeeded', setup.payment.stripePaymentId, start + 20)).outcome, 'Processed');
+    assert.equal(settlements, 1);
+    assert.equal(bookings.calls.confirm.length, 1);
+    assert.equal(bookingOf(original.booking).status, 'Confirmed');
+    assert.equal(bookingOf(original.booking).totalMinor, 20000);
+    const refund = await doc('refunds', { modificationId: oid(modificationId) });
+    assert.equal(refund.reason, 'UnappliedFlightModification');
+    assert.equal(refund.amountMinor, 5000);
+    assert.equal(refund.status, 'Refunded');
+    assert.equal(refund.paymentId.toHexString(), prepared.paymentId);
+    assert.equal(await count('refunds'), 1);
+    assert.equal(stripe.calls.createRefund.length, 1);
+    assert.equal((await doc('payments', { _id: oid(original.paymentId) })).state, 'Succeeded');
+    assert.equal((await doc('payments', { _id: oid(prepared.paymentId) })).state, 'Succeeded');
+  });
+});
+
+
+test('FLT-27 recovery retires only provably unsubmitted expired adjustments and permits a new adjustment after terminal recovery', async () => {
+  await withSettlement(async ({ connection, clock, bookings, stripe, payments, settlement, paidBooking, deliver, doc, count, bookingOf }) => {
+    const { ModificationFundingService } = await import('../dist/modules/payments/modification-funding.service.js');
+    const original = await paidBooking({ totalMinor: 20000 });
+    stripe.setIntent(original.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', original.intentId, start + 1)).outcome, 'Processed');
+    clock.current = new Date((start + 2) * 1000);
+    const model = name => connection.model(name);
+    const funding = new ModificationFundingService(connection, model('Payment'), model('PaymentIntentAttempt'), model('Refund'), model('PendingPaymentAction'), bookings, clock);
+    const tx = fn => runDatabaseTransaction(connection, fn);
+    const terms = (seconds = 10) => ({ modificationId: id(), bookingId: original.booking.bookingId, ownerId, originalTotalMinor: 20000,
+      replacementTotalMinor: 25000, quoteFingerprint: 'c'.repeat(64), deadline: new Date(clock.now().getTime() + seconds * 1000) });
+    const expired = terms();
+    const prepared = await tx(scope => funding.prepareAdditionalPayment(expired, scope));
+    const retired = [], cancelled = [];
+    // Explicit owner stand-in: this suite exercises Payments recovery, not Flights inventory.
+    bookings.modificationPayments = {
+      async authorizeSubmission() { return true; },
+      async shouldCancel() { return true; },
+      async settleVerifiedCapture() { throw new Error('Unexpected capture'); },
+      async expireCancelledIntent(identity, scope) { assert.ok(scope); cancelled.push(identity.paymentId); return { outcome: 'Expired' }; },
+      async expireUnsubmittedIntent(identity, scope) { assert.ok(scope); retired.push(identity.paymentId); return { outcome: 'Expired' }; },
+    };
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 0);
+    assert.deepEqual(retired, []);
+    clock.current = new Date(expired.deadline);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 1);
+    assert.equal((await settlement.runRecovery(10)).expiredIntents, 0);
+    assert.deepEqual(retired, [prepared.paymentId]);
+    const action = await doc('pendingPaymentActions', { paymentId: oid(prepared.paymentId), kind: 'CreateIntent' });
+    assert.equal(action.state, 'Failed');
+    assert.equal(action.lastErrorCode, 'modification_never_submitted');
+    assert.equal(action.firstSubmittedAt, null);
+    assert.equal(action.reconciliationRequired, false);
+    assert.equal((await doc('paymentIntentAttempts', { _id: oid(prepared.attemptId) })).stripeStatus, null);
+    await assert.rejects(payments.submitModificationPayment(prepared.paymentId, ownerId, randomUUID()), /no longer payable/);
+    assert.equal(stripe.calls.createIntent, 1);
+    assert.equal(stripe.calls.cancelIntent.length, 0);
+    assert.equal(await count('refunds'), 0);
+    assert.equal(bookingOf(original.booking).status, 'Confirmed');
+
+    const secondTerms = terms();
+    const second = await tx(scope => funding.prepareAdditionalPayment(secondTerms, scope));
+    const setup = await payments.submitModificationPayment(second.paymentId, ownerId, randomUUID());
+    stripe.setIntent(setup.payment.stripePaymentId, { status: 'canceled' });
+    assert.equal((await deliver('payment_intent.canceled', setup.payment.stripePaymentId, Math.floor(clock.now().getTime()/1000))).outcome, 'Processed');
+    assert.deepEqual(cancelled, [second.paymentId]);
+    assert.equal((await doc('pendingPaymentActions', { paymentId: oid(second.paymentId), kind: 'CancelIntent' })).state, 'Succeeded');
+
+    const uncertainTerms = terms();
+    const uncertain = await tx(scope => funding.prepareAdditionalPayment(uncertainTerms, scope));
+    // A recorded first submission with no linked intent represents an ambiguous
+    // crash window. Never fabricate cancellation or make it available for reuse.
+    await model('PendingPaymentAction').updateOne({ paymentId: oid(uncertain.paymentId), kind: 'CreateIntent' }, { $set: { firstSubmittedAt: clock.now() } });
+    clock.current = new Date(uncertainTerms.deadline);
+    await settlement.runRecovery(10);
+    const unresolved = await doc('pendingPaymentActions', { paymentId: oid(uncertain.paymentId), kind: 'CreateIntent' });
+    assert.equal(unresolved.state, 'Pending');
+    assert.equal(unresolved.reconciliationRequired, true);
+    assert.equal(unresolved.lastErrorCode, 'expired_modification_submission_uncertain');
+    assert.deepEqual(retired, [prepared.paymentId]);
+    assert.equal(stripe.calls.createIntent, 2);
+    assert.equal(await count('refunds'), 0);
+    await assert.rejects(tx(scope => funding.prepareAdditionalPayment(terms(), scope)), /unresolved/);
+  });
+});
+
+
+test('FLT-27 refund summary preserves verified, pending and failed amounts without fabricating an individual refund ID', async () => {
+  const { summarizeRefundRows } = await import('../dist/modules/payments/refund-summary.rules.js');
+  const bookingId = id(), updatedAt = new Date(start * 1000);
+  const row = (amountMinor, status) => ({ id: id(), bookingKind: 'Flight', bookingId, amountMinor, currency: 'EGP', status, updatedAt });
+  const a = row(5000, 'Refunded'), b = row(1000, 'Pending'), c = row(2000, 'Failed');
+  assert.equal(summarizeRefundRows([]), null);
+  assert.deepEqual(summarizeRefundRows([a,b,c]), { amountMinor: 8000, refundedMinor: 5000, pendingMinor: 1000,
+    failedMinor: 2000, count: 3, currency: 'EGP', status: 'Failed', updatedAt });
+  assert.equal(summarizeRefundRows([a,b]).status, 'Pending');
+  assert.equal(summarizeRefundRows([a]).status, 'Refunded');
+  assert.throws(() => summarizeRefundRows([a,a]), /Inconsistent/);
+  assert.throws(() => summarizeRefundRows([a,{ ...b, bookingId: id() }]), /Inconsistent/);
+  assert.throws(() => summarizeRefundRows([a,{ ...b, amountMinor: Number.MAX_SAFE_INTEGER }]), /safe integer/);
+});
+
+test('FLT-27 owner refund summary exposes all obligations but never treats a pending adjustment refund as a completed cancellation refund', async () => {
+  await withSettlement(async ({ connection, clock, bookings, stripe, settlement, paidBooking, deliver, bookingOf }) => {
+    const { ModificationFundingService } = await import('../dist/modules/payments/modification-funding.service.js');
+    const original = await paidBooking({ totalMinor: 20000 });
+    stripe.setIntent(original.intentId, { status: 'succeeded' });
+    assert.equal((await deliver('payment_intent.succeeded', original.intentId, start + 1)).outcome, 'Processed');
+    clock.current = new Date((start + 2) * 1000);
+    const model = name => connection.model(name);
+    const funding = new ModificationFundingService(connection, model('Payment'), model('PaymentIntentAttempt'), model('Refund'), model('PendingPaymentAction'), bookings, clock);
+    const read = { actorId: ownerId, bookingKind: 'Flight', bookingId: original.booking.bookingId };
+    const tx = fn => runDatabaseTransaction(connection, fn);
+    assert.equal(await settlement.readBookingRefundSummary(read), null);
+    await tx(scope => funding.reserveFareDifference({ modificationId: id(), bookingId: read.bookingId, ownerId, originalTotalMinor: 20000,
+      replacementTotalMinor: 19000, quoteFingerprint: 'd'.repeat(64), deadline: new Date(clock.now().getTime() + 60000) }, scope));
+    // Explicit stand-in owner state, not a real Flights replacement transaction.
+    Object.assign(bookingOf(original.booking), { totalMinor: 19000, status: 'Cancelled' });
+    const reserved = await tx(scope => funding.reserveAdjustedCancellation({ bookingId: read.bookingId, ownerId, bookingTotalMinor: 19000,
+      amountMinor: 9500, reason: 'UserCancellation', policyBasis: { policyVersion: 1, remainingDays: 5, refundPercentage: 50, quotedAt: clock.now() } }, scope));
+    const summary = await settlement.readBookingRefundSummary(read);
+    assert.equal(summary.amountMinor, 10500);
+    assert.equal(summary.pendingMinor, 10500);
+    assert.equal(summary.refundedMinor, 0);
+    assert.equal(summary.count, 2);
+    assert.equal(summary.status, 'Pending');
+    assert.equal('id' in summary, false);
+    assert.equal(await settlement.readBookingRefundSummary({ ...read, actorId: strangerId }), null);
+    assert.equal((await settlement.readRefund(read)).id, reserved[0].refundId);
+    assert.equal(await tx(scope => settlement.readRefundedBookingAmount(read, scope)), 0);
+    await settlement.processRefund(reserved[0].refundId, randomUUID());
+    const updated = await settlement.readBookingRefundSummary(read);
+    assert.equal(updated.refundedMinor, 9500);
+    assert.equal(updated.pendingMinor, 1000);
+    assert.equal(updated.status, 'Pending');
+    assert.equal(await tx(scope => settlement.readRefundedBookingAmount(read, scope)), 9500);
   });
 });

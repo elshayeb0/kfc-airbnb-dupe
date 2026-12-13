@@ -29,11 +29,22 @@ export interface RefundNotificationMessage {
     bookingId: Types.ObjectId;
     bookingReference: string | null;
     refundId: Types.ObjectId;
-    amountUsdMinor: number;
+    amountMinor: number;
     status: Exclude<RefundStatus, 'Pending'>;
     reason: RefundReason;
     invalidationCause: HoldInvalidationCause | null;
     providerStatusVerifiedAt: Date;
+}
+/** FLT-27: emitted only for an atomically applied replacement. */
+export interface FlightModificationMessage {
+    kind: 'FlightModification';
+    bookingReference: string;
+    originalFlightNumber: string;
+    replacementFlightNumber: string;
+    departureAt: Date;
+    arrivalAt: Date;
+    originalTotalMinor: number;
+    replacementTotalMinor: number;
 }
 export interface FlightScheduleMessage {
     kind: 'FlightScheduleChange';
@@ -46,7 +57,7 @@ export interface StatusNotificationMessage {
     status: 'Active' | 'Suspended' | 'Deactivated';
     reason: string;
 }
-export type NotificationMessage = BookingNotificationMessage | RefundNotificationMessage | FlightScheduleMessage | StatusNotificationMessage;
+export type NotificationMessage = BookingNotificationMessage | RefundNotificationMessage | FlightScheduleMessage | FlightModificationMessage | StatusNotificationMessage;
 
 export type NotificationSubjectKind =
     | 'FlightBooking'

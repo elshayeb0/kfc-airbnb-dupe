@@ -1,0 +1,45 @@
+.accountRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .5rem 1rem;
+}
+
+.identity > p { margin: .15rem 0; color: var(--muted); }
+.accountRow > details { grid-column: 1 / -1; }
+.status {
+  padding: .25rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 720;
+}
+.status[data-status="Active"] { color: var(--success); background: var(--success-bg); }
+.status[data-status="Suspended"] { color: var(--warning); }
+
+@media (max-width: 34rem) {
+  .accountRow { grid-template-columns: minmax(0, 1fr); }
+  .status { justify-self: start; }
+}
+
+
+.identity {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity h3 {
+  font-size: var(--aero-type-item);
+  font-weight: var(--aero-weight-heading);
+}
+
+.identity > p {
+  font-size: var(--aero-type-body);
+}
+
+.status {
+  border-radius: var(--aero-radius-pill);
+  font-size: var(--aero-type-meta);
+  white-space: normal;
+}

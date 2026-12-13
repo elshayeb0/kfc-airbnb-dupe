@@ -8,6 +8,7 @@ import { NotificationService } from './notification.service';
 import { MediaAttachmentReader } from './media-attachment.reader';
 import { ActivityImageCloner } from './activity-image-cloner';
 import { AuditService } from './audit.service';
+import { EmailOutboxWriter } from './email-outbox.writer';
 
 /**
  * GEN-01/07: transaction-scoped notification and audit writers plus the audit reader. No controllers here:
@@ -16,7 +17,7 @@ import { AuditService } from './audit.service';
  */
 @Module({
   imports: [AccountAuthorizationModule, MongooseModule.forFeature(sharedDefinitions)],
-  providers: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader, ActivityImageCloner],
-  exports: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader, ActivityImageCloner],
+  providers: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader, ActivityImageCloner, EmailOutboxWriter],
+  exports: [AccountAuditWriter, AuditReader, NotificationService, AuditService, MediaAttachmentReader, ActivityImageCloner, EmailOutboxWriter],
 })
 export class SharedModule {}

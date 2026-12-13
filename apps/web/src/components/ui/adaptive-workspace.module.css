@@ -1,0 +1,102 @@
+
+/* Aero — shared adaptive workspace geometry */
+
+.scene {
+  --aero-workspace-inline-standard: 110rem;
+  --aero-workspace-inline-expanded: 144rem;
+  --aero-workspace-inline-fluid: 80vi;
+
+  --aero-workspace-title-min: 2.75rem;
+  --aero-workspace-title-max: 4.75rem;
+  --aero-workspace-title-fluid: 10cqi;
+
+  --aero-workspace-region-gap:
+    clamp(1rem, 2.5dvh, 2rem);
+}
+
+.frame {
+  min-inline-size: 0;
+}
+
+@media (min-width: 1041px) and (min-height: 45rem) {
+  .frame.frame {
+    block-size: 100dvh;
+    min-block-size: 0;
+  }
+
+  .frame > .content {
+    flex: 1 1 0;
+    min-block-size: 0;
+    overflow: auto;
+    align-content: start;
+  }
+
+  .frame > .fixed,
+  .frame > .dock {
+    flex-shrink: 0;
+  }
+
+  .frame .titleRegion {
+    container-type: inline-size;
+  }
+
+  .frame .content .titleRegion h1 {
+    font-size: clamp(
+      var(--aero-workspace-title-min),
+      var(--aero-workspace-title-fluid),
+      var(--aero-workspace-title-max)
+    );
+  }
+}
+
+@media (min-width: 1041px) and (min-height: 60rem) {
+  .scene.scene {
+    display: block;
+  }
+
+  .frame.frame {
+    inline-size: 100%;
+    max-inline-size: clamp(
+      var(--aero-workspace-inline-standard),
+      var(--aero-workspace-inline-fluid),
+      var(--aero-workspace-inline-expanded)
+    );
+
+    block-size: auto;
+    min-block-size: 0;
+    max-block-size: 100dvh;
+  }
+
+  .frame > .content {
+    flex: 0 1 auto;
+    grid-template-rows: min-content auto;
+    align-content: start;
+    margin-block-end: var(--aero-workspace-region-gap);
+  }
+
+  .frame > .dock {
+    margin-block-start: 0;
+  }
+}
+
+
+/* Natural-flow workspaces: forms, management and lists.
+ * These use document scrolling rather than a fixed dock.
+ */
+.scene[data-workspace-mode="flow"] .frame {
+  block-size: auto;
+  min-block-size: 100svh;
+  max-block-size: none;
+}
+
+.scene[data-workspace-mode="flow"] .frame > .content {
+  flex: 1 0 auto;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow: visible;
+  align-content: start;
+}
+
+.scene[data-workspace-mode="flow"] .titleRegion {
+  container-type: normal;
+}

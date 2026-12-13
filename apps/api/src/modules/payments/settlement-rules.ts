@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import type { BookingNotConfirmableReason } from './payment-booking-source';
 import type { HoldInvalidationCause } from './payment.types';
 import type { TrustedRefundInstruction } from './payment.contracts';
@@ -16,16 +17,16 @@ export function isTimelySuccess(providerSucceededAt: Date, holdExpiresAtEpochSec
 }
 
 /**
- * PAY-03, PAY-04: refund in USD minor units for a tier percentage, rounded half-up to whole cents; 100%
+ * PAY-03, PAY-04: refund in EGP minor units for a tier percentage, rounded half-up to whole cents; 100%
  * returns the exact paid amount. Percentages may have at most two decimals.
  */
-export function policyRefundUsdMinor(paidUsdMinor: number, refundPercentage: number): number {
-  if (!Number.isSafeInteger(paidUsdMinor) || paidUsdMinor <= 0) throw new RangeError('Paid amount must be a positive safe integer in USD minor units.');
+export function policyRefundMinor(paidMinor: number, refundPercentage: number): number {
+  if (!Number.isSafeInteger(paidMinor) || paidMinor <= 0) throw new RangeError('Paid amount must be a positive safe integer in EGP minor units.');
   const basisPoints: number = Math.round(refundPercentage * 100);
   if (!Number.isFinite(refundPercentage) || refundPercentage < 0 || refundPercentage > 100 || Math.abs(refundPercentage * 100 - basisPoints) > 1e-9) {
     throw new RangeError('Refund percentage must be between 0 and 100 with at most two decimals.');
   }
-  return Number((BigInt(paidUsdMinor) * BigInt(basisPoints) + 5000n) / 10000n);
+  return Number((BigInt(paidMinor) * BigInt(basisPoints) + 5000n) / 10000n);
 }
 
 /** PAY-03: booking-visible refund status from the verified provider status; never optimistic success. */
@@ -77,17 +78,18 @@ export type RefundInstructionCheck = { readonly valid: true } | { readonly valid
  * PAY-03: validate frozen cancellation facts from the owning booking domain against the paid amount.
  * Provider, expiry and invalidation compensation refund 100%; user cancellation follows the accepted tier.
  */
-export function checkRefundInstruction(instruction: TrustedRefundInstruction, paidUsdMinor: number): RefundInstructionCheck {
-  const { amountUsdMinor, reason, invalidationCause, policyBasis } = instruction;
-  if (instruction.currency !== 'USD') return { valid: false, reason: 'Refunds use the single USD platform currency' };
-  if (!Number.isSafeInteger(amountUsdMinor) || amountUsdMinor <= 0) return { valid: false, reason: 'Only a positive refund amount creates a refund' };
-  if (amountUsdMinor > paidUsdMinor) return { valid: false, reason: 'A refund cannot exceed the paid amount' };
+export function checkRefundInstruction(instruction: TrustedRefundInstruction, paidMinor: number): RefundInstructionCheck {
+  const { amountMinor, reason, invalidationCause, policyBasis } = instruction;
+  if (reason === 'FlightFareDifference' || reason === 'UnappliedFlightModification') return { valid: false, reason: 'Fare differences require the modification funding operation, not cancellation settlement' };
+  if (instruction.currency !== PLATFORM_CURRENCY) return { valid: false, reason: 'Refunds use the single EGP platform currency' };
+  if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) return { valid: false, reason: 'Only a positive refund amount creates a refund' };
+  if (amountMinor > paidMinor) return { valid: false, reason: 'A refund cannot exceed the paid amount' };
   if ((reason === 'InvalidatedBookingPayment') !== (invalidationCause !== null)) return { valid: false, reason: 'An invalidation cause is required exactly for invalidated-booking refunds' };
   if (reason === 'UserCancellation') {
     let expected: number;
-    try { expected = policyRefundUsdMinor(paidUsdMinor, policyBasis.refundPercentage); } catch { return { valid: false, reason: 'The accepted policy tier percentage is invalid' }; }
-    return expected === amountUsdMinor ? { valid: true } : { valid: false, reason: 'The refund amount does not match the accepted cancellation tier' };
+    try { expected = policyRefundMinor(paidMinor, policyBasis.refundPercentage); } catch { return { valid: false, reason: 'The accepted policy tier percentage is invalid' }; }
+    return expected === amountMinor ? { valid: true } : { valid: false, reason: 'The refund amount does not match the accepted cancellation tier' };
   }
-  if (policyBasis.refundPercentage !== 100 || amountUsdMinor !== paidUsdMinor) return { valid: false, reason: 'Provider, expiry and invalidation refunds return the full paid amount' };
+  if (policyBasis.refundPercentage !== 100 || amountMinor !== paidMinor) return { valid: false, reason: 'Provider, expiry and invalidation refunds return the full paid amount' };
   return { valid: true };
 }

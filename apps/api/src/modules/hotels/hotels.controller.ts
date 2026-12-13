@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiHeader, ApiNoContentResponse, ApiNotFoundResponse,
   ApiOkResponse, ApiOperation, ApiParam, ApiTags, ApiUnauthorizedResponse,
@@ -61,7 +61,7 @@ export class HotelsController {
     return this.hotels.searchHotels({
       cityId: query.cityId ?? null, countryCode: query.countryCode ?? null,
       stay: { startDate: query.checkInDate, endDate: query.checkOutDate }, guests: query.guests, rooms: query.rooms ?? 1,
-      minNightlyPriceUsdMinor: query.minNightlyPriceUsdMinor ?? null, maxNightlyPriceUsdMinor: query.maxNightlyPriceUsdMinor ?? null,
+      minNightlyPriceMinor: query.minNightlyPriceMinor ?? null, maxNightlyPriceMinor: query.maxNightlyPriceMinor ?? null,
       minRating: query.minRating ?? null, sort: query.sort ?? null, page: query.page ?? 1,
     }, new Date());
   }
@@ -148,6 +148,21 @@ export class HotelsController {
   @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
   listReviews(@Param('id') hotelId: string, @Query() query: PageQueryDto): Promise<ReviewPage> {
     return this.reviews.listHotelReviews(hotelId, query.page ?? 1);
+  }
+
+  /** GEN-10: the current traveller's private hidden-review list, separate from the public list. */
+  @Get(':id/reviews/mine-hidden')
+  @UseGuards(AuthGuard, RolesGuard) @RequireRoles(['RegisteredUser']) @ApiCookieAuth()
+  @Header('Cache-Control', 'private, no-store')
+  @ApiParam({ name: 'id', description: 'Hotel id' })
+  @ApiOperation({ summary: 'GEN-10: read your own hidden hotel reviews, newest first, ten per page' })
+  @ApiOkResponse({ type: ReviewPage })
+  @ApiBadRequestResponse({ description: 'HTTP_400' })
+  @ApiUnauthorizedResponse({ description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ description: 'PASSWORD_CHANGE_REQUIRED or ROLE_FORBIDDEN' })
+  @ApiNotFoundResponse({ description: 'HOTEL_NOT_FOUND' })
+  listOwnHiddenReviews(@Param('id') hotelId: string, @Query() query: PageQueryDto, @ActorParam() actor: Actor): Promise<ReviewPage> {
+    return this.reviews.listOwnHiddenHotelReviews(actor, hotelId, query.page ?? 1);
   }
 
   /** HTL-15: public list of rooms free for the whole searched stay. */

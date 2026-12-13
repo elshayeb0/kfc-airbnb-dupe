@@ -1,9 +1,13 @@
+import {
+  invalidatePendingGoogleAuthentication,
+} from './external-auth/google-binding-cookie';
+import { AccountsService } from './accounts.service';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Query, Req, Res, UseGuards } from '@nestjs/common';
-import { ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsMongoId } from 'class-validator';
 import type { Response } from 'express';
 import type { CorrelatedRequest } from '../../platform/http';
-import { RefundDto } from '../payments/payments.dto';
+import { BookingRefundSummaryDto, RefundDto } from '../payments/payments.dto';
 import { AccountLifecycleWorkflow } from './account-lifecycle.workflow';
 import { AccountStatusActionDto, ConfirmedActionDto, UserProfileDto } from './accounts.dto';
 import { Actor, ActorParam } from './actor';
@@ -38,12 +42,13 @@ class AdminBookingSummaryDto implements AdminBookingSummary {
   @ApiProperty() providerName!: string;
   @ApiProperty({ format: 'date' }) travelStartDate!: string;
   @ApiProperty({ format: 'date' }) travelEndDate!: string;
-  @ApiProperty() totalUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty() totalMinor!: number;
+  @ApiProperty({ enum: ['EGP'] }) currency!: 'EGP';
   @ApiProperty({ enum: ['PendingPayment', 'Confirmed', 'Completed', 'Expired', 'Cancelled'] }) status!: AdminBookingStatus;
   @ApiProperty({ type: String, nullable: true, format: 'date-time' }) holdExpiresAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) invalidationReason!: string | null;
   @ApiProperty({ type: RefundDto, nullable: true }) refund!: AdminBookingSummary['refund'];
+  @ApiPropertyOptional({ type: BookingRefundSummaryDto }) refundSummary?: AdminBookingSummary['refundSummary'];
 }
 
 class AdminBookingPageDto {
@@ -105,14 +110,27 @@ export class AdminAccountLifecycleController {
 @RequireRoles(['RegisteredUser'])
 @ApiCookieAuth()
 export class AccountDeactivationController {
-  constructor(private readonly workflow: AccountLifecycleWorkflow) {}
+  constructor(
+    private readonly workflow: AccountLifecycleWorkflow,
+    private readonly accounts: AccountsService,
+  ) {}
 
   @Delete('me')
   @HttpCode(204)
   @ApiNoContentResponse()
   @ApiOperation({ summary: 'ACC-12: deactivate your account after confirmed travel finishes' })
   async deactivate(@ActorParam() actor: Actor, @Body() input: ConfirmedActionDto, @Req() request: CorrelatedRequest, @Res({ passthrough: true }) response: Response): Promise<void> {
-    await this.workflow.deactivateSelf(actor.id, input.confirmed, request.requestId);
+    await invalidatePendingGoogleAuthentication(
+      request,
+      response,
+      binding => this.accounts.invalidateGoogleAuthentication(binding),
+    );
+
+    await this.workflow.deactivateSelf(
+      actor.id,
+      input.confirmed,
+      request.requestId,
+    );
     clearCredentials(response);
   }
 }

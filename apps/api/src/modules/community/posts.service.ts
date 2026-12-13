@@ -7,6 +7,8 @@ import { ApiException } from '../../platform/http';
 import type { Actor } from '../accounts/actor';
 import { AccountsService } from '../accounts/accounts.service';
 import type { AccountReadOperations, PublicAuthorSummary } from '../accounts/contracts';
+import { PUBLIC_AUTHOR_ITINERARIES, type PublicAuthorItineraries } from '../itineraries/public-author-itineraries';
+import { findAuthorsPublicItinerary, type AttachedItineraryView } from './attached-itinerary';
 import { assertRegisteredUser, isDuplicateKey, normalizeIdempotencyKey, throwIfProblems } from './community-checks';
 import { CommentsService } from './comments.service';
 import { PostAccess, type ReadablePost } from './post-access';
@@ -113,6 +115,7 @@ export class PostsService {
     @Inject(AccountsService) private readonly accounts: Pick<AccountReadOperations, 'readPublicAuthors' | 'findPublicAuthorIdsByName'>,
     private readonly postAccess: PostAccess,
     private readonly commentsService: CommentsService,
+    @Inject(PUBLIC_AUTHOR_ITINERARIES) private readonly itineraries: PublicAuthorItineraries,
   ) {}
 
   /**
@@ -315,6 +318,35 @@ export class PostsService {
   }
 
   /**
+   * BLG-13 (bonus): attach one of the author's own currently Public, Visible itineraries to their own
+   * post, or detach it with null. Another user's or a missing post is 404; an itinerary that is not currently one of the
+   * author's public itineraries is 404 without saying why, so a private itinerary is never revealed. Repeating the current
+   * state changes nothing. Only the reference is stored; every read re-checks that the itinerary is still public.
+   */
+  async attachItinerary(actor: Actor, postId: string, itineraryId: string | null): Promise<PostView> {
+    assertRegisteredUser(actor);
+    const id: Types.ObjectId = new Types.ObjectId(postId);
+    const authorId: Types.ObjectId = new Types.ObjectId(actor.id);
+    const current: PostRecord | null = await this.posts.findOne({ _id: id, authorId }).lean<PostRecord>().exec();
+    if (current === null) throw new ApiException(404, 'NOT_FOUND', 'Post not found');
+    if (itineraryId !== null && (await findAuthorsPublicItinerary(this.itineraries, actor.id, itineraryId.toLowerCase())) === null) {
+      throw new ApiException(404, 'NOT_FOUND', 'Itinerary not found among your public itineraries');
+    }
+    const target: Types.ObjectId | null = itineraryId === null ? null : new Types.ObjectId(itineraryId);
+    const unchanged: boolean = target === null ? current.attachedItineraryId === undefined : current.attachedItineraryId?.equals(target) === true;
+    if (unchanged) return this.postView(current, { id: actor.id, name: actor.name }, actor.id);
+    // The revision read above guards the write, so a concurrent edit or attachment answers 409 instead of being overwritten.
+    const change = target === null ? { $unset: { attachedItineraryId: 1 as const } } : { $set: { attachedItineraryId: target } };
+    const updated: PostRecord | null = await this.posts.findOneAndUpdate(
+      { _id: id, authorId, revision: current.revision },
+      { ...change, $inc: { revision: 1 } },
+      { returnDocument: 'after', runValidators: true },
+    ).lean<PostRecord>().exec();
+    if (updated === null) throw new ApiException(409, 'STATE_CONFLICT', 'The post changed while the itinerary was being attached; retry');
+    return this.postView(updated, { id: actor.id, name: actor.name }, actor.id);
+  }
+
+  /**
    * BLG-04: delete the author's own post with its likes and comments, all or nothing, after explicit confirmation.
    * Another user's or a missing post is concealed as 404. Reports keep their target identities as moderation evidence,
    * and the creation record is kept so a retry of the original create answers 410. Post images arrive with SHR-MEDIA.
@@ -363,13 +395,20 @@ export class PostsService {
   /** BLG-01/02/04: the full post with visible counts and the first comment page and current images. */
   private async postView(record: PostRecord, author: AuthorView, viewerId: string | null): Promise<PostView> {
     const postId: Types.ObjectId = record._id;
-    const [likeCount, commentCount, liked, comments, images] = await Promise.all([
+    const [likeCount, commentCount, liked, comments, images, itinerary] = await Promise.all([
       this.likes.countDocuments({ postId }).exec(),
       this.comments.countDocuments({ postId, moderationState: 'Visible' }).exec(),
       viewerId === null ? Promise.resolve(null) : this.likes.exists({ postId, userId: new Types.ObjectId(viewerId) }).exec(),
       this.commentsService.visiblePage(postId, 1),
       this.media.readOne('Post', { id: postId, assetIds: record.imageAssetIds }, null),
+      this.attachedItinerary(record),
     ]);
-    return { summary: toPostSummaryView(record, author, likeCount, commentCount), body: record.body, images, comments, likedByMe: liked !== null };
+    return { summary: toPostSummaryView(record, author, likeCount, commentCount), body: record.body, images, comments, likedByMe: liked !== null, itinerary };
+  }
+
+  /** BLG-13: the attachment as currently public, re-checked on every read so source visibility changes apply at once. */
+  private attachedItinerary(record: PostRecord): Promise<AttachedItineraryView | null> {
+    if (record.attachedItineraryId === undefined) return Promise.resolve(null);
+    return findAuthorsPublicItinerary(this.itineraries, record.authorId.toHexString(), record.attachedItineraryId.toHexString());
   }
 }

@@ -2,9 +2,11 @@
 
 [Developer guide](DEVELOPER_GUIDE.md)
 
+For the current integrated release and the assigned final acceptance work, start at [CURRENT_STATUS.md](CURRENT_STATUS.md). The map below explains where implementation and authoritative project references live.
+
 ## Start here
 
-Use the [root README](../README.md) for the overview and quick start, and the [developer guide](DEVELOPER_GUIDE.md) for setup, workflow and sprint tasks. Read [BACKEND.md](BACKEND.md) for architecture, decisions and domain business rules. This file explains filenames when you need implementation details.
+Use the [root README](../README.md) for the overview and quick start, [CURRENT_STATUS.md](CURRENT_STATUS.md) for the live baseline and acceptance gates, and the [developer guide](DEVELOPER_GUIDE.md) for setup, workflow and sprint tasks. Read [BACKEND.md](BACKEND.md) for architecture, decisions and domain business rules. This file explains filenames when you need implementation details.
 
 ## Root files and folders
 
@@ -41,7 +43,7 @@ Use the [root README](../README.md) for the overview and quick start, and the [d
 - `.github/CODEOWNERS`: default ownership suggestions for GitHub review routing.
 - `.github/copilot-instructions.md`: repository context for GitHub Copilot; `AGENTS.md` remains the shared project authority.
 - `.github/pull_request_template.md`: prompts for requirement links, scope, verification and reviewer context.
-- `.github/ISSUE_TEMPLATE/backend-task.yml`: structured form for backend CRAFT work.
+- `.github/ISSUE_TEMPLATE/backend-task.yml`: structured CRAFT form for setup, design, backend and frontend work.
 
 ## API workspace: `apps/api`
 
@@ -70,15 +72,17 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 #### Accounts and sessions
 
 - `modules/accounts/accounts.module.ts`: registers User/AuthSession models and wires accounts controller/service.
-- `modules/accounts/accounts.controller.ts`: implemented authentication and starter account HTTP routes.
+- `modules/accounts/accounts.controller.ts`: implemented authentication, account management and opt-in identity HTTP routes.
 - `modules/accounts/accounts.dto.ts`: request validation and safe response types for those routes.
-- `modules/accounts/accounts.service.ts`: registration, password verification, lockout, sessions, refresh/logout, account reads and guarded starter operations.
+- `modules/accounts/accounts.service.ts`: registration, password verification, lockout, sessions, refresh/logout, account reads and guarded account operations.
 - `modules/accounts/contracts.ts`: typed read/guard capabilities other domains may call without importing account models.
 - `modules/accounts/actor.ts`: authenticated actor and role/status vocabularies used by guards and service.
 - `modules/accounts/auth.guard.ts`: extracts and verifies browser authentication for protected routes.
 - `modules/accounts/roles.guard.ts`: checks role/assignment metadata at the HTTP boundary; owning operations must still check business authorization.
 - `modules/accounts/cookies.ts`: creates and clears secure session cookies with the configured development behavior.
 - `modules/accounts/passwords.ts`: password hashing and comparison connector logic.
+- `modules/accounts/admin-analytics.ts`, `admin-analytics.workflow.ts`, `admin-analytics.controller.ts`: BON-01 query validation and pure provider grouping, the composition of Payments cash facts with Flights/Hotels provider attribution, and `GET /api/admin/analytics`.
+- `modules/accounts/identity.service.ts`, `identity.dto.ts`, `persistence/identity-token.schema.ts`: ACC-02/ACC-07 email verification and password recovery behind `BONUS_IDENTITY_ENABLED` (digest-only single-use tokens, cooldowns, atomic reset with session revocation).
 - `modules/accounts/persistence/user.schema.ts`: user, role, assignment, consent, account status, eligibility epoch and uniqueness rules.
 - `modules/accounts/persistence/session.schema.ts`: refresh session, token digest, revocation, idle/absolute expiry fields and indexes.
 
@@ -108,7 +112,8 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/hotels/hotel-reservations.service.ts`, `hotel-reviews.service.ts`, `hotel-booking.presenter.ts`, `reservation-rules.ts`: HTL-SERVICE reservation groups/reads, cancellation quote, completion, reviews and their pure lifecycle/refund rules.
 - `modules/hotels/settlement-contracts.ts`, `hotel-settlement.service.ts`, `unavailable-integration-ports.ts`: HTL-17/18/21 settlement operations offered to Payments and the fail-closed notification and refund ports.
 - `modules/hotels/hotel-maintenance.worker.ts`: bounded periodic hold expiry and stay completion (HTL-18/23).
-- `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules and the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25).
+- `modules/hotels/contracts.ts`: typed hotel booking read facts, provider-readiness rules, the exported `HOTEL_SEARCH_OPERATIONS` stay search (HTL-11/ITN-25) and the `PUBLIC_HOTEL_SUMMARIES` read contract (BON-02).
+- `modules/hotels/public-hotel-summaries.service.ts`: the id and current name of requested Active hotels, the only hotel read Favourites uses (BON-02).
 - `modules/hotels/persistence/hotels.schemas.ts`: hotels, rooms, availability ranges, per-room-night inventory, reviews and hotel booking snapshots.
 
 #### Itineraries and budgets
@@ -126,6 +131,7 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/itineraries/expenses.controller.ts`, `expenses.service.ts`, `expenses.dto.ts`: budget entry (ITN-14) and intercity transport cost (ITN-16) routes, owning operations sharing one composed child store, and request validation.
 - `modules/itineraries/budget-summary.ts`, `budget-summary.service.ts`: pure category/day/city-group totals and the summary operation that converts each entry with the newest complete stored rate snapshot (ITN-09/14).
 - `modules/itineraries/fx-rates.provider.ts`, `fx-refresh.ts`, `fx-rates.service.ts`, `fx.controller.ts`: FXRatesAPI client (Bearer key, no key in URLs), pure daily-claim rules, the shared once-per-UTC-day refresh with lease fencing and cached fallback, and `GET /api/fx/rates` (ITN-18).
+- `modules/itineraries/public-itinerary-titles.ts`: `PUBLIC_ITINERARY_TITLES`, the id and current title of requested Public, Visible itineraries of authors who are not deactivated, the only itinerary read Favourites uses (BON-02).
 - `modules/itineraries/public-itineraries.controller.ts`, `public-itineraries.service.ts`, `public-itineraries.dto.ts`: guest-readable public search, public view, public activities and budget, and the authenticated clone operation and clone history (ITN-20/21).
 - `modules/itineraries/author-directory.ts`, `optional-actor.ts`: author names and deactivation status through Accounts' readPublicAuthors, and an optional session read so public routes can use a signed-in viewer's currency.
 - `modules/itineraries/travel-search.ports.ts`, `travel-search.rules.ts`, `travel-search.service.ts`, `travel-search.dto.ts`: the Hotels/Flights search adapters wired to the owners' exported searches, pure city-group stay and trip-date rules, and the owner-only hotel and flight search routes (ITN-25/26).
@@ -138,10 +144,22 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `modules/community/contracts.ts`: narrow public visibility, author attribution and moderation capabilities.
 - `modules/community/persistence/community.schemas.ts`: post/comment/like/report shapes, moderation state, lifetime identities and validators.
 
+#### Favourites
+
+- `modules/favourites/favourites.module.ts`: BON-02 slice composed from the application's Accounts, Hotels and Itineraries registrations; nothing imports it.
+- `modules/favourites/favourites.controller.ts`, `favourites.dto.ts`: GET/POST/DELETE `/api/favourites` with Swagger and field validation.
+- `modules/favourites/favourites.service.ts`: owning operations: traveller checks, concealed 404s, idempotent saves, owner-only removal and the visibility-rechecked page of ten.
+- `modules/favourites/favourite-rules.ts`: pure fingerprint, key-replay decision, expiry and paging rules.
+- `modules/favourites/persistence/favourites.schemas.ts`: `favourites` and `favouriteCreationRecords` shapes and indexes.
+
 #### Payments and shared services
+
+- `modules/shared/email-outbox.writer.ts`, `email-outbox.worker.ts`, `email.module.ts`, `email-transport.ts`, `email-payload-crypto.ts`, `email-templates.ts`, `persistence/email-outbox.schema.ts`: GEN-01-B durable email outbox (transactional enqueue, leased delivery with bounded retries, AES-256-GCM sealed payloads, nodemailer SMTP adapter, escaped templates).
+- `modules/shared/email-feature.ts`: the global GEN-01-B email-copy flag and the per-kind notification email subjects.
 
 - `modules/payments/payments.module.ts`: registers private payment collections, the PAY-INTENT service/controller, the Stripe gateway and the fail-closed booking source.
 - `modules/payments/payments.controller.ts` / `payments.dto.ts`: PAY-INTENT HTTP routes, validation and Swagger shapes.
+- `modules/payments/payment-revenue.reader.ts`: BON-01 `PAYMENT_REVENUE_READER`, per-booking cash-basis cents for a UTC period without payment or Stripe identities.
 - `modules/payments/payments.service.ts`, `payment-rules.ts`: payment creation/retry/read and policy acceptance; pure eligibility rules.
 - `modules/payments/stripe-gateway.ts`, `stripe-rest.gateway.ts`, `unconfigured-stripe.gateway.ts`, `provider-retry.ts`: Stripe PaymentIntent port, fetch-based test-mode adapter, explicit unconfigured gateway and the injection token for the Stripe retry policy.
 - `modules/payments/payment-booking-source.ts`, `unavailable-booking-source.ts`: proposed booking-facts port and the fail-closed placeholder used until Flights/Hotels operations exist.
@@ -195,8 +213,11 @@ Each domain keeps Mongoose schemas private. A module registers its models for lo
 - `src/features/foundation/error-message.tsx`: safe API error text and accessible field-level error rendering.
 - `src/features/foundation/reference-browser.tsx`: paginated browser for supported countries, cities, airports, attractions and currencies.
 - `src/lib/api.ts`: typed same-origin API client, auth/session refresh coordination across tabs and reference pagination calls.
+- `src/app/posts/`, `src/app/tags/`, `src/features/community/`: Community feed, tag search, post detail with authorized images, authoring, own stories, likes, comments and reporting.
+- `src/app/admin/moderation/`, `src/features/moderation/`: administrator report queue, preserved reports after content deletion, owning-domain evidence and confirmed actions for posts, comments, reviews and itineraries.
+- `src/lib/community-api.ts`, `src/lib/moderation-api.ts`: typed clients for the existing Community and moderation operations, including target-filtered reports and session refresh.
 
-The current screen is a foundation example. It is not the complete hotel, flight, itinerary, payment, moderator or community product UI.
+The integrated web application includes discovery, accounts, flights, hotels, checkout, Journey Studio, Community, moderation, notifications and administration. Final populated Milestone 2 acceptance remains open. Check [CURRENT_STATUS.md](CURRENT_STATUS.md) before assuming a screen or workflow is unimplemented; use the existing feature and shared-component paths above.
 
 ## Repository tools
 
@@ -220,7 +241,14 @@ The current screen is a foundation example. It is not the complete hotel, flight
 - `docs/requirements/foundation-coverage.json`: each requirement's owner, implementation status, acceptance scenario and evidence/task references.
 - `docs/api/foundation-contracts.json`: closed field-level shapes and actor/error/time/idempotency contracts for PDF operations plus supporting routes. Planned entries do not mean controllers exist.
 - `docs/sprint-tasks.json`: machine-readable bounded CRAFT implementation briefs and dependency graph; the human sprint overview is in the developer guide.
-- `docs/DEVELOPER_GUIDE.md#sprint-handoff`: human reading order, owner assignments and deferred bonus list.
+- `docs/DEVELOPER_GUIDE.md#sprint-handoff`: human reading order, domain ownership, accepted backend scope and remaining rollout/frontend work.
+
+## Deployment preparation (PDF §7.3)
+
+- `docs/DEPLOYMENT.md`: the HTTPS deployment runbook, current production Atlas checkpoint, Render billing blocker, environment names, origins and cookies, Stripe webhook, Atlas access, migration runbook, smoke checklist and rollback. No public service has been deployed.
+- `Dockerfile`, `.dockerignore`: one image that builds both apps with the pinned toolchain and runs them without secrets baked in.
+- `render.yaml`: Render blueprint; every secret is `sync: false`.
+- `deploy/start-production.mjs`: starts the private API and the public Next.js server in one container and stops both if either exits.
 
 ## Project documentation
 
@@ -238,7 +266,7 @@ The current screen is a foundation example. It is not the complete hotel, flight
 3. Nest bootstraps in `apps/api/src/main.ts`/`bootstrap.ts`, applies origin and DTO validation, then reaches a controller.
 4. A controller calls its owning module service/operation. Guards establish transport identity; the operation still enforces the domain invariant.
 5. The domain uses only its own Mongoose schema. Cross-domain work crosses typed contracts and, when needed, one `TransactionScope` from `src/database/transaction.ts`.
-6. Mongo collection validators/indexes are applied by explicit owner setup. Startup only checks readiness. Stripe/FX/background workflows are not fully implemented merely because their schemas and contracts exist.
+6. Mongo collection validators/indexes are applied by explicit owner setup. Startup only checks readiness; apply the [current shared-database prerequisite](DEVELOPER_GUIDE.md#current-shared-development-readiness) before running against Atlas. Isolated backend acceptance does not establish shared-environment readiness.
 7. Source requirements live in course material; JSON snapshots, API catalog, coverage records and sprint briefs trace each implementation back to the source.
 
 ## Common commands
@@ -249,4 +277,4 @@ The current screen is a foundation example. It is not the complete hotel, flight
 - `npm run db:migrate` / `npm run db:init`: owner-only migration/setup, with `db:init` also seeding references.
 - `npm run test:browser`: browser smoke against a disposable local database.
 
-See [setup](DEVELOPER_GUIDE.md#first-clone-and-daily-development) for environment and Atlas details; see [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff) for incomplete business features.
+See [setup](DEVELOPER_GUIDE.md#first-clone-and-daily-development) for environment and Atlas details; see [sprint handoff](DEVELOPER_GUIDE.md#sprint-handoff) for accepted backend scope and remaining frontend, rollout and optional work.

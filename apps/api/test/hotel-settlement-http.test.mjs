@@ -55,7 +55,7 @@ async function traveller(name) {
 async function moderatorFor(hotelId) {
   const email = `moderator-${new Types.ObjectId()}@example.com`;
   const now = new Date();
-  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'USD', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
+  await connection.collection('users').insertOne({ name: 'Moderator', email, emailNormalized: email, passwordHash: await hashPassword(PASSWORD), phone: null, preferredCurrency: 'EGP', role: 'HotelModerator', status: 'Active', moderatorAssignment: { kind: 'Hotel', providerId: new Types.ObjectId(hotelId) }, registrationConsent: null, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, revision: 0, eligibilityEpoch: 0, eligibilityChangedAt: now, createdAt: now, updatedAt: now });
   return login(email);
 }
 
@@ -65,11 +65,11 @@ function cairoDate(days) {
   return new Date(Date.parse(`${get('year')}-${get('month')}-${get('day')}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-async function hotelWithRoom(nightlyPriceUsdMinor) {
+async function hotelWithRoom(nightlyPriceMinor) {
   const created = await call('POST', '/hotels', { cookie: adminCookie, body: profile });
   const moderator = await moderatorFor(created.body.id);
   assert.equal((await call('PUT', `/hotels/${created.body.id}/policies`, { cookie: moderator, body: { checkInTime: '14:00', checkOutTime: '11:00', tiers } })).status, 200);
-  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: moderator, body: { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceUsdMinor } });
+  const room = await call('POST', `/hotels/${created.body.id}/rooms`, { cookie: moderator, body: { roomNumber: '101', type: 'Double', bedCount: 1, maxOccupancy: 2, nightlyPriceMinor } });
   assert.equal((await call('POST', `/hotels/${created.body.id}/rooms/${room.body.id}/availability`, { cookie: moderator, body: { ranges: [{ startDate: cairoDate(0), endDate: cairoDate(365) }] } })).status, 201);
   return { id: created.body.id, roomId: room.body.id };
 }
@@ -143,7 +143,7 @@ test('PAY-01/02 payment facts, held policies and one-time policy acceptance on t
   const owner = await traveller('Facts Owner');
   const id = await hold(owner.cookie, hotel, 45, 2);
   const facts = await inTransaction(scope => settlement.readPaymentFacts(id, scope));
-  assert.deepEqual([facts.ownerId, facts.status, facts.totalUsdMinor, facts.invalidated, facts.policyAcceptedAt], [owner.id, 'PendingPayment', 20000, false, null]);
+  assert.deepEqual([facts.ownerId, facts.status, facts.totalMinor, facts.invalidated, facts.policyAcceptedAt], [owner.id, 'PendingPayment', 20000, false, null]);
   assert.match(facts.policyFingerprint, /^[a-f0-9]{64}$/);
   assert.equal(await inTransaction(scope => settlement.readPaymentFacts(new Types.ObjectId().toString(), scope)), null);
   const policies = await inTransaction(scope => settlement.readHeldPolicies(id, scope));
@@ -374,15 +374,15 @@ test('HTL-21 cancellation releases the nights once, hands a positive refund to P
   const zero = await hold(owner.cookie, hotel, 3, 1);
   await confirm(zero, new Date());
   const zeroQuote = await quoteOf(zero);
-  assert.equal(zeroQuote.refundUsdMinor, 0);
+  assert.equal(zeroQuote.refundMinor, 0);
   const zeroCancelled = await cancel(zero, zeroQuote.fingerprint, 'cancel-zero');
-  assert.deepEqual([zeroCancelled.status, zeroCancelled.body.summary.status, zeroCancelled.body.cancellation.refundUsdMinor], [200, 'Cancelled', 0]);
+  assert.deepEqual([zeroCancelled.status, zeroCancelled.body.summary.status, zeroCancelled.body.cancellation.refundMinor], [200, 'Cancelled', 0]);
 
   // 10 days before check-in: 50% of 3333 cents, half-up = 1667. The test confirmation did not create a payment, so cancellation must roll back.
   const id = await hold(owner.cookie, hotel, 10, 1);
   await confirm(id, new Date());
   const quote = await quoteOf(id);
-  assert.equal(quote.refundUsdMinor, 1667);
+  assert.equal(quote.refundMinor, 1667);
   const blocked = await cancel(id, quote.fingerprint, 'cancel-1');
   assert.deepEqual([blocked.status, blocked.body.code], [409, 'STATE_CONFLICT']);
   assert.deepEqual([(await booking(id)).status, await claimStates(id)], ['Confirmed', ['Booked']]);
@@ -395,10 +395,10 @@ test('HTL-21 cancellation releases the nights once, hands a positive refund to P
 
   const cancelled = await cancel(id, quote.fingerprint, 'cancel-2');
   assert.equal(cancelled.status, 200, JSON.stringify(cancelled.body));
-  assert.deepEqual([cancelled.body.summary.status, cancelled.body.cancellation.cause, cancelled.body.cancellation.refundUsdMinor], ['Cancelled', 'User', 1667]);
+  assert.deepEqual([cancelled.body.summary.status, cancelled.body.cancellation.cause, cancelled.body.cancellation.refundMinor], ['Cancelled', 'User', 1667]);
   assert.deepEqual(await claimStates(id), [], 'every night released');
   const handed = refunds.filter(item => item.bookingId === id);
-  assert.deepEqual(handed.map(item => [item.recipientId, item.amountUsdMinor, item.currency, item.policyBasis.refundPercentage, item.policyBasis.remainingDays]), [[owner.id, 1667, 'USD', 50, 10]]);
+  assert.deepEqual(handed.map(item => [item.recipientId, item.amountMinor, item.currency, item.policyBasis.refundPercentage, item.policyBasis.remainingDays]), [[owner.id, 1667, 'EGP', 50, 10]]);
   assert.equal(handed[0].paymentId, undefined, 'Hotels never handles payment identities');
 
   const replay = await cancel(id, quote.fingerprint, 'cancel-2');
@@ -419,7 +419,7 @@ test('HTL-21 the owning cancel operation itself requires explicit confirmation, 
   await confirm(id, new Date());
   const quote = (await call('GET', `/hotel-bookings/${id}/cancellation-quote`, { cookie: owner.cookie })).body;
   const service = app.get(HotelReservationsService);
-  const actor = { id: owner.id, name: 'Direct Cancel Owner', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', mustChangePassword: false, moderatorAssignment: null };
+  const actor = { id: owner.id, name: 'Direct Cancel Owner', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'EGP', mustChangePassword: false, moderatorAssignment: null };
   const refundsBefore = refunds.filter(item => item.bookingId === id).length;
   for (const [label, confirmation] of [['false', { confirmed: false, quoteFingerprint: quote.fingerprint }], ['absent', { quoteFingerprint: quote.fingerprint }]]) {
     await assert.rejects(service.cancelReservation(actor, id, confirmation, `direct-${label}`, new Date()),

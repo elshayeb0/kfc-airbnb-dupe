@@ -1,0 +1,498 @@
+.intro {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  padding: clamp(1.35rem, 4vw, 3rem);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 90% 0%, var(--accent), transparent 72%), var(--surface);
+}
+
+.intro h1 {
+  margin: 0;
+  font: 400 clamp(2.75rem, 6vw, 5.15rem)/.98 var(--font-editorial);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.intro p {
+  max-width: 55ch;
+  margin: .75rem 0 0;
+  color: var(--muted);
+}
+
+.intro > a {
+  justify-self: start;
+}
+
+.searchForm {
+  margin-top: calc(var(--space-1) * -1);
+  border-radius: 16px;
+}
+
+.flightOption {
+  padding: var(--space-3);
+}
+
+.carrier {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.carrierName {
+  min-width: 0;
+}
+
+.carrierName h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.carrierName p {
+  margin: .2rem 0 0;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.carrierMark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  background: var(--quiet);
+  border-radius: 10px;
+  color: var(--primary);
+}
+
+.carrierMark img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .83fr) minmax(0, 1fr);
+  gap: .55rem;
+  align-items: start;
+  margin: var(--space-3) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.endpoint {
+  display: grid;
+  gap: .12rem;
+  min-width: 0;
+}
+
+.endpoint:last-child {
+  text-align: right;
+}
+
+.endpoint time {
+  color: var(--ink);
+  font-size: clamp(1.35rem, 3.1vw, 2.1rem);
+  font-weight: 750;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+
+.endpoint strong {
+  font-size: .88rem;
+}
+
+.endpoint span,
+.duration span {
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.duration {
+  display: grid;
+  gap: .4rem;
+  justify-items: center;
+  padding-top: .05rem;
+  text-align: center;
+}
+
+.routeLine {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: .25rem;
+  align-items: center;
+  width: 100%;
+  color: var(--primary);
+}
+
+.routeLine::before,
+.routeLine::after {
+  content: '';
+  height: 1px;
+  background: var(--control-border);
+}
+
+.schedule {
+  margin-top: var(--space-2);
+}
+
+.schedule summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--primary);
+  font-size: .825rem;
+  cursor: pointer;
+}
+
+.schedule dl {
+  margin: 0;
+}
+
+.schedule dl > div {
+  flex-wrap: wrap;
+  gap: .2rem var(--space-2);
+}
+
+.fareList {
+  display: grid;
+  gap: .45rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.fareList label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  min-height: 52px;
+  margin: 0;
+  padding: .65rem;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  font-size: .83rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.fareList label:hover,
+.fareList label:has(input:checked) {
+  background: var(--quiet);
+  border-color: var(--primary);
+}
+
+.fareList label:has(input:checked) {
+  background: var(--accent);
+}
+
+.fareList input {
+  width: 1rem;
+  min-height: 1rem;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.fareList small {
+  display: block;
+  color: var(--muted);
+  font-size: .71rem;
+  font-weight: 650;
+}
+
+.fareList strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.selection {
+  align-self: start;
+  border-color: var(--control-border);
+}
+
+.selection h2 {
+  margin-bottom: var(--space-2);
+}
+
+.selection p {
+  color: var(--muted);
+  font-size: .9rem;
+  margin: 0;
+}
+
+.propertyCard {
+  display: grid;
+  gap: var(--space-3);
+  overflow: hidden;
+  padding: 0;
+}
+
+.propertyCard:not(:has(.propertyPhoto)) {
+  padding: var(--space-3);
+}
+
+.propertyPhoto {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.propertyBody {
+  display: grid;
+  gap: var(--space-2);
+  align-content: center;
+  min-width: 0;
+}
+
+.propertyCard:has(.propertyPhoto) > .propertyBody {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.propertyBody h3 {
+  font-size: clamp(1.15rem, 2.6vw, 1.65rem);
+}
+
+.propertyBody p {
+  margin-bottom: 0;
+}
+
+.propertyMeta {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.rating {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  width: fit-content;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.rating strong {
+  color: var(--ink);
+}
+
+.rating svg {
+  color: var(--primary);
+}
+
+.amenities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  max-width: 62ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.amenities li {
+  padding: .25rem .55rem;
+  background: var(--quiet);
+  border-radius: 20px;
+  color: var(--muted);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.propertyPrice {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--line);
+}
+
+.propertyPrice p,
+.roomPrice p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.propertyPrice strong,
+.roomPrice strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1.45rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.propertyHeading {
+  align-items: end;
+  padding-block: 0 var(--space-3);
+}
+
+.propertyHeading .rating {
+  margin-block-start: .45rem;
+}
+
+.gallery {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.galleryHero {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+  border-radius: 16px;
+}
+
+.galleryControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.galleryThumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.galleryThumbs button {
+  display: block;
+  min-height: 44px;
+  padding: .2rem;
+  border-color: var(--line);
+  line-height: 0;
+}
+
+.galleryThumbs button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+
+.galleryThumbs img {
+  width: 58px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.galleryCaption {
+  margin: 0;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.stayPanel {
+  display: grid;
+  gap: var(--space-1);
+  border-color: var(--control-border);
+}
+
+.stayPanel :is(h2,p) {
+  margin: 0;
+}
+
+.stayContext {
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.roomFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .85rem;
+  color: var(--muted);
+}
+
+.roomFacts span {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+}
+
+.roomFacts svg {
+  color: var(--primary);
+}
+
+.roomPrice {
+  display: grid;
+  align-content: start;
+  gap: .6rem;
+}
+
+.roomPrice a {
+  justify-self: end;
+}
+
+@media (min-width: 46rem) {
+  .intro {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .intro a {
+    justify-self: end;
+  }
+
+  .flightOption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, .8fr);
+    gap: var(--space-3);
+  }
+
+  .fareList {
+    padding-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--line);
+  }
+
+  .propertyCard:has(.propertyPhoto) {
+    grid-template-columns: minmax(12rem, .82fr) minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .propertyCard:has(.propertyPhoto) > .propertyBody {
+    padding: var(--space-3);
+  }
+
+  .propertyCard:has(.propertyPhoto) .propertyPhoto {
+    height: 100%;
+    max-height: 20rem;
+  }
+}
+
+@media (max-width: 45.99rem) {
+  .fareList {
+    margin-block-start: var(--space-2);
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--line);
+  }
+
+  .galleryHero {
+    aspect-ratio: 4 / 3;
+  }
+
+  .roomPrice {
+    justify-items: start;
+  }
+}
+
+@media (max-width: 25rem) {
+  .fareList label {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .fareList label > span:last-child {
+    grid-column: 2;
+  }
+}

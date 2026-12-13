@@ -5,18 +5,18 @@ import type { PassengerCategory, StoredTierRule } from './flight-booking.rules';
 /** Private shapes of the flightBookings collection; other domains use the narrow operations instead. */
 export interface StoredPassengerCharge {
   readonly passengerId: Types.ObjectId; readonly category: PassengerCategory; readonly occupiesSeat: boolean;
-  readonly fareUsdMinor: number; readonly extraBagWeightsKg: readonly number[]; readonly extraBaggageUsdMinor: number;
+  readonly fareMinor: number; readonly extraBagWeightsKg: readonly number[]; readonly extraBaggageMinor: number;
 }
 export interface StoredSegmentBaggage {
   readonly version: number; readonly freeBagCount: number; readonly maxBagWeightKg: number;
-  readonly extraBagUnitPriceUsdMinor: number; readonly maxExtraBagCount: number;
+  readonly extraBagUnitPriceMinor: number; readonly maxExtraBagCount: number;
 }
 export interface StoredSegment {
   readonly flightId: Types.ObjectId; readonly airlineId: Types.ObjectId; readonly airlineEligibilityEpoch: number;
   readonly flightEligibilityEpoch: number; readonly flightRevision: number; readonly cabinClass: FlightCabinClass;
   readonly flightNumber: string; readonly departureAirportCode: string; readonly arrivalAirportCode: string;
-  readonly selectedDepartureAt: Date; readonly selectedArrivalAt: Date; readonly cabinFareUsdMinor: number; readonly priceVersion: number;
-  readonly passengerCharges: readonly StoredPassengerCharge[]; readonly seatCount: number; readonly totalUsdMinor: number;
+  readonly selectedDepartureAt: Date; readonly selectedArrivalAt: Date; readonly cabinFareMinor: number; readonly priceVersion: number;
+  readonly passengerCharges: readonly StoredPassengerCharge[]; readonly seatCount: number; readonly totalMinor: number;
   readonly baggagePolicy: StoredSegmentBaggage;
 }
 export interface StoredPassenger { readonly passengerId: Types.ObjectId; readonly fullName: string; readonly dateOfBirth: string; readonly passportOrIdNumber: string }
@@ -34,12 +34,13 @@ export interface StoredInvalidation {
   readonly sourceKind: 'User' | 'Airline' | 'Hotel' | 'Flight'; readonly sourceId: Types.ObjectId; readonly sourceEligibilityEpoch: number;
   readonly effectiveAt: Date; readonly reason: InvalidationReason;
 }
-export interface StoredCancellation { readonly actorId: Types.ObjectId; readonly cause: 'User' | 'Provider'; readonly refundUsdMinor: number; readonly policyVersion: number; readonly occurredAt: Date }
+export interface StoredCancellation { readonly actorId: Types.ObjectId; readonly cause: 'User' | 'Provider'; readonly refundMinor: number; readonly policyVersion: number; readonly occurredAt: Date }
 export interface StoredPolicySnapshot { readonly version: number; readonly tiers: readonly StoredTierRule[] }
 
 export interface FlightBookingRecord {
+  readonly currency: 'EGP';
   readonly _id: Types.ObjectId; readonly ownerId: Types.ObjectId; readonly reference?: string; readonly status: FlightBookingStatus;
-  readonly segments: readonly StoredSegment[]; readonly passengers: readonly StoredPassenger[]; readonly totalUsdMinor: number;
+  readonly segments: readonly StoredSegment[]; readonly passengers: readonly StoredPassenger[]; readonly totalMinor: number;
   readonly policySnapshot: StoredPolicySnapshot; readonly policyAcceptedAt?: Date;
   readonly holdCreatedAtEpochSeconds: number; readonly holdExpiresAtEpochSeconds: number; readonly holdExpiresAt: Date;
   readonly ownerEligibilityEpoch: number; readonly invalidation: StoredInvalidation | null; readonly inventoryReleasedAt: Date | null;

@@ -44,6 +44,13 @@ export class CancellationConfirmDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(128) quoteFingerprint!: string;
 }
 
+/** FLT-28 (catalog `PATCH /api/flight-bookings/:id/seat`): the traveler, segment and seat to choose. */
+export class SeatChoiceDto {
+  @ApiProperty({ minimum: 0, maximum: 1 }) @IsInt() @Min(0) @Max(1) segmentIndex!: number;
+  @ApiProperty({ minimum: 0 }) @IsInt() @Min(0) @Max(Number.MAX_SAFE_INTEGER) passengerIndex!: number;
+  @ApiProperty({ example: '12C', description: 'Row number and seat letter from the cabin seat layout' }) @IsString() @Matches(/^[1-9]\d{0,2}[A-Z]$/) seatNumber!: string;
+}
+
 export const bookingGroups = ['Upcoming', 'Past', 'Cancelled', 'PendingPayment', 'Expired'] as const;
 export type BookingGroup = typeof bookingGroups[number];
 

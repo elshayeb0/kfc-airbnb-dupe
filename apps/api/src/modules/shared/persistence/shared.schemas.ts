@@ -1,6 +1,7 @@
 import { ModelDefinition } from '@nestjs/mongoose';
 import { Schema } from 'mongoose';
 import { IntegrationTaskRecord, MediaAssetRecord, MediaFileRecord, NotificationMessage } from '../shared.types';
+import { EmailOutboxSchema } from './email-outbox.schema';
 
 export type { NotificationMessage } from '../shared.types';
 export const maximumMediaBytes: number = 5_000_000;
@@ -34,14 +35,17 @@ mediaSchema.index({ uploadTargetKind: 1, uploadTargetId: 1, _id: 1 });
 const bookingMessageSchema = new Schema({ bookingReference: safeText }, { _id: false, strict: 'throw' });
 const refundMessageSchema = new Schema({
     bookingKind: { ...safeText, enum: ['Flight', 'Hotel'] }, bookingId: objectId,
-    bookingReference: nullableText, refundId: objectId, amountUsdMinor: { ...integer, min: 1 },
+    bookingReference: nullableText, refundId: objectId, amountMinor: { ...integer, min: 1 },
     status: { ...safeText, enum: ['Refunded', 'Failed'] },
-    reason: { ...safeText, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment'] },
+    reason: { ...safeText, enum: ['UserCancellation', 'ProviderCancellation', 'ExpiredBookingPayment', 'InvalidatedBookingPayment', 'UnconfirmableBookingPayment', 'FlightFareDifference', 'UnappliedFlightModification'] },
     invalidationCause: { ...nullableText, enum: ['FlightCancelled', 'TravellerIneligible', 'ProviderDeactivated', null] }, providerStatusVerifiedAt: instant
+}, { _id: false, strict: 'throw' });
+const modificationMessageSchema = new Schema({ bookingReference: safeText, originalFlightNumber: safeText, replacementFlightNumber: safeText,
+    departureAt: instant, arrivalAt: instant, originalTotalMinor: { ...integer, min: 1 }, replacementTotalMinor: { ...integer, min: 1 }
 }, { _id: false, strict: 'throw' });
 const scheduleMessageSchema = new Schema({ flightNumber: safeText, departureAt: instant, arrivalAt: instant }, { _id: false, strict: 'throw' });
 const statusMessageSchema = new Schema({ status: { ...safeText, enum: ['Active', 'Suspended', 'Deactivated'] }, reason: safeText }, { _id: false, strict: 'throw' });
-const notificationKinds: readonly string[] = ['BookingConfirmation', 'BookingCancellation', 'Refund', 'FlightScheduleChange', 'AccountStatusChange', 'ProviderStatusChange'];
+const notificationKinds: readonly string[] = ['BookingConfirmation', 'BookingCancellation', 'Refund', 'FlightScheduleChange', 'FlightModification', 'AccountStatusChange', 'ProviderStatusChange'];
 const messageSchema = new Schema({ kind: { ...safeText, enum: notificationKinds } }, { _id: false, discriminatorKey: 'kind', strict: 'throw' });
 const notificationSchema = new Schema({
     recipientId: objectId, sourceEventId: safeText,
@@ -54,6 +58,7 @@ messagePath.discriminator('BookingConfirmation', bookingMessageSchema);
 messagePath.discriminator('BookingCancellation', bookingMessageSchema);
 messagePath.discriminator('Refund', refundMessageSchema);
 messagePath.discriminator('FlightScheduleChange', scheduleMessageSchema);
+messagePath.discriminator('FlightModification', modificationMessageSchema);
 messagePath.discriminator('AccountStatusChange', statusMessageSchema);
 messagePath.discriminator('ProviderStatusChange', statusMessageSchema);
 notificationSchema.index({ recipientId: 1, sourceEventId: 1 }, { unique: true });
@@ -97,13 +102,17 @@ integrationTaskSchema.index({ kind: 1, subjectId: 1, sourceRevision: 1 });
 /** GEN-01/07/08/13: private persistence only; byte serving, delivery, audit mutation and task workers remain sprint work. */
 export const sharedDefinitions: ModelDefinition[] = [
     { name: 'MediaAsset', schema: mediaSchema }, { name: 'MediaFile', schema: fileSchema }, { name: 'Notification', schema: notificationSchema },
-    { name: 'AuditRecord', schema: auditSchema }, { name: 'IntegrationTask', schema: integrationTaskSchema }
+    { name: 'AuditRecord', schema: auditSchema }, { name: 'IntegrationTask', schema: integrationTaskSchema },
+    { name: 'EmailOutbox', schema: EmailOutboxSchema },
 ];
 /** GEN-01/08/13: byte integrity, safe outcome notifications and fenced work shapes are database backstops. */
 export const sharedCollectionRules: Readonly<Record<string, Record<string, unknown>>> = {
     MediaFile: { $expr: { $eq: ['$byteSize', { $binarySize: '$bytes' }] } },
     Notification: { $expr: { $and: [
         { $eq: ['$kind', '$messageData.kind'] },
+        { $or: [{ $ne: ['$kind', 'FlightModification'] }, { $and: [
+            { $eq: ['$subjectKind', 'FlightBooking'] }, { $lt: ['$messageData.departureAt', '$messageData.arrivalAt'] }
+        ] }] },
         { $or: [{ $ne: ['$kind', 'Refund'] }, { $and: [
             { $eq: [{ $eq: ['$messageData.reason', 'InvalidatedBookingPayment'] }, { $ne: ['$messageData.invalidationCause', null] }] },
             { $eq: ['$subjectId', '$messageData.bookingId'] },

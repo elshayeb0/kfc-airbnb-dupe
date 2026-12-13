@@ -6,6 +6,7 @@ import type { RetryPolicy } from '../../platform/provider-retry';
 import { ReferenceModule } from '../reference/reference.module';
 import { ActivitiesController } from './activities.controller';
 import { ActivitiesService } from './activities.service';
+import { BookingLinksService } from './booking-links.service';
 import { BudgetSummaryService } from './budget-summary.service';
 import { BudgetsController, TransportCostsController } from './expenses.controller';
 import { BudgetsService, TransportCostsService } from './expenses.service';
@@ -14,9 +15,12 @@ import { FX_CLOCK, FX_PROVIDER_RETRY_POLICY, FxRatesService, type FxClock } from
 import { FxController } from './fx.controller';
 import { ItinerariesController } from './itineraries.controller';
 import { ItinerariesService, ITINERARY_MODERATION_TARGET } from './itineraries.service';
+import { ItineraryBonusController } from './itinerary-bonus.controller';
+import { ItineraryPdfService } from './itinerary-pdf.service';
 import { itineraryDefinitions } from './persistence/itineraries.schemas';
 import { ItineraryMediaProvider } from './itinerary-media.provider';
 import { PUBLIC_AUTHOR_ITINERARIES } from './public-author-itineraries';
+import { PUBLIC_ITINERARY_TITLES, PublicItineraryTitlesService } from './public-itinerary-titles';
 import { PublicItinerariesController } from './public-itineraries.controller';
 import { PublicItinerariesService } from './public-itineraries.service';
 import { ownerTravelSearch, type TravelSearchWiring } from './travel-search.ports';
@@ -53,9 +57,9 @@ function fxDependencies(config: AppConfig): FxDependencies {
 
 @Module({})
 export class ItinerariesModule {
-  /** ITN-18/25/26: reuse the application's Accounts, Hotels and Flights registrations. */
-  static register(config: AppConfig, accounts: DynamicModule, hotels: DynamicModule, flights: DynamicModule): DynamicModule {
-    return ItinerariesModule.compose(accounts, fxDependencies(config), ownerTravelSearch(hotels, flights, systemClock));
+  /** ITN-18/25/26/27: reuse the application's Accounts, Hotels and Flights registrations. */
+  static register(config: AppConfig, accounts: DynamicModule, hotels: DynamicModule, flights: DynamicModule, payments: DynamicModule): DynamicModule {
+    return ItinerariesModule.compose(accounts, fxDependencies(config), ownerTravelSearch(hotels, flights, payments, systemClock));
   }
 
   /** Compose the module with explicit FX and travel-search dependencies. */
@@ -76,6 +80,7 @@ export class ItinerariesModule {
         BudgetsController,
         TransportCostsController,
         FxController,
+        ItineraryBonusController,
       ],
       providers: [
         ItinerariesService,
@@ -86,16 +91,20 @@ export class ItinerariesModule {
         FxRatesService,
         ItineraryMediaProvider,
         PublicItinerariesService,
+        PublicItineraryTitlesService,
         TravelSearchService,
+        BookingLinksService,
+        ItineraryPdfService,
         ...travel.providers,
         { provide: FX_RATES_PROVIDER, useValue: fx.provider },
         { provide: FX_CLOCK, useValue: fx.clock },
         { provide: FX_PROVIDER_RETRY_POLICY, useValue: fx.retryPolicy },
         { provide: PUBLIC_AUTHOR_ITINERARIES, useExisting: PublicItinerariesService },
+        { provide: PUBLIC_ITINERARY_TITLES, useExisting: PublicItineraryTitlesService },
         { provide: ITINERARY_MODERATION_TARGET, useExisting: ItinerariesService },
       ],
-      // Export both the media authorization provider and the narrow public-author operation.
-      exports: [ItineraryMediaProvider, PUBLIC_AUTHOR_ITINERARIES, ITINERARY_MODERATION_TARGET],
+      // Export the media authorization provider and the narrow public-author and public-title reads.
+      exports: [ItineraryMediaProvider, PUBLIC_AUTHOR_ITINERARIES, PUBLIC_ITINERARY_TITLES, ITINERARY_MODERATION_TARGET],
     };
   }
 }

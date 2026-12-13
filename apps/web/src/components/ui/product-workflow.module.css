@@ -1,0 +1,554 @@
+/* Aero shared operational product primitives.
+ * Geometry is canonical; materials are theme-aware.
+ */
+
+.scope {
+
+
+  --product-action-bg:
+    light-dark(#1d5089, var(--aero-horizon-4));
+  --product-action-ink:
+    light-dark(#ffffff, #132b46);
+
+  display: grid;
+  gap: var(--aero-space-5);
+  min-inline-size: 0;
+}
+
+.surface {
+  min-inline-size: 0;
+  padding: var(--aero-space-5);
+  border: 1px solid var(--aero-optics-rim, var(--line));
+  border-radius: var(--aero-radius-card);
+  background: var(--aero-optics-solid, var(--surface));
+  color: var(--ink);
+}
+
+.surface.plain {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.surface > .surfaceHeading {
+  margin: 0 0 var(--aero-space-4);
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-section);
+  font-weight: var(--aero-weight-heading);
+  line-height: var(--aero-leading-heading);
+  letter-spacing: -.015em;
+}
+
+.searchGrid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--aero-space-4);
+  align-items: start;
+}
+
+.searchGrid:has(> details[open]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.disclosure {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.searchCard {
+  padding: var(--aero-space-4);
+  border: 1px solid var(--aero-optics-rim, var(--line));
+  border-radius: var(--aero-radius-card);
+  background:
+    var(--aero-optics-reflections, none),
+    var(--aero-optics-depth, var(--surface));
+  box-shadow: var(--aero-optics-specular, none);
+}
+
+.row {
+  border-block-start: 1px solid
+    var(--aero-optics-line, var(--line));
+  padding-block-start: var(--aero-space-2);
+  margin-block-start: var(--aero-space-2);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--aero-space-3);
+  min-block-size: var(--aero-control-standard);
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--aero-radius-card);
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::marker {
+  content: "";
+}
+
+.summaryText {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--aero-space-1);
+}
+
+.summaryTitle {
+  font-size: var(--aero-type-item);
+  font-weight: var(--aero-weight-strong);
+  line-height: var(--aero-leading-heading);
+}
+
+.summaryDescription {
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-regular);
+  line-height: var(--aero-leading-body);
+  color: var(--muted);
+}
+
+.disclosureIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--aero-control-standard);
+  block-size: var(--aero-control-standard);
+  color: var(--primary);
+  border-radius: var(--aero-radius-card);
+  background: var(--quiet);
+}
+
+.disclosureIcon svg {
+  inline-size: var(--aero-icon-large);
+  block-size: var(--aero-icon-large);
+}
+
+.chevron {
+  flex: none;
+  inline-size: var(--aero-icon-standard);
+  block-size: var(--aero-icon-standard);
+  color: var(--primary);
+}
+
+.disclosure[open] > .summary .chevron {
+  transform: rotate(180deg);
+}
+
+.summary:hover .summaryTitle {
+  color: var(--primary);
+}
+
+.disclosureContent {
+  min-inline-size: 0;
+  margin-block-start: var(--aero-space-4);
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--aero-space-4);
+  align-items: end;
+}
+
+.fieldGrid > button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+/* Scoped native form bridge.
+ * Existing submission, validation and request state stay intact.
+ */
+
+.scope .surface form {
+  min-inline-size: 0;
+}
+
+.scope .surface label {
+  min-inline-size: 0;
+  font-size: var(--aero-type-control);
+  font-weight: var(--aero-weight-strong);
+  line-height: var(--aero-leading-body);
+}
+
+.scope .surface :is(
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea
+):not([data-aero-field="product"]) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--aero-control-standard);
+  padding: var(--aero-space-2) var(--aero-space-3);
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-body);
+  font-weight: var(--aero-weight-regular);
+  line-height: var(--aero-leading-body);
+  color: var(--ink);
+  background: var(--aero-optics-solid, var(--surface));
+  border: 1px solid var(--control-border);
+  border-radius: var(--aero-space-3);
+}
+
+.scope .surface input::placeholder,
+.scope .surface textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.scope .surface [aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.scope form button[type="submit"]:not([data-aero-button="product"]) {
+  min-block-size: var(--aero-control-standard);
+  padding:
+    var(--aero-control-padding-block)
+    var(--aero-control-padding-inline);
+  border-radius: var(--aero-radius-pill);
+  border: 1px solid transparent;
+  background: var(--product-action-bg);
+  color: var(--product-action-ink);
+  font-family: var(--font-ui);
+  font-size: var(--aero-type-control);
+  font-weight: var(--aero-weight-strong);
+  line-height: var(--aero-leading-control);
+}
+
+.scope form button[type="submit"]:not([data-aero-button="product"]):hover:not(:disabled) {
+  filter: brightness(.94);
+}
+
+.scope form button[type="submit"]:not([data-aero-button="product"]):disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.scope form:has(:global(.planner-check))
+button[type="submit"]:not([data-aero-button="product"]) {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+.scope .surface :is(
+  button, summary, input, select, textarea, a
+):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.scope .surface :global(.empty-state) {
+  margin: var(--aero-space-2) 0;
+  padding: var(--aero-space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+  text-align: start;
+}
+
+.scope .surface :global(.planner-rows) {
+  margin-block: var(--aero-space-3);
+}
+
+.scope .surface :global(.planner-rows) > li {
+  padding-block: var(--aero-space-3);
+  border-color: var(--aero-optics-line, var(--line));
+}
+
+.scope .surface h3 {
+  font-size: var(--aero-type-item);
+  font-weight: var(--aero-weight-strong);
+  line-height: var(--aero-leading-heading);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .searchCard {
+    background: var(--surface);
+    box-shadow: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .summary,
+  .searchCard,
+  .surface {
+    border-color: CanvasText;
+  }
+
+  .scope form button[type="submit"]:not([data-aero-button="product"]) {
+    color: ButtonText;
+    background: ButtonFace;
+    border-color: ButtonText;
+  }
+}
+
+
+/* Shared form layout refinement */
+
+.scope .fieldGrid {
+  row-gap: var(--aero-space-4);
+}
+
+.scope .fieldGrid > label {
+  margin: 0;
+}
+
+.scope .fieldGrid > button[type="submit"] {
+  inline-size: auto;
+  min-inline-size: 9rem;
+  margin: 0;
+  justify-self: end;
+}
+
+/* Product configuration composition */
+
+.settingsScope > :global(.planner-form) {
+  margin: 0;
+}
+
+.settingsScope > :global(.planner-form) > fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--aero-space-5);
+  align-items: start;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.settingsScope > :global(.planner-form)
+> fieldset > button[type="submit"] {
+  grid-column: 1 / -1;
+  inline-size: auto;
+  min-inline-size: 9rem;
+  justify-self: end;
+  margin: 0;
+}
+
+.settingsGeneral > label,
+.settingsPrivacy > label {
+  display: grid;
+  gap: var(--aero-space-2);
+  margin-block: var(--aero-space-4);
+}
+
+.supportingText {
+  margin: var(--aero-space-2) 0;
+  font-size: var(--aero-type-body);
+  line-height: var(--aero-leading-body);
+  color: var(--muted);
+}
+
+.settingsGeneral :global(.aero-destination-picker) {
+  min-inline-size: 0;
+  margin-block-start: var(--aero-space-5);
+  font-size: var(--aero-type-body);
+}
+
+.settingsGeneral :global(.aero-picker-chips) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aero-space-2);
+}
+
+.settingsGeneral :global(.aero-picker-options) {
+  border-radius: var(--aero-radius-card);
+}
+
+.settingsGeneral :global(.aero-picker-option) {
+  min-block-size: var(--aero-control-standard);
+  font-size: var(--aero-type-body);
+}
+
+.dangerSurface {
+  border-color: var(--danger-line, var(--control-border));
+}
+
+.dangerSurface > .surfaceHeading,
+.dangerSurface .summaryTitle,
+.dangerSurface .disclosureIcon {
+  color: var(--danger, var(--ink));
+}
+
+@media (min-width: 1041px) {
+  .settingsScope > :global(.planner-form) > fieldset {
+    grid-template-columns:
+      minmax(0, 1.55fr)
+      minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .scope .fieldGrid > button[type="submit"],
+  .settingsScope > :global(.planner-form)
+  > fieldset > button[type="submit"] {
+    inline-size: 100%;
+  }
+}
+
+
+/* Desktop configuration action placement */
+
+@media (min-width: 1041px) {
+  .settingsScope > :global(.planner-form) > fieldset {
+    grid-template-areas:
+      "general privacy"
+      "general save";
+
+    grid-template-rows: auto 1fr;
+  }
+
+  .settingsGeneral {
+    grid-area: general;
+  }
+
+  .settingsPrivacy {
+    grid-area: privacy;
+  }
+
+  .settingsScope > :global(.planner-form)
+  > fieldset > button[type="submit"] {
+    grid-area: save;
+    align-self: start;
+    justify-self: end;
+  }
+}
+
+.compact {
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.compact .summary {
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: var(--aero-control-standard);
+  gap: var(--aero-space-2);
+  border-radius: var(--aero-radius-control);
+}
+
+.compact .summary .chevron { margin-inline-start: auto; }
+
+.compact .summaryTitle {
+  font-size: var(--aero-type-control);
+}
+
+.compact .disclosureContent {
+  display: grid;
+  gap: var(--aero-space-2);
+  margin-block-start: var(--aero-space-2);
+}
+
+.compact .summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Shared consumer transaction composition. */
+.transactionHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--aero-space-3);
+  min-width: 0;
+}
+
+.transactionHeadingCopy {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.transactionHeadingCopy > h1 {
+  font: var(--aero-heading-workspace);
+  letter-spacing: -.035em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.transactionHeadingCopy > h1 em {
+  color: var(--primary);
+  font-weight: 400;
+}
+
+.transactionHeadingAction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--aero-space-2);
+  min-width: 0;
+}
+
+.transactionDescription {
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+  margin-top: var(--aero-space-2);
+}
+
+.transactionDescription p { margin: 0; }
+
+.transactionSectionHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--aero-space-3);
+  min-width: 0;
+}
+
+.transactionSectionHeading > div {
+  min-width: 0;
+}
+
+.transactionSectionHeading h2 {
+  margin: 0;
+  font: var(--aero-weight-heading) 1.25rem/1.3 var(--font-ui);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+
+.transactionSectionHeading p {
+  margin: var(--aero-space-1) 0 0;
+  color: var(--muted);
+  font-size: var(--aero-type-body);
+}
+
+.transactionMarker {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--aero-control-standard);
+  height: var(--aero-control-standard);
+  border-radius: var(--radius-control);
+  background: var(--aero-product-glass-control);
+  color: var(--primary);
+}
+
+:is(aside, section).transactionLedger[data-aero-transaction="ledger"] {
+  min-width: 0;
+  padding: var(--aero-panel-padding);
+  border: 1px solid var(--aero-product-edge);
+  border-radius: var(--radius-surface);
+  background: var(--aero-product-ledger, var(--surface));
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  :is(aside, section).transactionLedger[data-aero-transaction="ledger"] {
+    background: Canvas;
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+
+  .transactionMarker {
+    background: Canvas;
+    color: CanvasText;
+  }
+}

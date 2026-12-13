@@ -70,7 +70,7 @@ test('GEN-01 GET /api/notifications returns the contract NotificationPage, newes
   const bookingId = new mongoose.Types.ObjectId().toHexString();
   await append(reader.id, 'refund:1', 'FlightBooking', {
     kind: 'Refund', bookingKind: 'Flight', bookingId, bookingReference: 'FLT-ABC123', refundId: new mongoose.Types.ObjectId().toHexString(),
-    amountUsdMinor: 12550, status: 'Refunded', reason: 'UserCancellation', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
+    amountMinor: 12550, status: 'Refunded', reason: 'UserCancellation', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
   });
   await append(reader.id, 'schedule:1', 'Flight', { kind: 'FlightScheduleChange', flightNumber: 'KF101', departureAt: new Date('2030-02-01T08:00:00Z'), arrivalAt: new Date('2030-02-01T12:30:00Z') });
   await append(reader.id, 'status:1', 'User', { kind: 'AccountStatusChange', status: 'Suspended', reason: 'Policy review' });
@@ -106,7 +106,7 @@ test('GEN-01 GET /api/notifications returns the contract NotificationPage, newes
   assert.deepEqual({ page: second.page, pageSize: second.pageSize, total: second.total }, { page: 2, pageSize: 10, total: 12 });
   assert.deepEqual(second.items.map(item => [item.kind, item.subjectKind, item.message]), [
     ['FlightScheduleChanged', 'Flight', 'Flight KF101 now departs at 2030-02-01T08:00:00.000Z and arrives at 2030-02-01T12:30:00.000Z (UTC).'],
-    ['RefundStatus', 'FlightBooking', 'Your refund of USD 125.50 for flight booking FLT-ABC123 was completed.'],
+    ['RefundStatus', 'FlightBooking', 'Your refund of EGP 125.50 for flight booking FLT-ABC123 was completed.'],
   ]);
   assert.equal(new Set([...page.items, ...second.items].map(item => item.id)).size, 12);
   const beyond = await (await get('/api/notifications?page=3', reader.cookie)).json();
@@ -117,12 +117,12 @@ test('GEN-01 the refund notice renders a safe text message with amount, booking 
   const reader = await signIn('notification-refund@example.com');
   await append(reader.id, 'refund:failed', 'HotelBooking', {
     kind: 'Refund', bookingKind: 'Hotel', bookingId: new mongoose.Types.ObjectId().toHexString(), bookingReference: null, refundId: new mongoose.Types.ObjectId().toHexString(),
-    amountUsdMinor: 9900, status: 'Failed', reason: 'ExpiredBookingPayment', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
+    amountMinor: 9900, status: 'Failed', reason: 'ExpiredBookingPayment', invalidationCause: null, providerStatusVerifiedAt: new Date('2030-01-01T00:00:00Z'),
   });
   const page = await (await get('/api/notifications', reader.cookie)).json();
   assert.equal(page.items.length, 1);
   assert.equal(page.items[0].kind, 'RefundStatus');
-  assert.equal(page.items[0].message, 'Your refund of USD 99.00 for a hotel booking failed.');
+  assert.equal(page.items[0].message, 'Your refund of EGP 99.00 for a hotel booking failed.');
 });
 
 test('GEN-01 PATCH /api/notifications/:id/read returns the Notification and keeps the first readAt', async () => {
@@ -170,4 +170,40 @@ test('GEN-01 notifications are recipient-only: no session is 401, another recipi
   assert.equal(ownersPage.total, 1);
   assert.equal(ownersPage.items[0].readAt, null, 'a foreign PATCH must not mark the notification read');
   assert.deepEqual(await (await get('/api/notifications/unread-count', owner.cookie)).json(), { unreadCount: 1 });
+});
+
+test('GEN-05/GEN-01 exactly 10 notifications fit one page; the 11th opens page 2, and mark-read persists and lowers the unread count by one', async () => {
+  const reader = await signIn('notification-boundary@example.com');
+  const messages = page => page.items.map(item => item.message);
+  for (let index = 0; index < 10; index += 1) {
+    await append(reader.id, `boundary:${index}`, 'HotelBooking', { kind: 'BookingConfirmation', bookingReference: `HTL-B${index}` });
+  }
+
+  const ten = await (await get('/api/notifications', reader.cookie)).json();
+  assert.deepEqual({ total: ten.total, length: ten.items.length }, { total: 10, length: 10 });
+  const tenNext = await (await get('/api/notifications?page=2', reader.cookie)).json();
+  assert.deepEqual({ page: tenNext.page, items: tenNext.items, total: tenNext.total }, { page: 2, items: [], total: 10 });
+
+  await append(reader.id, 'boundary:10', 'HotelBooking', { kind: 'BookingConfirmation', bookingReference: 'HTL-B10' });
+  const first = await (await get('/api/notifications', reader.cookie)).json();
+  const second = await (await get('/api/notifications?page=2', reader.cookie)).json();
+  assert.deepEqual({ total: first.total, length: first.items.length }, { total: 11, length: 10 });
+  assert.equal(first.items[0].message, 'Booking HTL-B10 is confirmed.');
+  assert.deepEqual({ page: second.page, pageSize: second.pageSize, total: second.total }, { page: 2, pageSize: 10, total: 11 });
+  assert.deepEqual(messages(second), ['Booking HTL-B0 is confirmed.']);
+  assert.ok(!messages(first).includes('Booking HTL-B0 is confirmed.'), 'the oldest notice appears on page 2 only');
+  assert.deepEqual(await (await get('/api/notifications/unread-count', reader.cookie)).json(), { unreadCount: 11 });
+
+  const oldest = second.items[0];
+  const marked = await markRead(oldest.id, reader.cookie);
+  assert.equal(marked.status, 200, await marked.clone().text());
+  const { readAt } = await marked.json();
+  assert.deepEqual(await (await get('/api/notifications/unread-count', reader.cookie)).json(), { unreadCount: 10 });
+  assert.equal((await markRead(oldest.id, reader.cookie)).status, 200);
+  assert.deepEqual(await (await get('/api/notifications/unread-count', reader.cookie)).json(), { unreadCount: 10 }, 'a repeated mark-read must not count twice');
+
+  const reread = await (await get('/api/notifications?page=2', reader.cookie)).json();
+  assert.deepEqual(reread.items.map(item => [item.id, item.readAt]), [[oldest.id, readAt]], 'readAt persists on a fresh list read');
+  const rereadFirst = await (await get('/api/notifications', reader.cookie)).json();
+  assert.ok(rereadFirst.items.every(item => item.readAt === null), 'other notifications stay unread');
 });

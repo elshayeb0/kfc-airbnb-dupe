@@ -7,11 +7,12 @@ import { flightDefinitions } from '../modules/flights/persistence/flights.schema
 import { hotelDefinitions } from '../modules/hotels/persistence/hotels.schemas';
 import { itineraryDefinitions } from '../modules/itineraries/persistence/itineraries.schemas';
 import { communityDefinitions } from '../modules/community/persistence/community.schemas';
+import { favouriteDefinitions } from '../modules/favourites/persistence/favourites.schemas';
 import { sharedDefinitions } from '../modules/shared/persistence/shared.schemas';
 import { paymentDefinitions } from '../modules/payments/persistence/payments.schemas';
 import { buildCollectionValidator } from './collection-validator';
 /** Setup tooling only: application domains must not use this registry to mutate foreign data. */
-export const modelDefinitions: ModelDefinition[] = [...accountDefinitions, ...referenceDefinitions, ...flightDefinitions, ...hotelDefinitions, ...itineraryDefinitions, ...communityDefinitions, ...sharedDefinitions, ...paymentDefinitions];
+export const modelDefinitions: ModelDefinition[] = [...accountDefinitions, ...referenceDefinitions, ...flightDefinitions, ...hotelDefinitions, ...itineraryDefinitions, ...communityDefinitions, ...favouriteDefinitions, ...sharedDefinitions, ...paymentDefinitions];
 /** Apply reviewed validators and additive indexes explicitly. Never synchronize/drop indexes. */
 export async function setupCollections(connection: Connection): Promise<void> {
   const database = connection.db;
@@ -55,6 +56,23 @@ export async function assertSetupReady(connection: Connection): Promise<void> {
       if (!existing.some(index => index.unique === true && JSON.stringify(index.key) === JSON.stringify(keys) && JSON.stringify(index.partialFilterExpression) === JSON.stringify(options.partialFilterExpression))) {
         throw new ConfigurationError(`Database setup required for ${collection}; run npm run db:setup before starting the integrated application`);
       }
+    }
+  }
+}
+
+/** FLT-27: additive setup is insufficient if superseded uniqueness still blocks adjustments.
+ * Read-only startup gate; never drop or synchronize indexes from the application.
+ */
+export async function assertFlightModificationIndexesReady(connection: Connection): Promise<void> {
+  if (!connection.db) throw new ConfigurationError('Flight modification requires a connected database');
+  const legacy = [
+    { collection: 'payments', keys: { bookingKind: 1, bookingId: 1 } },
+    { collection: 'refunds', keys: { paymentId: 1 } },
+  ];
+  for (const item of legacy) {
+    const indexes = await connection.collection(item.collection).indexes();
+    if (indexes.some(index => index.unique === true && JSON.stringify(index.key) === JSON.stringify(item.keys))) {
+      throw new ConfigurationError('FLT-27 financial index migration required for ' + item.collection + '; keep settlement disabled');
     }
   }
 }

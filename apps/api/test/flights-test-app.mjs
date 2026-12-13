@@ -7,7 +7,7 @@ import { configureApplication } from '../dist/bootstrap.js';
 import { readConfig } from '../dist/platform/config.js';
 import { AccountsModule } from '../dist/modules/accounts/accounts.module.js';
 import { FlightsModule } from '../dist/modules/flights/flights.module.js';
-import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS } from '../dist/modules/flights/settlement-contracts.js';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FLIGHT_MODIFICATION_FUNDING } from '../dist/modules/flights/settlement-contracts.js';
 import { checkRefundInstruction } from '../dist/modules/payments/settlement-rules.js';
 import { testEnvironment } from './helpers.mjs';
 
@@ -38,18 +38,40 @@ export function createRecordingPorts() {
       const payment = payments.get(instruction.bookingId);
       assert.ok(payment, 'a refund is requested only for a booking with a succeeded payment');
       // PAY-03: the same pure check Payments' requestRefund applies, so an amount Payments would reject fails here too.
-      assert.deepEqual(checkRefundInstruction(instruction, payment.amountUsdMinor), { valid: true });
+      assert.deepEqual(checkRefundInstruction(instruction, payment.amountMinor), { valid: true });
       refundRequests.push(instruction);
-      return { refundId: new Types.ObjectId().toHexString(), bookingKind: 'Flight', bookingId: instruction.bookingId, amountUsdMinor: instruction.amountUsdMinor, currency: 'USD', status: 'Pending', reason: instruction.reason, invalidationCause: null, providerStatusVerifiedAt: null };
+      return { refundId: new Types.ObjectId().toHexString(), bookingKind: 'Flight', bookingId: instruction.bookingId, amountMinor: instruction.amountMinor, currency: 'EGP', status: 'Pending', reason: instruction.reason, invalidationCause: null, providerStatusVerifiedAt: null };
     },
     async readRefund(request) {
       const found = refundRequests.find(instruction => instruction.bookingId === request.bookingId);
-      return found ? { id: 'a'.repeat(24), bookingKind: 'Flight', bookingId: found.bookingId, amountUsdMinor: found.amountUsdMinor, currency: 'USD', status: 'Pending', updatedAt: found.policyBasis.quotedAt } : null;
+      return found ? { id: 'a'.repeat(24), bookingKind: 'Flight', bookingId: found.bookingId, amountMinor: found.amountMinor, currency: 'EGP', status: 'Pending', updatedAt: found.policyBasis.quotedAt } : null;
     },
   };
   /** Payments records one succeeded payment per confirmed booking; tests register it after confirming. */
-  const recordPayment = (bookingId, payerId, amountUsdMinor) => payments.set(bookingId, { paymentId: new Types.ObjectId().toHexString(), paymentIntentAttemptId: new Types.ObjectId().toHexString(), payerId, amountUsdMinor, currency: 'USD' });
-  return { notices, refundRequests, notificationWriter, refunds, recordPayment };
+  const recordPayment = (bookingId, payerId, amountMinor) => payments.set(bookingId, { paymentId: new Types.ObjectId().toHexString(), paymentIntentAttemptId: new Types.ObjectId().toHexString(), payerId, amountMinor, currency: 'EGP' });
+  // A delegate lets the integration regression attach the real payment-owned
+  // funding service to this isolated connection. It otherwise fails closed.
+  let funding;
+  const modificationFunding = {
+    guardEqualFare(request, scope) {
+      assert.ok(funding, 'modification funding must be explicitly composed');
+      return funding.guardEqualFare(request, scope);
+    },
+    prepareAdditionalPayment(request, scope) {
+      assert.ok(funding, 'modification funding must be explicitly composed');
+      return funding.prepareAdditionalPayment(request, scope);
+    },
+    reserveAdjustedCancellation(request, scope) {
+      assert.ok(funding, 'modification funding must be explicitly composed');
+      return funding.reserveAdjustedCancellation(request, scope);
+    },
+    reserveFareDifference(request, scope) {
+      assert.ok(funding, 'modification funding must be explicitly composed');
+      return funding.reserveFareDifference(request, scope);
+    },
+  };
+  return { notices, refundRequests, notificationWriter, refunds, recordPayment, modificationFunding,
+    setModificationFunding(service) { funding = service; } };
 }
 
 /** The Flights module composed with the given port stand-ins, on the shared HTTP pipeline. */
@@ -60,6 +82,7 @@ export async function createComposedFlightsApp(database, ports) {
     imports: [],
     notificationWriter: { provide: FLIGHT_NOTIFICATION_WRITER, useValue: ports.notificationWriter },
     refunds: { provide: FLIGHT_REFUND_OPERATIONS, useValue: ports.refunds },
+    ...(ports.modificationFunding ? { modificationFunding: { provide: FLIGHT_MODIFICATION_FUNDING, useValue: ports.modificationFunding } } : {}),
   });
   class ComposedFlightsRoot {}
   Module({ imports: [MongooseModule.forRoot(database.uri, { dbName: database.databaseName, autoIndex: false, autoCreate: false }), accounts, flights] })(ComposedFlightsRoot);

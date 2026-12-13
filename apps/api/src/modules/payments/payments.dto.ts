@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Equals, IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import type { BaggagePolicySnapshot, CancellationPolicySnapshot, HotelPolicySnapshot, PolicyTier } from './payment-booking-source';
@@ -39,7 +40,7 @@ export class CancellationPolicyDto implements CancellationPolicySnapshot {
 }
 export class BaggagePolicyDto implements BaggagePolicySnapshot {
   @ApiProperty({ minimum: 0 }) version!: number;
-  @ApiProperty({ minimum: 1, description: 'USD minor units' }) extraBagUnitPriceUsdMinor!: number;
+  @ApiProperty({ minimum: 1, description: 'EGP minor units' }) extraBagUnitPriceMinor!: number;
   @ApiProperty({ minimum: 0 }) maxExtraBagCount!: number;
 }
 export class HotelPoliciesDto implements HotelPolicySnapshot {
@@ -65,8 +66,8 @@ export class PaymentDto implements PaymentRead {
   @ApiProperty({ enum: bookingKinds }) bookingKind!: BookingKind;
   @ApiProperty() bookingId!: string;
   @ApiProperty({ type: String, nullable: true }) stripePaymentId!: string | null;
-  @ApiProperty({ minimum: 1, description: 'USD minor units' }) amountUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ minimum: 1, description: 'EGP minor units' }) amountMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: paymentStatuses }) status!: PaymentStatusView;
   @ApiProperty({ type: String, format: 'date-time', description: 'Original hold deadline; never extended by retries' }) holdExpiresAt!: Date;
 }
@@ -96,10 +97,21 @@ export class RefundDto implements RefundStatusRead {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: bookingKinds }) bookingKind!: BookingKind;
   @ApiProperty() bookingId!: string;
-  @ApiProperty({ minimum: 1, description: 'USD minor units' }) amountUsdMinor!: number;
-  @ApiProperty({ enum: ['USD'] }) currency!: 'USD';
+  @ApiProperty({ minimum: 1, description: 'EGP minor units' }) amountMinor!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
   @ApiProperty({ enum: ['Pending', 'Refunded', 'Failed'] }) status!: RefundStatus;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;
+}
+/** Aggregated obligations, not addressable by the individual-refund endpoint. */
+export class BookingRefundSummaryDto {
+  @ApiProperty({ minimum: 1 }) amountMinor!: number;
+  @ApiProperty({ minimum: 0 }) refundedMinor!: number;
+  @ApiProperty({ minimum: 0 }) pendingMinor!: number;
+  @ApiProperty({ minimum: 0 }) failedMinor!: number;
+  @ApiProperty({ minimum: 1 }) count!: number;
+  @ApiProperty({ enum: [PLATFORM_CURRENCY] }) currency!: 'EGP';
+  @ApiProperty({ enum: ['Pending', 'Refunded', 'Failed'] }) status!: RefundStatus;
+  @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: string;
 }
 /** Catalog `WebhookAccepted`. */
 export class WebhookAcceptedDto {

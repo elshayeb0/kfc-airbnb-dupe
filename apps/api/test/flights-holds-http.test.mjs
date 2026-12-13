@@ -28,11 +28,11 @@ async function register(email) {
   assert.equal((await call('POST', '/auth/register', '', { name: `Traveler ${email}`, email, password: 'travel12345', consent: true })).status, 201);
   return login(email, 'travel12345');
 }
-async function scheduled(number, from, to, date, departure, arrival, capacity, fareUsdMinor) {
+async function scheduled(number, from, to, date, departure, arrival, capacity, fareMinor) {
   const created = await call('POST', '/flights', moderator, { flightNumber: number, departureAirportCode: from, arrivalAirportCode: to, departureLocal: { date, time: departure }, arrivalLocal: { date, time: arrival } });
   assert.equal(created.status, 201);
   const { id } = await created.json();
-  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareUsdMinor, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
+  assert.equal((await call('POST', `/flights/${id}/cabins`, moderator, { cabinClass: 'Economy', capacity, fareMinor, freeBagCount: 1, maxBagWeightKg: 23 })).status, 201);
   return id;
 }
 const adult = (overrides = {}) => ({ fullName: 'Ada Adult', birthDate: '1990-05-01', documentNumber: 'P1234567', extraBags: 0, bagWeightKg: 0, ...overrides });
@@ -68,7 +68,7 @@ before(async () => {
   await call('POST', '/auth/register', '', { name: 'Moderator', email: 'mod@example.com', password: 'travel12345', consent: true });
   await connection.collection('users').updateOne({ emailNormalized: 'mod@example.com' }, { $set: { role: 'AirlineModerator', moderatorAssignment: { kind: 'Airline', providerId: new Types.ObjectId(airline.id) }, registrationConsent: null } });
   moderator = await login('mod@example.com', 'travel12345');
-  assert.equal((await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 })).status, 200);
+  assert.equal((await call('PUT', `/airlines/${airline.id}/baggage-policy`, moderator, { extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 })).status, 200);
   assert.equal((await call('PUT', `/airlines/${airline.id}/cancellation-policy`, moderator, { tiers: [{ daysBefore: 7, refundPercentage: 100 }] })).status, 200);
   traveler = await register('traveler@example.com');
   otherTraveler = await register('other@example.com');
@@ -83,11 +83,11 @@ after(async () => { if (app) await app.close(); if (database) await database.ser
 
 test('FLT-19/21 preview prices adults, children, infants and extra baggage without reserving seats', async () => {
   const quote = await previewed(traveler, oneWay(outbound, [adult({ extraBags: 2, bagWeightKg: 20 }), child, infant]));
-  assert.equal(quote.reservesInventory, false); assert.equal(quote.currency, 'USD');
+  assert.equal(quote.reservesInventory, false); assert.equal(quote.currency, 'EGP');
   const [segment] = quote.segments;
-  assert.deepEqual(segment.charges.map(charge => [charge.category, charge.seatCount, charge.fareUsdMinor, charge.baggageUsdMinor]), [['Adult', 1, 20000, 6000], ['Child', 1, 20000, 0], ['Infant', 0, 2000, 0]]);
-  assert.equal(segment.seatCount, 2); assert.equal(segment.totalUsdMinor, 48000); assert.equal(quote.totalUsdMinor, 48000);
-  assert.deepEqual(segment.baggagePolicy, { version: 1, extraBagUnitPriceUsdMinor: 3000, maxExtraBagCount: 2 });
+  assert.deepEqual(segment.charges.map(charge => [charge.category, charge.seatCount, charge.fareMinor, charge.baggageMinor]), [['Adult', 1, 20000, 6000], ['Child', 1, 20000, 0], ['Infant', 0, 2000, 0]]);
+  assert.equal(segment.seatCount, 2); assert.equal(segment.totalMinor, 48000); assert.equal(quote.totalMinor, 48000);
+  assert.deepEqual(segment.baggagePolicy, { version: 1, extraBagUnitPriceMinor: 3000, maxExtraBagCount: 2 });
   assert.equal(quote.cancellationPolicy.tiers[0].daysBefore, 7);
   assert.match(quote.fingerprint, /^[0-9a-f]{64}$/);
   assert.equal((await flightDoc(outbound)).cabins[0].heldSeats, 0);
@@ -100,7 +100,7 @@ test('FLT-12 a round trip evaluates each passenger type on that leg\'s local dep
   const quote = await previewed(traveler, { segments: [{ flightId: outbound, cabinClass: 'Economy' }, { flightId: inbound, cabinClass: 'Economy' }], passengers: [adult(), birthdayInfant] });
   assert.deepEqual(quote.segments.map(segment => segment.charges[1].category), ['Infant', 'Child']);
   assert.deepEqual(quote.segments.map(segment => segment.seatCount), [1, 2]);
-  assert.equal(quote.totalUsdMinor, 20000 + 2000 + 21000 + 21000);
+  assert.equal(quote.totalMinor, 20000 + 2000 + 21000 + 21000);
 });
 
 test('FLT-12/19 invalid passenger mixes, baggage and routes are rejected', async () => {
@@ -126,7 +126,7 @@ test('FLT-22 hold reserves seats for exactly 10 minutes; the same key never exte
   assert.equal(created.status, 201);
   const booking = await created.json();
   assert.equal(booking.summary.status, 'PendingPayment'); assert.equal(booking.summary.reference, null);
-  assert.equal(booking.summary.totalUsdMinor, 20000 + 3000 + 2000);
+  assert.equal(booking.summary.totalMinor, 20000 + 3000 + 2000);
   const deadline = Date.parse(booking.summary.holdExpiresAt);
   assert.ok(deadline >= Math.floor(before / 1000) * 1000 + 600_000 && deadline <= Date.now() + 600_000);
   assert.deepEqual(booking.passengers.map(passenger => [passenger.fullName, passenger.extraBags, passenger.bagWeightKg]), [['Ada Adult', 1, 15], ['Ivo Infant', 0, 0]]);
@@ -145,7 +145,7 @@ test('FLT-22 hold reserves seats for exactly 10 minutes; the same key never exte
 test('FLT-22 a price change after the preview makes the hold stale', async () => {
   const selection = oneWay(small, [adult()]);
   const quote = await previewed(traveler, selection);
-  assert.equal((await call('PATCH', `/flights/${small}/cabins/Economy`, moderator, { fareUsdMinor: 25000 })).status, 200);
+  assert.equal((await call('PATCH', `/flights/${small}/cabins/Economy`, moderator, { fareMinor: 25000 })).status, 200);
   assert.equal(await errorCode(await hold(traveler, selection, quote.fingerprint, 'stale-1')), 'STALE_PREVIEW');
   assert.equal((await flightDoc(small)).cabins[0].heldSeats, 0);
 });
@@ -202,7 +202,7 @@ test('FLT-19/22 impossible dates and missing nested input are 400 field errors a
   assert.equal(missing.status, 400); assert.ok((await fieldsOf(missing)).includes('selection'));
   const holds = app.get(FlightHoldsService, { strict: false });
   const accountId = (await connection.collection('users').findOne({ emailNormalized: 'traveler@example.com' }))._id.toHexString();
-  const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'EGP', moderatorAssignment: null, mustChangePassword: false };
   const codeOf = promise => promise.then(() => null, error => error.response?.code);
   assert.equal(await codeOf(holds.preview(actor, badBirth, new Date())), 'INVALID_LOCAL_DATE');
   assert.equal(await codeOf(holds.hold(actor, { expectedPreviewFingerprint: 'x' }, 'direct-missing', { now: () => new Date() })), 'SELECTION_REQUIRED');
@@ -232,7 +232,7 @@ test('FLT-11..29 Swagger documents the Flights response shapes exactly as the AP
   const pairs = [
     ['FlightPreview', 'FlightPreviewDto'], ['FlightBooking', 'FlightBookingDto'], ['BookingSummary', 'FlightBookingSummaryDto'], ['FlightSegmentQuote', 'FlightSegmentQuoteDto'],
     ['PassengerCharge', 'FlightPassengerChargeDto'], ['FlightBookingPage', 'FlightBookingPageDto'], ['CancellationQuote', 'FlightCancellationQuoteDto'], ['Refund', 'FlightRefundViewDto'],
-    ['BookingCancellation', 'FlightBookingCancellationDto'], ['Author', 'FlightBookingOwnerDto'], ['Flight', 'FlightResponseDto'], ['Cabin', 'CabinViewDto'],
+    ['BookingRefundSummary', 'BookingRefundSummaryDto'], ['BookingCancellation', 'FlightBookingCancellationDto'], ['Author', 'FlightBookingOwnerDto'], ['Flight', 'FlightResponseDto'], ['Cabin', 'CabinViewDto'],
     ['FlightSearchResult', 'FlightSearchResultDto'], ['FlightPage', 'FlightPageDto'], ['Passenger', 'PassengerDto'], ['FlightSelection', 'FlightSelectionDto'], ['FlightHold', 'FlightHoldDto'],
   ];
   for (const [catalogShape, swaggerShape] of pairs) {
@@ -261,7 +261,7 @@ function scriptedClock(instants) {
 test('FLT-22/GEN-11 each hold transaction attempt reads fresh server time: a delayed attempt cannot hold a departed flight or shorten the deadline', async () => {
   const holds = app.get(FlightHoldsService, { strict: false });
   const accountId = (await connection.collection('users').findOne({ emailNormalized: 'traveler@example.com' }))._id.toHexString();
-  const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'USD', moderatorAssignment: null, mustChangePassword: false };
+  const actor = { id: accountId, name: 'Traveler', role: 'RegisteredUser', status: 'Active', preferredCurrency: 'EGP', moderatorAssignment: null, mustChangePassword: false };
   const flightId = await scheduled('AT700', 'CAI', 'LHR', '2030-01-24', '10:00', '14:30', 3, 20000);
   const selection = oneWay(flightId, [adult()]);
   const quote = await previewed(traveler, selection);

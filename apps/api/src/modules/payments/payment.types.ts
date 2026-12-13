@@ -5,18 +5,28 @@ export type PaymentState = 'Pending' | 'Succeeded';
 export type PaymentIntentStatus = 'requires_payment_method' | 'requires_confirmation' | 'requires_action' | 'processing' | 'requires_capture' | 'canceled' | 'succeeded';
 export type AttemptOutcome = 'Pending' | 'Succeeded' | 'Failed';
 export type RefundStatus = 'Pending' | 'Refunded' | 'Failed';
-export type RefundReason = 'UserCancellation' | 'ProviderCancellation' | 'ExpiredBookingPayment' | 'InvalidatedBookingPayment' | 'UnconfirmableBookingPayment';
+export type RefundReason = 'UserCancellation' | 'ProviderCancellation' | 'ExpiredBookingPayment' | 'InvalidatedBookingPayment' | 'UnconfirmableBookingPayment' | 'FlightFareDifference' | 'UnappliedFlightModification';
 export type HoldInvalidationCause = 'FlightCancelled' | 'TravellerIneligible' | 'ProviderDeactivated';
 export type PaymentActionKind = 'CreateIntent' | 'CancelIntent' | 'IssueRefund';
 export type PaymentActionState = 'Pending' | 'Processing' | 'Succeeded' | 'Failed';
 export type StripeReceiptState = 'Received' | 'Processing' | 'Processed' | 'Failed';
 
+/** Additional capture identity; absent for the initial booking payment. */
+export interface ModificationPaymentTerms {
+    readonly originalTotalMinor: number;
+    readonly replacementTotalMinor: number;
+    readonly quoteFingerprint: string;
+    readonly deadline: Date;
+}
+
 export interface PaymentRecord {
+    modificationId?: Types.ObjectId;
+    modificationTerms?: ModificationPaymentTerms;
     bookingKind: BookingKind;
     bookingId: Types.ObjectId;
     payerId: Types.ObjectId;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     state: PaymentState;
     activeAttemptId: Types.ObjectId | null;
     successfulAttemptId: Types.ObjectId | null;
@@ -41,14 +51,18 @@ export interface RefundPolicyBasis {
     quotedAt: Date;
 }
 export interface RefundRecord {
+    /** One fare-difference refund allocation per modification and captured payment. */
+    modificationId?: Types.ObjectId;
+    /** Frozen lower-fare terms; not present on cancellation or compensation refunds. */
+    modificationTerms?: ModificationPaymentTerms;
     paymentId: Types.ObjectId;
     paymentIntentAttemptId: Types.ObjectId;
     bookingKind: BookingKind;
     bookingId: Types.ObjectId;
     recipientId: Types.ObjectId;
     operationKey: string;
-    amountUsdMinor: number;
-    currency: 'USD';
+    amountMinor: number;
+    currency: 'EGP';
     reason: RefundReason;
     invalidationCause: HoldInvalidationCause | null;
     policyBasis: RefundPolicyBasis;

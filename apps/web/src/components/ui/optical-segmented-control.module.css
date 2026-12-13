@@ -1,0 +1,137 @@
+/*
+ * Shared optical segmented control.
+ * Consumes existing Aero material roles.
+ * No independent palette or theme state.
+ */
+
+.shell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+
+  gap: .2rem;
+  padding: .25rem;
+
+  border: 1px solid var(--aero-optics-rim, var(--aero-product-edge));
+  border-radius: var(--aero-acrylic-pill-radius);
+
+  background:
+    var(--aero-optics-reflections, linear-gradient(transparent, transparent)),
+    var(--aero-optics-depth, var(--aero-product-surface));
+
+  box-shadow:
+    var(--aero-optics-specular, var(--aero-acrylic-shell-shadow)),
+    var(--aero-optics-elevation, var(--elevation));
+
+  backdrop-filter: var(--aero-optics-softness, none);
+}
+
+button.item {
+  inline-size: auto;
+  margin: 0;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+
+  min-inline-size: 0;
+  padding: .45rem clamp(.65rem, 1.2vi, 1rem);
+
+  border: 1px solid transparent;
+
+  background: transparent;
+  color: var(--ink);
+
+  font-family: var(--font-ui);
+
+  text-align: center;
+
+  min-block-size: var(--aero-control-standard);
+
+  font-size: var(--aero-type-control);
+
+  font-weight: var(--aero-weight-strong);
+
+  line-height: var(--aero-leading-control);
+
+  border-radius: var(--aero-radius-pill);
+
+  gap: var(--aero-control-gap);
+}
+
+.item span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.item svg {
+  flex: none;
+  inline-size: var(--aero-icon-standard);
+  block-size: var(--aero-icon-standard);
+  stroke-width: var(--aero-icon-stroke);
+}
+
+button.item[aria-pressed="true"] {
+  background: var(--aero-optics-selected, var(--aero-product-selection));
+  border-color: var(--aero-optics-rim, var(--aero-product-edge));
+  box-shadow: var(--aero-optics-active-finish, var(--aero-acrylic-selected-shadow));
+}
+
+button.item:not(:disabled):not([aria-pressed="true"]):hover {
+  background: var(--quiet);
+}
+
+button.item:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+button.item:disabled {
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.item {
+    transition:
+      background-color var(--aero-motion-hover) var(--aero-ease-expressive),
+      box-shadow var(--aero-motion-hover) var(--aero-ease-expressive),
+      transform var(--aero-motion-press) var(--aero-ease-tactile);
+    min-block-size: var(--aero-control-standard);
+    font-size: var(--aero-type-control);
+    font-weight: var(--aero-weight-strong);
+    line-height: var(--aero-leading-control);
+    border-radius: var(--aero-radius-pill);
+    gap: var(--aero-control-gap);
+  }
+
+  button.item:not(:disabled):active {
+    transform: scale(.98);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shell {
+    backdrop-filter: none;
+    background: var(--surface);
+  }
+}
+
+@media (forced-colors: active) {
+  .shell {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+
+  button.item[aria-pressed="true"] {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+}

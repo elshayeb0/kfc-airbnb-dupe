@@ -21,8 +21,8 @@ const groupStatuses: Readonly<Record<BookingGroup, readonly FlightBookingStatus[
 /** FLT-29: airlines see bookings that were confirmed (Completed trips were Confirmed) and cancelled ones, never holds. */
 const providerStatuses: Readonly<Record<ProviderBookingStatus, readonly FlightBookingStatus[]>> = { Confirmed: ['Confirmed', 'Completed'], Cancelled: ['Cancelled'] };
 
-function money(usdMinor: number): string {
-  return `USD ${Math.floor(usdMinor / 100)}.${String(usdMinor % 100).padStart(2, '0')}`;
+function money(minor: number): string {
+  return `EGP ${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, '0')}`;
 }
 
 /** FLT-23: ticket text from captured passenger and price facts plus the current operational schedule. */
@@ -40,7 +40,7 @@ function ticketLines(view: FlightBookingView): string[] {
       const charge: PassengerChargeView | undefined = view.segments[0]?.charges.find((candidate: PassengerChargeView): boolean => candidate.passengerIndex === index);
       return `  ${passenger.fullName} - ${charge?.category ?? ''} - extra bags: ${passenger.extraBags}`;
     }),
-    '', `Total paid: ${money(view.summary.totalUsdMinor)}`,
+    '', `Total paid: ${money(view.summary.totalMinor)}`,
   ];
 }
 

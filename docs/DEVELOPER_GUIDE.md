@@ -1,4 +1,8 @@
+> Evaluation release override: this branch uses EGP transaction contracts and neutral monetary fields. Ordinary runtime and setup configuration refuse legacy database names before connection. Use only a separately approved fresh `aero_eval_egp_` database; do not follow historical shared-USD setup commands below with this release. `npm run evaluation:plan -- --date YYYY-MM-DD --database aero_eval_egp_NAME --generation 1` builds and prints an offline plan, exits 2 while evaluation prerequisites remain blocked, and never loads `.env`, connects or seeds. Existing USD environments require their original compatible release.
+
 # Developer guide
+
+Start with [current project status](CURRENT_STATUS.md) for the exact integrated release, feature gates, remaining Milestone 2 issues, ownership and deployment state. It is the canonical current-status source; this guide remains authoritative for setup, shared-data boundaries and verification workflow.
 
 [Project overview](../README.md) · [Backend design](BACKEND.md) · [Repository map](REPOSITORY_STRUCTURE.md)
 
@@ -91,7 +95,7 @@ curl -i http://localhost:4000/api/health/ready
 curl -sS http://localhost:4000/api/reference/countries
 ```
 
-Acceptance: readiness 200, countries total 8/page size 10, Swagger at `http://localhost:4000/api/docs`, and the web reference view at `http://localhost:3000` loads. Existing API processes must be stopped/restarted when changing the connection URI so a previous owner connection cannot be mistaken for a runtime check. Teammates run no shared initialization or seed commands; the shared database is already initialized by Ziad.
+Acceptance: readiness 200, countries total 8/page size 10, Swagger at `http://localhost:4000/api/docs`, and the web reference view at `http://localhost:3000` loads. Existing API processes must be stopped/restarted when changing the connection URI so a previous owner connection cannot be mistaken for a runtime check. Teammates run no shared initialization or seed commands. Check [current shared-development readiness](#current-shared-development-readiness) before starting the latest develop against Atlas; earlier initialization does not establish readiness for later schemas.
 
 Record actual machine/setup/results in the onboarding issue. One teammate's successful clean-clone check is the initial handoff gate; each person still follows the same local setup. Test cleanup always stays on isolated local test databases.
 
@@ -109,7 +113,7 @@ npm run db:init
 
 `db:migrate` repeats preflight and refuses unresolved issues. Compatible adoption adds explicit nullable fields and initial eligibility metadata, using conditional transactional writes. It preserves credential hashes/IDs and history; no collection drops, destructive index synchronization or removal of unrelated records. Records needing a transition incompatible with their current validator require separately reviewed repair. After adoption, apply reviewed additive validators/indexes. A rerun is safe; writer conflicts stop visibly rather than silently overwriting changes.
 
-`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The reviewed foundation contains 45 collections, including financial recovery, account, payment and hotel HTTP idempotency records, itinerary, itinerary-day and itinerary-child creation-idempotency records, post, comment and report creation-idempotency records, integration tasks and media files. Current live verification is recorded in the evidence section below.
+`db:init` runs migration then idempotent reference seeding. Running it after successful `db:migrate` deliberately rechecks safety; a first-time owner can run preflight then `db:init` directly. It never creates/resets an administrator. The current model registry defines 56 collections. [Current shared-development readiness](#current-shared-development-readiness) records the verified shared environment; fresh-database initialization and legacy-data adoption have different prerequisites.
 
 Reference seed validates the full source snapshot, preserves exact country/city/airport/attraction IDs, and upserts eight each plus seven currencies. It does not delete unrelated records. `db:setup` remains the lower-level reviewed schema/index setup compatibility command; prefer safe migration/init for existing shared data.
 
@@ -143,7 +147,7 @@ npx playwright install chromium
 MONGOMS_SYSTEM_BINARY=/absolute/path/to/mongod npm run test:browser
 ```
 
-Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow. It is not full mandatory feature acceptance.
+Without a matching system binary, run normally; do not point at old MongoDB7. Browser dependencies install locally and CI supplies OS libraries. Starter smoke covers reference/register/login/me/refresh/logout, concurrent tabs, cookie/storage/origin and mobile overflow, plus a guest browsing the travel-story feed, keyword search, tag page and post page, an author writing, editing, unpublishing and deleting a story, a reader liking, commenting, managing their own comment and reporting, an administrator working the report queue (seeded with the real seed:admin script on the isolated database), and keyboard-only focus handling plus tablet width for the Community screens. It is not full mandatory feature acceptance.
 
 ## Dependency install-script policy
 
@@ -151,7 +155,7 @@ The root `allowScripts` policy explicitly denies `@scarf/scarf` installation ana
 
 ## Authentication transport and limits
 
-The browser calls the Next origin's `/api`; Next proxies to Nest using server-only `API_INTERNAL_URL`. No backend secrets use `NEXT_PUBLIC_` variables. Cookies remain Secure/HttpOnly/SameSite=Strict. Native HTTP setup uses the localhost Secure-cookie exception and Web Locks; the automated browser evidence covers Chromium. Safari requires trusted HTTPS for this transport and is not verified here. Do not disable Secure cookies to bypass configuration errors. Production TLS hosting/reverse proxy is separate deployment work.
+The browser calls the Next origin's `/api`; Next proxies to Nest using server-only `API_INTERNAL_URL`. No backend secrets use `NEXT_PUBLIC_` variables. Cookies remain Secure/HttpOnly/SameSite=Strict. Native HTTP setup uses the localhost Secure-cookie exception and Web Locks; the automated browser evidence covers Chromium. Safari requires trusted HTTPS for this transport and is not verified here. Do not disable Secure cookies to bypass configuration errors. Production TLS hosting/reverse proxy is separate deployment work, prepared (not deployed) in the [deployment plan](DEPLOYMENT.md).
 
 See the [authentication contract](BACKEND.md#accounts) before adding protected operations. Guards are transport helpers; each business operation still validates actor scope and business invariants for non-HTTP callers too.
 
@@ -161,9 +165,30 @@ Exact versions and the lockfile are the source of truth. TypeScript 6.0.3 fits t
 
 ESLint 10 uses JavaScript/TypeScript recommended rules plus direct Next Core Web Vitals and React Hooks plugins. The aggregate `eslint-config-next` preset is removed because bundled React/import/JSX-accessibility plugins do not declare ESLint 10 support. Their former React/JSX-accessibility preset rules are not included in this configuration; this is a coverage difference, not a claim that all previous lint rules were preserved. Review compatible replacements before relying on automated React/accessibility coverage. No peer-forcing flags are required. Scoped overrides pin minimatch 11.0.6 for the TypeScript parser, ESLint and its configuration array. The ESLint overrides cross the upstream minimatch major range to address GHSA-g3hv-75wg-m249; Ziad's supplied verification includes a passing lint run with these overrides. Do not use audit fix --force to downgrade the linter.
 
+`nodemailer` 10.6.1 (with `@types/nodemailer` 8.0.2) is pinned for the optional email identity bonus (ACC-02/ACC-07/GEN-01-B). It has no install scripts and is used only when `BONUS_IDENTITY_ENABLED=true`; the live inbox check is described in [Shared](BACKEND.md#shared).
+
 MongoDB 8.0 is the intended supported application major where the Atlas tier permits selecting it. Disposable tests pin 8.0.38. Atlas-managed patches are not controlled by the test pin; confirm the actual cluster version before claiming parity.
 
 ## Evidence boundary and remaining work
+
+
+The accepted backend at `a1a4b50` has 99 implemented backend-applicable mandatory requirements and ten implemented workbook bonuses. The five frontend-only mandatory records remain separate. FLT-27 flight changes and public deployment acceptance remain outstanding. The web workspace provides account/reference foundation screens and a partial Community/moderation slice: feed/search/tags, post authoring, likes/comments/reporting, authorized image display and administrator evidence/actions for posts, comments, reviews and itineraries. Image management, public author pages, attached-itinerary UI and the other product domains remain frontend work.
+
+The 28 November 2026 integration audit passed all **653 API scenarios** on disposable MongoDB with zero failures or skips. Both workspaces passed type checking and lint; API and web production builds passed in the Docker image. The browser smoke covered reference/authentication/session/cookie/origin/mobile behavior. The production-image smoke verified runtime dependencies, Unicode PDF assets, non-root execution, migration and seeding on isolated MongoDB, web-to-API readiness/reference/authentication and shutdown. Local SMTP capture verified identity and notification delivery; this does not establish a configured production SMTP service. Evidence is linked from the requirement coverage matrix and AI_PROMPTS.txt.
+
+### Current shared-development readiness
+
+At integrated baseline `53ecac1`, shared development `giu_airbnb_dev` has 56 matching strict/error validators and all 115 registered indexes after the reviewed FLT-27 additive setup and separately owner-authorized financial index transition. Both startup assertions pass; all 3,289 original records and stored financial totals were preserved without adoption. A local MongoDB 8 restoration and transition rehearsal passed. This checkpoint predates the independent EGP monetary cutover and does not qualify that later source; see [FLT-27 checkpoint scope](FLT-27_IMPLEMENTATION.md#completion-candidate-and-deployment-configuration).
+
+The historical 28 November 2026 checkpoint covered 52 collections, 97 registered indexes and 41 records. Its zero-issue preflight and startup readiness applied to that earlier schema.
+
+With shared application writers confirmed stopped, the owner applied a separately reviewed `users.emailVerifiedAt` transition rehearsed on disposable MongoDB. The temporary validator preserved every existing rule while permitting only an absent or null verification field; the standard migration then added explicit `null` to one legacy user and applied the final reviewed schemas/indexes. All 41 original records retained their existing field values, verified with in-memory fingerprints; no credentials, historical facts or verification timestamps were invented. The six missing bonus collections were created without dropping collections or indexes. Application records were not exported. Future schema changes still require their own owner preflight and reviewed migration.
+
+The composed Nest application passed its runtime schema gate and readiness controller check against Atlas. Direct reference-service reads returned eight countries, cities, airports and attractions each, plus seven currencies, with page size ten. This smoke did not start HTTP listeners or background jobs and performed no data mutations. It does not replace teammate-machine onboarding, browser acceptance or production deployment checks.
+
+### Earlier environment evidence
+
+The dated results below establish their original environments and versions; they are not current Atlas readiness or teammate-machine onboarding evidence.
 
 Foundation verification on 11 November 2026 passed `npm run check`: environment/repository/boundary checks, both application type checks/lint/production builds and **28 API scenarios** using isolated MongoDB 8.0.38. Chromium starter smoke passed authentication/session/origin/mobile behavior and inline-error/input retention. These checks establish their stated scenarios, not completed travel workflows.
 
@@ -325,7 +350,7 @@ The issue should supply the values; teammates should not need to reconstruct the
 ### Build and verify
 
 - Work in a small reviewable slice. Define a meaningful failing integration/smoke scenario first where it is needed, then implement and verify it.
-- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. The current project work is backend-only; frontend implementation is out of scope.
+- Trace a slice through DTO validation, owning-domain operations, persistence, controller, API documentation, and verification. For Milestone 2, implement feature screens in the web workspace against accepted backend operations; keep persistence and business rules in their owning API domains.
 - Keep business calculations in pure functions and explain their inputs and assumptions.
 - Use current primary framework/provider documentation for the installed versions when researching behavior.
 - Review the result against the requirement, MVC boundaries, ownership, security, and existing code. Run the checks rather than relying on an assistant's completion claim.
@@ -359,7 +384,7 @@ Release small coherent workflows, not one ticket per PDF route. Finish mandatory
 
 ## Sprint handoff
 
-The foundation supplies domain-owned persistence, shared types and approved operation contracts. **Business workflows still require implementation.** Use the owning source/Swagger for implemented field behavior; use the [API catalog](api/foundation-contracts.json) for approved planned fields, authorization, errors, idempotence and time boundaries. The catalog is a contract, not executable controllers or a claim that routes exist.
+The mandatory backend workflows and ten workbook bonus backends are implemented and accepted in the [coverage matrix](requirements/foundation-coverage.json). Use owning DTO/operation source and Swagger for implemented wire behavior, and the [API catalog](api/foundation-contracts.json) for actor, error, idempotence and time contracts. FLT-27 remains deferred. Keep frontend delivery, shared Atlas rollout and public deployment acceptance separate from code acceptance.
 
 ### Start a bounded slice
 
@@ -367,40 +392,40 @@ Read `AGENTS.md`, the relevant [domain](BACKEND.md#final-responsibility-map), [d
 
 The [coverage matrix](requirements/foundation-coverage.json) has one record for each of the 104 mandatory requirements, all 11 workbook bonuses and the separate PDF deployment bonus. Each record provides accountable owner, source pointer, contract/operation references, backend/frontend status, observable acceptance, evidence scope and task IDs. Original full descriptions remain only in source snapshots. Evidence entries identify the tests used for backend acceptance; frontend requirements retain their separate status.
 
-### Parallel first slices
+### Domain maintenance ownership
 
-| Owner | Start from approved contracts | Follow with |
-| --- | --- | --- |
-| Ziad | ACC-CORE profile/password/moderator admin | ACC-LIFECYCLE integration and REL-01 acceptance |
-| Ahmed Dakroury | FLT-CATALOG provider/catalog/search | FLT-HOLD then FLT-SERVICE |
-| Youssef Koury | HTL-CATALOG rooms/calendar/search | HTL-HOLD then HTL-SERVICE |
-| Ahmed Saadallah | PAY-INTENT provider adapter/acceptance/recovery | PAY-SETTLE after flight/hotel holds |
-| Renad Osama | ITN-EDITOR private editor/budgets | ITN-FX and ITN-PUBLIC/context search |
-| Hana Ahmed | BLG-CONTENT posts/search | BLG-INTERACT and BLG-MODERATE |
-| Yaseen Zaki | SHR-MEDIA, SHR-NOTIFY, SHR-AUDIT | Integrate approved owner capabilities with the feature slices |
+| Owner | Accepted backend area |
+| --- | --- |
+| Ziad | Accounts, administration, lifecycle orchestration and integration acceptance |
+| Ahmed Dakroury | Flights, inventory, holds, lifecycle and seat selection; FLT-27 remains deferred |
+| Youssef Koury | Hotels, availability, reservations, reviews and moderator replies |
+| Ahmed Saadallah | Payments, settlement, refunds and critical financial review |
+| Renad Osama | Itineraries, budgets, FX, discovery, booking links and PDF |
+| Hana Ahmed | Community posts, interaction, moderation and itinerary attachments |
+| Yaseen Zaki | Shared reference, media, notification and audit capabilities |
 
-All roles use the same shared development database with personal credentials. Shared config/manifests/wiring/schema/index edits coordinate with Ziad. The initial slices can proceed from approved public contracts; integration obligations are **not** copied into blocking edges. For example notification/audit integration does not block independent domain implementation, and workbook FLT search/hold cycles do not create issue cycles. The checker rejects cycles in actual blocking predecessors.
+Ownership is review accountability; Git history and PRs retain coordinated implementation contributions. All roles use personal credentials for the shared development database. Shared config/manifests/wiring/schema/index edits coordinate with Ziad. Apply the [readiness boundary](#current-shared-development-readiness) before using current develop there. Functional workbook dependencies are not automatically blocking task edges; the checker verifies the declared blocker graph.
 
 ### Delivery and evidence
 
-Backend/Swagger target 20 November 2026; exact submission times are unconfirmed. The current delivery scope is backend-only. Starter auth/reference flows are regression checks, not new feature assignments. REL-01 requires backend vertical slices and meaningful concurrency, expiry, rollback, visibility, authorization and Stripe test outcomes. WEB-01 is not planned; it is retained only for source-requirement traceability.
+Milestone 1 backend/Swagger acceptance is complete in code; course submission confirmation is separate evidence. Authentication/reference starter flows are regression checks, not unfinished feature assignments. REL-01 acceptance covers the composed backend workflows. WEB-01 tracks partial Milestone 2 frontend integration and browser evidence; its delivered Community/moderation slice does not establish full frontend acceptance.
 
 Run `node tools/check-project-plan.mjs` (includes foundation contract checking), then relevant app checks from the task. Structural/source checks prove coverage and references only. Do not replace feature scenarios with model existence or generic unit coverage. Real Stripe/FX/Atlas/browser evidence is recorded separately with exact environment and scope. No test cleanup touches shared development data.
 
-### Deferred optional work
+### Optional work
 
 | Brief | Owner | Scope |
 | --- | --- | --- |
-| BON-IDENTITY | Ziad; Yaseen coordinates delivery | ACC-02 email verification, ACC-07 recovery, GEN-01-B SMTP |
-| BON-FLIGHT | Ahmed Dakroury | FLT-27 changes, FLT-28 seat choice |
-| BON-HOTEL | Youssef Koury | HTL-26 review replies |
-| BON-ITINERARY | Renad Osama | ITN-27 booking-budget links, ITN-28 PDF |
-| BON-COMMUNITY | Hana Ahmed | BLG-13 attached itinerary |
-| BON-ANALYTICS | Ziad | BON-01 provider bookings/revenue dashboard |
-| BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries |
+| BON-IDENTITY | Ziad; Yaseen coordinates delivery | ACC-02 verification, ACC-07 recovery and GEN-01-B SMTP implemented; opt-in configuration |
+| BON-FLIGHT | Ahmed Dakroury | FLT-28 seat choice implemented; FLT-27 changes deferred |
+| BON-HOTEL | Youssef Koury | HTL-26 review replies implemented |
+| BON-ITINERARY | Renad Osama | ITN-27 booking-budget links and ITN-28 Unicode PDF implemented |
+| BON-COMMUNITY | Hana Ahmed | BLG-13 attached itinerary implemented |
+| BON-ANALYTICS | Ziad | BON-01 provider bookings/revenue backend implemented |
+| BON-FAVOURITES | Ziad | BON-02 saved hotels/public itineraries implemented |
 | BON-DEPLOY | Ziad | PDF deployment bonus and its evaluation conditions |
 
-Every bonus depends on accepted mandatory backend first and a focused optional design review. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. No issues, assignments or board state were changed by producing this local handoff.
+Every bonus depends on accepted mandatory backend first and a focused optional design review. The ten implemented backend bonuses above have completed that review. Their schemas and indexes are applied to shared development, with verification recorded in [shared-development readiness](#current-shared-development-readiness); other deployment targets require their own owner migration. The combined schema inventory contains 52 collections. Reserved optional API shapes are useful starting interfaces, not approval of unresolved bonus business details. Docker, AI tools and lab-derived artifacts add no mandatory project requirement. GitHub issues track accepted backend outcomes; an open rollout or frontend obligation must retain its own acceptance boundary.
 
 ## Reference and contract files
 
@@ -428,14 +453,18 @@ The reviewed handoff adds [foundation-coverage.json](requirements/foundation-cov
 
 ### HTTP contract catalog
 
-[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pair and 27 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Optional bonus interfaces remain deferred design.
+[foundation-contracts.json](api/foundation-contracts.json) maps all 119 PDF method/path pairs and 32 supporting operations. Its named `$defs` are closed JSON field schemas; operation records link concrete path/query/header/body and response shapes, actors, owner, rules, errors, idempotence, deadlines and implementation/evidence status. `source=pdf` preserves the exact original pair; supporting endpoints are explicitly separate. Implemented bonus interfaces have owning source and acceptance evidence; FLT-27 remains deferred.
 
 Use the [coverage matrix](requirements/foundation-coverage.json) to trace requirement→task→contract→observable scenario and [sprint briefs](sprint-tasks.json) to implement a coherent vertical slice. The full course wording stays in the original sources/derived snapshots. Live Swagger/DTO source owns actual implemented wire behavior; a planned contract does not make a controller exist.
 
-Implemented catalog entries cover auth registration/login/me/refresh/logout and the current `/reference/:kind` route. PDF `/airports` is a planned compatibility route over the same reference capability. Existing starter responses stay compatible. Error `fieldErrors` is additive to code/message/requestId/details. Planned mutations use explicit allowlists and owning-operation invariants for HTTP, jobs and provider handlers.
+The catalog records 150 implemented operations across the accepted backend and one deferred flight-change operation. `/airports` is implemented over the read-only reference capability. Existing authentication/reference responses remain compatible. Error `fieldErrors` is additive to code/message/requestId/details. Mutations use explicit allowlists and owning-operation invariants for HTTP, jobs and provider handlers.
 
 `node tools/check-foundation-contracts.mjs` verifies exact IDs/pairs, closed shape references, local files, statuses and cycle-free sprint blockers. It validates the handoff index rather than running business workflows or proving deployed OpenAPI coverage.
 
 ## Historical records
 
 [Superseded documentation archive](archive/superseded-docs.zip) preserves exact copies of the removed Markdown, including earlier designs, plans, redirects and the pre-consolidation README. It is optional background; current instructions are in this developer guide and the backend guide. Old paths in historical AI-log entries refer to those preserved records. GitHub links to deleted paths may need updating to the current guide.
+
+### EGP evaluation identity (Step 04A)
+
+For non-test EGP application startup, preflight, migration and seed entrypoints, configure an explicitly approved fresh `aero_eval_egp_` target plus `AERO_EVALUATION_DATE` (YYYY-MM-DD, Cairo calendar) and `AERO_EVALUATION_GENERATION` (positive integer). The expected manifest hash is derived from the versioned evaluation seed manifest. The operational `aeroEvaluationIdentity` collection is separate from the 56 application model collections. It is not a reset target. Ordinary commands fail closed when its single marker is absent or mismatched. Only after owner approval, scoped setup credentials and exclusive access, use `npm run evaluation:identity:init -- --confirm EXACT_DATABASE_NAME` before normal reviewed schema setup; never use it to adopt an existing unmarked database. An interrupted initialization leaving an empty marker collection requires review rather than deletion or automatic repair. The runtime check is a read-only marker check, not a full audit of out-of-band business record changes; restrict database write privileges and retain normal schema and seed checks. No genuine provider or live seed acceptance is implied.

@@ -1,3 +1,4 @@
+import { PLATFORM_CURRENCY } from '../../platform/money';
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
@@ -12,13 +13,15 @@ import { FlightBookingPresenter, FlightBookingView } from './flight-booking.pres
 import { FlightBookingRecord, StoredCancellation, StoredClaim, StoredMembership, StoredSegment } from './flight-booking.records';
 import { cancellationRefund, fingerprintOf, RefundQuote } from './flight-booking.rules';
 import { FlightHoldsService } from './flight-holds.service';
+import type { FlightModificationRecord } from './flight-modification.records';
 import { moveSeats, releaseFlightHoldClaims } from './flight-inventory';
 import { FlightSearchService } from './flight-search.service';
+import { FlightSeatsService } from './flight-seats.service';
 import type { FlightRecord, FlightView } from './flight-views';
-import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FlightNotificationWriter, FlightRefundOperations } from './settlement-contracts';
+import { FLIGHT_NOTIFICATION_WRITER, FLIGHT_REFUND_OPERATIONS, FlightNotificationWriter, FlightRefundOperations, FLIGHT_MODIFICATION_FUNDING, FlightModificationFunding } from './settlement-contracts';
 
 export interface CancellationQuoteView {
-  readonly bookingId: string; readonly status: FlightBookingRecord['status']; readonly refundUsdMinor: number; readonly currency: 'USD';
+  readonly bookingId: string; readonly status: FlightBookingRecord['status']; readonly refundMinor: number; readonly currency: 'EGP';
   readonly policyVersion: number; readonly eligibleUntil: string; readonly fingerprint: string; readonly computedAt: string;
 }
 /** Which Confirmed bookings a completion pass looks at. */
@@ -39,11 +42,14 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     @InjectConnection() private readonly connection: Connection,
     @InjectModel('Flight') private readonly flights: Model<FlightRecord>,
     @InjectModel('FlightBooking') private readonly bookings: Model<FlightBookingRecord>,
+    @InjectModel('FlightModification') private readonly modifications: Model<FlightModificationRecord>,
     private readonly holds: FlightHoldsService,
     private readonly presenter: FlightBookingPresenter,
     private readonly search: FlightSearchService,
+    private readonly seats: FlightSeatsService,
     @Inject(FLIGHT_REFUND_OPERATIONS) private readonly refunds: FlightRefundOperations,
     @Inject(FLIGHT_NOTIFICATION_WRITER) private readonly notifications: FlightNotificationWriter,
+    @Inject(FLIGHT_MODIFICATION_FUNDING) private readonly funding: FlightModificationFunding,
   ) {}
 
   /** PAY-01/03 (FlightBookingReadOperations): frozen booking facts read in the caller's transaction. */
@@ -54,7 +60,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     if (!booking) throw new ApiException(404, 'NOT_FOUND', 'Flight booking not found');
     return {
       bookingId: booking._id.toHexString(), ownerId: booking.ownerId.toHexString(), reference: booking.reference ?? null, status: booking.status,
-      totalUsdMinor: booking.totalUsdMinor, holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
+      totalMinor: booking.totalMinor, holdExpiresAtEpochSeconds: booking.holdExpiresAtEpochSeconds, invalidated: booking.invalidation !== null,
       finalCompletionAt: (await this.finalArrival(booking, session)).toISOString(),
     };
   }
@@ -79,7 +85,8 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
         const session: ClientSession = transactionSession(this.connection, transaction);
         const claims: StoredClaim[] = booking.inventoryClaims.map((claim: StoredClaim): StoredClaim => claim.disposition === 'Booked' ? { ...claim, disposition: 'Consumed', consumedAt: now } : claim);
         // No match means another pass or a cancellation already moved this booking on; there is nothing left to complete.
-        await this.bookings.updateOne({ _id: booking._id, revision: booking.revision, status: 'Confirmed' }, { $set: { status: 'Completed', completedAt: now, inventoryClaims: claims }, $inc: { revision: 1 } }, { session }).exec();
+        const completed = await this.bookings.updateOne({ _id: booking._id, revision: booking.revision, status: 'Confirmed' }, { $set: { status: 'Completed', completedAt: now, inventoryClaims: claims }, $inc: { revision: 1 } }, { session }).exec();
+        if (completed.matchedCount === 1) await this.holds.invalidateUnpaidModifications({ bookingId: booking._id }, now, transaction);
       });
     }
   }
@@ -88,7 +95,7 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
   async cancellationQuote(actor: Actor, bookingId: string, now: Date): Promise<CancellationQuoteView> {
     const booking: FlightBookingRecord = await this.ownConfirmed(actor, bookingId, now);
     const outbound: FlightRecord = await this.flightOf(booking.segments[0] as StoredSegment);
-    return this.quoteView(booking, cancellationRefund(booking.totalUsdMinor, booking.policySnapshot.tiers, outbound.departureAt, now), now);
+    return this.quoteView(booking, cancellationRefund(booking.totalMinor, booking.policySnapshot.tiers, outbound.departureAt, now), now);
   }
 
   /**
@@ -103,13 +110,14 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     if (existing.status === 'Cancelled' && existing.cancellation?.cause === 'User') return this.presenter.view(existing, now);
     const booking: FlightBookingRecord = await this.ownConfirmed(actor, bookingId, now);
     const outbound: FlightRecord = await this.flightOf(booking.segments[0] as StoredSegment);
-    const refund: RefundQuote = cancellationRefund(booking.totalUsdMinor, booking.policySnapshot.tiers, outbound.departureAt, now);
+    const refund: RefundQuote = cancellationRefund(booking.totalMinor, booking.policySnapshot.tiers, outbound.departureAt, now);
     if (this.quoteView(booking, refund, now).fingerprint !== input.quoteFingerprint) throw new ApiException(409, 'STALE_QUOTE', 'The refund amount changed; review the new quote and confirm again');
     await runDatabaseTransaction(this.connection, async (scope: TransactionScope): Promise<void> => {
       const session: ClientSession = transactionSession(this.connection, scope);
-      await this.closeConfirmed(booking, { actorId: new Types.ObjectId(actor.id), cause: 'User', refundUsdMinor: refund.refundUsdMinor, policyVersion: booking.policySnapshot.version, occurredAt: now }, now, session);
-      if (refund.refundUsdMinor > 0) {
-        await this.requestCancellationRefund(booking, refund.refundUsdMinor, 'UserCancellation', { policyVersion: booking.policySnapshot.version, remainingDays: refund.completeDays, refundPercentage: refund.refundPercentage, quotedAt: now }, scope);
+      await this.holds.invalidateUnpaidModifications({ bookingId: booking._id }, now, scope);
+      await this.closeConfirmed(booking, { actorId: new Types.ObjectId(actor.id), cause: 'User', refundMinor: refund.refundMinor, policyVersion: booking.policySnapshot.version, occurredAt: now }, now, session);
+      if (refund.refundMinor > 0) {
+        await this.requestCancellationRefund(booking, refund.refundMinor, 'UserCancellation', { policyVersion: booking.policySnapshot.version, remainingDays: refund.completeDays, refundPercentage: refund.refundPercentage, quotedAt: now }, scope);
       }
       if (!booking.reference) throw new Error(`Confirmed flight booking ${bookingId} has no reference`);
       await this.notifications.append({
@@ -144,6 +152,8 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     const epoch: number = flight.eligibilityEpoch + 1;
     const cancelled = await this.flights.updateOne({ _id: flight._id, revision: flight.revision, status: 'Scheduled' }, { $set: { status: 'Cancelled', eligibilityEpoch: epoch, eligibilityChangedAt: now }, $inc: { revision: 1 } }, { session }).exec();
     if (cancelled.matchedCount !== 1) throw new ApiException(409, 'STATE_CONFLICT', 'The flight changed while it was being cancelled; reload and retry');
+    await this.holds.invalidateUnpaidModifications({ flightId: flight._id }, now, scope);
+    await this.seats.releaseForFlight(flight._id, session);
     const pending: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id, status: 'PendingPayment', invalidation: null, holdExpiresAt: { $gt: now } }).session(session).lean<FlightBookingRecord[]>().exec();
     for (const booking of pending) {
       const released = await releaseFlightHoldClaims(this.flights, booking, now, session);
@@ -156,8 +166,9 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
     const confirmed: FlightBookingRecord[] = await this.bookings.find({ 'segments.flightId': flight._id, status: 'Confirmed' }).session(session).lean<FlightBookingRecord[]>().exec();
     for (const booking of confirmed) {
       if (booking.reference === undefined) throw new Error(`Confirmed flight booking ${booking._id.toHexString()} has no reference`);
-      await this.closeConfirmed(booking, { actorId: new Types.ObjectId(actor.id), cause: 'Provider', refundUsdMinor: booking.totalUsdMinor, policyVersion: booking.policySnapshot.version, occurredAt: now }, now, session);
-      await this.requestCancellationRefund(booking, booking.totalUsdMinor, 'ProviderCancellation', { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now }, scope);
+      await this.holds.invalidateUnpaidModifications({ bookingId: booking._id }, now, scope);
+      await this.closeConfirmed(booking, { actorId: new Types.ObjectId(actor.id), cause: 'Provider', refundMinor: booking.totalMinor, policyVersion: booking.policySnapshot.version, occurredAt: now }, now, session);
+      await this.requestCancellationRefund(booking, booking.totalMinor, 'ProviderCancellation', { policyVersion: null, remainingDays: null, refundPercentage: 100, quotedAt: now }, scope);
       await this.notifications.append({
         recipientId: booking.ownerId.toHexString(), sourceEventId: `FlightBookingCancelledByProvider:${booking._id.toHexString()}`, subjectKind: 'FlightBooking',
         subjectId: booking._id.toHexString(), message: { kind: 'BookingCancellation', bookingReference: booking.reference },
@@ -178,6 +189,8 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
       if (leg.departureAt.getTime() <= now.getTime()) { flown.add(claim.flightId.toHexString()); continue; }
       revisions.set(claim.flightId.toHexString(), await moveSeats(this.flights, { flightId: claim.flightId, cabinClass: claim.cabinClass, heldDelta: 0, bookedDelta: -claim.seatCount }, session));
     }
+    // FLT-28: chosen seats of legs still to fly are released with their inventory.
+    await this.seats.releaseForBooking(booking._id, booking.segments.map((segment: StoredSegment): Types.ObjectId => segment.flightId).filter((flightId: Types.ObjectId): boolean => !flown.has(flightId.toHexString())), session);
     const claims: StoredClaim[] = booking.inventoryClaims.map((claim: StoredClaim): StoredClaim => {
       if (claim.disposition !== 'Booked') return claim;
       return flown.has(claim.flightId.toHexString()) ? { ...claim, disposition: 'Consumed', consumedAt: now } : { ...claim, disposition: 'Released', releasedAt: now };
@@ -191,22 +204,33 @@ export class FlightLifecycleService implements FlightBookingReadOperations {
   }
 
   /** PAY-03: Payments resolves the booking's succeeded payment and records the refund with the frozen facts, in this transaction. */
-  private async requestCancellationRefund(booking: FlightBookingRecord, amountUsdMinor: number, reason: Extract<RefundReason, 'UserCancellation' | 'ProviderCancellation'>, policyBasis: RefundPolicyBasis, scope: TransactionScope): Promise<void> {
+  private async requestCancellationRefund(booking: FlightBookingRecord, amountMinor: number, reason: Extract<RefundReason, 'UserCancellation' | 'ProviderCancellation'>, policyBasis: RefundPolicyBasis, scope: TransactionScope): Promise<void> {
     const bookingId: string = booking._id.toHexString();
+    const session: ClientSession = transactionSession(this.connection, scope);
+    const adjusted = await this.modifications.exists({ bookingId: booking._id, $or: [
+      { paymentAcceptance: { $ne: null } }, { 'application.financialKind': 'FareRefund' },
+    ] }).session(session).exec();
+    if (adjusted) {
+      const reserved = await this.funding.reserveAdjustedCancellation({ bookingId, ownerId: booking.ownerId.toHexString(),
+        bookingTotalMinor: booking.totalMinor, amountMinor, reason, policyBasis }, scope);
+      if (!reserved.length || reserved.some(row => !Number.isSafeInteger(row.amountMinor) || row.amountMinor <= 0) ||
+          reserved.reduce((sum: bigint, row): bigint => sum + BigInt(row.amountMinor), 0n) !== BigInt(amountMinor)) throw new Error('Cancellation allocations do not reconcile to the accepted refund');
+      return;
+    }
     const payment: SucceededBookingPayment | null = await this.refunds.findSucceededBookingPayment({ bookingKind: 'Flight', bookingId }, scope);
     if (payment === null) throw new ApiException(409, 'PAYMENT_NOT_FOUND', 'The booking has no succeeded payment to refund');
     if (payment.payerId !== booking.ownerId.toHexString()) throw new ApiException(409, 'PAYER_MISMATCH', 'The booking payment was not made by the booking owner');
     await this.refunds.requestRefund({
       paymentId: payment.paymentId, paymentIntentAttemptId: payment.paymentIntentAttemptId, bookingKind: 'Flight', bookingId, recipientId: payment.payerId,
-      amountUsdMinor, currency: 'USD', reason, invalidationCause: null, policyBasis,
+      amountMinor, currency: PLATFORM_CURRENCY, reason, invalidationCause: null, policyBasis,
     }, scope);
   }
 
   private quoteView(booking: FlightBookingRecord, refund: RefundQuote, now: Date): CancellationQuoteView {
     return {
-      bookingId: booking._id.toHexString(), status: booking.status, refundUsdMinor: refund.refundUsdMinor, currency: 'USD', policyVersion: booking.policySnapshot.version,
+      bookingId: booking._id.toHexString(), status: booking.status, refundMinor: refund.refundMinor, currency: PLATFORM_CURRENCY, policyVersion: booking.policySnapshot.version,
       eligibleUntil: refund.eligibleUntil.toISOString(), computedAt: now.toISOString(),
-      fingerprint: fingerprintOf({ bookingId: booking._id.toHexString(), revision: booking.revision, refundUsdMinor: refund.refundUsdMinor, tierDays: refund.tierDays, policyVersion: booking.policySnapshot.version }),
+      fingerprint: fingerprintOf({ bookingId: booking._id.toHexString(), revision: booking.revision, refundMinor: refund.refundMinor, tierDays: refund.tierDays, policyVersion: booking.policySnapshot.version }),
     };
   }
 

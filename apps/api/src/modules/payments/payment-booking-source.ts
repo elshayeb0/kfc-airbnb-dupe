@@ -9,11 +9,12 @@ import type { BookingKind, HoldInvalidationCause } from './payment.types';
  * approved implementation, this payments-local interface is satisfied only by test stand-ins.
  */
 export interface PaymentBookingFacts {
+  readonly currency: 'EGP';
   readonly bookingKind: BookingKind;
   readonly bookingId: string;
   readonly ownerId: string;
   readonly status: 'PendingPayment' | 'Confirmed' | 'Completed' | 'Expired' | 'Cancelled';
-  readonly totalUsdMinor: number;
+  readonly totalMinor: number;
   readonly holdExpiresAtEpochSeconds: number;
   readonly invalidated: boolean;
   readonly policyFingerprint: string;
@@ -69,7 +70,7 @@ export interface CancellationPolicySnapshot {
 }
 export interface BaggagePolicySnapshot {
   readonly version: number;
-  readonly extraBagUnitPriceUsdMinor: number;
+  readonly extraBagUnitPriceMinor: number;
   readonly maxExtraBagCount: number;
 }
 export interface HotelPolicySnapshot {
@@ -116,7 +117,52 @@ export type PolicyAcceptanceResult =
  * sets `acceptedAt` from its own server clock, rejects unless that instant is strictly before the
  * original hold deadline, and never overwrites an earlier acceptance. Payments never receives a foreign model.
  */
+/** FLT-27: facts frozen by Payments and explicitly accepted by the owning Flights journal.
+ * Implementations must guard booking/claim/eligibility in the supplied transaction.
+ * No client or unverified provider response may supply these facts. */
+export interface ModificationPaymentIdentity {
+  readonly modificationId: string;
+  readonly bookingId: string;
+  readonly ownerId: string;
+  readonly paymentId: string;
+  readonly amountMinor: number;
+  readonly originalTotalMinor: number;
+  readonly replacementTotalMinor: number;
+  readonly quoteFingerprint: string;
+  readonly deadline: Date;
+}
+export interface ModificationCaptureCommand extends ModificationPaymentIdentity {
+  readonly providerSucceededAt: Date;
+}
+export type ModificationCaptureResult = { readonly outcome: 'Applied' | 'Compensate' };
+export interface ModificationFareRefundIdentity {
+  readonly modificationId: string;
+  readonly bookingId: string;
+  readonly ownerId: string;
+  readonly refundId: string;
+  readonly originalTotalMinor: number;
+  readonly replacementTotalMinor: number;
+  readonly quoteFingerprint: string;
+  readonly deadline: Date;
+}
+export interface ModificationPaymentOwner {
+  /** Verify the exact durable allocation is part of an applied lower-fare journal. */
+  authorizeFareRefund?(identity: ModificationFareRefundIdentity, scope: TransactionScope): Promise<boolean>;
+  /** Verify current accepted terms, active claim and eligible owner. Must write a revision guard. */
+  authorizeSubmission(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<boolean>;
+  /** Atomically apply or release the replacement. Compensate must preserve the original booking. */
+  settleVerifiedCapture(command: ModificationCaptureCommand, scope: TransactionScope): Promise<ModificationCaptureResult>;
+  /** True when an intent must be cancelled, including expiry or invalidation. */
+  shouldCancel(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<boolean>;
+  /** Release the exact claim after verified intent cancellation; idempotent. */
+  expireCancelledIntent(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<HoldExpiryResult>;
+  /** Payments has atomically fenced an expired CreateIntent action before its first submission. */
+  expireUnsubmittedIntent(identity: ModificationPaymentIdentity, scope: TransactionScope): Promise<HoldExpiryResult>;
+}
+
 export interface PaymentBookingSource {
+  /** Absent until the complete Flights owner is connected; all modification provider operations fail closed. */
+  readonly modificationPayments?: ModificationPaymentOwner;
   /** Returns null when the booking does not exist. */
   readPaymentBookingFacts(bookingKind: BookingKind, bookingId: string, scope: TransactionScope): Promise<PaymentBookingFacts | null>;
   /** Returns null when the booking does not exist. */
